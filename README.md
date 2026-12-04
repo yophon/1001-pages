@@ -21,6 +21,13 @@
 | 009 | [结霜](https://yophon.github.io/1001-pages/frost.html) | 冬夜的窗上，冰花从品牌名里长出来，按住哈气能化开 |
 | 010 | [风洞](https://yophon.github.io/1001-pages/tunnel.html) | 品牌名放进实时计算的烟风洞，字后卷出卡门涡街 |
 | 011 | [多米诺](https://yophon.github.io/1001-pages/domino.html) | 三千多块骨牌连锁倒下，背面拼出品牌名 |
+| 012 | [织唛](https://yophon.github.io/1001-pages/woven.html) | 一枚缝在牛仔布上的提花织唛，同色的字靠缎纹和斜纹的反光差显出来；下面拆成一套布料做的 WebGL 元素库：布样、洗标、臂章、织带、吊牌、线迹、布做的按钮开关等，另有 CSS 平替，能复制代码 |
+| 013 | [凸版印刷](https://yophon.github.io/1001-pages/letterpress.html) | 一张厚棉纸凸版印刷品，品牌名压进纸里，指针是侧灯，点一下翻到背面看凸痕；下面拆成名片、请柬、盲压、套印、号码票、压凹按钮等 WebGL 元素库，另有 CSS 平替，能复制代码 |
+| 014 | [丝绒](https://yophon.github.io/1001-pages/velvet.html) | 首饰盒里的丝绒内衬，品牌名靠绒毛倒向显出来，手划过去留下深浅不同的刷痕；下面拆成幕布、软包、戒指托、隔离绳等丝绒元素库，另有 CSS 平替，能复制代码 |
+| 015 | [仪器面板](https://yophon.github.io/1001-pages/instrument.html) | 存储示波器的前面板，电子束在荧光屏上写品牌名，余辉按真实荧光粉衰减；下面拆出示波管、旋钮、开关、电表、接线柱等面板零件，另有 CSS 平替，能复制代码 |
+| 016 | [电影胶片](https://yophon.github.io/1001-pages/film.html) | 手摇放映的老电影片名卡，颗粒、闪烁、片门晃动和划痕逐像素算；下面拆出片头倒数、胶片条、场记板、烧片转场等元素库，另有 CSS 平替，能复制代码 |
+| 017 | [喷漆模板](https://yophon.github.io/1001-pages/stencil.html) | 木箱上的模板喷漆，带断桥的字、飞漆和往下淌的漆泪，指针是喷罐；下面拆出箱唛、字模、包装图标、警示条、危险品标签等元素库，另有 CSS 平替，能复制代码 |
+| 018 | [打字稿](https://yophon.github.io/1001-pages/typewriter.html) | 打字机上的一页备忘录，品牌名用字母敲成红色大字，能接着往下打；下面拆出复写本、索引卡、档案袋、修正液等办公文书元素库，另有 CSS 平替，能复制代码 |
 
 [速写本](https://yophon.github.io/1001-pages/sketchbook/overview.html)里是一开始的十一批练习：官网底部那行占满整宽的品牌大字，一共 86 种做法。上面有几页就是从这里挑出来重做的。
 

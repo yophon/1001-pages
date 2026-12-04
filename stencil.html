@@ -1,0 +1,2702 @@
+<!doctype html>
+<html lang="zh-CN" data-paint="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>喷漆模板 · 一千零一页</title>
+<meta name="description" content="一只出口木箱的侧板，品牌名用镂空模板喷上去：字有桥接断口，边上有飞漆雾点，漆厚的地方流下漆泪；指针是喷罐，按住能补喷。下面拆出一套模板喷涂的元素：字母表、箱唛、包装图标、警示斜纹、危险品标签、熏蒸章、编号牌、遮蔽胶带、漆色和按钮开关。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡脚本：挡住的话，网慢时木箱要等它下载完才开始画 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@500;700;900&family=Stardos+Stencil:wght@700&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #13110e;
+    --panel: #1b1814;
+    --line: #2a2620;
+    --text: #ece5d8;
+    --muted: #a2998a;
+    --faint: #6d6659;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --head: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主角：木箱侧板 ---------- */
+  /* 页头高 22 + 19 + 18 = 59px，木箱正好占满第一屏剩下的部分 */
+  .hero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 18px; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--head); letter-spacing: .06em; }
+  /* 高度只按窗口算，样式一到就占好位置，不等脚本；手机上至少 440px */
+  .stage {
+    position: relative; height: max(440px, min(calc(100svh - 59px), 70vw));
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    cursor: var(--can);   /* 指针是喷罐（--can 定义在下面喷涂的样式里） */
+  }
+  /* 着色器还在编的时候垫在底下的木箱：同样的板条宽、同样的木色，再铺一层顺纹拉长的噪声当木纹，
+     脚本画出第一帧之前不会黑一块，也不是一块平涂的色块；画布画好后在上面淡入。
+     没有 WebGL2 时它就是木箱本身，画布只在上面画钉子和漆。
+     噪声图要平铺：滤镜区域对齐到整张图（x/y/width/height），再加 stitchTiles，左右上下才接得上，不然每个图块边上一道竖的硬缝 */
+  .stage {
+    --bt: clamp(30px, min(8.5vw, calc(max(440px, min(calc(100svh - 59px), 70vw)) * .085)), 88px);
+    background:
+      linear-gradient(90deg, rgb(70 40 10 / .28), transparent calc(var(--bt) + 22px)) var(--bt) var(--bt) / calc(100% - 2 * var(--bt)) calc(100% - 2 * var(--bt)) no-repeat,
+      linear-gradient(rgb(70 40 10 / .3), transparent calc(var(--bt) * .5)) var(--bt) var(--bt) / calc(100% - 2 * var(--bt)) calc(100% - 2 * var(--bt)) no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' stitchTiles='stitch' baseFrequency='.0028 .045' numOctaves='4' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .36 0 0 0 0 .16 0 0 0 -2.6 1.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.6'/%3E%3C/svg%3E") 0 0 / 900px 420px,
+      linear-gradient(90deg, #c99d62 0 var(--bt), transparent 0 calc(100% - var(--bt)), #c49a5e 0),
+      linear-gradient(#cba066 0 var(--bt), #dcc49c 0 calc(100% - var(--bt)), #c59a60 0);
+  }
+  .stage canvas { display: block; width: 100%; height: 100%; outline: none; transition: opacity .5s; }
+  .stage canvas.pre { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .stage canvas { transition: none; } }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #e9c46a; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--head); letter-spacing: .02em; }
+  /* 渲染方式的开关：选中的那一格是一块喷上去的黄漆 */
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: #1f1c17; box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button {
+    position: relative; isolation: isolate; height: 30px; padding: 0 15px; border: 0; border-radius: 999px;
+    background: none; color: var(--muted); font: 600 12px/1 var(--mono); letter-spacing: .08em; cursor: pointer; transition: color .25s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button:focus-visible { outline: 2px solid #f0e6d2; outline-offset: 2px; }
+  .seg button[aria-checked="true"] { color: #1a1610; }
+  .seg button::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .25s;
+    background: radial-gradient(120% 140% at 30% 20%, #f1c94a, #dba92a 70%); box-shadow: inset 0 0 0 1px rgb(120 84 10 / .35);
+  }
+  .seg button[aria-checked="true"]::before { opacity: 1; }
+
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面；箱唛占两行两到三列。
+     CSS 平替也用同一套版面：这一页没有只有逐像素才做得出的整格，格子一个不少 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "plate plate plate mark mark mark"
+      "alpha alpha alpha mark mark mark"
+      "brass brass brass icons icons icons"
+      "tape tape btn btn toggle check"
+      "stripe stripe stripe dg dg no"
+      "ippc ippc ippc chips chips chips";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .spec[data-part="plate"] { grid-area: plate; }
+  .spec[data-part="mark"] { grid-area: mark; }
+  .spec[data-part="alpha"] { grid-area: alpha; }
+  .spec[data-part="brass"] { grid-area: brass; }
+  .spec[data-part="icons"] { grid-area: icons; }
+  .spec[data-part="tape"] { grid-area: tape; }
+  .spec[data-part="btn"] { grid-area: btn; }
+  .spec[data-part="toggle"] { grid-area: toggle; }
+  .spec[data-part="check"] { grid-area: check; }
+  .spec[data-part="stripe"] { grid-area: stripe; }
+  .spec[data-part="dg"] { grid-area: dg; }
+  .spec[data-part="no"] { grid-area: no; }
+  .spec[data-part="ippc"] { grid-area: ippc; }
+  .spec[data-part="chips"] { grid-area: chips; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "mark mark alpha alpha"
+        "mark mark plate plate"
+        "brass brass icons icons"
+        "stripe stripe dg dg"
+        "tape tape btn btn"
+        "chips chips toggle check"
+        "ippc ippc ippc no";
+    }
+  }
+  /* 三列时一列只有 270 来宽：漆色卡放不下四列，给它两列，胶带挪到第三列 */
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "mark mark no"
+        "mark mark check"
+        "alpha alpha alpha"
+        "plate plate toggle"
+        "brass brass brass"
+        "icons icons icons"
+        "stripe stripe dg"
+        "chips chips tape"
+        "btn btn btn"
+        "ippc ippc ippc";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "mark mark" "alpha alpha" "plate plate" "no check" "brass brass" "icons icons"
+        "stripe stripe" "dg toggle" "tape tape" "btn btn" "chips chips" "ippc ippc";
+    }
+  }
+  .spec header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 13.5px/1.3 var(--sans); }
+  .spec header span { font: 10px/1 var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 124px; padding: 16px 14px; }
+  .spec { scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #5a5040; }
+  .spec header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #25211b; }
+  .cp:focus-visible { outline: 2px solid #f0e6d2; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #e3c06a; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+</style>
+
+<style data-part="paint">
+  /* 喷涂的底子：一块“板”（.bd）是底材，里面带 data-ink="0–3" 的元素是喷上去的漆，四层各一种颜色（--p0 … --p3），
+     data-cut 是从那一层里挖掉的（反喷的字）。CSS 平替：底材是 SVG 噪声画的纹理，漆是字色加一道喷漆滤镜（#spray，脚本插进页面）；
+     WebGL 版：这些元素变成透明，只留着排版，板底下垫的画布按它们的形状逐像素喷出来 */
+  *, *::before, *::after { box-sizing: border-box; }   /* 板子都是 width:100% 加内边距：不这样会比页面宽 */
+  /* 指针是喷罐：喷嘴对着热点 (4,4)，漆落在那里。主图和元素库里能点的板都用它 */
+  :root { --can: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(18.5 18.5) rotate(-45)' stroke='%23161412' stroke-width='1.3' stroke-linejoin='round'%3E%3Crect x='-5.5' y='-5' width='11' height='17' rx='2' fill='%23ece6da'/%3E%3Crect x='-5.5' y='0' width='11' height='6' fill='%23c43a2c'/%3E%3Cpath d='M-5.5 -4.5 Q-5.5 -8 -2.6 -8.6 H2.6 Q5.5 -8 5.5 -4.5 Z' fill='%23ece6da'/%3E%3Crect x='-2.4' y='-12' width='4.8' height='3.6' rx='.8' fill='%23161412'/%3E%3C/g%3E%3C/svg%3E") 4 4, crosshair; }
+  .bd {
+    --st: "Stardos Stencil", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", serif;
+    --st-s: "Allerta Stencil", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --st-c: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --p0: #171512; --p1: #b8251d; --p2: #e0b11c; --p3: #efece2;
+    position: relative; isolation: isolate; overflow: hidden; border-radius: 4px; container-type: inline-size;
+    background-color: var(--sub-c, #d8c29c); color: var(--p0);
+    box-shadow: 0 10px 24px -14px #000, inset 0 0 0 1px rgb(0 0 0 / .18);
+  }
+  [data-ink="0"] { color: var(--p0); } [data-ink="1"] { color: var(--p1); } [data-ink="2"] { color: var(--p2); } [data-ink="3"] { color: var(--p3); }
+  .bd svg[data-ink], .bd svg [data-ink] { fill: currentColor; }
+  .bd svg [fill="none"] { fill: none; }   /* 只描边的线（菱形标签的内框）：上一条会把它填满 */
+  .bd .box[data-ink] { background: currentColor; }
+  .bd .frm[data-ink] { border: solid currentColor; }
+  .bd [data-cut] { color: var(--sub-c, #d8c29c); }
+  .bd [data-ink], .bd [data-cut] { filter: url(#spray); }
+  /* 底材（CSS 平替）：顺纹拉长的分形噪声当木纹。噪声图平铺：滤镜区域对齐整张图 + stitchTiles，图块之间没有接缝 */
+  .bd[data-sub="ply"] { --sub-c: #d9c29b; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' stitchTiles='stitch' baseFrequency='.0035 .05' numOctaves='4' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .18 0 0 0 -2.4 1.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.55'/%3E%3C/svg%3E"); background-size: 640px 360px; }
+  .bd[data-sub="pine"] { --sub-c: #d3ad78; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='200'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' stitchTiles='stitch' baseFrequency='.004 .09' numOctaves='4' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .28 0 0 0 0 .1 0 0 0 -2.8 1.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.6'/%3E%3C/svg%3E"); background-size: 520px 200px; }
+  .bd[data-sub="kraft"] { --sub-c: #b48a5a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' stitchTiles='stitch' baseFrequency='.02 .6' numOctaves='2' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 -1.6 .95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.35'/%3E%3C/svg%3E"); }
+  .bd:is([data-sub="steel"], [data-sub="card"]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' stitchTiles='stitch' baseFrequency='.5' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.4 .8'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.25'/%3E%3C/svg%3E"); }
+  .bd[data-sub="steel"] { --sub-c: #8b8f8d; }
+  .bd[data-sub="card"] { --sub-c: #9a9a94; }
+  /* 能喷的板：指针是喷罐，按下去漆落在指针那里 */
+  .bd[data-can] { cursor: var(--can); }
+</style>
+
+<style data-part="paint-gl">
+  /* WebGL 版：每块板里垫一块 <canvas class="fx">，SprayGL 按板里那些元素的形状把漆逐像素喷好拷进来；元素本身只留排版 */
+  .bd > .fx { position: absolute; inset: 0; z-index: -1; display: none; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+  /* .gl 是脚本在这块板第一次画好之后加的：着色器还在编、或者编不出来，板上就还是 CSS 版 */
+  html[data-paint="gl"] .bd.gl > .fx { display: block; }
+  html[data-paint="gl"] .bd.gl { background-image: none; }
+  html[data-paint="gl"] .bd.gl [data-ink], html[data-paint="gl"] .bd.gl [data-cut] { opacity: 0 !important; filter: none; transition: none !important; }
+</style>
+
+<style data-part="alpha">
+  .ab { width: 100%; height: 232px; display: grid; align-content: center; justify-items: center; gap: 2px; padding: 14px 10px; }
+  .ab p { margin: 0; white-space: nowrap; font: 700 clamp(17px, 6.1cqw, 36px)/1.18 var(--st); letter-spacing: .07em; }
+  .ab .ab-n { font: 400 clamp(15px, 5.2cqw, 31px)/1.25 var(--st-s); letter-spacing: .1em; }
+  .ab .ab-c { font: 900 clamp(15px, 4.8cqw, 28px)/1.3 var(--st-c); letter-spacing: .24em; margin-top: 4px; }
+</style>
+
+<style data-part="mark">
+  /* 箱唛：主唛（品牌名加一个框）、合同号、目的港、件号，下面是毛重净重尺码和产地，最下面一排包装图标 */
+  .mk { width: 100%; height: 548px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 22px 18px; text-align: center; }
+  .mk-main { position: relative; display: grid; place-items: center; max-width: 100%; }
+  .mk-main .frm { position: absolute; inset: 0; border-width: clamp(4px, .8cqw, 7px); border-radius: 2px; }
+  .mk-brand { padding: .17em .5em .11em; font: 700 min(76px, 11.5cqw, calc(78cqw / (var(--w, 5) + 1.05)))/1 var(--st); text-transform: uppercase; white-space: nowrap; letter-spacing: .04em; }
+  .mk-brand.two { font-size: min(56px, 8.5cqw, calc(78cqw / (var(--w, 5) + 1.05))); line-height: 1.04; }   /* 长名字拆成的两行 */
+  .mk-l { margin: 0; white-space: nowrap; font: 400 clamp(13px, 3.7cqw, 24px)/1.5 var(--st-s); letter-spacing: .12em; }
+  .mk-l.first { margin-top: 18px; }
+  .mk-rule { width: min(62%, 300px); height: clamp(3px, .5cqw, 4px); margin: 12px 0 10px; }
+  .mk-ic { display: flex; gap: clamp(10px, 3.2cqw, 22px); margin-top: 18px; }
+  .mk-ic svg { width: clamp(38px, 10cqw, 64px); height: auto; }
+  /* 548 是给多列版面里跨两行用的；一两列时箱唛自己占一行，板子按内容的高度来，不空出大块木头 */
+  @media (max-width: 819px) { .mk { height: auto; padding: 30px 16px; } }
+</style>
+
+<style data-part="plate">
+  /* 模板板：浸过油的马尼拉板，字镂空，边上胶带粘着；用过很多次，字孔四周糊了一圈黑漆。孔里透出底下没喷过的胶合板 */
+  .pl { width: 100%; height: 232px; display: grid; place-items: center; padding: 16px; }
+  .pl-sheet { position: relative; width: 100%; height: 100%; display: grid; place-items: center; align-content: center; gap: 2px; border-radius: 3px; }
+  .pl-name { font: 700 min(80px, 12cqw, calc(80cqw / (var(--w, 5) + .2)))/1 var(--st); text-transform: uppercase; white-space: nowrap; letter-spacing: .04em; text-align: center; }
+  .pl-name.two { font-size: min(60px, 9cqw, calc(80cqw / (var(--w, 5) + .2))); line-height: 1.04; }   /* 长名字拆成的两行 */
+  /* 小号字孔至少 15px：再小的话孔之间的板条比孔还宽，糊上漆就认不出来了 */
+  .pl-no { font: 400 clamp(15px, 3.8cqw, 21px)/1.2 var(--st-s); letter-spacing: .2em; }
+  .pl-tape { position: absolute; width: 64px; height: 20px; }
+  .pl-tape.a { left: -14px; top: 10px; transform: rotate(-38deg); }
+  .pl-tape.b { right: -12px; bottom: 12px; transform: rotate(-34deg); }
+  /* CSS 平替：板是浸过油的马尼拉板，字孔露出木色，四周糊着一圈黑漆；角上贴美纹纸。
+     选择器带上 .bd.pl：要压过通用的 .bd .box[data-ink]（那条把盒子涂成字色） */
+  .bd.pl .pl-sheet.box { color: #a87f3e; background: radial-gradient(50% 55% at 50% 45%, rgb(30 26 20 / .3), transparent 70%), radial-gradient(120% 90% at 30% 20%, #bb9250, #9a6f34); box-shadow: 0 2px 3px rgb(0 0 0 / .35), inset 0 0 0 1px rgb(255 235 190 / .18); filter: none; }
+  .bd.pl .pl-sheet > [data-ink="0"] { color: #d9c29b; text-shadow: 0 0 1px #1a1814, 0 0 3px rgb(20 18 15 / .85), 0 0 8px rgb(20 18 15 / .45); filter: none; }
+  .bd.pl .pl-sheet > .pl-no { text-shadow: 0 0 1px #1a1814, 0 0 2px rgb(20 18 15 / .6); }   /* 小字孔的漆圈窄一点，不然糊成一团 */
+  .bd.pl .pl-tape.box { color: #e6dbbb; background: linear-gradient(#ebe2c6, #dccfab); box-shadow: 0 1px 2px rgb(0 0 0 / .25); filter: none; }
+</style>
+
+<style data-part="brass">
+  /* 黄铜字模：一个字一块铜片，插成一排；字孔透出底下的牛皮纸，铜片上糊着往年喷的漆 */
+  .br { width: 100%; height: 196px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px; }
+  .br-row { display: flex; gap: 3px; }
+  /* 词和词之间空出小半块铜片 */
+  .br-t.sp { margin-left: calc(var(--tw) * .4); }
+  .br-t { --tw: min(78px, 16cqw, calc((94cqw - 20px) / var(--n, 5) - 3px)); display: grid; place-items: center; width: var(--tw); height: calc(var(--tw) * 1.36); border-radius: 5px; font: 700 calc(var(--tw) * .84)/1 var(--st); text-transform: uppercase; }
+  .br-row.sm .br-t { --tw: min(40px, 7cqw); font: 400 calc(var(--tw) * .78)/1 var(--st-s); }
+  /* 名字长、有空格的，在空格处拆成两排（脚本加 .two）：两排铜片放进同样的高度，下面那排小号码就不插了 */
+  .br.two { gap: 5px; }
+  .br.two .br-row:not(.sm) .br-t { --tw: min(54px, 16cqw, calc((94cqw - 20px) / var(--n, 5) - 3px)); }
+  .br.two .br-row.sm { display: none; }
+  /* CSS 平替：铜片是一块斜着打光的渐变，字孔透出牛皮纸色，孔边一圈黑漆（选择器带 .bd.br 才压得过 .bd .box[data-ink]） */
+  .bd.br .br-t.box { color: #b38b45; background: linear-gradient(160deg, #e0c07a, #a07a35 60%, #c9a45c); box-shadow: 0 2px 3px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 240 200 / .45), inset 0 -1px 0 rgb(60 40 10 / .4); filter: none; }
+  .bd.br .br-t > b { font-weight: inherit; color: #ab8456; text-shadow: 0 0 1px #15130f, 0 0 4px rgb(21 19 15 / .75); filter: none; }
+</style>
+
+<style data-part="icons">
+  /* ISO 780 包装图标，喷在纸箱上 */
+  /* 图标下面是同一块模板上的字（GB/T 191 的名字），和图标一起喷，同一层漆 */
+  .ic-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 10px; width: 100%; }
+  @container (max-width: 520px) { .ic-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .ic-f { justify-self: center; width: 100%; max-width: 104px; aspect-ratio: 5 / 6; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: end; gap: 4%; padding: 9% 6% 12%; }
+  .ic-f svg { width: 68%; height: auto; aspect-ratio: 1; }
+  /* 字要喷得大一点：十四五像素以下的粗黑体一喷，笔画就被漆雾糊住了 */
+  .ic-f .ic-t { font: 900 clamp(12px, 17cqw, 19px)/1 var(--st-c); letter-spacing: .06em; padding-left: .06em; white-space: nowrap; }
+  .icons-wrap { width: 100%; container-type: inline-size; }
+</style>
+
+<style data-part="tape">
+  /* 遮蔽胶带：一道黄漆横着喷过去，中间贴着一条美纹纸挡住了一线；拉着胶带的右头往左撕，底下露出干净利落的漆边 */
+  .tp { width: 100%; height: 156px; touch-action: pan-y; outline: none; }
+  .tp:focus-visible { box-shadow: 0 0 0 2px #e3c06a; }
+  .tp-band { position: absolute; left: 15%; right: 15%; top: 20%; bottom: 20%; border-radius: 10px; }
+  .tp-tape { position: absolute; left: 5%; right: 5%; top: calc(50% - 12px); height: 24px; }
+  .tp .tp-tape { opacity: 0; }
+  /* CSS 平替：胶带缩到折痕处，折回来的尾巴盖在上面 */
+  .tp .tp-strip { position: absolute; left: 5%; top: calc(50% - 12px); height: 24px; width: calc(90% * var(--fold, 1)); background: linear-gradient(90deg, #e6dbbb 0 calc(10% / .9 / var(--fold, 1)), #d9b02a 0 calc(100% - 10% / .9 / var(--fold, 1)), #e6dbbb 0); box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+  .tp .tp-strip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 0 calc(100% - 4px), rgb(0 0 0 / .14)); }
+  .tp .tp-gap { position: absolute; left: 15%; top: calc(50% - 12px); height: 24px; width: 70%; background: #8b8f8d; }
+  html[data-paint="gl"] .tp.gl .tp-strip, html[data-paint="gl"] .tp.gl .tp-gap { display: none; }
+</style>
+
+<style data-part="btn">
+  /* 喷在木块上的按钮：先喷底色块，再喷字。按下去就是拿喷罐在指针那里补喷一下：那一团漆变厚、湿亮，边上多一圈飞漆 */
+  .bt-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  .bt { width: 136px; height: 60px; padding: 0; border: 0; display: grid; place-items: center; font: 400 20px/1 var(--st-s); letter-spacing: .14em; }
+  .bt:focus-visible { outline: 2px solid #e3c06a; outline-offset: 3px; }
+  /* CSS 平替：按住时那块漆颜色深一点、饱和一点（刚喷上的湿漆）；WebGL 版是逐像素补喷在指针那里 */
+  .bt.on [data-ink] { filter: url(#spray) brightness(.84) saturate(1.25); }
+  .bt .blk { position: absolute; inset: 9px 10px; border-radius: 3px; }
+  .bt .frm { position: absolute; inset: 9px 10px; border-width: 3px; border-radius: 3px; }
+  .bt span { position: relative; }
+</style>
+
+<style data-part="toggle">
+  /* 开关：一块喷了框的板，OFF / ON 两半，开到哪边哪边喷上黄底 */
+  .tg-col { display: grid; gap: 14px; justify-items: center; }
+  .tg { width: 168px; height: 60px; padding: 0; border: 0; font: 400 17px/1 var(--st-s); letter-spacing: .14em; }
+  .tg:focus-visible { outline: 2px solid #e3c06a; outline-offset: 3px; }
+  .tg .half { position: absolute; top: 12px; bottom: 12px; width: calc(50% - 14px); border-radius: 2px; transition: opacity .3s; }
+  .tg .half.l { left: 12px; } .tg .half.r { right: 12px; }
+  .tg .frm { position: absolute; inset: 8px; border-width: 3px; border-radius: 4px; }
+  .tg .mid { position: absolute; left: calc(50% - 1.5px); top: 8px; bottom: 8px; width: 3px; }
+  .tg .w { position: absolute; top: 50%; translate: 0 -50%; width: 50%; text-align: center; }
+  .tg .w.l { left: 0; } .tg .w.r { right: 0; }
+  .tg[aria-checked="true"] .half.l, .tg[aria-checked="false"] .half.r { opacity: 0; }
+</style>
+
+<style data-part="check">
+  /* 勾选框：箱子上喷好的框，勾上就往框里喷一个红叉 */
+  .ck-col { display: grid; gap: 10px; justify-items: stretch; width: min(100%, 190px); }
+  .ck { height: 54px; padding: 0 0 0 14px; border: 0; display: flex; align-items: center; gap: 14px; font: 900 23px/1 var(--st-c); letter-spacing: .16em; text-align: left; }
+  .ck:focus-visible { outline: 2px solid #e3c06a; outline-offset: 3px; }
+  .ck .sq { position: relative; flex: none; width: 28px; height: 28px; }
+  .ck .sq .frm { position: absolute; inset: 0; border-width: 3px; }
+  .ck .sq svg { position: absolute; inset: -4px; width: 36px; height: 36px; transition: opacity .3s; }
+  .ck[aria-checked="false"] .sq svg { opacity: 0; }
+</style>
+
+<style data-part="stripe">
+  /* 警示斜纹：先喷一层底色，再贴胶带喷斜条；喷在钢板边上，边角磕掉了漆 */
+  .hz { width: 100%; height: 196px; display: grid; align-content: center; gap: 16px; padding: 20px 16px; }
+  .hz-bar { position: relative; height: 38px; }
+  .hz-bar.thin { height: 26px; }
+  .hz-bar > i { position: absolute; inset: 0; }
+  .hz-bar .s1 { background: repeating-linear-gradient(-45deg, currentColor 0 18px, transparent 0 36px); }
+  .hz-bar .s3 { background: repeating-linear-gradient(-45deg, currentColor 0 18px, transparent 0 36px); }
+  .hz-bar .s2 { background: repeating-linear-gradient(45deg, currentColor 0 13px, transparent 0 26px); }
+</style>
+
+<style data-part="dg">
+  /* 危险品菱形标签，喷在铁桶上：3 类易燃液体、5.1 类氧化剂、9 类杂项 */
+  .dg { width: 100%; height: 196px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 14px; }
+  .dg-d { position: relative; width: clamp(76px, 25cqw, 116px); aspect-ratio: 1; }
+  .dg-d svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dg-n { position: absolute; left: 0; right: 0; bottom: 15%; text-align: center; font: 400 clamp(12px, 4.2cqw, 19px)/1 var(--st-s); letter-spacing: .04em; }
+</style>
+
+<style data-part="no">
+  /* 编号牌：板条上一块黑漆底，白字编号；点一下用黑漆盖掉旧号，再喷新号 */
+  .nb { width: 100%; max-width: 230px; height: 196px; padding: 0; border: 0; display: grid; place-items: center; }
+  .nb:focus-visible { outline: 2px solid #e3c06a; outline-offset: 3px; }
+  .nb .blk { position: absolute; left: 14%; right: 14%; top: 22%; bottom: 22%; border-radius: 3px; }
+  .nb .patch { position: absolute; left: 21%; right: 21%; top: 39%; bottom: 29%; border-radius: 6px; opacity: 0; }   /* 只盖号，不碰上面的 No. */
+  .nb .lab { position: absolute; left: 50%; top: 26%; translate: -50% 0; font: 400 14px/1 var(--st-s); letter-spacing: .3em; }
+  .nb .num { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -40%; text-align: center; font: 700 clamp(40px, 22cqw, 56px)/1 var(--st); letter-spacing: .05em; }
+  .nb .num.nx { opacity: 0; }
+  .nb .patch, .nb .num { transition: opacity .4s; }
+  .nb.swap .patch, .nb.swap .num.nx { opacity: 1; }
+  .nb.swap .num.cur { opacity: 0; }
+  .nb.snap .patch, .nb.snap .num { transition: none; }
+</style>
+
+<style data-part="chips">
+  /* 漆色：一张灰底试喷卡，八个常用的 RAL 色，各喷一团；选中的那团再补一层，喷上一个勾 */
+  .cs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 600px; }
+  .cs .bd { height: 88px; padding: 0; border: 0; display: block; }
+  .cs .bd:focus-visible { outline: 2px solid #e3c06a; outline-offset: 2px; }
+  .cs .blob { position: absolute; left: 12%; right: 12%; top: 10%; bottom: 34%; border-radius: 40%; }
+  .cs .code { position: absolute; left: 0; right: 0; bottom: 9px; text-align: center; font: 400 12px/1 var(--st-s); letter-spacing: .1em; }
+  .cs svg { position: absolute; right: 6px; top: 6px; width: 20px; height: 20px; transition: opacity .3s; }
+  .cs [aria-checked="false"] svg { opacity: 0; }
+</style>
+
+<style data-part="ippc">
+  /* 熏蒸章（ISPM 15）：出口木包装必须有的检疫标记，喷在托盘的松木板条上。
+     一个框，左边麦穗标加 IPPC，右边国家代码-处理厂编号、处理方式（HT 热处理）；字号跟着板宽走 */
+  .ip { width: 100%; height: 196px; display: grid; place-items: center; padding: 14px; }
+  .ip-m { position: relative; display: flex; align-items: stretch; font-size: clamp(13px, 3.3cqw, 23px); padding: .55em .8em .5em .55em; }
+  .ip-m > .frm { position: absolute; inset: 0; border-width: .2em; border-radius: .15em; }
+  .ip-s { display: grid; justify-items: center; align-content: center; gap: .1em; padding-right: .62em; }
+  .ip-s svg { width: 2.5em; height: 3.7em; }
+  .ip-s span { font: 400 .8em/1 var(--st-s); letter-spacing: .12em; padding-left: .12em; }
+  .ip-r { width: .2em; }
+  .ip-t { display: grid; align-content: center; gap: .32em; padding-left: .72em; }
+  .ip-t span { font: 400 1.62em/1 var(--st-s); letter-spacing: .1em; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="index.html" title="回到目录">一千零一页 · 017</a>
+
+<header class="hero-head">
+  <h1>喷漆模板</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="crate" class="pre" tabindex="0" role="img" aria-label="一只出口木箱的侧板，品牌名用镂空模板喷成黑字，字下挂着漆泪；按住鼠标或手指就是喷罐在补喷"></canvas>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+    <div class="seg" role="radiogroup" aria-label="渲染方式">
+      <button type="button" role="radio" aria-checked="true" data-mode="gl">WebGL</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="css">CSS 平替</button>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="spec" id="plate" data-part="plate">
+      <header><h3>模板板</h3><span>Stencil plate</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd pl" data-sub="ply" data-mode="plate">
+          <canvas class="fx"></canvas>
+          <div class="pl-sheet box" data-ink="2">
+            <span class="pl-name bn" data-ink="0">Lumen</span>
+            <span class="pl-no" data-ink="0">No. 017</span>
+          </div>
+          <i class="pl-tape box a" data-ink="1"></i>
+          <i class="pl-tape box b" data-ink="1"></i>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="mark" data-part="mark">
+      <header><h3>箱唛</h3><span>Shipping mark</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd mk" data-sub="ply">
+          <canvas class="fx"></canvas>
+          <div class="mk-main"><i class="frm" data-ink="0"></i><span class="mk-brand bn" data-ink="0">Lumen</span></div>
+          <p class="mk-l first" data-ink="0">PO. 2026-017</p>
+          <p class="mk-l" data-ink="0">HAMBURG</p>
+          <p class="mk-l" data-ink="0">C/NO. 1&#8211;120</p>
+          <i class="mk-rule box" data-ink="0"></i>
+          <p class="mk-l" data-ink="0">G.W. 48 KG &#183; N.W. 42 KG</p>
+          <p class="mk-l" data-ink="0">MEAS. 80&#215;60&#215;55 CM</p>
+          <p class="mk-l" data-ink="0">MADE IN CHINA</p>
+          <div class="mk-ic"><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M15 42L32 14L49 42H37V80H27V42ZM51 42L68 14L85 42H73V80H63V42ZM14 85H86V93H14Z"/></svg><svg data-ink="1" viewBox="0 0 100 100" aria-hidden="true"><path d="M28 10H46L51 21L43 32L49 43L47.5 51.6C35 49 28 36 28 10ZM51 10H72C72 36 65 49 52 51.8L54 43L48 32L56 21ZM47 52H53V80H47ZM30 90C34 83 42 80 50 80C58 80 66 83 70 90Z"/></svg><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 54C14 34 30 22 50 22C70 22 86 34 88 54C82 49 76 49 70 54C64 49 56 49 50 54C44 49 36 49 30 54C24 49 18 49 12 54ZM47.5 52H52.5V84C52.5 93 40 95 37 87L41.5 85.5C43 89 47.5 88.5 47.5 84ZM26 3C27.5 6 30 9 30 11.5C30 14 28 15.5 26 15.5C24 15.5 22 14 22 11.5C22 9 24.5 6 26 3ZM50 1C51.5 4 54 7 54 9.5C54 12 52 13.5 50 13.5C48 13.5 46 12 46 9.5C46 7 48.5 4 50 1ZM74 3C75.5 6 78 9 78 11.5C78 14 76 15.5 74 15.5C72 15.5 70 14 70 11.5C70 9 72.5 6 74 3Z"/></svg></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="alpha" data-part="alpha">
+      <header><h3>字母表</h3><span>Alphabet</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd ab" data-sub="ply">
+          <canvas class="fx"></canvas>
+          <p data-ink="0">ABCDEFGHIJKLM</p>
+          <p data-ink="0">NOPQRSTUVWXYZ</p>
+          <p class="ab-n" data-ink="0">0123456789 &amp;/-.</p>
+          <p class="ab-c" data-ink="1">向上 防潮 易碎 轻放</p>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="brass" data-part="brass">
+      <header><h3>黄铜字模</h3><span>Brass stencils</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd br" data-sub="kraft" data-mode="plate" data-plate="brass">
+          <canvas class="fx"></canvas>
+          <div class="br-row" data-tiles="name"><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">L</b></span><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">U</b></span><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">M</b></span><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">E</b></span><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">N</b></span></div>
+          <div class="br-row sm"><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">0</b></span><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">1</b></span><span class="br-t box" data-ink="2" data-grad="3"><b data-ink="0">7</b></span></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="icons" data-part="icons">
+      <header><h3>包装图标</h3><span>Handling marks</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="icons-wrap"><div class="ic-grid">
+            <div class="bd ic-f" data-sub="kraft"><canvas class="fx"></canvas><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M15 42L32 14L49 42H37V80H27V42ZM51 42L68 14L85 42H73V80H63V42ZM14 85H86V93H14Z"/></svg><span class="ic-t" data-ink="0">向上</span></div>
+            <div class="bd ic-f" data-sub="kraft"><canvas class="fx"></canvas><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M28 10H46L51 21L43 32L49 43L47.5 51.6C35 49 28 36 28 10ZM51 10H72C72 36 65 49 52 51.8L54 43L48 32L56 21ZM47 52H53V80H47ZM30 90C34 83 42 80 50 80C58 80 66 83 70 90Z"/></svg><span class="ic-t" data-ink="0">易碎物品</span></div>
+            <div class="bd ic-f" data-sub="kraft"><canvas class="fx"></canvas><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 54C14 34 30 22 50 22C70 22 86 34 88 54C82 49 76 49 70 54C64 49 56 49 50 54C44 49 36 49 30 54C24 49 18 49 12 54ZM47.5 52H52.5V84C52.5 93 40 95 37 87L41.5 85.5C43 89 47.5 88.5 47.5 84ZM26 3C27.5 6 30 9 30 11.5C30 14 28 15.5 26 15.5C24 15.5 22 14 22 11.5C22 9 24.5 6 26 3ZM50 1C51.5 4 54 7 54 9.5C54 12 52 13.5 50 13.5C48 13.5 46 12 46 9.5C46 7 48.5 4 50 1ZM74 3C75.5 6 78 9 78 11.5C78 14 76 15.5 74 15.5C72 15.5 70 14 70 11.5C70 9 72.5 6 74 3Z"/></svg><span class="ic-t" data-ink="0">怕雨</span></div>
+            <div class="bd ic-f" data-sub="kraft"><canvas class="fx"></canvas><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 33A17 17 0 1 1 49.9 33ZM54.6 26.5L52.4 9L47.6 9L45.4 26.5ZM69.9 36.6L80.7 22.7L77.3 19.3L63.4 30.1ZM73.5 54.6L91 52.4L91 47.6L73.5 45.4ZM63.4 69.9L77.3 80.7L80.7 77.3L69.9 63.4ZM45.4 73.5L47.6 91L52.4 91L54.6 73.5ZM30.1 63.4L19.3 77.3L22.7 80.7L36.6 69.9ZM26.5 45.4L9 47.6L9 52.4L26.5 54.6ZM36.6 30.1L22.7 19.3L19.3 22.7L30.1 36.6Z"/></svg><span class="ic-t" data-ink="0">怕晒</span></div>
+            <div class="bd ic-f" data-sub="kraft"><canvas class="fx"></canvas><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 20A30 30 0 1 1 49.9 20ZM50 26.5A23.5 23.5 0 1 0 50.1 26.5ZM50 50V26.5A23.5 23.5 0 0 1 73.5 50ZM50 50V73.5A23.5 23.5 0 0 1 26.5 50ZM47 4H53V20H47ZM47 80H53V96H47ZM4 47H20V53H4ZM80 47H96V53H80Z"/></svg><span class="ic-t" data-ink="0">重心</span></div>
+            <div class="bd ic-f" data-sub="kraft"><canvas class="fx"></canvas><svg data-ink="0" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3A13 18 0 1 1 49.9 3ZM50 9.5A6.5 11.5 0 1 0 50.1 9.5ZM46 30H54V70H46ZM50 61A13 18 0 1 1 49.9 61ZM50 67.5A6.5 11.5 0 1 0 50.1 67.5Z"/></svg><span class="ic-t" data-ink="0">由此吊起</span></div>
+        </div></div>
+      </div>
+    </section>
+    <section class="spec" id="tape" data-part="tape">
+      <header><h3>遮蔽胶带</h3><span>Masking tape</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd tp" data-sub="steel" data-mode="tape" data-can role="button" tabindex="0" aria-label="遮蔽胶带：按住喷一层，松开撕下胶带" style="--p0: #e0b11c">
+          <canvas class="fx"></canvas>
+          <i class="tp-band box" data-ink="0" data-soft="7"></i>
+          <i class="tp-gap"></i><i class="tp-strip"></i>
+          <i class="tp-tape box" data-ink="1"></i>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="btn" data-part="btn">
+      <header><h3>按钮</h3><span>Buttons</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bt-row">
+          <button class="bd bt" data-sub="pine" data-can type="button" style="--p0: #e0b11c; --p1: #171512"><canvas class="fx"></canvas><i class="blk box" data-ink="0"></i><span data-ink="1">START</span></button>
+          <button class="bd bt" data-sub="pine" data-can type="button" style="--p0: #b8251d; --p1: #efece2"><canvas class="fx"></canvas><i class="blk box" data-ink="0"></i><span data-ink="1">STOP</span></button>
+          <button class="bd bt" data-sub="pine" data-can type="button"><canvas class="fx"></canvas><i class="frm" data-ink="0"></i><span data-ink="0">RESET</span></button>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="toggle" data-part="toggle">
+      <header><h3>开关</h3><span>Switch</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tg-col">
+          <button class="bd tg" data-sub="ply" data-can type="button" role="switch" aria-checked="true" aria-label="开关" data-dose="0 1 1 1" style="--p0: #ebe6da; --p1: #e0b11c; --p2: #171512">
+            <canvas class="fx"></canvas><i class="half l box" data-ink="0"></i><i class="half r box" data-ink="1"></i><i class="frm" data-ink="2"></i><i class="mid box" data-ink="2"></i><span class="w l" data-ink="2">OFF</span><span class="w r" data-ink="2">ON</span>
+          </button>
+          <button class="bd tg" data-sub="ply" data-can type="button" role="switch" aria-checked="false" aria-label="开关" data-dose="1 0 1 1" style="--p0: #ebe6da; --p1: #e0b11c; --p2: #171512">
+            <canvas class="fx"></canvas><i class="half l box" data-ink="0"></i><i class="half r box" data-ink="1"></i><i class="frm" data-ink="2"></i><i class="mid box" data-ink="2"></i><span class="w l" data-ink="2">OFF</span><span class="w r" data-ink="2">ON</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="check" data-part="check">
+      <header><h3>勾选框</h3><span>Checkbox</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="ck-col">
+          <button class="bd ck" data-sub="ply" data-can type="button" role="checkbox" aria-checked="true" data-dose="1 1 1 1"><canvas class="fx"></canvas><span class="sq"><i class="frm" data-ink="0"></i><svg data-ink="1" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 4L18 15L29 4L32 7L21 18L32 29L29 32L18 21L7 32L4 29L15 18L4 7Z"/></svg></span><span data-ink="0">易碎</span></button>
+          <button class="bd ck" data-sub="ply" data-can type="button" role="checkbox" aria-checked="false" data-dose="1 0 1 1"><canvas class="fx"></canvas><span class="sq"><i class="frm" data-ink="0"></i><svg data-ink="1" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 4L18 15L29 4L32 7L21 18L32 29L29 32L18 21L7 32L4 29L15 18L4 7Z"/></svg></span><span data-ink="0">防潮</span></button>
+          <button class="bd ck" data-sub="ply" data-can type="button" role="checkbox" aria-checked="true" data-dose="1 1 1 1"><canvas class="fx"></canvas><span class="sq"><i class="frm" data-ink="0"></i><svg data-ink="1" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 4L18 15L29 4L32 7L21 18L32 29L29 32L18 21L7 32L4 29L15 18L4 7Z"/></svg></span><span data-ink="0">向上</span></button>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="stripe" data-part="stripe">
+      <header><h3>警示斜纹</h3><span>Hazard stripes</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd hz" data-sub="steel" data-wear style="--sub-c: #5b6064; --p0: #e0b11c; --p1: #b8251d; --p2: #171512; --p3: #efece2">
+          <canvas class="fx"></canvas>
+          <div class="hz-bar"><i class="box" data-ink="0"></i><i class="s1" data-ink="2" data-hz="36 -45"></i></div>
+          <div class="hz-bar"><i class="box" data-ink="1"></i><i class="s2" data-ink="3" data-hz="26 45"></i></div>
+          <div class="hz-bar thin"><i class="box" data-ink="0"></i><i class="s3" data-ink="2" data-hz="30 v"></i></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="dg" data-part="dg">
+      <header><h3>危险品标签</h3><span>Hazard labels</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd dg" data-sub="steel" style="--sub-c: #34536f; --p0: #b8251d; --p1: #e0b11c; --p2: #efece2; --p3: #171512">
+          <canvas class="fx"></canvas>
+          <div class="dg-d"><svg viewBox="0 0 140 140" data-ink="0" aria-hidden="true"><path d="M70 3L137 70L70 137L3 70Z"/><path data-ink="3" fill="none" stroke="currentColor" stroke-width="3" d="M70 12L128 70L70 128L12 70Z"/><path data-ink="3" transform="translate(30 10) scale(.8)" d="M50 14C56 26 66 32 64 46C70 42 71 36 70 32C78 42 80 54 74 64C70 72 60 76 50 76C38 76 28 70 26 58C24 48 30 40 36 34C36 42 40 46 44 48C42 38 44 24 50 14Z"/></svg><span class="dg-n" data-ink="3">3</span></div>
+          <div class="dg-d"><svg viewBox="0 0 140 140" data-ink="1" aria-hidden="true"><path d="M70 3L137 70L70 137L3 70Z"/><path data-ink="3" fill="none" stroke="currentColor" stroke-width="3" d="M70 12L128 70L70 128L12 70Z"/><path data-ink="3" transform="translate(38 10) scale(.64)" d="M50 14C56 26 66 32 64 46C70 42 71 36 70 32C78 42 80 54 74 64C70 72 60 76 50 76C38 76 28 70 26 58C24 48 30 40 36 34C36 42 40 46 44 48C42 38 44 24 50 14Z"/><path data-ink="3" fill-rule="evenodd" d="M70 60A13 13 0 1 1 69.9 60ZM70 66A7 7 0 1 0 70.1 66Z"/></svg><span class="dg-n" data-ink="3">5.1</span></div>
+          <div class="dg-d"><svg viewBox="0 0 140 140" data-ink="2" aria-hidden="true"><path d="M70 3L137 70L70 137L3 70Z"/><path data-ink="3" fill="none" stroke="currentColor" stroke-width="3" d="M70 12L128 70L70 128L12 70Z"/><path data-ink="3" d="M43 43.0H47.4V70H43ZM51 35.0H55.4V70H51ZM59 27.0H63.4V70H59ZM67 19.0H71.4V70H67ZM75 25.4H79.4V70H75ZM83 33.4H87.4V70H83ZM91 41.4H95.4V70H91Z"/></svg><span class="dg-n" data-ink="3">9</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="no" data-part="no">
+      <header><h3>编号牌</h3><span>Number plate</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <button class="bd nb" data-sub="pine" data-can type="button" aria-label="编号牌，点一下换下一个号" data-dose="1 1 0 0" style="--p1: #efece2; --p2: #171512; --p3: #efece2">
+          <canvas class="fx"></canvas>
+          <i class="blk box" data-ink="0"></i>
+          <i class="patch box" data-ink="2" data-soft="3"></i>
+          <span class="lab" data-ink="1">No.</span>
+          <span class="num cur" data-ink="1">017</span>
+          <span class="num nx" data-ink="3">018</span>
+        </button>
+      </div>
+    </section>
+    <section class="spec" id="ippc" data-part="ippc">
+      <header><h3>熏蒸章</h3><span>ISPM 15 mark</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd ip" data-sub="pine">
+          <canvas class="fx"></canvas>
+          <div class="ip-m">
+            <i class="frm" data-ink="0"></i>
+            <div class="ip-s"><svg data-ink="0" viewBox="0 0 50 74" aria-hidden="true"><path d="M23.7 14H26.3L26.6 73H23.4Z"/><path transform="translate(23.4 60) rotate(-34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(26.6 60) rotate(34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(23.4 48) rotate(-34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(26.6 48) rotate(34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(23.4 36) rotate(-34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(26.6 36) rotate(34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(23.4 24) rotate(-34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(26.6 24) rotate(34)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/><path transform="translate(25 15)" d="M0 0C3.6-3.4 4.4-9.6 0-15.5C-4.4-9.6-3.6-3.4 0 0Z"/></svg><span data-ink="0">IPPC</span></div>
+            <i class="ip-r box" data-ink="0"></i>
+            <div class="ip-t"><span data-ink="0">CN-1234</span><span data-ink="0">HT</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="chips" data-part="chips">
+      <header><h3>漆色</h3><span>Paint colours</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="cs" role="radiogroup" aria-label="漆色">
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 1023" data-dose="1 0 1 1" style="--p0: #f0ca00; --p1: #171512; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 1023</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 2004" data-dose="1 0 1 1" style="--p0: #e75b12; --p1: #171512; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 2004</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="true" aria-label="RAL 3020" data-dose="1 1 1 1" style="--p0: #c1121c; --p1: #efece2; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 3020</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 5015" data-dose="1 0 1 1" style="--p0: #2874b2; --p1: #efece2; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 5015</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 6032" data-dose="1 0 1 1" style="--p0: #237f52; --p1: #efece2; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 6032</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 7016" data-dose="1 0 1 1" style="--p0: #383e42; --p1: #efece2; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 7016</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 9005" data-dose="1 0 1 1" style="--p0: #121214; --p1: #efece2; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 9005</span></button>
+          <button class="bd" data-sub="card" data-can type="button" role="radio" aria-checked="false" aria-label="RAL 9016" data-dose="1 0 1 1" style="--p0: #f1f0ea; --p1: #171512; --p2: #171512"><canvas class="fx"></canvas><i class="blob box" data-ink="0" data-soft="6"></i><svg data-ink="1" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 10.6L5.3 7.9L8.3 10.9L14.7 4.5L17.4 7.2L8.3 16.3Z"/></svg><span class="code" data-ink="2">RAL 9016</span></button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>017 · 喷漆模板</span></footer>
+
+<script data-part="core">
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换。最多 20 个字；超了在词和词之间截，
+  // 不截在单词中间（截成 TRADIN 像漏喷了一个字母）；没有空格的（中文、一个长词）才硬截
+  const BRAND = ((raw, n) => {
+    const a = [...raw.replace(/\s+/g, ' ')];
+    if (a.length <= n) return a.join('');
+    const t = a.slice(0, n).join(''), sp = t.lastIndexOf(' ');
+    return (a[n] === ' ' || sp < 2 ? t : t.slice(0, sp)).trim();
+  })((new URLSearchParams(location.search).get('name') || '').trim(), 20) || 'Lumen';
+  // 模板字：拉丁字母用现成的模板字体（断口是字体自带的），中文没有模板字体，用黑体，断口由 stencilize 现算
+  const STENCIL = '"Stardos Stencil", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", serif';
+  const STENCIL_S = '"Allerta Stencil", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+  // 箱唛上的拉丁字母一律大写；中文不受影响
+  const upper = s => s.toLocaleUpperCase('en-US');
+  // 元素库里的品牌名跟着走；--w 是最长一行大约几个字宽（模板字母约 0.78 个、汉字 1 个），CSS 按它把字号缩到放得下。
+  // 超过 12 个字又有空格的，在两行长短最接近的空格处拆成两行（加 .two）：排成一长行的话字小得认不出
+  const wid = s => [...upper(s)].reduce((a, ch) => a + (/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(ch) ? 1 : 0.78), 0);
+  const BRAND_LINES = (() => {
+    const ws = BRAND.split(' ');
+    if (ws.length < 2 || [...BRAND].length <= 12) return [BRAND];
+    let best = null;
+    for (let i = 1; i < ws.length; i++) {
+      const l = [ws.slice(0, i).join(' '), ws.slice(i).join(' ')], m = Math.max(...l.map(wid));
+      if (!best || m < best.m) best = { m, l };
+    }
+    return best.l;
+  })();
+  document.querySelectorAll('.bn').forEach(b => {
+    b.textContent = '';
+    BRAND_LINES.forEach((t, i) => { if (i) b.append(document.createElement('br')); b.append(t); });
+    b.classList.toggle('two', BRAND_LINES.length > 1);
+    b.style.setProperty('--w', Math.max(...BRAND_LINES.map(wid)).toFixed(2));
+  });
+  // 喷漆滤镜（CSS 平替用）：边缘抖一点，再从一圈模糊里按噪声挑出稀疏的漆点当飞漆
+  if (!document.getElementById('spray')) document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="spray" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="ink"/>
+    <feGaussianBlur in="ink" stdDeviation="2.6" result="halo"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.7" numOctaves="1" seed="9" result="n2"/>
+    <feColorMatrix in="n2" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 16 -9.6" result="dots"/>
+    <feComposite in="halo" in2="dots" operator="in" result="spk"/>
+    <feMerge><feMergeNode in="spk"/><feMergeNode in="ink"/></feMerge></filter></svg>`);
+  // 漆量、湿度这些逐像素的参数挂在板上（bd._dose、bd._wet），按时间缓过去；WebGL 版每帧读它们，CSS 平替用不到
+  function paintEase(bd, prop, i, to, ms) {
+    const arr = bd['_' + prop] || (bd['_' + prop] = [1, 1, 1, 1]);
+    const tk = bd._tk || (bd._tk = {}), id = prop + i, mine = (tk[id] = (tk[id] || 0) + 1);
+    const from = arr[i], t0 = performance.now();
+    if (ms <= 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) { arr[i] = to; return; }
+    const step = now => {
+      if (tk[id] !== mine) return;
+      const t = Math.min(1, (now - t0) / ms);
+      arr[i] = from + (to - from) * (1 - Math.pow(1 - t, 2.4));
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // 指针是喷罐：漆落在指针那一点（板内 CSS 像素）。键盘按的没有指针，落在 el（不给就是整块板）的中间
+  function canAt(bd, e, el) {
+    const r = bd.getBoundingClientRect();
+    if (e && e.clientX != null && !(e.type === 'click' && e.detail === 0)) return [e.clientX - r.left, e.clientY - r.top];
+    const t = (el || bd).getBoundingClientRect();
+    return [t.left - r.left + t.width / 2, t.top - r.top + t.height / 2];
+  }
+  // 第 k 层从 (x, y) 往外喷开：漆一圈圈扩出去，ms 毫秒盖满整块板（WebGL 版读 bd._rv：中心、半径、层）
+  function sprayReveal(bd, k, x, y, ms) {
+    const id = bd._rvId = (bd._rvId || 0) + 1;
+    bd._rv = [x, y, 0, k];
+    paintEase(bd, 'rv', 2, Math.hypot(bd.clientWidth, bd.clientHeight) + 24, ms);
+    setTimeout(() => { if (bd._rvId === id) bd._rv[3] = -1; }, ms + 80);   // 喷满了就不再挡
+  }
+  // 在 (x, y) 往第 k 层补一团漆：漆更厚、湿亮，边上的飞漆更多。每块板记四团，新的挤掉最旧的；
+  // 返回这一团的序号，调用方用 paintEase(bd, 'bp', i * 4 + 2 / + 3, …) 让漆量和湿度缓过去
+  function sprayBump(bd, k, x, y) {
+    const bp = bd._bp || (bd._bp = new Array(16).fill(0)), bk = bd._bk || (bd._bk = [-1, -1, -1, -1]);
+    const i = bd._bpi = ((bd._bpi ?? -1) + 1) % 4;
+    const tk = bd._tk || (bd._tk = {});
+    for (const j of [2, 3]) tk['bp' + (i * 4 + j)] = (tk['bp' + (i * 4 + j)] || 0) + 1;   // 停掉这个位置上一团还在走的缓动
+    bp[i * 4] = x; bp[i * 4 + 1] = y; bp[i * 4 + 2] = 0; bp[i * 4 + 3] = 0; bk[i] = k;
+    (bd._bpn || (bd._bpn = [0, 0, 0, 0]))[i]++;
+    return i;
+  }
+  // 补喷的第 i 团：先在 ms0 内喷到 amt、湿透，过 delay 毫秒开始干（干要 dry 毫秒）。这个位置先被新的一团占了就不管
+  function sprayPuff(bd, i, amt, ms0, delay, dry) {
+    const n = bd._bpn[i];
+    paintEase(bd, 'bp', i * 4 + 2, amt, ms0);
+    paintEase(bd, 'bp', i * 4 + 3, 1, Math.min(ms0, 140));
+    if (delay >= 0) setTimeout(() => { if (bd._bpn[i] === n) paintEase(bd, 'bp', i * 4 + 3, 0, dry); }, delay);
+  }
+  // 按住不放的那一团：停在当前的漆量上，开始干
+  function sprayStop(bd, i, dry) {
+    paintEase(bd, 'bp', i * 4 + 2, bd._bp[i * 4 + 2], 0);
+    paintEase(bd, 'bp', i * 4 + 3, 0, dry);
+  }
+</script>
+
+<script data-part="gl">
+  /* 模板喷涂共用的 GLSL：噪声、木头和别的底材、喷漆的雾点。主图的木箱和元素库的格子都用这一段 */
+  const SPRAY_GLSL = `
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec3 h32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + 1.), f.x), f.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s / .97; }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 enc(vec3 c) { return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+// 柔和的肩部：高光不会一下子顶到白
+vec3 tone(vec3 c) { return c / (1. + .18 * max(max(c.r, c.g), c.b)) * 1.18; }
+
+// 胶合板面板：旋切单板，纹理顺着 x 走；一圈圈拉长的波浪是旋切出来的花纹，晚材窄而深
+vec4 plyWood(vec2 q, float seed) {
+  vec2 p = q + vec2(seed * 311., seed * 97.);
+  float w1 = fbm(vec2(p.x * .0011, p.y * .0045)) - .5;
+  float w2 = fbm(vec2(p.x * .0046, p.y * .017) + 4.1) - .5;
+  float g = p.y * .045 + w1 * 15. + w2 * 3.2;
+  float f = fract(g);
+  // 早材到晚材慢慢变深，晚材到下一圈早材一下子变浅
+  float late = smoothstep(.35, .9, f) * (1. - smoothstep(.93, 1., f));
+  late = late * late * (1.4 - .4 * late);
+  float band = vn(vec2(floor(g) * 3.1, 1.7));
+  float fib = vn(vec2(p.x * .028, p.y * .85));
+  float fib2 = vn(vec2(p.x * .09, p.y * 2.3) + 9.);
+  float tone0 = fbm(p * .0023 + 3.);
+  vec3 early = lin(vec3(.9, .81, .65)), lateC = lin(vec3(.79, .64, .45));
+  vec3 c = mix(early, lateC, late * (.35 + .65 * band));
+  c *= .88 + .16 * tone0 + .07 * (fib - .5) + .05 * (fib2 - .5);
+  c = mix(c, c * lin(vec3(1., .9, .8)), smoothstep(.52, .78, fbm(p * .005 + 11.)) * .55);   // 发红的一片片
+  float h = .5 + .28 * late + .14 * (fib - .5) + .08 * (fib2 - .5);
+  return vec4(c, h);
+}
+// 松木板条：弦切面，年轮是一道道拱；u 顺着纹理，v 横过板宽（0..w）。还有几个节子
+vec4 pineWood(float u, float v, float w, float seed) {
+  float s = seed * 13.7;
+  float vc = w * (.5 + .9 * (vn(vec2(u * .0016, s)) - .5));
+  float z = 9. + 24. * abs(fract(u * .0012 + s * .37) * 2. - 1.);   // 板面离髓心多深，沿板长慢慢变，年轮就弯成拱
+  float dv = (v - vc) + 6. * (fbm(vec2(u * .006, v * .05) + s) - .5);
+  float r = sqrt(dv * dv + z * z);
+  float g = r * .17 + .7 * (fbm(vec2(u * .011, v * .12) + s + 3.) - .5);
+  // 节子：每 420px 一段里最多一个
+  float seg = floor(u / 420.);
+  vec3 kh = h32(vec2(seg, s * 3.));
+  vec2 kc = vec2((seg + .2 + .6 * kh.x) * 420., w * (.2 + .6 * kh.y));
+  float kr = 4. + 7. * kh.z;
+  vec2 kd = vec2(u, v) - kc;
+  float kdist = length(kd * vec2(.75, 1.));
+  float has = step(.45, h12(vec2(seg, s + 9.)));
+  g += has * 2.6 * kr * kr / (kdist * kdist + kr * kr);
+  float f = fract(g);
+  float late = smoothstep(.6, .82, f) * (1. - smoothstep(.87, 1., f));
+  float fib = vn(vec2(u * .03, v * .9) + s);
+  vec3 early = lin(vec3(.88, .72, .50)), lateC = lin(vec3(.70, .47, .25));
+  vec3 c = mix(early, lateC, late * .85);
+  c *= .9 + .14 * fbm(vec2(u * .004, v * .02) + s + 5.) + .06 * (fib - .5);
+  float knot = has * (1. - smoothstep(kr * .55, kr, kdist));
+  c = mix(c, lin(vec3(.45, .27, .13)) * (.75 + .25 * sin(kdist * 2.4)), knot);
+  c = mix(c, c * .82, has * smoothstep(kr * 2.2, kr, kdist) * (1. - knot) * .6);
+  float h = .5 + .25 * late + .12 * (fib - .5) - .3 * knot;
+  return vec4(c, h);
+}
+
+// 喷漆的覆盖：D 是落到这里的漆量。漆雾是一颗颗小漆点，D 小时稀稀拉拉，D 大时连成一片漆膜。
+// 两层漆点：细的 2px 一格，粗的 6px 一格（偶尔飞出去的大点）。q 是 CSS 像素，px 是一个设备像素有多大
+float sprayCover(vec2 q, float D, float px, float seed) {
+  float film = smoothstep(.95, 1.4, D + .55 * (vn(q * .8 + seed) - .5) + .25 * (vn(q * 2.6 + seed) - .5));
+  float drops = 0.;
+  // 细漆点：1.5px 一格，直径 0.5–1.3px
+  float p1 = 1. - exp(-D * 2.);
+  vec2 g = q / 1.5, ig = floor(g);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = ig + vec2(i, j);
+    vec3 r = h32(c + seed);
+    if (r.z > p1) continue;
+    float rad = .17 + .28 * fract(r.z * 17.3);
+    float d = length(g - c - .15 - .7 * r.xy);
+    drops = max(drops, smoothstep(rad + px / 1.5, rad - px / 1.5, d) * (.75 + .25 * r.y));
+  }
+  // 粗漆点：5px 一格，少，偶尔一颗 2px 的
+  float p2 = 1. - exp(-D * .3);
+  g = q / 5.; ig = floor(g);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = ig + vec2(i, j);
+    vec3 r = h32(c + seed + 41.7);
+    if (r.z > p2) continue;
+    float rad = .06 + .13 * fract(r.z * 23.1) * fract(r.z * 7.7);
+    float d = length(g - c - .2 - .6 * r.xy);
+    drops = max(drops, smoothstep(rad + px / 5., rad - px / 5., d));
+  }
+  // 雾：颗粒小到看不出，只是一层淡淡的灰，贴着字边最浓
+  float mist = (1. - exp(-D * 2.2)) * .2;
+  return max(max(film, drops), mist);
+}
+`;
+
+  // 模板字体加载上了没有（Google Fonts 被挡、还没到的时候是 false：拉丁字母落到系统字体上，字本身没有断口）
+  const hasFont = f => [...document.fonts].some(x => x.family.replace(/["']/g, '') === f && x.status === 'loaded');
+
+  /* 系统字体的拉丁字母也切成模板字：模板字体的断口大多在笔画相接的地方——竖笔和横笔、斜笔、弯接上的那一下
+     （E 的三横、L 的底、N/M 的斜笔、U 的底弯）。做法：每一列找最长的一段连续的墨，够一个字高的就是竖笔；
+     竖笔左右紧挨着的一列上还有墨，说明那里有笔画接上来，在那一侧竖着切一刀，把接上来的笔画和竖笔分开。
+     T 这种横笔压在竖笔顶上的，改成在横笔下面横着切。cap 是大写字母的高（画布像素），bw 是刀宽 */
+  function stemCut(cv, bw, cap) {
+    const w = cv.width, h = cv.height;
+    if (!w || !h || cap < 8) return;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const d = g.getImageData(0, 0, w, h).data;
+    const on = (x, y) => d[(y * w + x) * 4 + 3] > 128;
+    const r0 = new Int32Array(w).fill(-1), r1 = new Int32Array(w).fill(-1);
+    for (let x = 0; x < w; x++) {
+      let best = 0, s = -1;
+      for (let y = 0; y <= h; y++) {
+        const k = y < h && on(x, y);
+        if (k && s < 0) s = y;
+        else if (!k && s >= 0) { if (y - s > best) { best = y - s; r0[x] = s; r1[x] = y - 1; } s = -1; }
+      }
+    }
+    const stem = x => r0[x] >= 0 && r1[x] - r0[x] + 1 >= cap * 0.8;
+    const cuts = [], b = Math.max(1, Math.round(bw));
+    for (let x = 0; x < w; x++) {
+      if (!stem(x)) continue;
+      const x0 = x;
+      while (x + 1 < w && stem(x + 1)) x++;
+      const x1 = x;
+      if (x1 - x0 + 1 > cap * 0.42 || x1 - x0 + 1 < 2) continue;   // 太宽的是大块的墨，一列宽的是弯笔擦过
+      let top = h, bot = 0, t1 = 0, b1 = h;
+      for (let i = x0; i <= x1; i++) { top = Math.min(top, r0[i]); bot = Math.max(bot, r1[i]); t1 = Math.max(t1, r0[i]); b1 = Math.min(b1, r1[i]); }
+      // 真的竖笔：至少一头是平的（各列从同一行起或止），而且整道笔画宽都够高。O、C、0 的两边是弯的：
+      // 各列的起止参差不齐，够高的只有笔画中间几列——这种不切，字腔交给 stencilize 在上下留桥
+      const flat = Math.max(1.5, cap * 0.05);
+      if (t1 - top > flat && bot - b1 > flat) continue;
+      const ym = (top + bot) >> 1;
+      let sx0 = x0, sx1 = x1;
+      while (sx0 > 0 && on(sx0 - 1, ym)) sx0--;
+      while (sx1 < w - 1 && on(sx1 + 1, ym)) sx1++;
+      if (x1 - x0 + 1 < (sx1 - sx0 + 1) * 0.6) continue;
+      const side = xs => { const rows = []; if (xs >= 0 && xs < w) for (let y = top; y <= bot; y++) if (on(xs, y)) rows.push(y); return rows; };
+      const Lr = side(x0 - 1), Rr = side(x1 + 1);
+      const capOnly = rows => rows.length && rows[rows.length - 1] < top + (bot - top) * 0.3;
+      if (capOnly(Lr) && capOnly(Rr)) {   // T：横笔在顶上两边伸出去
+        cuts.push([x0 - 1, Math.max(Lr[Lr.length - 1], Rr[Rr.length - 1]) + 1, x1 - x0 + 3, b]);
+        continue;
+      }
+      if (Rr.length) cuts.push([x1 + 1, top - 1, b, bot - top + 3]);
+      if (Lr.length) cuts.push([x0 - b, top - 1, b, bot - top + 3]);
+    }
+    if (!cuts.length) return;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-out';
+    for (const r of cuts) g.fillRect(r[0], r[1], r[2], r[3]);
+    g.restore();
+  }
+
+  /* 模板的断口：镂空的字里有封闭的“字腔”（O 的中间、口字的中间），真模板上那块板会掉下来，所以要留几道桥连着外面。
+     做法：把字的黑白图里所有背景连通块找出来，不和外框连着的就是字腔；每个字腔沿上下左右找一刀最短的切口，
+     切开笔画通到已经连好的背景（外面或者别的已经连好的字腔），大字腔再在对面补一刀，像模板字 O 的上下两道桥。
+     画布上的字是白的（有 alpha），切口直接从画布上擦掉；bw 是桥宽（画布像素） */
+  function stencilize(cv, bw) {
+    const w = cv.width, h = cv.height, n = w * h;
+    if (!w || !h) return;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    const lab = new Int32Array(n);   // -1 墨，0 未标的背景，1 外面，≥2 字腔
+    for (let i = 0; i < n; i++) lab[i] = d[i * 4 + 3] > 110 ? -1 : 0;
+    const stack = new Int32Array(n);
+    const flood = (seed, id, keep) => {
+      let sp = 0, list = keep ? [] : null;
+      stack[sp++] = seed; lab[seed] = id;
+      while (sp) {
+        const i = stack[--sp], x = i % w;
+        if (list) list.push(i);
+        if (x > 0 && lab[i - 1] === 0) { lab[i - 1] = id; stack[sp++] = i - 1; }
+        if (x < w - 1 && lab[i + 1] === 0) { lab[i + 1] = id; stack[sp++] = i + 1; }
+        if (i >= w && lab[i - w] === 0) { lab[i - w] = id; stack[sp++] = i - w; }
+        if (i < n - w && lab[i + w] === 0) { lab[i + w] = id; stack[sp++] = i + w; }
+      }
+      return list;
+    };
+    for (let x = 0; x < w; x++) { if (!lab[x]) flood(x, 1); if (!lab[n - w + x]) flood(n - w + x, 1); }
+    for (let y = 0; y < h; y++) { if (!lab[y * w]) flood(y * w, 1); if (!lab[y * w + w - 1]) flood(y * w + w - 1, 1); }
+    const holes = [];
+    let id = 2, filled = false;
+    const minA = Math.max(4, bw * bw * 0.6);
+    for (let i = 0; i < n; i++) {
+      if (lab[i] !== 0) continue;
+      const list = flood(i, id, true);
+      if (list.length < minA) {   // 太小的缝：模板上留不住，直接当成墨
+        for (const j of list) { d[j * 4 + 3] = 255; lab[j] = -1; }
+        filled = true;
+      } else {
+        let sx = 0, sy = 0;
+        for (const j of list) { sx += j % w; sy += (j / w) | 0; }
+        holes.push({ id, list, cx: sx / list.length, cy: sy / list.length });
+      }
+      id++;
+    }
+    if (filled) g.putImageData(img, 0, 0);
+    if (!holes.length) return;
+    const ok = new Uint8Array(id); ok[1] = 1;
+    const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    // 一个字腔的最佳切口：只在 dirs 这几个方向里找；同样短的切口里挑最靠中线的
+    const best = (H, dirs) => {
+      let b = null;
+      for (const i of H.list) {
+        const x0 = i % w, y0 = (i / w) | 0;
+        for (const k of dirs) {
+          const [dx, dy] = DIRS[k];
+          let x = x0 + dx, y = y0 + dy, len = 0;
+          if (x < 0 || y < 0 || x >= w || y >= h || lab[y * w + x] !== -1) continue;
+          while (x >= 0 && y >= 0 && x < w && y < h && lab[y * w + x] === -1) { x += dx; y += dy; len++; }
+          const out = x < 0 || y < 0 || x >= w || y >= h;
+          const t = out ? 1 : lab[y * w + x];
+          if (t === H.id || !ok[t]) continue;
+          const off = dx ? Math.abs(y0 - H.cy) : Math.abs(x0 - H.cx);
+          const score = len + off * 0.08;
+          if (!b || score < b.score) b = { score, len, k, x0, y0, x1: x - dx, y1: y - dy };
+        }
+      }
+      return b;
+    };
+    const cuts = [];
+    const cut = c => {
+      const m = bw * 0.7, horiz = DIRS[c.k][0] !== 0;
+      const xa = Math.min(c.x0, c.x1), xb = Math.max(c.x0, c.x1), ya = Math.min(c.y0, c.y1), yb = Math.max(c.y0, c.y1);
+      cuts.push(horiz ? [xa - m, c.y0 + 0.5 - bw / 2, xb - xa + 1 + 2 * m, bw] : [c.x0 + 0.5 - bw / 2, ya - m, bw, yb - ya + 1 + 2 * m]);
+    };
+    let left = holes.slice();
+    while (left.length) {
+      let pick = null, pb = null;
+      for (const H of left) { const b = best(H, [0, 1, 2, 3]); if (b && (!pb || b.score < pb.score)) { pick = H; pb = b; } }
+      if (!pick) break;
+      cut(pb);
+      ok[pick.id] = 1;
+      left = left.filter(H => H !== pick);
+      // 大字腔在对面再留一道桥：两头都连着，像模板字的 O
+      if (pick.list.length > bw * bw * 2.5) {
+        const opp = pb.k ^ 1, b2 = best(pick, [opp]);
+        if (b2 && b2.len < pb.len * 2.4 + 2) cut(b2);
+      }
+    }
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);   // 调用方画字时设过缩放平移，切口是按画布像素算的
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    for (const r of cuts) g.fillRect(r[0], r[1], r[2], r[3]);
+    g.restore();
+  }
+
+  /* ---------- 元素库的 WebGL 版 ----------
+     整页只开一个不显示的 WebGL2 画布（浏览器能同时开的 WebGL 画布有上限）。每块板（.bd）里垫一块 <canvas class="fx">：
+     先把板里带 data-ink 的元素按它们在页面上的位置画成四层黑白图（R G B A 各一层），切好模板断口，传成带 mipmap 的贴图；
+     着色器按板的 data-sub 画底材，四层漆按 --p0…--p3 的颜色、bd._dose 的漆量一层层喷上去，再拷进那块小画布。
+     data-mode="plate" 是模板板（第 0 层是字孔，第 1 层是胶带，第 2 层是板），data-mode="tape" 是遮蔽胶带。
+     板上的东西不会自己变，只有尺寸、字体、漆量、湿度变了才重画 */
+  const SprayGL = (() => {
+    if (/[?&]nogl\b/.test(location.search) || !window.WebGL2RenderingContext) return null;
+    const cv = document.createElement('canvas');
+    /* 画布不在加载时开：GPU 进程正忙着起第一帧、编主图的着色器，这时开一个要卡主线程几百毫秒；
+       等主图的着色器编好了（它调 SprayGL.prep()）再开，只要几毫秒。真开不了就叫 onfail，换回 CSS 平替 */
+    let gl = null, PAR = null;
+    function open() {
+      if (gl !== null) return !!gl;
+      try { gl = cv.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false }); } catch (e) { gl = null; }
+      if (!gl) { gl = false; api.enabled = false; if (api.onfail) api.onfail(); return false; }
+      // 有 KHR_parallel_shader_compile 就在后台编译，每帧问一声好了没有，不卡主线程；没有的话一帧最多同步编一个
+      PAR = gl.getExtension('KHR_parallel_shader_compile');
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      return true;
+    }
+    /* 着色器按板的种类拆成几个小程序（底材 SUB、模式 MODE、黄铜 BRASS、磨损 WEAR 用 #define 定死），哪种板露面了才编哪种。
+       全塞进一个大着色器的话，Windows 上的 D3D 编译器要把每条分支、每次调用都展开，一个程序能编上几十秒，整页卡死 */
+    const FS_BODY = `
+precision highp float;
+out vec4 o;
+uniform sampler2D uArt;
+uniform vec2 uSize;
+uniform float uDpr, uTop, uSeed;
+uniform int uN;
+uniform vec3 uSubC;
+uniform vec3 uCol[4];
+uniform vec4 uDose, uWet, uU, uV;
+uniform vec4 uRv, uBk;    // 喷罐从一点喷开：中心 xy、半径 z、哪一层 w（-1 没有）；补喷的四团各在哪一层
+uniform vec4 uBp[4];      // 补喷的四团：位置 xy、漆量 z、湿度 w
+uniform float uBs;        // 一团的大小（σ，CSS 像素）
+${SPRAY_GLSL}
+const vec3 LD = vec3(-.72, -.42, .55);
+// 牛皮纸箱：面纸的纤维，底下瓦楞的一道道棱隐约透出来
+vec4 kraftS(vec2 q) {
+  float fib = vn(vec2(q.x * .05, q.y * .9)), fib2 = vn(q * vec2(.3, 1.7) + 4.);
+  float fl = .5 + .5 * sin(q.y * 6.2832 / 4.8);
+  vec3 c = lin(vec3(.72, .55, .36)) * (.9 + .14 * fbm(q * .012) + .07 * (fib - .5) + .05 * (fib2 - .5));
+  c *= .975 + .035 * fl;
+  c *= 1. - .3 * step(.988, h12(floor(q * .8)));
+  return vec4(c, .5 + .22 * fl + .12 * (fib - .5));
+}
+// 涂装钢板：橘皮纹的面漆，几道细划痕
+vec4 steelS(vec2 q) {
+  float op = vn(q * .42) * .6 + vn(q * 1.2) * .4;
+  vec3 c = lin(uSubC) * (.93 + .1 * fbm(q * .009 + uSeed));
+  float sc = smoothstep(.93, .99, vn(vec2(q.x * .018 + q.y * .006, q.y * .6 + q.x * .02)));
+  c = mix(c, c * 1.25 + .02, sc * .5);
+  return vec4(c, .5 + .1 * op);
+}
+// 灰底试喷卡：哑光的底漆
+vec4 cardS(vec2 q) {
+  float n = vn(q * .6), n2 = fbm(q * .02);
+  return vec4(lin(vec3(.6, .6, .58)) * (.94 + .06 * n2 + .04 * (n - .5)), .5 + .08 * n);
+}
+// 浸油的马尼拉板：黄褐、带蜡感，纤维和几片吃油多、颜色深一点的地方（只是深一点，不是脏斑）
+vec4 oiledS(vec2 q) {
+  float fib = vn(vec2(q.x * .04, q.y * .6) + 3.), bl = fbm(q * .015 + 9.);
+  vec3 c = lin(vec3(.72, .54, .28)) * (.88 + .16 * bl + .06 * (fib - .5));
+  c = mix(c, c * lin(vec3(.84, .74, .62)), smoothstep(.55, .85, fbm(q * .02 + 2.)) * .45);
+  return vec4(c, .5 + .08 * fib);
+}
+vec4 subAt(vec2 q) {
+#if SUB == 0
+  return plyWood(q, uSeed);
+#elif SUB == 1
+  return pineWood(q.x + uSeed * 300., q.y + 30., 160., uSeed);
+#elif SUB == 2
+  return kraftS(q);
+#elif SUB == 3
+  return steelS(q);
+#elif SUB == 4
+  return cardS(q);
+#else
+  return oiledS(q);
+#endif
+}
+vec4 A0, A1, A3, A5;
+// 第 k 层模板漆落在这里的漆量：字里厚，边上虚一圈（模板没贴平的地方更虚），再往外是稀疏的飞漆
+float doseK(int k, vec2 q) {
+  float fk = float(k);
+  float lift = smoothstep(.4, .8, vn(q / 50. + fk * 5. + uSeed));
+  float core = mix(A0[k], A1[k], .22 + .5 * lift) + (vn(q * .9 + fk * 7.) - .5) * .14 * (.4 + lift);
+  float D = 2.6 * smoothstep(.14, .86, core) * (.8 + .4 * fbm(q / 26. + fk * 3.));
+  // 渗到模板底下的一圈：贴着边最浓，往外很快散掉
+  D += (.2 * A3[k] + .07 * A5[k]) * (.5 + .9 * vn(q / 9. + fk)) * (.65 + 1.2 * lift);
+#if WEAR
+  // 磕掉的漆：边上多，面上零星几处，露出底下的钢板
+  float edge = 1. - smoothstep(.5, .95, A3[k]);
+  float chip = smoothstep(.6, .66, fbm(q / 5.5 + uSeed) + .12 * edge) * (.3 + edge);
+  chip = max(chip, smoothstep(.74, .77, fbm(q / 3. + 11.)));
+  D *= 1. - clamp(chip * 1.4, 0., 1.);
+#endif
+  // 喷罐从一点往外喷开：前沿毛毛的，不是一道圆规画的线
+  if (uRv.w == fk) {
+    float e = uRv.z + 9. * (vn(q / 7. + fk) - .5) + 5. * (vn(q / 2.3) - .5);
+    D *= smoothstep(e + 5., e - 5., length(q - uRv.xy));
+  }
+  // 补喷的几团：这一层在那里厚一些，边上的飞漆也跟着多
+  float b = 0.;
+  for (int i = 0; i < 4; i++) { vec2 d = q - uBp[i].xy; b += step(abs(uBk[i] - fk), .1) * uBp[i].z * exp(-dot(d, d) / (2. * uBs * uBs)); }
+  return D * uDose[k] * (1. + b);
+}
+// 这一层的湿度：整层的湿度，补喷那几团的周围更湿
+float wetK(int k, vec2 q) {
+  float w = uWet[k], fk = float(k);
+  for (int i = 0; i < 4; i++) { vec2 d = q - uBp[i].xy; w = max(w, step(abs(uBk[i] - fk), .1) * uBp[i].w * exp(-dot(d, d) / (4.4 * uBs * uBs))); }
+  return w;
+}
+// 一层漆盖上去：漆点覆盖、哑光的漆膜、湿的时候亮
+vec3 coat(vec3 c, vec3 col, float D, float wet, float seed, vec2 q, vec3 Nw, float irr, float px) {
+  if (D < .002) return c;
+  float a = sprayCover(q, D, px, seed) * mix(.8, 1., smoothstep(.9, 2.2, D));
+  // 干了是半哑光的漆膜，底下的起伏透上来三成；湿的时候是一层平的液面，透上来的少
+  vec3 N = normalize(mix(vec3(0., 0., 1.), Nw, mix(.3, .12, wet)));
+  vec3 Ld = normalize(LD), H = normalize(Ld + vec3(0., 0., 1.));
+  float nh = max(dot(N, H), 0.);
+  float spec = pow(nh, mix(10., 46., wet)) * mix(.02, .3, wet);
+  float sheen = .004 + .012 * clamp(-N.x * .7 - N.y * .4, 0., 1.);
+  // 湿漆像一层清漆，照出头顶那盏灯：斜着一道宽的亮带；底下木纹的高低把亮带的边扯得一道道的
+  vec2 rq = q / uSize + N.xy * 1.8;
+  float band = exp(-pow((rq.x * .5 + rq.y * .95 - .4) / .24, 2.));
+  float refl = wet * (.02 + .17 * band);
+  vec3 pc = lin(col) * mix(1., .78, wet);   // 湿的漆颜色深、饱和
+  float dif = max(dot(N, Ld), 0.) / Ld.z;
+  vec3 pl = pc * irr * mix(.85, 1.08, dif) + vec3(sheen + spec) * irr + vec3(1., .97, .92) * refl * irr;
+  return mix(c, pl, a);
+}
+// 美纹纸：米黄的皱纹纸，横着一道道细皱
+vec3 tapeS(vec2 q, float back) {
+  float cr = vn(vec2(q.x * .9, q.y * .12)) * .6 + vn(vec2(q.x * 2.1, q.y * .3)) * .4;
+  vec3 c = lin(mix(vec3(.88, .82, .66), vec3(.92, .88, .76), back)) * (.92 + .1 * cr * (1. - .6 * back));
+  return c;
+}
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uTop - gl_FragCoord.y) / uDpr;
+  vec2 uv = q / uSize;
+  float px = 1. / uDpr, lb = log2(uDpr);
+  A0 = textureLod(uArt, uv, 0.); A1 = textureLod(uArt, uv, lb + .6); A3 = textureLod(uArt, uv, lb + 2.4); A5 = textureLod(uArt, uv, lb + 3.8);
+  // 底材的细小高低 → 法线：用相邻像素的差（dFdx/dFdy），不再在旁边多算两次底材
+  vec4 s0 = subAt(q);
+  vec3 Nw = normalize(vec3(-dFdx(s0.a) * uDpr * 1.12, dFdy(s0.a) * uDpr * 1.12, 1.));
+  vec3 Ld = normalize(LD);
+  float dif = max(dot(Nw, Ld), 0.) / Ld.z;
+  float irr = (.42 + .62 * dif) * (1.07 - .17 * length((uv - vec2(.12, .04)) * vec2(1., .65)));
+  vec3 c = s0.rgb * irr;
+  vec2 tl = normalize(LD.xy);   // 朝着灯的方向（左上）
+#if MODE == 1
+  {
+    // 模板板：板盖着的地方是油纸板或黄铜，字孔里露出底下的板；板有厚度，字孔左上边和板外右下边各压一道影子
+    vec4 o2 = textureLod(uArt, (q + tl * 1.8) / uSize, lb + .6);   // 板厚的影子只错开 1.8px：错得多了，小字孔整个落在影子里发灰
+    float plate = A0.b, hole = A0.r;
+    float occ = o2.b * (1. - o2.r);
+    vec3 under = c * (1. - .5 * occ * (1. - plate * (1. - hole)));
+    // 板外：喷的时候越过板边落下的一圈雾
+    under = coat(under, vec3(.075, .071, .066), .22 * A5.b * (1. - plate), 0., uSeed + 3., q, Nw, irr, px);
+    // 板边的倒角：模糊过的板图的梯度当法线，迎光的边亮、背光的边暗
+    float bx = textureLod(uArt, (q + vec2(1.2, 0.)) / uSize, lb + .8).b - textureLod(uArt, (q - vec2(1.2, 0.)) / uSize, lb + .8).b;
+    float by = textureLod(uArt, (q + vec2(0., 1.2)) / uSize, lb + .8).b - textureLod(uArt, (q - vec2(0., 1.2)) / uSize, lb + .8).b;
+    float bev = clamp(-(bx * LD.x + by * LD.y) * 1.6, -1., 1.);
+#if BRASS
+    // 黄铜是金属：看到的颜色几乎全是反射出来的环境，再染上铜黄。头顶那盏灯在铜片上照出一道横着的亮带，
+    // 上面亮、下面照到暗处；拉丝把亮带顺着丝打散成一丝丝。倒角迎光的边是一道镜面亮线，背光的边发黑
+    float fine = vn(vec2(q.x * .025, q.y * 3.2)) * .5 + vn(vec2(q.x * .09, q.y * 7.)) * .3 + vn(vec2(q.x * .4, q.y * 15.)) * .2;
+    // 亮带按每块铜片自己的上下来（第 3 层是 data-grad 画的 0→1）：按整块板的上下算的话，下排的小铜片整块落在“下面暗”里，发黑发绿
+    float yy = .18 + .46 * A0.a + .08 * (uv.x - .5) + .05 * (fine - .5);
+    float env = .12 + .5 * smoothstep(.95, .15, yy) + 1.1 * exp(-pow((yy - .3) / .08, 2.));
+    env *= .66 + .68 * fine;
+    vec3 pc = lin(vec3(.88, .68, .34)) * env * (.75 + .25 * irr);
+    pc += lin(vec3(1., .9, .66)) * .55 * exp(-pow((yy - .3) / .028, 2.)) * smoothstep(.42, .8, fine);
+    float tar = smoothstep(.52, .8, fbm(q * .018 + 5.));
+    pc = mix(pc, pc * .62, tar * .3);   // 摸得多、氧化发暗的几块（轻一点：小铜片整块落进去也还是黄铜色）
+    pc *= 1. - .62 * max(-bev, 0.);
+    pc += lin(vec3(1., .93, .74)) * pow(max(bev, 0.), 1.4) * .95;
+#else
+    vec4 pm = oiledS(q);
+    vec3 pc = pm.rgb * irr * (1. + .55 * bev);
+#endif
+    // 用了很多次：字孔四周糊了一圈黑漆，贴着孔边最厚，往外越来越稀。
+    // 贴边的一道实漆按 A1（约 1.5px 的模糊）算：大字小字都只有两三像素宽，字孔的边是清楚的；
+    // 再往外一圈只认 A3（约 5px）的高值：大字孔边上 A3 有一半左右，小字的字间只有两三成，小字周围不会糊成一团
+    float A7 = textureLod(uArt, uv, lb + 5.).r;
+    float Dp = (2.6 * smoothstep(.04, .3, A1.r) + 1.9 * smoothstep(.3, .56, A3.r) + 1.5 * smoothstep(.2, .5, A5.r) + .35 * A7) * (.35 + 1.1 * fbm(q / 8. + 2.)) + .06 * smoothstep(.4, .8, fbm(q / 30. + 6.)) + .02;
+    pc = coat(pc, vec3(.075, .071, .066), Dp, 0., uSeed + 5., q, Nw, irr, px);
+    c = mix(under, mix(pc, under, hole), plate);
+    // 胶带：贴在板角上，压一点影子
+    float tp = A0.g;
+    c *= 1. - .3 * o2.g * (1. - tp);
+    vec3 tc = coat(tapeS(q, 0.) * irr, vec3(.075, .071, .066), .25 * A5.r + .1, 0., uSeed + 9., q, Nw, irr, px);
+    c = mix(c, tc, tp * .96);
+  }
+#elif MODE == 2
+  {
+    // 遮蔽胶带：黄漆横着喷过去，中间那一线被胶带挡住。fold 是折痕的位置：左边还粘着，右边已经撕开；
+    // 撕起来的那段翻过来盖在还粘着的胶带上（180° 撕法，尾巴的长度和撕开的一样），背胶的一面朝外
+    float fold = uU.x, xL = uU.y, xR = uU.z, yC = uU.w, hh = uV.x;
+    float jag = 1.2 + 2.6 * vn(vec2(q.y * .55, 1.)) + 1.2 * vn(vec2(q.y * 1.7, 4.));
+    float inT = A0.g * smoothstep(xL + jag - .5, xL + jag + .5, q.x) * smoothstep(xR - jag + .5, xR - jag - .5, q.x);
+    float on = step(xL + .5, fold);
+    float stuck = inT * smoothstep(fold + .5, fold - .5, q.x) * on;
+    // 胶带边上漆渗进去一点点：贴得不严的几处
+    float dy = min(q.y - (yC - hh), yC + hh - q.y);
+    float bleed = (1. - smoothstep(0., 1.4, dy)) * smoothstep(.55, .8, vn(vec2(q.x * .12, 3.)));
+    float D0 = doseK(0, q), W0 = wetK(0, q);
+    c = coat(c, uCol[0], D0 * mix(1., bleed * .7, inT), W0, uSeed, q, Nw, irr, px);
+    // 粘着的那段：纸面上也落了一层漆
+    float cr = vn(vec2(q.x * .9, q.y * .12)) * .6 + vn(vec2(q.x * 2.1, q.y * .3)) * .4;
+    vec3 tc = coat(tapeS(q, 0.) * irr, uCol[0], D0, W0, uSeed + 1., q, Nw, irr, px) * (.94 + .1 * cr);
+    float ey = q.y - (yC - hh);
+    tc *= 1. + .12 * (1. - smoothstep(0., 1.2, ey)) - .2 * smoothstep(2. * hh - 1.4, 2. * hh, ey);
+    c *= 1. - .25 * on * smoothstep(1.8, 0., q.y - (yC + hh)) * step(yC + hh, q.y) * step(xL, q.x) * step(q.x, fold);
+    c = mix(c, tc, stuck);
+    // 翻过来的尾巴：比胶带略高一点、错开一点，背面米白、光滑；靠折痕那头卷成一个小圆，亮一道
+    float tailL = 2. * fold - xR;
+    float ty = q.y + .8;
+    float inTail = on * smoothstep(tailL - .5, tailL + .5, q.x) * smoothstep(fold + .5, fold - .5, q.x) * smoothstep(hh + .5, hh - .5, abs(ty - yC));
+    // 尾巴在底下投的影子
+    float sh = on * smoothstep(tailL + 1., tailL + 3., q.x) * smoothstep(fold + 3., fold, q.x) * smoothstep(hh + 3.5, hh + .5, abs(q.y - 1.6 - yC));
+    c *= 1. - .28 * sh * (1. - inTail);
+    float curl = smoothstep(fold - 5., fold, q.x);
+    vec3 bc = tapeS(q * vec2(1., 1.), 1.) * irr * (1.04 - .06 * curl + .35 * curl * (1. - curl) * 4. * .25);
+    bc *= 1. - .25 * smoothstep(fold - 1.2, fold, q.x);
+    c = mix(c, bc, inTail);
+  }
+#else
+  // 循环次数来自 uniform：编译器没法把四层漆展开成四份
+  for (int k = 0; k < uN; k++) c = coat(c, uCol[k], doseK(k, q), wetK(k, q), uSeed + float(k) * 13.1, q, Nw, irr, px);
+#endif
+  o = vec4(enc(tone(c)), 1.);
+}`;
+    const VS = `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
+    const progs = new Map();
+    let syncBudget = 1;
+    function program(v) {
+      const key = `${v.sub}|${v.mode}|${v.brass}|${v.wear}`;
+      let P = progs.get(key);
+      if (!P) {
+        if (!PAR && syncBudget-- <= 0) return null;
+        const pr = gl.createProgram();
+        const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(pr, x); return x; };
+        const head = `#version 300 es\n#define SUB ${v.sub}\n#define MODE ${v.mode}\n#define BRASS ${v.brass}\n#define WEAR ${v.wear}\n`;
+        P = { pr, fs: sh(gl.FRAGMENT_SHADER, head + FS_BODY), U: null, bad: false };
+        sh(gl.VERTEX_SHADER, VS);
+        gl.bindAttribLocation(pr, 0, 'p');
+        gl.linkProgram(pr);
+        progs.set(key, P);
+      }
+      if (P.U) return P;
+      if (P.bad || (PAR && !gl.getProgramParameter(P.pr, PAR.COMPLETION_STATUS_KHR))) return null;
+      if (!gl.getProgramParameter(P.pr, gl.LINK_STATUS)) { console.error(gl.getShaderInfoLog(P.fs) || gl.getProgramInfoLog(P.pr)); P.bad = true; return null; }
+      const U = {};
+      for (let i = 0, n = gl.getProgramParameter(P.pr, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(P.pr, i); U[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(P.pr, a.name); }
+      gl.useProgram(P.pr);
+      gl.uniform1i(U.uArt, 0);
+      gl.uniform1i(U.uN, 4);
+      P.U = U;
+      return P;
+    }
+    if (!document.documentElement.dataset.paint) document.documentElement.dataset.paint = 'gl';
+
+    const SUBS = { ply: 0, pine: 1, kraft: 2, steel: 3, card: 4, oiled: 5 };
+    const mkc = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+    const probe = mkc(1, 1).getContext('2d', { willReadFrequently: true });
+    // 任意 CSS 颜色 → 0–1 的 sRGB
+    const rgb = s => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = '#000'; probe.fillStyle = s.trim() || '#000'; probe.fillRect(0, 0, 1, 1); const d = probe.getImageData(0, 0, 1, 1).data; return [d[0] / 255, d[1] / 255, d[2] / 255]; };
+
+    /* 一块板 → 四层黑白图。每个元素先画在自己的小画布上（文字逐字按排版的位置画，SVG 按它的变换画），
+       切好断口（data-bridge="0" 不切），data-soft 的再模糊一下（随手喷的一团），然后叠进它那一层；data-cut 是从那一层擦掉 */
+    function raster(bd, W, H, s) {
+      const R = bd.getBoundingClientRect(), ox = R.left, oy = R.top;
+      // 这几张图最后都要读回像素：一开始就放在内存里（willReadFrequently），放在 GPU 上的话 getImageData 要等回读，忙的时候一次能卡几百毫秒
+      const lay = [null, null, null, null];
+      const layer = k => lay[k] || (lay[k] = mkc(W, H).getContext('2d', { willReadFrequently: true }));
+      // cap：模板字体没加载上时，这串拉丁字母的字高（CSS 像素），按它在笔画相接处切断口；0 是不用切
+      const piece = (k, cut, x, y, w, h, bw, soft, draw, cap) => {
+        const pad = Math.ceil(4 + soft * 2.5);
+        const tw = Math.ceil((w + pad * 2) * s), th = Math.ceil((h + pad * 2) * s);
+        if (tw < 2 || th < 2 || tw * th > 9e6) return;
+        const c = mkc(tw, th), g = c.getContext('2d', { willReadFrequently: true });
+        g.setTransform(s, 0, 0, s, (pad - x) * s, (pad - y) * s);
+        g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+        draw(g);
+        if (cap && bw > 0) stemCut(c, bw * s, cap * s);
+        if (bw > 0) stencilize(c, bw * s);
+        const L = layer(k);
+        L.save();
+        if (cut) L.globalCompositeOperation = 'destination-out';
+        if (soft > 0) {
+          // 模糊用阴影来做：把图画到很远的地方，只让它的阴影落回原位（Canvas 的 filter 不是每个浏览器都有）
+          L.shadowColor = '#fff'; L.shadowBlur = soft * s * 2; L.shadowOffsetX = 20000;
+          L.drawImage(c, (x - pad) * s - 20000, (y - pad) * s);
+        } else L.drawImage(c, (x - pad) * s, (y - pad) * s);
+        L.restore();
+      };
+      const rg = document.createRange();
+      for (const el of bd.querySelectorAll('[data-ink], [data-cut]')) {
+        if (el.ownerSVGElement) continue;
+        const rs = el.getClientRects();
+        if (!rs.length) continue;
+        const cut = el.hasAttribute('data-cut');
+        const k = (+(cut ? el.dataset.cut : el.dataset.ink) || 0) & 3;
+        const r = el.getBoundingClientRect(), x = r.left - ox, y = r.top - oy;
+        const cs = getComputedStyle(el);
+        const soft = +(el.dataset.soft || 0), nob = el.dataset.bridge === '0';
+        if (el.tagName.toLowerCase() === 'svg') {
+          // SVG：子元素可以各自带 data-ink 换层
+          const groups = new Map();
+          for (const sh of el.querySelectorAll('path, rect, circle, ellipse, polygon')) {
+            const kk = sh.hasAttribute('data-ink') ? (+sh.dataset.ink & 3) : k;
+            if (!groups.has(kk)) groups.set(kk, []);
+            groups.get(kk).push(sh);
+          }
+          for (const [kk, list] of groups) piece(kk, cut, x, y, r.width, r.height, nob ? 0 : Math.max(1, Math.min(r.width, r.height) * 0.045), soft, g => {
+            for (const sh of list) {
+              const m = sh.getScreenCTM();
+              if (!m) continue;
+              g.save();
+              g.transform(m.a, m.b, m.c, m.d, m.e - ox, m.f - oy);
+              const tag = sh.tagName.toLowerCase(), A = n => +sh.getAttribute(n) || 0;
+              let path;
+              if (tag === 'path') path = new Path2D(sh.getAttribute('d'));
+              else if (tag === 'rect') { path = new Path2D(); path.rect(A('x'), A('y'), A('width'), A('height')); }
+              else if (tag === 'circle') { path = new Path2D(); path.arc(A('cx'), A('cy'), A('r'), 0, Math.PI * 2); }
+              else if (tag === 'ellipse') { path = new Path2D(); path.ellipse(A('cx'), A('cy'), A('rx'), A('ry'), 0, 0, Math.PI * 2); }
+              else { path = new Path2D('M' + sh.getAttribute('points') + 'Z'); }
+              if (sh.getAttribute('fill') === 'none') { g.lineWidth = +sh.getAttribute('stroke-width') || 1; g.lineJoin = 'miter'; g.stroke(path); }
+              else g.fill(path, sh.getAttribute('fill-rule') === 'evenodd' ? 'evenodd' : 'nonzero');
+              g.restore();
+            }
+          });
+        } else if (el.dataset.hz) {
+          // 斜条：周期 P、角度（度），或者 v（朝右的人字）；逐像素按到条边的距离抗锯齿
+          const [P, ang] = el.dataset.hz.split(' ');
+          const per = +P, a = ang === 'v' ? null : +ang * Math.PI / 180;
+          piece(k, cut, x, y, r.width, r.height, 0, soft, g => {
+            const w = Math.round(r.width * s), h = Math.round(r.height * s), id = g.createImageData(w, h), d = id.data;
+            const ca = a == null ? 0 : Math.cos(a), sa = a == null ? 0 : Math.sin(a), cy = r.height / 2;
+            for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+              const px = (i + .5) / s, py = (j + .5) / s;
+              const ph = a == null ? px + Math.abs(py - cy) : px * ca + py * sa;
+              const f = ((ph % per) + per) % per, hp = per / 2;
+              const dist = f < hp ? Math.min(f, hp - f) : -Math.min(f - hp, per - f);
+              d[(j * w + i) * 4 + 3] = Math.max(0, Math.min(1, dist * s + .5)) * 255;
+            }
+            const t = mkc(w, h); t.getContext('2d', { willReadFrequently: true }).putImageData(id, 0, 0);
+            g.drawImage(t, x, y, r.width, r.height);
+          });
+        } else if (el.classList.contains('box') || el.classList.contains('frm')) {
+          // 色块和框：有 transform 的（转了角度的胶带）按它自己的宽高和转角画
+          const w = el.offsetWidth, h = el.offsetHeight, cx = x + r.width / 2, cy = y + r.height / 2;
+          const tm = cs.transform && cs.transform !== 'none' ? new DOMMatrix(cs.transform) : null;
+          const ang = tm ? Math.atan2(tm.b, tm.a) : 0;
+          const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, w / 2, h / 2);
+          const frame = el.classList.contains('frm'), bwid = parseFloat(cs.borderTopWidth) || 0;
+          piece(k, cut, x, y, r.width, r.height, frame && !nob ? Math.max(2, bwid * 1.15) : 0, soft, g => {
+            g.translate(cx, cy); g.rotate(ang);
+            g.beginPath();
+            if (frame) { g.lineWidth = bwid; g.roundRect(-w / 2 + bwid / 2, -h / 2 + bwid / 2, w - bwid, h - bwid, Math.max(0, rad - bwid / 2)); g.stroke(); }
+            else { g.roundRect(-w / 2, -h / 2, w, h, rad); g.fill(); }
+          });
+          // data-grad="k"：再往第 k 层画一道从上到下 0→1 的渐变，着色器拿它当这一块自己的上下（黄铜片各自受光）
+          if (el.dataset.grad) piece(+el.dataset.grad & 3, false, x, y, r.width, r.height, 0, 0, g => {
+            const gr = g.createLinearGradient(0, y, 0, y + r.height);
+            gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, '#fff');
+            g.fillStyle = gr; g.fillRect(x, y, r.width, r.height);
+          });
+        } else {
+          // 文字：逐字取排版的位置，按字体的上伸部找到基线
+          // 中文笔画密、字腔小：四十像素以下切出断口、填掉小缝以后糊成一团，小字就不切了
+          const fs = parseFloat(cs.fontSize) || 16, cjk = /[⺀-鿿豈-﫿]/.test(el.textContent);
+          // 模板字体没到（被挡了）：拉丁字母落在系统字体上，按字高在笔画相接处补切断口
+          const fam0 = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+          let cap = 0;
+          if (!cjk && /Stencil/.test(fam0) && !hasFont(fam0)) { probe.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; cap = probe.measureText('H').actualBoundingBoxAscent; }
+          piece(k, cut, x, y, r.width, r.height, nob || cut || (cjk && fs < 40) ? 0 : Math.max(1, fs * 0.075), soft, g => {
+            const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            for (let n; (n = tw.nextNode());) {
+              const pe = n.parentElement;
+              if (pe.closest('[data-ink], [data-cut]') !== el) continue;
+              const ps = getComputedStyle(pe);
+              g.font = `${ps.fontStyle} ${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;
+              const asc = g.measureText('M').fontBoundingBoxAscent;
+              const up = ps.textTransform === 'uppercase', t = n.data;
+              for (let i = 0; i < t.length;) {
+                const len = t.codePointAt(i) > 0xffff ? 2 : 1, ch = t.slice(i, i + len);
+                if (ch.trim()) {
+                  rg.setStart(n, i); rg.setEnd(n, i + len);
+                  const cr = rg.getBoundingClientRect();
+                  if (cr.width) g.fillText(up ? upper(ch) : ch, cr.left - ox, cr.top - oy + asc);
+                }
+                i += len;
+              }
+            }
+          }, cap);
+        }
+      }
+      const out = new Uint8Array(W * H * 4);
+      lay.forEach((c, k) => {
+        if (!c) return;
+        const d = c.getImageData(0, 0, W, H).data;
+        for (let i = 0, n = W * H; i < n; i++) out[i * 4 + k] = d[i * 4 + 3];
+      });
+      return out;
+    }
+
+    const items = new Map(), vis = new Set();
+    // 看的是板本身：画好之前画布是 display:none，看画布的话永远“不在屏幕上”
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(e.target._fx) : vis.delete(e.target._fx))), { rootMargin: '160px' });
+    let seedN = 0;
+    document.querySelectorAll('.bd > canvas.fx').forEach(c => {
+      const bd = c.parentElement;
+      if (!bd._dose) bd._dose = (bd.dataset.dose || '1 1 1 1').split(' ').map(Number);
+      if (!bd._wet) bd._wet = [0, 0, 0, 0];
+      const ds = bd.dataset, v = { sub: SUBS[ds.sub] ?? 0, mode: ds.mode === 'plate' ? 1 : ds.mode === 'tape' ? 2 : 0, brass: ds.plate === 'brass' ? 1 : 0, wear: 'wear' in ds ? 1 : 0 };
+      items.set(c, { bd, v, ctx: c.getContext('2d'), tex: null, rk: '', key: '', seed: (seedN++ * 7.31) % 40 });
+      bd._fx = c;
+      io.observe(bd);
+    });
+    let fontsSeen = 0;
+    document.fonts.addEventListener('loadingdone', () => { fontsSeen++; });
+    const NO_RV = [0, 0, 0, -1], NO_BP = new Array(16).fill(0), NO_BK = [-1, -1, -1, -1];
+    // 画一块板：程序还在编就先不画（板上还是 CSS 版的样子），返回 0；只重画是 1，连模板一起重新栅格化是 2
+    function draw(c, w, h, dpr) {
+      const it = items.get(c), bd = it.bd, W = Math.round(w * dpr), H = Math.round(h * dpr);
+      const rk = `${W}x${H}|${bd._ver || 0}|${fontsSeen}`;
+      const rv = bd._rv || NO_RV, bp = bd._bp || NO_BP, bk = bd._bk || NO_BK;
+      const key = `${rk}|${bd._dose.map(v => v.toFixed(3))}|${bd._wet.map(v => v.toFixed(3))}|${bd._tape ? bd._tape.fold.toFixed(2) : ''}|${rv.map(v => v.toFixed(1))}|${bp.map(v => v.toFixed(3))}|${bk}`;
+      if (key === it.key) return 0;
+      const P = program(it.v);
+      if (!P) return 0;
+      const U = P.U, re = rk !== it.rk;
+      if (W > cv.width || H > cv.height) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+      gl.useProgram(P.pr);
+      it.key = key;
+      if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+      gl.activeTexture(gl.TEXTURE0);
+      if (re) {
+        const data = raster(bd, W, H, W / w);
+        it.rk = rk;
+        if (!it.tex) it.tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, it.tex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        const cs = getComputedStyle(bd);
+        it.cols = [0, 1, 2, 3].map(k => rgb(cs.getPropertyValue('--p' + k))).flat();
+        it.subc = rgb(cs.getPropertyValue('--sub-c') || '#888');
+      }
+      gl.bindTexture(gl.TEXTURE_2D, it.tex);
+      gl.viewport(0, cv.height - H, W, H);
+      gl.uniform1f(U.uTop, cv.height);
+      gl.uniform2f(U.uSize, w, h);
+      gl.uniform1f(U.uDpr, W / w);
+      gl.uniform1f(U.uSeed, it.seed);
+      gl.uniform3fv(U.uSubC, it.subc);
+      gl.uniform3fv(U.uCol, it.cols);
+      gl.uniform4fv(U.uDose, bd._dose);
+      gl.uniform4fv(U.uWet, bd._wet);
+      const t = bd._tape;
+      gl.uniform4f(U.uU, t ? t.fold : 0, t ? t.xL : 0, t ? t.xR : 0, t ? t.yC : 0);
+      gl.uniform4f(U.uV, t ? t.hh : 0, 0, 0, 0);
+      gl.uniform4fv(U.uRv, rv);
+      gl.uniform4fv(U.uBp, bp);
+      gl.uniform4fv(U.uBk, bk);
+      gl.uniform1f(U.uBs, Math.max(10, Math.min(w, h) * .3));   // 一团补喷的大小跟着板走
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      it.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+      if (!bd.classList.contains('gl')) bd.classList.add('gl');   // 画好第一张才换下 CSS 版
+      return re ? 2 : 1;
+    }
+    const DPR = () => Math.min(devicePixelRatio || 1, 2);
+    function frame() {
+      requestAnimationFrame(frame);
+      if (!api.enabled || !vis.size || !ready || !open()) return;
+      const dpr = DPR(), jobs = [];
+      for (const c of vis) jobs.push([c, c.parentElement.clientWidth, c.parentElement.clientHeight]);   // 先量完再画，免得一边写一边逼浏览器重排
+      syncBudget = 1;
+      const t0 = performance.now();
+      for (const [c, w, h] of jobs) {
+        // 一下滚进来好几块要栅格化的板：一帧最多花 12ms，剩下的下一帧接着画，不卡滚动
+        if (performance.now() - t0 > 12) break;
+        if (w && h) draw(c, w, h, dpr);
+      }
+    }
+    /* 预热：主图喷完以后（它调 SprayGL.warm()），在后台把元素库要用的几种程序都编上（不占主线程），
+       再趁浏览器空闲把还没露面的板一块块先画好。滚到元素库时板已经是 WebGL 版，不会从 CSS 版跳过来 */
+    let warm = false;
+    const ric = window.requestIdleCallback || (f => setTimeout(() => f({ timeRemaining: () => 10 }), 50));
+    function idle() {
+      ric(dl => {
+        if (!api.enabled || !open()) return;
+        let left = false;
+        for (const [c, it] of items) {
+          if (it.key || vis.has(c)) continue;
+          const bd = it.bd, w = bd.clientWidth, h = bd.clientHeight;
+          if (!w || !h) continue;
+          if (dl.timeRemaining() < 6 || !draw(c, w, h, DPR())) left = true;
+        }
+        if (left) idle();
+      }, { timeout: 800 });
+    }
+    let ready = false;
+    const api = {
+      enabled: true,
+      refresh() { items.forEach(it => { it.key = ''; }); if (warm) idle(); },
+      // 开画布；已经露面的板接着就画（之前一直是 CSS 版）
+      prep() { if (!ready) { ready = true; open(); } },
+      warm() { api.prep(); if (warm || !gl || !PAR) return; warm = true; items.forEach(it => program(it.v)); idle(); },
+      onfail: null,
+    };
+    // 单独拷出去的一格没有主图来叫：第一次空闲就开画布，过一会儿再预热
+    if (!document.getElementById('crate')) ric(() => api.prep(), { timeout: 600 });
+    setTimeout(() => api.warm(), 4000);
+    requestAnimationFrame(frame);
+    return api;
+  })();
+</script>
+
+<script data-part="brass">
+  // 一个字一块铜片，按品牌名插成一排，词和词之间空小半块。名字有空格、一排超过 10 块的，在空格处拆成两排
+  // （挑两排长短最接近的拆法，板上加 .two，下面那排小号码就不插了）。一排最多 12 块，多的整词去掉，
+  // 一个词就超的才硬截。--n 是一排的块数（空格算 0.4 块），CSS 按它缩块的大小；data-grad 让每块铜片各自受光
+  document.querySelectorAll('[data-tiles="name"]').forEach(row => {
+    const bd = row.closest('.br');
+    bd.querySelectorAll('[data-tiles-more]').forEach(e => e.remove());   // 拷出去再跑一遍时，先拿掉上次拆出来的第二排
+    const len = ws => ws.reduce((a, w) => a + [...w].length, 0) + 0.4 * (ws.length - 1);
+    const words = upper(BRAND).split(/\s+/).filter(Boolean);
+    let rows = [words];
+    if (words.length > 1 && len(words) > 10) {
+      let best = null;
+      for (let i = 1; i < words.length; i++) {
+        const a = words.slice(0, i), b = words.slice(i), m = Math.max(len(a), len(b));
+        if (!best || m < best.m) best = { m, rows: [a, b] };
+      }
+      rows = best.rows;
+    }
+    rows = rows.map(ws => {
+      ws = ws.slice();
+      while (ws.length > 1 && len(ws) > 12) ws.pop();
+      return len(ws) > 12 ? [[...ws[0]].slice(0, 12).join('')] : ws;
+    });
+    const n = Math.max(...rows.map(len));
+    bd.classList.toggle('two', rows.length > 1);
+    const els = [row];
+    if (rows.length > 1) { const r2 = row.cloneNode(false); r2.removeAttribute('data-tiles'); r2.setAttribute('data-tiles-more', ''); row.after(r2); els.push(r2); }
+    rows.forEach((ws, ri) => {
+      const el = els[ri];
+      el.textContent = '';
+      el.style.setProperty('--n', n.toFixed(1));
+      ws.forEach((w, wi) => [...w].forEach((c, ci) => {
+        const t = document.createElement('span'), b = document.createElement('b');
+        t.className = 'br-t box' + (wi && !ci ? ' sp' : '');
+        t.dataset.ink = '2'; t.dataset.grad = '3'; b.dataset.ink = '0'; b.textContent = c;
+        t.append(b); el.append(t);
+      }));
+    });
+  });
+</script>
+
+<script data-part="tape">
+  // 遮蔽胶带：指针是喷罐。按住就在指针那里往板上补喷（越按越厚、湿亮，拖着走漆跟着走），松开就把胶带从右往左撕下来，
+  // 露出干净利落的漆边；撕完了再按，先贴一条新胶带。v 是撕开的比例，开场撕开一半；
+  // 折痕在 fold，WebGL 版读 bd._tape，CSS 平替读 --fold
+  document.querySelectorAll('.tp').forEach(bd => {
+    const tape = bd.querySelector('.tp-tape');
+    let v = .45, hold = null, pid = 0;
+    const set = () => {
+      const r = bd.getBoundingClientRect(), t = tape.getBoundingClientRect();
+      const xL = t.left - r.left, xR = t.right - r.left;
+      bd._tape = { xL, xR, yC: t.top - r.top + t.height / 2, hh: t.height / 2, fold: xR - v * (xR - xL) };
+      bd.style.setProperty('--fold', (1 - v).toFixed(4));
+    };
+    set();
+    new ResizeObserver(set).observe(bd);
+    // 撕：先慢后快再慢，像手上使劲又收住
+    const peel = (to, ms) => {
+      const from = v, t0 = performance.now(), id = ++pid;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { v = to; set(); return; }
+      const step = now => {
+        if (id !== pid) return;
+        const t = Math.min(1, (now - t0) / ms), e = t < .5 ? 2 * t * t : 1 - Math.pow(2 - 2 * t, 2) / 2;
+        v = from + (to - from) * e; set();
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    const press = (x, y) => {
+      if (hold) return;
+      pid++;                              // 还在撕的停下
+      if (v > .97) { v = 0; set(); }      // 上一条撕完了：贴一条新的
+      hold = { i: sprayBump(bd, 0, x, y), x, y };
+      sprayPuff(bd, hold.i, 1.5, 900, -1);
+    };
+    const move = (x, y) => {
+      if (!hold) return;
+      // 喷罐挪开一段就是新的一团，原来那团留在那儿慢慢干
+      if (Math.hypot(x - hold.x, y - hold.y) < 26) return;
+      sprayStop(bd, hold.i, 2400);
+      hold = { i: sprayBump(bd, 0, x, y), x, y };
+      sprayPuff(bd, hold.i, 1.5, 700, -1);
+    };
+    const release = () => {
+      if (!hold) return;
+      sprayStop(bd, hold.i, 2400);
+      hold = null;
+      peel(1, 1100);
+    };
+    bd.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      press(...canAt(bd, e));
+      try { bd.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    bd.addEventListener('pointermove', e => { if (hold) move(...canAt(bd, e)); });
+    ['pointerup', 'pointercancel'].forEach(t => bd.addEventListener(t, release));
+    bd.addEventListener('keydown', e => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault();
+      if (!e.repeat) press(...canAt(bd, null, bd.querySelector('.tp-band')));
+    });
+    bd.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') release(); });
+  });
+</script>
+
+<script data-part="btn">
+  // 按钮：指针是喷罐。按下去就在指针那里往色块上补喷一团：按住越久越厚，漆湿亮、颜色深一点，块边上多一圈飞漆；
+  // 松开慢慢干，补上去的漆留着。键盘按下喷在字的中间
+  document.querySelectorAll('.bt').forEach(bd => {
+    let hold = null;
+    const press = (x, y) => {
+      if (hold != null) return;
+      bd.classList.add('on');
+      hold = sprayBump(bd, 0, x, y);
+      sprayPuff(bd, hold, 1.8, 650, -1);
+    };
+    const release = () => {
+      if (hold == null) return;
+      bd.classList.remove('on');
+      sprayStop(bd, hold, 2600);
+      hold = null;
+    };
+    bd.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button === 0) press(...canAt(bd, e)); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => bd.addEventListener(t, release));
+    bd.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press(...canAt(bd, null, bd.querySelector('span'))); });
+    bd.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') release(); });
+  });
+</script>
+
+<script data-part="toggle">
+  // 开关：指针是喷罐。点哪一半就往哪一半喷底色——漆从指针那里往外喷开，湿亮一会儿；另一半的底色退掉。
+  // 点已经喷着的那一半，就在那里再补一层。键盘空格换边，喷在那一半的中间
+  document.querySelectorAll('.tg').forEach(bd => {
+    const pick = (on, x, y) => {
+      const k = on ? 1 : 0, changed = (bd.getAttribute('aria-checked') === 'true') !== on;
+      bd.setAttribute('aria-checked', String(on));
+      if (changed) {
+        sprayReveal(bd, k, x, y, 520);
+        paintEase(bd, 'dose', k, 1, 520);
+        paintEase(bd, 'dose', 1 - k, 0, 320);
+      }
+      sprayPuff(bd, sprayBump(bd, k, x, y), changed ? .6 : 1.2, 360, 260, 1900);
+    };
+    bd.addEventListener('click', e => {
+      if (e.detail === 0) {   // 键盘
+        const on = bd.getAttribute('aria-checked') !== 'true';
+        return pick(on, ...canAt(bd, null, bd.querySelector(on ? '.half.r' : '.half.l')));
+      }
+      const [x, y] = canAt(bd, e);
+      pick(x > bd.clientWidth / 2, x, y);
+    });
+  });
+</script>
+
+<script data-part="check">
+  // 勾选框：指针是喷罐。勾上就往框里喷一个红叉，漆从指针那里往外喷开、从稀到密，湿亮一会儿；取消就把叉退掉
+  document.querySelectorAll('.ck').forEach(bd => bd.addEventListener('click', e => {
+    const on = bd.getAttribute('aria-checked') !== 'true';
+    bd.setAttribute('aria-checked', String(on));
+    if (on) {
+      const [x, y] = canAt(bd, e, bd.querySelector('.sq'));
+      sprayReveal(bd, 1, x, y, 560);
+      paintEase(bd, 'dose', 1, 1, 560);
+      paintEase(bd, 'wet', 1, 1, 140);
+      setTimeout(() => paintEase(bd, 'wet', 1, 0, 1700), 200);
+    } else paintEase(bd, 'dose', 1, 0, 300);
+  }));
+</script>
+
+<script data-part="chips">
+  // 漆色：单选。指针是喷罐：点哪团就在指针那里再补一层（漆更厚、湿亮），右上角的勾从指针那边喷过去；方向键换选
+  document.querySelectorAll('.cs').forEach(grp => {
+    const items = [...grp.querySelectorAll('[role="radio"]')];
+    const pick = (bd, x, y, focus) => {
+      items.forEach(o => {
+        const on = o === bd;
+        if ((o.getAttribute('aria-checked') === 'true') === on) return;
+        o.setAttribute('aria-checked', String(on));
+        if (on) { sprayReveal(o, 1, x, y, 480); paintEase(o, 'dose', 1, 1, 480); }
+        else paintEase(o, 'dose', 1, 0, 280);
+      });
+      bd.tabIndex = 0; items.filter(o => o !== bd).forEach(o => { o.tabIndex = -1; });
+      sprayPuff(bd, sprayBump(bd, 0, x, y), 1.4, 420, 320, 1800);
+      if (focus) bd.focus();
+    };
+    items.forEach((bd, i) => {
+      bd.tabIndex = bd.getAttribute('aria-checked') === 'true' ? 0 : -1;
+      bd.addEventListener('click', e => pick(bd, ...canAt(bd, e, bd.querySelector('.blob'))));
+      bd.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        const o = items[(i + d + items.length) % items.length];
+        pick(o, ...canAt(o, null, o.querySelector('.blob')), true);
+      });
+    });
+  });
+</script>
+
+<script data-part="no">
+  // 编号牌：指针是喷罐。点一下，先用黑漆把旧号盖掉（补漆从指针那里往外喷开，比号大一圈，湿亮，过一会儿才干），再在上面喷新号。
+  // 四层：0 黑底，1 当前号，2 补漆，3 新号；下次点的时候先把上一次的结果收进第 1 层（补漆干了和黑底一样，看不出来）
+  document.querySelectorAll('.nb').forEach(bd => {
+    const cur = bd.querySelector('.num.cur'), nx = bd.querySelector('.num.nx');
+    let n = parseInt(cur.textContent, 10) || 0, tm = 0, at = [0, 0];
+    const pad = v => String(v).padStart(3, '0');
+    // 新号：在补漆上从指针那边喷过去
+    const spray = () => {
+      sprayReveal(bd, 3, at[0], at[1], 460);
+      paintEase(bd, 'dose', 3, 1, 440); paintEase(bd, 'wet', 3, 1, 160);
+      tm = setTimeout(() => { paintEase(bd, 'wet', 2, 0, 2600); paintEase(bd, 'wet', 3, 0, 2200); }, 500);
+    };
+    bd.addEventListener('click', e => {
+      clearTimeout(tm);
+      at = canAt(bd, e, cur);
+      n = n % 999 + 1;
+      if (bd.classList.contains('swap') && bd._dose[3] < .02) {
+        // 上一个新号还没开始喷：补漆接着喷，新号直接换成再下一个
+        nx.textContent = pad(n);
+        bd._ver = (bd._ver || 0) + 1;
+        sprayPuff(bd, sprayBump(bd, 2, at[0], at[1]), .8, 300, -1);
+        tm = setTimeout(spray, 420);
+        return;
+      }
+      if (bd.classList.contains('swap')) {
+        // 新号已经喷上了（或者喷了一半）：收进第 1 层，喷了多少就是多少
+        cur.textContent = nx.textContent;
+        bd._dose[1] = bd._dose[3]; bd._wet[1] = bd._wet[3]; bd._wet[0] = Math.max(bd._wet[0], bd._wet[2] * .5);
+        paintEase(bd, 'wet', 0, 0, 2400);
+        bd._dose[2] = 0; bd._dose[3] = 0; bd._wet[2] = bd._wet[3] = 0;
+        bd.classList.add('snap'); bd.classList.remove('swap');
+        void bd.offsetWidth;
+        bd.classList.remove('snap');
+      }
+      nx.textContent = pad(n);
+      bd._ver = (bd._ver || 0) + 1;
+      bd.classList.add('swap');
+      sprayReveal(bd, 2, at[0], at[1], 380);
+      paintEase(bd, 'dose', 2, 1, 380); paintEase(bd, 'wet', 2, 1, 200);
+      paintEase(bd, 'wet', 1, 0, 200);
+      tm = setTimeout(spray, 420);
+    });
+  });
+</script>
+
+<script>
+  // 元素库的渲染方式：默认 WebGL；没有 WebGL2 时只能用 CSS 平替
+  (() => {
+    const seg = document.querySelector('.seg'), btns = [...seg.querySelectorAll('button')];
+    const set = m => {
+      document.documentElement.dataset.paint = m;
+      if (SprayGL) { SprayGL.enabled = m === 'gl'; SprayGL.refresh(); }
+      btns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+    };
+    if (!SprayGL) { seg.hidden = true; set('css'); return; }
+    SprayGL.onfail = () => { seg.hidden = true; set('css'); };   // 有 WebGL2 但开不出画布
+    btns.forEach(b => b.addEventListener('click', () => set(b.dataset.mode)));
+    set('gl');
+  })();
+</script>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格当前渲染方式下的 HTML、CSS 和脚本）。
+  // HTML 取页面刚加载时的样子（品牌名已经换好），不带后来点出来的状态
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Allerta+Stencil&family=Noto+Sans+SC:wght@900&family=Stardos+Stencil:wght@700&display=swap">';
+    // WebGL 版：喷涂底子 + WebGL 样式 + 这一格；脚本是 core + gl 引擎 + 这一格。CSS 平替：HTML 里去掉画布，不带引擎
+    const code = (part, raw) => {
+      const gl = document.documentElement.dataset.paint === 'gl';
+      let html = raw;
+      if (!gl) {
+        const t = document.createElement('template');
+        t.innerHTML = raw;
+        t.content.querySelectorAll('canvas.fx, [data-gl-only]').forEach(e => e.remove());
+        html = t.innerHTML;
+      }
+      const css = pick('style', gl ? ['paint', 'paint-gl', part] : ['paint', part]);
+      const js = pick('script', gl ? ['core', 'gl', part] : ['core', part]);
+      return `${FONTS}\n\n<!-- HTML -->\n${dedent(html)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后页面高度可能还会变一点，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script>
+  /* ---------- 主图：木箱侧板 ----------
+     一块胶合板面板，四周钉着松木板条；品牌名和箱唛是用镂空模板喷上去的黑漆。
+     画法分三层：
+       底材：木头的颜色、高低和受光，只在尺寸变了时烘一次（两张贴图）；
+       模板：字和图标的黑白图（断口已切好），带 mipmap，取模糊的级别当飞漆雾的浓度；
+       漆层：一张半精度的帧缓冲，记着后来补喷的漆量、湿度和漆泪，每帧在两张之间来回更新。
+     每帧把三层合起来：漆量 → 漆点覆盖 → 漆膜的光泽；漆泪是一道道凸起的漆，按高度算法线，打上高光 */
+  (() => {
+    const stage = document.getElementById('stage');
+    let cvs = document.getElementById('crate');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+    const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+    function seeded(s) { return () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    const NAME = upper(BRAND);
+    const MARKS = ['C/NO. 017/120', 'G.W. 48 KG', 'N.W. 42 KG'], DEST = 'HAMBURG';
+    // ISO 780 包装图标（100×100），模板版：断口由 stencilize 现切
+    const ICON = {
+      up: 'M15 42L32 14L49 42H37V80H27V42ZM51 42L68 14L85 42H73V80H63V42ZM14 85H86V93H14Z',
+      glass: 'M28 10H46L51 21L43 32L49 43L47.5 51.6C35 49 28 36 28 10ZM51 10H72C72 36 65 49 52 51.8L54 43L48 32L56 21ZM47 52H53V80H47ZM30 90C34 83 42 80 50 80C58 80 66 83 70 90Z',
+      umbrella: 'M12 54C14 34 30 22 50 22C70 22 86 34 88 54C82 49 76 49 70 54C64 49 56 49 50 54C44 49 36 49 30 54C24 49 18 49 12 54ZM47.5 52H52.5V84C52.5 93 40 95 37 87L41.5 85.5C43 89 47.5 88.5 47.5 84ZM26 3C27.5 6 30 9 30 11.5C30 14 28 15.5 26 15.5C24 15.5 22 14 22 11.5C22 9 24.5 6 26 3ZM50 1C51.5 4 54 7 54 9.5C54 12 52 13.5 50 13.5C48 13.5 46 12 46 9.5C46 7 48.5 4 50 1ZM74 3C75.5 6 78 9 78 11.5C78 14 76 15.5 74 15.5C72 15.5 70 14 70 11.5C70 9 72.5 6 74 3Z',
+    };
+
+    // 主图的画布在加载时就开：这时 GPU 进程还闲着，开得快，着色器也编得快（元素库那块等主图开完、浏览器空下来再开）
+    let gl = null;
+    if (!/[?&]nogl\b/.test(location.search)) { try { gl = cvs.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true }); } catch (e) { gl = null; } }
+    const halfOK = gl && gl.getExtension('EXT_color_buffer_float');
+    if (gl && !halfOK) gl = null;
+
+    /* ---------- 版面 ---------- */
+    let L = null;
+    function layout() {
+      const W = stage.clientWidth, H = stage.clientHeight;
+      let s = Math.min(devicePixelRatio || 1, 2);
+      if (W * H * s * s > 4.2e6) s = Math.sqrt(4.2e6 / (W * H));   // 超大屏限像素数
+      const bt = Math.round(clamp(Math.min(W, H) * 0.085, 30, 88));  // 板条宽
+      const px0 = bt, px1 = W - bt, py0 = bt, py1 = H - bt, pw = px1 - px0, ph = py1 - py0;
+      return { W, H, s, bt, px0, px1, py0, py1, pw, ph, mobile: W < 640 };
+    }
+
+    /* ---------- 模板：字和图标的黑白图 ----------
+       每一件先画在自己的小画布上切好断口，再贴到整张图上；整张图的蓝通道是模板板的范围（板外的飞漆）。
+       同时找出漆泪能从哪里流：字的下沿，以及往下能流多远（碰到下面的箱唛、别的笔画或者板条就停） */
+    function buildMask() {
+      const { W, H, s, px0, py0, pw, ph, py1, mobile } = L;
+      // 这几张图都要读回像素（切断口、取通道），放在内存里画，不放 GPU
+      const RD = { willReadFrequently: true };
+      const cv = mk(W * s, H * s), g = cv.getContext('2d', RD);
+      const cr = mk(W * s, H * s), gr = cr.getContext('2d', RD);   // 红漆一张
+      // cap：模板字体没加载上时这串拉丁字母的字高（CSS 像素），按它在笔画相接处补切断口；0 不切
+      const piece = (x, y, w, h, bw, draw, red, cap) => {
+        const pad = 4;
+        const c = mk((w + pad * 2) * s, (h + pad * 2) * s), cg = c.getContext('2d', RD);
+        cg.scale(s, s); cg.translate(pad - x, pad - y);
+        cg.fillStyle = '#fff';
+        draw(cg);
+        if (cap) stemCut(c, bw * s, cap * s);
+        stencilize(c, bw * s);
+        (red ? gr : g).drawImage(c, (x - pad) * s, (y - pad) * s);
+      };
+      // 角上的包装图标的大小：左上“向上”，右上“易碎”“防潮”
+      const isz = clamp(Math.min(ph * 0.17, pw * 0.11), 34, 108), im = clamp(isz * 0.32, 12, 30);
+      // 品牌名：宽不超过面板的 80%（手机 86%），字高不超过 34%（手机 22%）。名字里有空格、一行被宽度卡得太小的，
+      // 在空格处拆成两行（两行的整块字高放宽到 44% / 32%），哪种排法字大用哪种；两行要大出一成半才拆，差不多的话一行更像箱子上的字
+      const probe = mk(8, 8).getContext('2d');
+      probe.font = `700 200px ${STENCIL}`;
+      const parts = NAME.split(' ').filter(Boolean), opts = [[NAME]];
+      for (let i = 1; i < parts.length; i++) opts.push([parts.slice(0, i).join(' '), parts.slice(i).join(' ')]);
+      let pick = null;
+      for (const ls of opts) {
+        const ms = ls.map(t => probe.measureText(t));
+        const a = Math.max(1, ...ms.map(m => m.actualBoundingBoxAscent)), d = Math.max(0, ...ms.map(m => m.actualBoundingBoxDescent));
+        const lead = (a + d) * 0.32;   // 两行之间空约三分之一个字高
+        const tot = ls.length * (a + d) + (ls.length - 1) * lead, two = ls.length > 1;
+        const f = Math.min(pw * (mobile ? 0.86 : 0.8) / Math.max(...ms.map(m => m.width)) * 200, ph * (two ? (mobile ? 0.32 : 0.44) : (mobile ? 0.22 : 0.34)) / tot * 200);
+        if (!pick || f > pick.f * (ls.length > pick.ls.length ? 1.15 : 1)) pick = { ls, ms, a, d, lead, f };
+      }
+      const { ls: nameLines, a: asc, lead } = pick, fs = pick.f;
+      const k = fs / 200, ch = (asc + pick.d) * k, pitch = ch + lead * k;   // ch 一行字高，pitch 行距
+      const bw0 = Math.max(...pick.ms.map(m => m.width)) * k, bh = ch + (nameLines.length - 1) * pitch;
+      // 箱唛：字号跟着品牌名的字高，但不跟着缩成一排小字（名字长、被宽度卡小的时候）；一行放不下就拆行，手机上一项一行
+      const fs2 = mobile ? clamp(pw * 0.054, 13, 22) : clamp(Math.max(ch * 0.21, pw * 0.024), 13, 40);
+      probe.font = `400 ${fs2}px ${STENCIL_S}`;
+      const gap = fs2 * 1.6, ws = MARKS.map(t => probe.measureText(t).width);
+      const lw = line => line.reduce((a, i) => a + ws[i], 0) + gap * (line.length - 1);
+      const lines = mobile ? [[0], [1], [2]] : lw([0, 1, 2]) <= pw * 0.86 ? [[0, 1, 2]] : lw([1, 2]) <= pw * 0.86 ? [[0], [1, 2]] : [[0], [1], [2]];
+      const lh = fs2 * 0.74, lg = fs2 * 0.95;
+      const gapBM = Math.max(fs2 * 1.5, ch * 0.34);   // 品牌名和箱唛之间留出漆泪往下流的地方
+      // 名字长、被宽度卡得很扁的时候面板会空出一大块：箱唛上再加一行大字的目的港，把字块撑起来
+      let dest = null;
+      if (bh < ph * (mobile ? 0.12 : 0.26)) {
+        const f = mobile ? clamp(pw * 0.08, 16, 30) : clamp(Math.max(ch * 0.45, pw * 0.036), 24, 64);
+        probe.font = `400 ${f}px ${STENCIL_S}`;
+        dest = { f, w: probe.measureText(DEST).width, lh: f * 0.74, gap: Math.max(lg, f * 0.62) };
+      }
+      const blockH = bh + gapBM + (dest ? dest.lh + dest.gap : 0) + lines.length * lh + (lines.length - 1) * lg;
+      // 整组字在面板里居中、略偏上；品牌名横着碰到角上的图标，就再往下让开
+      const cx = px0 + pw / 2;
+      const hitsIcon = cx - bw0 / 2 < px0 + im + isz + 8;
+      const by = Math.max(hitsIcon ? py0 + im + isz + 14 : py0 + im, py0 + (ph - blockH) * 0.48);
+      const brand = { x: cx - bw0 / 2, y: by, w: bw0, h: bh, ch, fs, lines: nameLines.map((t, i) => by + i * pitch) };
+      // 模板字体没到：拉丁字母落在系统字体上，没有断口，按字高补切（中文本来就靠 stencilize 切字腔）
+      const latin = !/[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/.test(NAME);
+      piece(cx - bw0 / 2 - 6, by - 6, bw0 + 12, bh + 12, fs * 0.055, cg => {
+        cg.font = `700 ${fs}px ${STENCIL}`;
+        cg.textAlign = 'center'; cg.textBaseline = 'alphabetic';
+        nameLines.forEach((t, i) => cg.fillText(t, cx, by + i * pitch + asc * k));
+      }, false, latin && !hasFont('Stardos Stencil') ? asc * k : 0);
+      const capS = hasFont('Allerta Stencil') ? 0 : 1;   // 箱唛的小字同样
+      let my = by + bh + gapBM;
+      const marksTop = my, words = [];
+      if (dest) {
+        const x0 = cx - dest.w / 2, y0 = my;
+        piece(x0 - 4, y0 - 4, dest.w + 8, dest.lh + 8, dest.f * 0.07, cg => {
+          cg.font = `400 ${dest.f}px ${STENCIL_S}`;
+          cg.textBaseline = 'alphabetic';
+          cg.fillText(DEST, x0, y0 + dest.lh);
+        }, false, capS * dest.lh);
+        words.push([x0, y0, x0 + dest.w]);
+        my += dest.lh + dest.gap;
+      }
+      for (const line of lines) {
+        const tw = lw(line), x0 = cx - tw / 2, y0 = my;
+        piece(x0 - 4, y0 - 4, tw + 8, lh + 8, fs2 * 0.07, cg => {
+          cg.font = `400 ${fs2}px ${STENCIL_S}`;
+          cg.textBaseline = 'alphabetic';
+          let x = x0;
+          line.forEach(i => { cg.fillText(MARKS[i], x, y0 + lh); x += ws[i] + gap; });
+        }, false, capS * lh);
+        let x = x0;
+        line.forEach(i => { words.push([x, y0, x + ws[i]]); x += ws[i] + gap; });
+        my += lh + lg;
+      }
+      const marksBottom = my - lg;
+      const icon = (key, x, y, red) => piece(x, y, isz, isz, isz * 0.045, cg => {
+        cg.translate(x, y); cg.scale(isz / 100, isz / 100);
+        cg.fill(new Path2D(ICON[key]));
+      }, red);
+      icon('up', px0 + im, py0 + im);
+      icon('glass', px0 + pw - im - isz * (mobile ? 1 : 2.15), py0 + im, true);   // 易碎用红漆
+      if (!mobile) icon('umbrella', px0 + pw - im - isz, py0 + im);
+      // 模板板的范围：比字和箱唛各外扩一圈；板外落了一层薄薄的飞漆
+      const pm = clamp(ch * 0.22, 14, 46), mwid = Math.max(bw0, dest ? dest.w : 0, ...lines.map(lw));
+      const plate = { x: cx - mwid / 2 - pm, y: by - pm, x1: cx + mwid / 2 + pm, y1: marksBottom + pm };
+      // 读出模板的 alpha 当红通道，红漆放绿通道，模板板放蓝通道
+      const a = g.getImageData(0, 0, cv.width, cv.height).data, ra = gr.getImageData(0, 0, cv.width, cv.height).data;
+      const out = new Uint8Array(cv.width * cv.height * 4);
+      const pc = mk(cv.width, cv.height), pg = pc.getContext('2d', RD);
+      pg.fillStyle = '#fff';
+      pg.fillRect(plate.x * s, plate.y * s, (plate.x1 - plate.x) * s, (plate.y1 - plate.y) * s);
+      const pa = pg.getImageData(0, 0, cv.width, cv.height).data;
+      for (let i = 0, nn = cv.width * cv.height; i < nn; i++) { out[i * 4] = a[i * 4 + 3]; out[i * 4 + 1] = ra[i * 4 + 3]; out[i * 4 + 2] = pa[i * 4 + 3]; out[i * 4 + 3] = 255; }
+      // 漆泪的起点：字的下沿（上面是厚厚的墨，下面是空的），挑平一点、宽一点的地方；再往下数一数能流多远
+      const cw = cv.width, chh = cv.height, A = i => a[i * 4 + 3];
+      const cand = [];
+      const bx0 = Math.floor((brand.x - 6) * s), bx1 = Math.ceil((brand.x + brand.w + 6) * s);
+      const by0 = Math.floor(brand.y * s), by1 = Math.min(chh - 2, Math.ceil((brand.y + brand.h + 4) * s));
+      const st = Math.max(1, Math.round(s));
+      // 往下看有没有墨时，左右各看 6px：漆泪本身有 2–5px 粗，从下一行两个字母之间的缝里穿过去就会贴着字
+      const side = Math.max(1, Math.round(6 * s / st)) * st;
+      for (let y = by0; y < by1; y += st) for (let x = bx0; x < bx1; x += st) {
+        const i = y * cw + x;
+        if (A(i) < 150 || A(i + 2 * cw * st) > 40) continue;
+        let thick = 0;
+        for (let t = 1; t <= 8; t++) if (y - t * st >= 0 && A(i - cw * t * st) > 150) thick++;
+        let flat = 0;
+        for (let t = -3; t <= 3; t++) if (A(i + t * st) > 150 && A(i + t * st + 2 * cw * st) < 40) flat++;
+        if (thick < 6 || flat < 5) continue;
+        const cx2 = x / s, cy2 = y / s + 1;
+        // 往下：快碰到别的笔画（墨，包括两行品牌名的下一行）就停，泪珠和笔画之间留 8px
+        let free = 0;
+        for (let yy = y + 3 * st; yy < chh && free < 400; yy += st, free += st / s) {
+          let ink = false;
+          for (let t = -side; t <= side && !ink; t += st) { const xx = x + t; ink = xx >= 0 && xx < cw && A(yy * cw + xx) > 90; }
+          if (ink) break;
+        }
+        // 箱唛：泪珠流到下一行字的高度时，左右两个字宽以内有字就提前停（停在字上面，泪珠和字之间留出半个字高）。
+        // 词和词之间的空只有 1.6 个字宽：流进去会贴着字，像一道竖线把两个词隔开（读成 |N.W.），所以也停
+        let room = Math.min(free - 8, py1 - 10 - cy2);
+        const clr = Math.max(24, fs2 * 2), mg = Math.max(10, fs2 * 0.55);
+        for (const [wx0, wy, wx1] of words) if (cx2 > wx0 - clr && cx2 < wx1 + clr && wy > cy2) room = Math.min(room, wy - cy2 - mg);
+        cand.push([cx2, cy2, room]);
+      }
+      return { tex: out, tw: cv.width, th: cv.height, brand, cand, plate, marksTop, font: fontKey() };
+    }
+
+    /* ---------- WebGL ---------- */
+    const VS = `#version 300 es
+in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
+    // 底材：木头的颜色（sRGB）+ 高度，受光 + 法线。板条凸起 20mm，在胶合板上投下影子；钉子是镀锌的圆头
+    const FS_BAKE = `#version 300 es
+precision highp float;
+// 只有一个输出：两张图左右并排烘在一张贴图上（左半颜色+高度，右半受光+区域+法线）。
+// 用两个输出（MRT）的话，D3D 上第一次画会在 GPU 进程里同步再编一遍着色器，整个浏览器卡一秒
+out vec4 o;
+uniform float uHalf;
+uniform vec2 uSize;
+uniform float uDpr, uBt, uSeed;
+${SPRAY_GLSL}
+const vec3 LD = vec3(-.72, -.42, .55);
+// 一处的木头：区域（0 胶合板 1 板条 2 钉子），颜色，高度，板条倒角的法线
+void wood(vec2 q, out float reg, out vec3 col, out float hgt, out vec2 bev) {
+  float W = uSize.x, H = uSize.y, bt = uBt;
+  bev = vec2(0.);
+  bool lc = q.x < bt, rc = q.x > W - bt;
+  bool tr = q.y < bt, br = q.y > H - bt;
+  if (lc || rc || tr || br) {
+    reg = 1.;
+    float u, v, w = bt, sd;
+    if (lc || rc) { u = q.y + (rc ? 1900. : 0.); v = lc ? q.x : q.x - (W - bt); sd = rc ? 2. : 1.; }
+    else { u = q.x + (br ? 3100. : 0.); v = tr ? q.y : q.y - (H - bt); sd = br ? 4. : 3.; }
+    vec4 pw = pineWood(u, v, w, sd + uSeed);
+    col = pw.rgb; hgt = pw.a;
+    // 倒角：离板边 3px 以内往外斜下去
+    float rb = 3.2;
+    vec2 dEdge;
+    if (lc || rc) dEdge = vec2(v, w - v); else dEdge = vec2(v, w - v);
+    float e0 = dEdge.x, e1 = dEdge.y;
+    float s0 = 1. - smoothstep(0., rb, e0), s1 = 1. - smoothstep(0., rb, e1);
+    // 横板条的两头顶在竖板条上：接缝处也倒角
+    float e2 = 1e9, e3 = 1e9;
+    if (!(lc || rc)) { e2 = q.x - bt; e3 = W - bt - q.x; }
+    float s2 = 1. - smoothstep(0., rb, e2), s3 = 1. - smoothstep(0., rb, e3);
+    if (lc || rc) bev = vec2(-s0 + s1, 0.) * .9;
+    else bev = vec2(-s2 + s3, -s0 + s1) * .9;
+    // 钉子：竖板条每隔一段一颗，横板条也是
+    float sp = max(bt * 1.7, 70.);
+    float along = (lc || rc) ? q.y : q.x;
+    float cross = (lc || rc) ? v : v;
+    float idx = floor(along / sp);
+    vec3 nh = h32(vec2(idx, sd * 7.));
+    vec2 nc = vec2((idx + .5 + (nh.x - .5) * .3) * sp, w * (.5 + (nh.y - .5) * .25));
+    vec2 nq = vec2(along, cross) - nc;
+    float nr = clamp(bt * .065, 3., 5.2);
+    float nd = length(nq);
+    if (nd < nr * 2.2) {
+      // 锤痕：钉头一圈木头被压下去一点、颜色深一点
+      float dent = smoothstep(nr * 2.2, nr, nd);
+      col *= 1. - .18 * dent;
+      hgt -= .25 * dent;
+      if (nd < nr) {
+        reg = 2.;
+        float zz = sqrt(max(0., 1. - nd * nd / (nr * nr)));
+        vec2 nn = nq / nr * .55 / max(zz, .2);
+        bev = (lc || rc) ? vec2(nn.y, nn.x) : nn;
+        float rust = smoothstep(.55, .8, vn(nq * .9 + idx * 3.)) ;
+        col = mix(lin(vec3(.56, .56, .53)), lin(vec3(.45, .25, .12)), rust * .7) * (.85 + .2 * vn(nq * 2.));
+        hgt = .8;
+      }
+    }
+  } else {
+    reg = 0.;
+    vec4 pw = plyWood(q, uSeed);
+    col = pw.rgb; hgt = pw.a;
+  }
+}
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  bool right = fc.x >= uHalf;
+  if (right) fc.x -= uHalf;
+  vec2 q = vec2(fc.x, uSize.y * uDpr - fc.y) / uDpr;
+  float reg, h0; vec3 col; vec2 bev;
+  wood(q, reg, col, h0, bev);
+  // 木纹的高低算细小的法线：用相邻像素的差（dFdx/dFdy），不在旁边再算两遍木头（D3D 上编译慢三倍）；
+  // 跨区域的差分不算（板条和面板之间是台阶，正面看不见）
+  float same = fwidth(reg) > .01 ? 0. : 1.;
+  vec2 gr = vec2(dFdx(h0), -dFdy(h0)) * uDpr * .7 * same * (reg == 2. ? 0. : 1.6);
+  vec3 N = normalize(vec3(-gr.x + bev.x, -gr.y + bev.y, 1.));
+  vec3 Ld = normalize(LD);
+  float W = uSize.x, H = uSize.y, bt = uBt;
+  // 板条在面板上的影子（光从左上来，影子落在左板条右边、上板条下面）；面板四周再压一点暗角
+  float sh = 1.;
+  if (reg == 0.) {
+    // 板条厚约宽的 0.22，光的仰角约 37°：影子长约板条宽的 0.3；左边来的光多，左板条的影子长一些
+    float sl = bt * .3;
+    sh *= mix(.4, 1., smoothstep(bt + sl * .1, bt + sl * 1.35, q.x));
+    sh *= mix(.5, 1., smoothstep(bt + sl * .05, bt + sl * .8, q.y));
+    float ao = min(min(q.x - bt, W - bt - q.x), min(q.y - bt, H - bt - q.y));
+    sh *= 1. - .22 * exp(-ao / 5.);
+  } else if (reg == 1.) {
+    // 竖板条的上下两头、横板条两头都是端面接缝，压暗一点
+    sh *= 1. - .12 * exp(-min(q.y, H - q.y) / 3.);
+  }
+  // 整块侧板的受光：左上亮，右下稍暗，像仓库里一盏斜照的灯
+  vec2 uv = q / uSize;
+  float fall = 1.12 - .26 * length((uv - vec2(.22, .1)) * vec2(1., .85));
+  float dif = max(dot(N, Ld), 0.);
+  float irr = (.34 + .9 * dif * sh) * fall;
+  irr *= reg == 0. ? 1. : 1.02;
+  // 底部沾了一点灰：仓库地上蹭的
+  float dirt = smoothstep(H - bt * 1.9, H, q.y) * smoothstep(.45, .75, fbm(q * .02 + 4.)) * .25;
+  vec3 c = col * (1. - dirt) * irr;
+  // 镀锌钉头有一点镜面
+  if (reg == 2.) c += vec3(.25) * pow(max(dot(N, normalize(Ld + vec3(0., 0., 1.))), 0.), 30.);
+  o = right ? vec4(clamp(irr / 1.6, 0., 1.), reg / 2., N.xy * .5 + .5) : vec4(enc(tone(c)), clamp(h0, 0., 1.));
+}`;
+    // 漆层：每帧在两张半精度贴图之间来回更新。r 补喷的漆量，g 湿度，b 停下来的漆泪的高度，a 正在流的泪珠（每帧重画）
+    const FS_EVO = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uPrev;
+uniform vec2 uSize;
+uniform vec3 uStamp[24];
+uniform int uNS;
+uniform float uSig, uDry;
+uniform vec4 uSeg[48], uSegR[48], uHd[24];
+uniform int uNG, uNH;
+// 两头粗细不同的胶囊：a 端半径 ra，b 端半径 rb，中间用切线连起来（iq 的 uneven capsule）
+float sdUC(vec2 p, vec2 a, vec2 b, float ra, float rb) {
+  vec2 ba = b - a;
+  float h = length(ba);
+  if (h <= abs(ra - rb) + .01) return length(p - (ra > rb ? a : b)) - max(ra, rb);
+  vec2 d = ba / h;
+  p -= a;
+  p = vec2(abs(dot(p, vec2(d.y, -d.x))), dot(p, d));
+  float k = (ra - rb) / h, c = sqrt(1. - k * k);
+  float t = dot(p, vec2(-k, c));
+  if (t < 0.) return length(p) - ra;
+  if (t > c * h) return length(p - vec2(0., h)) - rb;
+  return dot(p, vec2(c, k)) - ra;
+}
+// 漆泪的截面像半个圆柱：中线最厚，往两边薄下去
+float ridge(vec2 q, vec2 a, vec2 b, float ra, float rb) {
+  vec2 ba = b - a;
+  float t = clamp(dot(q - a, ba) / max(dot(ba, ba), 1e-4), 0., 1.);
+  float r = max(mix(ra, rb, t), .4);
+  float x = clamp(1. + sdUC(q, a, b, ra, rb) / r, 0., 1.);
+  return sqrt(1. - x * x);
+}
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
+  vec4 s = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
+  s.g *= uDry;
+  s.a = 0.;
+  for (int i = 0; i < 24; i++) {
+    if (i >= uNS) break;
+    vec3 st = uStamp[i];
+    float d2 = dot(q - st.xy, q - st.xy);
+    // 喷幅：中间一团高斯，外面一圈很淡的雾
+    float a = st.z * (exp(-d2 / (2. * uSig * uSig)) + .07 * exp(-d2 / (2. * 6.8 * uSig * uSig)));
+    s.r += a;
+    s.g = min(1., s.g + a * 1.4);
+  }
+  // 漆泪流过的一段段：上细下粗的胶囊，高度留在 b 里
+  for (int i = 0; i < 48; i++) {
+    if (i >= uNG) break;
+    vec4 sg = uSeg[i], sr = uSegR[i];
+    float m = max(sr.x, sr.y) + 1.5;
+    if (q.x < min(sg.x, sg.z) - m || q.x > max(sg.x, sg.z) + m || q.y < min(sg.y, sg.w) - m || q.y > max(sg.y, sg.w) + m) continue;
+    float hgt = ridge(q, sg.xy, sg.zw, sr.x, sr.y) * sr.z;
+    s.b = max(s.b, hgt);
+    s.g = max(s.g, step(.001, hgt) * .3);
+  }
+  // 正在流的泪珠：头上细、底下圆的一滴，比身子粗
+  for (int i = 0; i < 24; i++) {
+    if (i >= uNH) break;
+    vec4 hd = uHd[i];
+    vec2 b = hd.xy, a = b - vec2(0., hd.w * 2.4);
+    if (abs(q.x - b.x) > hd.w + 1.5 || q.y < a.y - hd.z - 1.5 || q.y > b.y + hd.w + 1.5) continue;
+    float hgt = ridge(q, a, b, hd.z, hd.w) * 1.05;
+    s.a = max(s.a, hgt);
+    s.g = max(s.g, step(.001, hgt) * .3);
+  }
+  o = s;
+}`;
+    // 合成：木头 + 模板漆 + 补喷 + 漆泪
+    const FS_COMP = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uSub, uMask, uPaint;
+uniform vec3 uSubK;   // 烘焙图左半宽占整张的比例、右半起点、半个像素
+uniform vec2 uSize;
+uniform float uDpr, uIntro, uMs;
+${SPRAY_GLSL}
+const vec3 LD = vec3(-.72, -.42, .55);
+// 漆泪的高度：停下来的（b）和正在流的（a）都在漆层里，取一下就是
+float run(vec2 q) { vec4 t = texture(uPaint, vec2(q.x / uSize.x, 1. - q.y / uSize.y)); return max(t.b, t.a); }
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uSize.y * uDpr - gl_FragCoord.y) / uDpr;
+  vec2 uvS = vec2(q.x / uSize.x, 1. - q.y / uSize.y);   // 帧缓冲：第 0 行在底下
+  vec2 uvM = q / uSize;                                  // 画布传上去的贴图：第 0 行在上面
+  vec2 uvB = vec2(clamp(uvS.x * uSubK.x, uSubK.z, uSubK.x - uSubK.z), uvS.y);   // 别采到另一半去
+  vec4 s0 = texture(uSub, uvB), s1 = texture(uSub, uvB + vec2(uSubK.y, 0.));
+  vec3 wood = lin(s0.rgb);
+  float irr = s1.r * 1.6;
+  vec3 Nw = vec3(s1.zw * 2. - 1., 0.); Nw.z = sqrt(max(.05, 1. - dot(Nw.xy, Nw.xy)));
+  float px = 1. / uDpr;
+  float lb = log2(uMs);
+  // 模板漆：字里漆厚，边上有一圈被模板边挡得不严的虚边，再往外是稀疏的飞漆点
+  vec4 m0 = textureLod(uMask, uvM, 0.);
+  vec4 m1 = textureLod(uMask, uvM, lb + .9);
+  vec4 m3 = textureLod(uMask, uvM, lb + 2.6);
+  vec4 m5 = textureLod(uMask, uvM, lb + 4.4);
+  float pl = textureLod(uMask, uvM, lb + 5.6).b;
+  float lift = smoothstep(.35, .8, vn(q / 90. + 3.));   // 模板没贴平的地方：漆从板底下渗过去，边更虚
+  vec2 core = mix(m0.rg, m1.rg, .32 + .6 * lift) + (vn(q * .9) - .5) * .2 * (.4 + lift) + (vn(q * 2.3 + 5.) - .5) * .14;
+  vec2 DD = 2.6 * smoothstep(.1, .9, core) * (.8 + .4 * fbm(q / 38.));
+  // 渗到模板底下的那一圈虚边：贴着字边最浓，几毫米就散了，是一圈密密的细漆点
+  DD += (.75 * m3.rg + .15 * m5.rg) * (.45 + .9 * vn(q / 9.)) * (.5 + 1.5 * lift);
+  float D = DD.x, Dr = DD.y * uIntro;
+  // 模板板外的一圈飞漆：喷的时候扫过板边，板外落了薄薄一层，离板边越远越稀
+  D += .16 * pl * (1. - m0.b) * (.6 + .4 * vn(q / 40. + 7.));
+  D *= uIntro;
+  vec4 P = texture(uPaint, uvS);
+  D += P.r;
+  float cov = sprayCover(q, D, px, 0.);
+  float thin = smoothstep(.9, 2.2, D);
+  float alpha = cov * mix(.8, 1., thin);
+  // 漆泪：高度场，按差分算法线
+  float r0 = run(q);
+  float e = .7;
+  float rx = run(q + vec2(e, 0.)), ry = run(q + vec2(0., e));
+  float dripA = smoothstep(.03, .03 + fwidth(r0) + .03, r0);
+  vec3 Nd = normalize(vec3(-(rx - r0) / e * 1.1, -(ry - r0) / e * 1.1, 1.));
+  float wet = P.g;
+  // 漆膜的法线：干的是薄薄一层，底下木纹的起伏透上来三成；湿的是平的液面，透上来的少；漆泪处换成漆泪自己的形状
+  vec3 N = normalize(mix(mix(vec3(0., 0., 1.), Nw, mix(.3, .1, wet)), Nd, dripA));
+  vec3 Ld = normalize(LD);
+  vec3 V = vec3(0., 0., 1.), Hh = normalize(Ld + V);
+  float nh = max(dot(N, Hh), 0.);
+  // 黑漆：干了半哑光；漆泪和湿漆表面光滑，灯照在上面是一道很窄的亮线，不是一大片发灰
+  float shin = max(wet, dripA * .45);
+  float spec = pow(nh, mix(12., 90., shin)) * mix(.02, .2, shin);
+  // 湿漆像镜子一样照出那盏灯：斜着一道宽亮带，底下木纹的起伏把它扯得一道道的
+  vec2 rq = q / uSize + N.xy * 1.2;
+  float refl = wet * (.008 + .06 * exp(-pow((rq.x * .55 + rq.y * .9 - .42) / .18, 2.)));
+  // 半哑光漆上灯的一大片反光：左上方淡淡亮一些
+  vec2 su = q / uSize - vec2(.28, .2);
+  float sheen = .004 + .007 * exp(-dot(su, su) * 3.2) + .012 * clamp(-N.x * .7 - N.y * .4, 0., 1.);
+  vec3 ink = lin(vec3(.075, .071, .066));
+  float dif = max(dot(N, Ld), 0.) / max(Ld.z, .1);
+  vec3 paint = ink * irr * mix(.8, 1.1, dif) + vec3(sheen) * irr + vec3(1., .96, .9) * (spec + refl) * irr;
+  float a = max(alpha, dripA);
+  // 红漆（易碎标）：同样的漆点和漆膜，颜色换成信号红；黑漆（补喷的、漆泪）盖在它上面
+  float aR = sprayCover(q, Dr, px, 17.) * mix(.8, 1., smoothstep(.9, 2.2, Dr));
+  vec3 Nf = normalize(mix(vec3(0., 0., 1.), Nw, .3));
+  float difR = max(dot(Nf, Ld), 0.) / max(Ld.z, .1);
+  vec3 redP = lin(vec3(.72, .12, .1)) * irr * mix(.82, 1.08, difR) + vec3(sheen) * irr;
+  vec3 c = mix(mix(wood, redP, aR), paint, a);
+  // 漆泪在木头上的影子：往右下错开一点
+  float rs = run(q - vec2(1.4, 1.6));
+  c *= 1. - .35 * smoothstep(.05, .4, rs) * (1. - a);
+  // 一点镜头暗角
+  vec2 vu = q / uSize - .5;
+  c *= 1. - .16 * dot(vu * vec2(.9, 1.1), vu * vec2(.9, 1.1));
+  o = vec4(enc(c), 1.);
+}`;
+
+    let P = null;   // 程序、贴图、帧缓冲
+    // 着色器在后台编（KHR_parallel_shader_compile）：编好之前画布露的是 CSS 里那层木色，主线程照常往下走
+    const PAR = gl && gl.getExtension('KHR_parallel_shader_compile');
+    let pend = null;
+    function startCompile() {
+      pend = [FS_BAKE, FS_EVO, FS_COMP].map(fs => {
+        const pr = gl.createProgram(), sh = [];
+        for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(pr, x); sh.push(x); }
+        gl.bindAttribLocation(pr, 0, 'p');
+        gl.linkProgram(pr);
+        return { pr, fs: sh[1] };
+      });
+    }
+    const compiled = () => !PAR || pend.every(x => gl.getProgramParameter(x.pr, PAR.COMPLETION_STATUS_KHR));
+    function finish({ pr, fs }) {
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr));
+      const u = {};
+      for (let i = 0, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(pr, i), nm = a.name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(pr, a.name); }
+      return { pr, u };
+    }
+    function initGL() {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      P = { bake: finish(pend[0]), evo: finish(pend[1]), comp: finish(pend[2]), tex: {} };
+    }
+    const tex = (w, h, ifmt, fmt, type, data, mip) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, data || null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      return t;
+    };
+    const fbo = (...ts) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); return f; };
+    function freeTex() { for (const k in P.tex) { const v = P.tex[k]; if (v instanceof WebGLTexture) gl.deleteTexture(v); else if (v instanceof WebGLFramebuffer) gl.deleteFramebuffer(v); } P.tex = {}; }
+
+    // 底材烘一次：木头的颜色和法线只跟尺寸有关
+    function bake() {
+      const { W, H, s, bt } = L, cw = Math.round(W * s), ch = Math.round(H * s);
+      // 先改画布尺寸：改尺寸要等 GPU 把手上的活干完，放在烘焙之后就得干等烘焙
+      cvs.width = cw; cvs.height = ch;
+      const half = cw + (cw & 1);   // 右半从偶数列开始：2×2 一组算 dFdx 时不会跨两半
+      P.tex.sub = tex(half * 2, ch, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
+      P.tex.subF = fbo(P.tex.sub);
+      P.subK = [cw / (half * 2), half / (half * 2), 0.5 / (half * 2)];
+      gl.viewport(0, 0, half * 2, ch);
+      const { pr, u } = P.bake;
+      gl.useProgram(pr);
+      gl.uniform1f(u.uHalf, half);
+      gl.uniform2f(u.uSize, W, H);
+      gl.uniform1f(u.uDpr, cw / W);
+      gl.uniform1f(u.uBt, bt);
+      gl.uniform1f(u.uSeed, 0.37);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // 漆层：CSS 像素一格
+      const pw = Math.round(W), ph = Math.round(H);
+      for (const k of ['pA', 'pB']) {
+        P.tex[k] = tex(pw, ph, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
+        P.tex[k + 'F'] = fbo(P.tex[k]);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      P.cur = 'pA';
+      // 还没有模板图时先放一张空的
+      P.tex.mask = tex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]), false);
+    }
+    // 换了模板（字体晚到、重喷开场）：漆层清空，旧模板上流的漆泪不留在新字下面
+    function clearPaint() {
+      gl.clearColor(0, 0, 0, 0);
+      for (const k of ['pAF', 'pBF']) { gl.bindFramebuffer(gl.FRAMEBUFFER, P.tex[k]); gl.clear(gl.COLOR_BUFFER_BIT); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    function uploadMask(M) {
+      if (P.tex.mask) gl.deleteTexture(P.tex.mask);
+      P.tex.mask = tex(M.tw, M.th, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, M.tex, true);
+    }
+
+    /* ---------- 喷罐和漆泪 ----------
+       CPU 上留一份粗的漆量网格（4px 一格），和 GPU 上的漆层按同样的喷幅加；哪里攒得太厚，就从那片漆的下沿往下流一道漆泪。
+       漆泪的样子照实物：从漆边上细细地拉出来，越往下越粗，底下坠着一颗拉长的泪珠；流得越来越慢，停在那里 */
+    const S = { down: false, x: 0, y: 0, lx: 0, ly: 0, id: -1, grid: null, gw: 0, gh: 0, cell: 4, drips: [], segs: [], heads: 0, spawnAt: 0, wetUntil: 0, intro: 0, introP: 0, touched: false };
+    let rnd = seeded(17);
+    const sigma = () => clamp(Math.min(L.W, L.H) * 0.032, 13, 30);
+    function resetSim(M) {
+      S.gw = Math.ceil(L.W / S.cell); S.gh = Math.ceil(L.H / S.cell);
+      S.grid = new Float32Array(S.gw * S.gh);
+      S.drips = []; S.segs = [];
+      rnd = seeded(17);
+      if (!M) return;
+      // 模板漆本身就有 2.6 的漆量：补喷字比补喷木头更快流泪
+      const k = M.tw / L.W;
+      for (let gy = 0; gy < S.gh; gy++) for (let gx = 0; gx < S.gw; gx++) {
+        const x = Math.min(M.tw - 1, Math.round((gx + .5) * S.cell * k)), y = Math.min(M.th - 1, Math.round((gy + .5) * S.cell * k));
+        S.grid[gy * S.gw + gx] = M.tex[(y * M.tw + x) * 4] / 255 * 2.6;
+      }
+      // 开场的漆泪：从字的下沿挑几处，彼此隔开；往下有地方流的优先（字的底边、两个词中间），长短不一
+      const capH = M.brand.ch;   // 一行字的高（两行的品牌名也按一行算漆泪长短）
+      const n = Math.round(clamp(M.brand.w / 150, 3, 7)), gapX = Math.max(26, M.brand.w / 11);
+      // 字底边（基线附近）的优先：挂在字底下的漆泪最显眼；横画中间、衬线底下的也有，少一些
+      const atBase = y => M.brand.lines.some(t => y > t + capH * 0.8 && y < t + capH + 6);
+      const pool = M.cand.filter(c => c[2] > 14).map(c => [c, Math.min(c[2], capH) * (atBase(c[1]) ? 1 : 0.3) * (0.35 + rnd())]).sort((p, q) => q[1] - p[1]);
+      const picked = [];
+      for (const [c] of pool) {
+        if (picked.length >= n) break;
+        if (picked.some(p => Math.abs(p[0] - c[0]) < gapX)) continue;
+        picked.push(c);
+      }
+      const w0 = clamp(capH * 0.022, 1.6, 4.6);
+      for (const [x, y, room] of picked) {
+        const r = rnd();
+        const len = Math.min(capH * (0.16 + 0.75 * r * r), room - 4);
+        if (len < 10) continue;
+        addDrip(x, y - 2, len, w0 * (0.8 + 0.4 * rnd()), 0.9 + rnd() * 1.4);
+      }
+    }
+    // 漆泪：(x0, y0) 起流，流到 y0 + len 停下；w 是泪珠的半径，tau 是流的快慢（秒）
+    function addDrip(x, y, len, w, tau) {
+      const d = { x0: x, y0: y, x, y, end: y + len, w, tau, seed: rnd() * 100, lx: x, ly: y, lr: w * 0.42, done: false };
+      S.drips.push(d);
+      return d;
+    }
+    // 身子在某一处的半径：根上细，越往下越粗（流下来的漆越攒越多）；贴着漆边那一点点略宽，好和上面的漆接上
+    const trailR = (d, y) => {
+      const s = y - d.y0, k = s / Math.max(d.end - d.y0, 1);
+      return d.w * (0.48 + 0.34 * k) + d.w * 0.3 * Math.exp(-s / (d.w * 0.8));
+    };
+    // 每帧往下走：离终点越近越慢（y 指数地逼近终点）；终点被续长了也接得上，不跳
+    function stepDrips(dt) {
+      const live = [];
+      for (const d of S.drips) {
+        const ny = REDUCED ? d.end : d.y + (d.end - d.y) * (1 - Math.exp(-dt / d.tau));
+        // 一段一段记下身子：最多 2px 一段，瞬间到位（减少动效）时也一样密
+        let y = d.ly;
+        while (true) {
+          const ty = Math.min(ny, y + 2);
+          if (ty - y < 0.6 && ny < d.end - 0.5) break;
+          const tx = d.x0 + Math.sin((ty - d.y0) * 0.045 + d.seed) * 0.6 * Math.min(1, (ty - d.y0) / 20);
+          const tr = trailR(d, ty);
+          S.segs.push([d.lx, d.ly, tx, ty, d.lr, tr, 0.72]);
+          d.lx = tx; d.ly = ty; d.lr = tr; y = ty;
+          if (ty >= ny) break;
+        }
+        d.y = ny; d.x = d.lx;
+        if (d.end - ny < 0.5) {
+          // 停下来：泪珠留在原地（印进漆层）
+          S.segs.push([d.x, d.y - headR(d) * 2.4, d.x, d.y, d.lr, headR(d), 1.05]);
+          d.done = true;
+        } else live.push(d);
+      }
+      S.drips = live;
+    }
+    const headR = d => d.w * (0.9 + 0.25 * Math.min(1, (d.y - d.y0) / Math.max(d.end - d.y0, 1)));
+    function spray(dt) {
+      const sg = sigma(), stamps = [];
+      const dist = Math.hypot(S.x - S.lx, S.y - S.ly);
+      const n = clamp(Math.ceil(dist / (sg * 0.3)), 1, 24);
+      const rate = 2.3;   // 喷嘴正下方每秒落下的漆量：停住 1 秒就是一层实的
+      // 拖着走也要喷出一道：只按时间攒的话，手正常一扫（每秒几百像素）中线上才 0.2，只剩一层稀雾，像拖动不算喷。
+      // 所以每挪 1px 再补一点：一道高斯沿线叠起来中线上是 per × √(2π)σ，取 1.0——扫一趟是一道密密的漆点、中间连成膜，
+      // 两边虚；来回扫几趟就厚到会流泪
+      const per = 1.0 / (2.5066 * sg);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, x = S.lx + (S.x - S.lx) * t, y = S.ly + (S.y - S.ly) * t, amt = rate * dt / n + per * dist / n;
+        stamps.push([x, y, amt]);
+        // 粗网格跟着加。扫过去落的漆薄而匀，不像停在一处那样一下攒成一滩，按七成算：在字上来回扫两趟还不流，三趟才流
+        const ga = rate * dt / n + 0.7 * per * dist / n;
+        const r = Math.ceil(sg * 2.6 / S.cell), cx = Math.floor(x / S.cell), cy = Math.floor(y / S.cell);
+        for (let gy = Math.max(0, cy - r); gy <= Math.min(S.gh - 1, cy + r); gy++) for (let gx = Math.max(0, cx - r); gx <= Math.min(S.gw - 1, cx + r); gx++) {
+          const dx = (gx + .5) * S.cell - x, dy = (gy + .5) * S.cell - y;
+          S.grid[gy * S.gw + gx] += ga * Math.exp(-(dx * dx + dy * dy) / (2 * sg * sg));
+        }
+      }
+      S.lx = S.x; S.ly = S.y;
+      // 攒厚了就流：喷幅里哪一列漆最厚，就顺着这一列往下找到漆膜的下沿，从那里流一道；
+      // 旁边已经有一道在流就给它续长，不另起一道。所以漆泪都挂在漆团的下沿，彼此隔开，不会在漆团中间冒出一簇
+      const now = performance.now();
+      if (now > S.spawnAt) {
+        S.spawnAt = now + 70;
+        const gw = S.gw, r = Math.ceil(sg * 1.4 / S.cell), cx = Math.floor(S.x / S.cell), cy = Math.floor(S.y / S.cell);
+        let best = null;
+        for (let gx = Math.max(0, cx - r); gx <= Math.min(gw - 1, cx + r); gx++) {
+          let vmax = 0, gy = Math.max(0, cy - r);
+          for (; gy <= Math.min(S.gh - 2, cy + r); gy++) vmax = Math.max(vmax, S.grid[gy * gw + gx]);
+          if (vmax < 4.6) continue;
+          let by = Math.min(S.gh - 2, cy + r);
+          while (by < S.gh - 2 && S.grid[(by + 1) * gw + gx] > 1.4) by++;
+          if (!best || vmax > best.v) best = { gx, by, v: vmax };
+        }
+        if (best) {
+          const x = (best.gx + .5) * S.cell, y = (best.by + 1) * S.cell - 2, ex = best.v - 4.6;
+          const lim = L.H - 8;
+          const near = S.drips.find(d => Math.abs(d.x0 - x) < Math.max(8, sg * 0.55));
+          if (near) near.end = Math.min(near.end + 5 + ex * 9, lim);
+          else if (S.drips.length < 14 && y < lim - 12) addDrip(x + (rnd() - .5) * 2, y, Math.min(14 + ex * 20 + rnd() * 16, lim - y), clamp(sg * 0.13, 1.8, 4.2) * (0.85 + 0.35 * rnd()), 0.9 + rnd() * 1.1);
+          // 流走了一部分：这一列（和旁边两列）从上到下都薄一点
+          const gy0 = Math.max(0, cy - r);
+          for (let gx = Math.max(0, best.gx - 1); gx <= Math.min(gw - 1, best.gx + 1); gx++) {
+            const f = gx === best.gx ? 1 : 0.5;
+            for (let yy = gy0; yy <= best.by; yy++) S.grid[yy * gw + gx] -= 0.9 * f;
+          }
+        }
+      }
+      S.wetUntil = now + 9000;
+      return stamps;
+    }
+
+    /* ---------- 每帧 ---------- */
+    let visible = true, M = null, last = performance.now(), dirty = true;
+    function render(stamps) {
+      const { W, H } = L;
+      const segs = S.segs.splice(0, 48);
+      const heads = S.drips.slice(0, 24);
+      const evolve = stamps.length || segs.length || heads.length || S.heads || performance.now() < S.wetUntil;
+      S.heads = heads.length;   // 上一帧画过泪珠：这一帧就算没有了也要再更新一次，把它擦掉
+      if (evolve) {
+        const src = P.cur, dst = src === 'pA' ? 'pB' : 'pA';
+        gl.bindFramebuffer(gl.FRAMEBUFFER, P.tex[dst + 'F']);
+        gl.viewport(0, 0, Math.round(W), Math.round(H));
+        const { pr, u } = P.evo;
+        gl.useProgram(pr);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, P.tex[src]);
+        gl.uniform1i(u.uPrev, 0);
+        gl.uniform2f(u.uSize, Math.round(W), Math.round(H));
+        const sf = new Float32Array(72);
+        stamps.slice(0, 24).forEach((s, i) => sf.set(s, i * 3));
+        gl.uniform3fv(u.uStamp, sf);
+        gl.uniform1i(u.uNS, Math.min(24, stamps.length));
+        gl.uniform1f(u.uSig, sigma());
+        gl.uniform1f(u.uDry, Math.exp(-(1 / 60) / 5.5));
+        const gf = new Float32Array(192), rf = new Float32Array(192), hf = new Float32Array(96);
+        segs.forEach((g, i) => { gf.set(g.slice(0, 4), i * 4); rf.set([g[4], g[5], g[6], 0], i * 4); });
+        heads.forEach((d, i) => hf.set([d.x, d.y, d.lr, headR(d)], i * 4));
+        gl.uniform4fv(u.uSeg, gf);
+        gl.uniform4fv(u.uSegR, rf);
+        gl.uniform1i(u.uNG, segs.length);
+        gl.uniform4fv(u.uHd, hf);
+        gl.uniform1i(u.uNH, heads.length);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        P.cur = dst;
+      }
+      gl.viewport(0, 0, cvs.width, cvs.height);
+      const { pr, u } = P.comp;
+      gl.useProgram(pr);
+      const bind = (unit, t, name) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[name], unit); };
+      bind(0, P.tex.sub, 'uSub'); bind(2, P.tex.mask, 'uMask'); bind(3, P.tex[P.cur], 'uPaint');
+      gl.uniform3fv(u.uSubK, P.subK);
+      gl.uniform2f(u.uSize, W, H);
+      gl.uniform1f(u.uDpr, cvs.width / W);
+      gl.uniform1f(u.uMs, M ? M.tw / W : 1);
+      gl.uniform1f(u.uIntro, M ? S.intro : 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // 没送完的段留到下一帧
+      return S.segs.length > 0 || S.heads > 0;
+    }
+    let warmed = false;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.max(0, Math.min(now - last, 50)) / 1000;
+      last = now;
+      if (waiting && compiled()) { build(); if (M && S.intro >= 1) dirty = true; }
+      if (!P || !L) return;
+      if (!visible) return;
+      let active = dirty;
+      dirty = false;
+      if (M && S.intro < 1) {
+        // 喷字的进度按帧走，一帧最多走 1/30 秒：前面有一帧特别长（刚编完着色器、刚栅格化完字），也不会一下跳过一截
+        S.introP = REDUCED ? 1 : Math.min(1, S.introP + Math.min(dt, 1 / 30) / 0.75);
+        S.intro = S.introP * S.introP * (3 - 2 * S.introP);
+        active = true;
+        if (S.intro >= 1 && !warmed) { warmed = true; if (typeof SprayGL !== 'undefined' && SprayGL) setTimeout(() => SprayGL.warm(), 300); }   // 主图喷完了，元素库开始在后台预热
+      }
+      let stamps = [];
+      if (S.down && M) { stamps = spray(dt); active = true; }
+      if (M && S.intro >= 0.85 && S.drips.length) { stepDrips(dt); active = true; }
+      if (S.segs.length || S.heads || now < S.wetUntil) active = true;
+      if (!active) return;
+      try { if (render(stamps)) dirty = true; } catch (err) { console.error(err); }
+    }
+
+    /* ---------- 没有 WebGL2：木箱用 .stage 底下那层 CSS 木纹，画布是透明的，只画钉子和漆 ----------
+       漆：字里是实的漆膜，边上按一圈模糊的浓度撒稀疏的漆点当飞漆；漆泪按开场挑好的那几处，画成流完停下来的样子 */
+    function fallback() {
+      const { W, H, s, bt } = L;
+      if (!cvs.getContext('2d')) { const c2 = cvs.cloneNode(false); cvs.replaceWith(c2); cvs = c2; }   // 拿过 WebGL 的画布拿不到 2D
+      stage.style.setProperty('--bt', bt + 'px');   // CSS 木箱的板条宽对齐到这里算的，字和钉子才落在对的板上
+      cvs.width = Math.round(W * s); cvs.height = Math.round(H * s);
+      const g = cvs.getContext('2d');
+      g.setTransform(s, 0, 0, s, 0, 0);
+      const r = seeded(5), jit = v => (r() - .5) * v;
+      // 钉子：镀锌圆头，灯在左上；钉头四周一圈锤痕压暗，右下一点影子。间距和 WebGL 版一样
+      const nr = clamp(bt * .065, 3, 5.2), sp = Math.max(bt * 1.7, 70);
+      const nail = (x, y) => {
+        let gr = g.createRadialGradient(x, y, nr * .8, x, y, nr * 2.3);
+        gr.addColorStop(0, 'rgba(95,58,22,.28)'); gr.addColorStop(1, 'rgba(95,58,22,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, nr * 2.3, 0, 7); g.fill();
+        g.fillStyle = 'rgba(45,28,12,.4)'; g.beginPath(); g.arc(x + nr * .25, y + nr * .3, nr, 0, 7); g.fill();
+        gr = g.createRadialGradient(x - nr * .4, y - nr * .45, nr * .1, x, y, nr);
+        gr.addColorStop(0, '#e4e5e0'); gr.addColorStop(.55, '#9a9c97'); gr.addColorStop(1, '#5f625d');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, nr, 0, 7); g.fill();
+      };
+      for (let y = sp / 2; y < H; y += sp) { nail(bt / 2 + jit(bt * .2), y + jit(sp * .25)); nail(W - bt / 2 + jit(bt * .2), y + jit(sp * .25)); }
+      for (let x = bt + sp / 2; x < W - bt - sp * .3; x += sp) { nail(x + jit(sp * .25), bt / 2 + jit(bt * .2)); nail(x + jit(sp * .25), H - bt / 2 + jit(bt * .2)); }
+      if (M) {
+        const tw = M.tw, th = M.th, n = tw * th, RD = { willReadFrequently: true };
+        // 模板图 → 带颜色的图：黑漆 (0,0,0)，红漆 (255,0,0)，alpha 是有没有漆
+        const src = mk(tw, th), sg = src.getContext('2d', RD), id = sg.createImageData(tw, th), dd = id.data;
+        for (let i = 0; i < n; i++) { const k = M.tex[i * 4], rd = M.tex[i * 4 + 1]; dd[i * 4] = rd > k ? 255 : 0; dd[i * 4 + 3] = Math.max(k, rd); }
+        // 一圈模糊：缩到八分之一再放回来（不靠 Canvas 的 filter，老浏览器也有）
+        sg.putImageData(id, 0, 0);
+        const sm = mk(tw / 8, th / 8), smg = sm.getContext('2d');
+        smg.imageSmoothingQuality = 'high'; smg.drawImage(src, 0, 0, sm.width, sm.height);
+        const bl = mk(tw, th), blg = bl.getContext('2d', RD);
+        blg.imageSmoothingQuality = 'high'; blg.drawImage(sm, 0, 0, tw, th);
+        const hb = blg.getImageData(0, 0, tw, th).data;
+        const out = sg.createImageData(tw, th), o = out.data, rr = seeded(23);
+        for (let i = 0; i < n; i++) {
+          const a = dd[i * 4 + 3] / 255, h = hb[i * 4 + 3] / 255, red = a > .5 ? dd[i * 4] > 128 : hb[i * 4] > 128;
+          // 字里：实的漆膜带一点颗粒；字外：按模糊的浓度撒漆点，贴着字边密，往外稀
+          let al = a * (.88 + .12 * rr());
+          if (a < .9 && rr() < h * h * .75) al = Math.max(al, .45 + .45 * rr());
+          o[i * 4] = red ? 176 : 24; o[i * 4 + 1] = red ? 32 : 23; o[i * 4 + 2] = red ? 27 : 21; o[i * 4 + 3] = al * 255;
+        }
+        sg.putImageData(out, 0, 0);
+        g.drawImage(src, 0, 0, W, H);
+        // 漆泪：开场挑的那几处。上细下粗，底下坠一颗泪珠；凸起的漆在木头上压一道影子，左边一道细亮线
+        resetSim(M);
+        for (const d of S.drips) {
+          d.y = d.end;
+          const hr = headR(d), yH = d.end - hr * 1.6;
+          const xs = y => d.x0 + Math.sin((y - d.y0) * .045 + d.seed) * .6 * Math.min(1, (y - d.y0) / 20);
+          const Lp = [], Rp = [];
+          for (let y = d.y0; ; y = Math.min(y + 2, yH)) { const w = trailR(d, y); Lp.push([xs(y) - w, y]); Rp.push([xs(y) + w, y]); if (y >= yH) break; }
+          const hx = xs(d.end), p = new Path2D();
+          p.moveTo(Lp[0][0], Lp[0][1]);
+          for (const q of Lp) p.lineTo(q[0], q[1]);
+          p.lineTo(hx - hr, d.end);
+          p.arc(hx, d.end, hr, Math.PI, 0, true);
+          for (let j = Rp.length - 1; j >= 0; j--) p.lineTo(Rp[j][0], Rp[j][1]);
+          p.closePath();
+          g.save(); g.translate(1.3, 1.5); g.fillStyle = 'rgba(60,35,12,.3)'; g.fill(p); g.restore();
+          g.fillStyle = '#191816'; g.fill(p);
+          g.strokeStyle = 'rgba(255,246,228,.26)'; g.lineWidth = Math.max(.5, d.w * .2);
+          g.beginPath();
+          for (let y = d.y0 + 4; y < d.end; y += 2) { const x = xs(y) - (y < yH ? trailR(d, y) : hr) * .38; y === d.y0 + 4 ? g.moveTo(x, y) : g.lineTo(x, y); }
+          g.stroke();
+          g.fillStyle = 'rgba(255,246,228,.38)'; g.beginPath(); g.arc(hx - hr * .35, d.end - hr * .15, hr * .22, 0, 7); g.fill();
+        }
+        S.drips = []; S.segs = [];
+      }
+      cvs.classList.remove('pre');
+    }
+
+    /* ---------- 组装 ---------- */
+    let fontsDone = false;
+    let waiting = false;
+    function build() {
+      L = layout();
+      if (gl) {
+        try {
+          if (!P) {
+            if (!pend) startCompile();
+            if (!compiled()) { waiting = true; return; }   // 编好了 frame 里会再来一次
+            waiting = false;
+            initGL();
+          }
+          freeTex();
+          bake();
+          M = fontsDone ? buildMask() : null;
+          if (M) uploadMask(M);
+          resetSim(M);
+          S.intro = S.introP = M && (REDUCED || S.touched) ? 1 : 0;
+          dirty = true;
+          // 预热：着色器和贴图好了就先画一帧，画布在 CSS 垫的木箱上淡入
+          render([]); gl.flush();
+          cvs.classList.remove('pre');
+          if (typeof SprayGL !== 'undefined' && SprayGL) SprayGL.prep();   // GPU 这时空下来了，元素库可以开它的画布了
+          return;
+        } catch (err) { console.error(err); gl = null; }
+      }
+      M = fontsDone ? buildMask() : null;
+      fallback();
+    }
+    const fontCss = document.getElementById('font-css');
+    const cssReady = new Promise(r => { if (fontCss.media === 'all') r(); else { fontCss.addEventListener('load', r); fontCss.addEventListener('error', r); } });
+    const fontsReady = cssReady.then(() => Promise.all([
+      document.fonts.load(`700 100px "Stardos Stencil"`, NAME), document.fonts.load(`900 100px "Noto Sans SC"`, NAME),
+      document.fonts.load(`400 40px "Allerta Stencil"`, MARKS.join(' ') + DEST),
+    ])).catch(() => {});
+    // 现在能用上哪几种模板字体：字体晚到的话，拿它判断主图要不要按新字体重画
+    const fontKey = () => ['Stardos Stencil', 'Allerta Stencil'].map(f => [...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded') ? 1 : 0).join('');
+    build();
+    // 字体最多等 2 秒；没等到就先用系统字体喷一版。模板字体后来到了、主图还没被补喷过，就按新字体重画（不再重播开场）
+    let first = true;
+    const go = () => { if (!first) return; first = false; fontsDone = true; S.touched = false; rebuildPaint(true); };
+    function rebuildPaint(intro) {
+      if (!L || (gl && !P)) return;   // 着色器还没编好：编好时 build 会按新字体做
+      M = buildMask();
+      if (gl && P) { uploadMask(M); clearPaint(); resetSim(M); S.intro = S.introP = intro && !REDUCED ? 0 : 1; dirty = true; }
+      else fallback();
+    }
+    const late = () => { if (!first && M && !S.touched && M.font !== fontKey()) rebuildPaint(false); };
+    fontsReady.then(() => (first ? go() : late()));
+    document.fonts.addEventListener('loadingdone', () => setTimeout(late, 0));
+    setTimeout(go, 2000);
+    requestAnimationFrame(frame);
+
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; if (visible) dirty = true; }), { rootMargin: '100px 0px' }).observe(stage);
+    let tmr, lastW = stage.clientWidth, lastH = stage.clientHeight;
+    new ResizeObserver(() => {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      if (w === lastW && h === lastH) return;
+      lastW = w; lastH = h;
+      clearTimeout(tmr);
+      tmr = setTimeout(() => { build(); if (fontsDone && M && gl) S.intro = S.introP = 1; }, 200);
+    }).observe(stage);
+
+    /* ---------- 指针：喷罐 ---------- */
+    const pos = e => { const r = stage.getBoundingClientRect(); S.x = e.clientX - r.left; S.y = e.clientY - r.top; };
+    stage.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!M || !gl) return;
+      pos(e); S.lx = S.x; S.ly = S.y; S.down = true; S.id = e.pointerId; S.touched = true;
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    stage.addEventListener('pointermove', e => { if (S.down && e.pointerId === S.id) pos(e); });
+    const up = e => { if (e.pointerId === S.id) S.down = false; };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    stage.addEventListener('lostpointercapture', up);
+    // 键盘：按住空格或回车，在字的中间补喷
+    cvs.addEventListener('keydown', e => {
+      if ((e.key === ' ' || e.key === 'Enter') && M && gl) {
+        e.preventDefault();
+        if (!S.down) { S.x = S.lx = L.W / 2 + (Math.random() - .5) * M.brand.w * .6; S.y = S.ly = M.brand.y + M.brand.h * .45; }
+        S.down = true; S.id = -2; S.touched = true;
+      }
+    });
+    cvs.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') S.down = false; });
+  })();
+</script>
+</body>
+</html>
