@@ -5,7 +5,8 @@
 //
 // pages.json 是目录的唯一数据源，页码就是它在数组里的位置（第一项是 001）。调顺序只要挪 pages.json 里的项。
 // 脚本做这几件事：
-//   1. 重写 index.html 里 <!-- pages:start --> 和 <!-- pages:end --> 之间的条目，以及右上角的页数
+//   1. 重写 index.html 里 <!-- pages:start --> 和 <!-- pages:end --> 之间的卡片，以及右上角的页数。
+//      卡片上的元素清单是从各页的元素格（<section class="spec" id=…> 里的 h3 和英文小字）读出来的，不用另外写
 //   2. 重写 README.md 里同样两个标记之间的目录表
 //   3. 把每页 <slug>/index.html 右上角的“一千零一页 · 001”和页尾的“001 · 名字”改成现在的页码
 //   4. 检查每页：<title>、h1（有的话）里是这页的名字，回目录的链接、两张封面都在
@@ -13,11 +14,11 @@
 // pages.json 每项的字段：
 //   slug       目录名，也是网址：<slug>/index.html，线上 https://yophon.github.io/1001-pages/<slug>/
 //   name       页名，和页面里的 h1、<title> 一致
-//   intro      目录页上的介绍，是 HTML（可以带实体和标签）
-//   acts       目录页上介绍下面那一排短语
+//   intro      这页的完整介绍，目录页不显示，只用来搜索
+//   acts       这页能怎么玩的几个短语；没有元素库的页，卡片上显示这些
 //   sketch     可选，{ href, text }：这页从速写本哪一节来
 //   cover      <slug>/cover.webp 的 alt；coverAlt 是悬停换上的 <slug>/cover-alt.webp 的 alt
-//   summary    README 目录表里“是什么”那一栏，Markdown
+//   summary    README 目录表里“是什么”那一栏，Markdown。目录页卡片上的一句话取它“；下面”之前的部分
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -55,23 +56,45 @@ pages.forEach((p, i) => {
   seen.add(p.slug);
 });
 
+// ---- 每页的元素格 ----
+const plain = s => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const attr = s => s.replace(/&(?!#?\w+;)/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const elementsOf = p => {
+  const f = `${p.slug}/index.html`;
+  if (!existsSync(join(root, f))) return [];
+  const t = read(f), els = [];
+  for (const m of t.matchAll(/<section\b([^>]*)>\s*<header>\s*<h3[^>]*>([\s\S]*?)<\/h3>\s*(?:<span>([^<]*)<\/span>)?/g)) {
+    if (!/\bclass="[^"]*\bspec\b/.test(m[1])) continue;
+    const id = (m[1].match(/\bid="([^"]+)"/) || [])[1];
+    if (!id) { problems.push(`${f}：元素格“${plain(m[2])}”没有 id，目录页链不过去`); continue; }
+    els.push({ id, zh: plain(m[2]), en: (m[3] || '').trim() });
+  }
+  const n = (t.match(/<section\b[^>]*\bclass="[^"]*\bspec\b/g) || []).length;
+  if (n !== els.length) problems.push(`${f}：有 ${n} 个元素格，只认出 ${els.length} 个标题（格子开头要是 <header><h3>中文</h3><span>English</span>）`);
+  return els;
+};
+
 // ---- 1. 目录页 ----
-const entry = (p, i) => [
-  '    <li class="entry">',
-  `      <div class="no">${no(i)}</div>`,
-  '      <div>',
-  `        <h2><a href="${p.slug}/index.html">${p.name}</a></h2>`,
-  `        <p>${p.intro}</p>`,
-  `        <div class="acts">${(p.acts || []).map(a => `<span>${a}</span>`).join('')}</div>`,
-  ...(p.sketch ? [`        <a class="sketch" href="${p.sketch.href}">${p.sketch.text}</a>`] : []),
-  '      </div>',
-  // 第一张封面在首屏，不懒加载
-  `      <div class="cover"><img src="${p.slug}/cover.webp" alt="${p.cover}"${i ? ' loading="lazy"' : ''}><img class="b" src="${p.slug}/cover-alt.webp" alt="${p.coverAlt}" loading="lazy"></div>`,
-  '    </li>',
-].join('\n');
+const card = (p, i) => {
+  const els = elementsOf(p);
+  const q = [p.name, plain(p.intro), p.summary, ...(p.acts || []), ...els.flatMap(e => [e.zh, e.en])].join(' ');
+  const lines = [
+    `    <li class="card" data-no="${no(i)}" data-slug="${p.slug}" data-q="${attr(q)}">`,
+    // 第一排的封面在首屏，不懒加载
+    `      <div class="cover"><img src="${p.slug}/cover.webp" alt="${p.cover}"${i < 3 ? '' : ' loading="lazy"'}><img class="b" src="${p.slug}/cover-alt.webp" alt="${p.coverAlt}" loading="lazy"></div>`,
+    `      <div class="meta"><span class="no">${no(i)}</span><h2><a href="${p.slug}/index.html">${p.name}</a></h2>${els.length ? `<span class="n">${els.length} 个元素</span>` : ''}</div>`,
+    `      <p class="sum">${p.summary.split('；下面')[0]}</p>`,
+    els.length
+      ? `      <ul class="els">${els.map(e => `<li><a href="${p.slug}/index.html#${e.id}"${e.en ? ` data-en="${attr(e.en)}"` : ''}>${e.zh}</a></li>`).join('')}</ul>`
+      : `      <ul class="acts">${(p.acts || []).map(a => `<li>${a}</li>`).join('')}</ul>`,
+    ...(p.sketch ? [`      <a class="sketch" href="${p.sketch.href}">${p.sketch.text}</a>`] : []),
+    '    </li>',
+  ];
+  return lines.join('\n');
+};
 {
   let t = read('index.html');
-  t = between('index.html', t, pages.map(entry).join('\n'));
+  t = between('index.html', t, pages.map(card).join('\n'));
   const n = pages.length;
   const count = `<div class="count" aria-label="写到第 ${n} 页，共 1001 页"><b>${no(n - 1)}</b>/ 1001</div>`;
   if (!/<div class="count"[^>]*>.*?<\/div>/.test(t)) problems.push('index.html：找不到页数 <div class="count">');

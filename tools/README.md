@@ -4,7 +4,7 @@
 
 | 脚本 | 做什么 |
 | --- | --- |
-| `build.mjs` | 按 `pages.json` 重写目录页的条目和页数、README 的目录表，以及各页右上角和页尾的页码，再检查每页的标题、回目录链接和封面。`--check` 只检查不写 |
+| `build.mjs` | 按 `pages.json` 重写目录页的卡片和页数、README 的目录表，以及各页右上角和页尾的页码，再检查每页的标题、回目录链接和封面。`--check` 只检查不写 |
 | `look.mjs` | 用无头浏览器按正常路径看一页：开场几个时刻各截一张，再把元素库一屏屏往下滚着截。报页面高度（开场时不能跳）和控制台报错 |
 | `cover.mjs` | 拍目录用的两张封面 `cover.webp`、`cover-alt.webp`，784×353 |
 | `scan.mjs` | 提交前查本机路径、本地地址、密钥样的字符串和白名单以外的外链 |
@@ -15,7 +15,8 @@
 1. 新建 `<slug>/index.html`。页面是单个文件，不依赖别的文件，还要满足这几条：
    - `<title>` 写成 `名字 · 一千零一页`；
    - 右上角放一个 `<a class="folio" href="../index.html">一千零一页 · 000</a>`，页码先随便写，第 4 步的脚本会改对；
-   - 有页尾的话写成 `000 · 名字`，回目录同样链 `../index.html`。
+   - 有页尾的话写成 `000 · 名字`，回目录同样链 `../index.html`；
+   - 元素库的每一格写成 `<section class="spec" id="英文短名">`，开头紧跟 `<header><h3>中文名</h3><span>English</span>`。目录页的卡片按这个列出元素、链到这一格，也拿来搜索。
 2. 在 `pages.json` 里放到想要的位置，填上 `slug`、`name`、`intro`、`acts`、`cover`、`coverAlt`、`summary`。各字段的意思见 `build.mjs` 开头的注释。
 3. `node tools/look.mjs <slug>`，再加上 `390 844`、`760 900` 这些窄屏宽度，挨个看截图。
 4. `node tools/cover.mjs <slug>`，然后 `node tools/build.mjs`。
