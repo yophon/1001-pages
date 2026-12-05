@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日历 · 一千零一页</title>
+<meta name="description" content="一本挂在墙上的撕页日历，今天这页印着日期、农历、节气和宜忌，往下拖就撕掉，露出明天；下面拆出日期选择器、日期范围、日期徽标、倒计时、节气标签、宜忌清单、台历周视图、年度进度等能直接用的元素。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：主图自己等字体（最多 2 秒）再显出印上去的字，元素库先用系统字 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Noto+Serif+SC:wght@400;600;900&display=swap" media="print" onload="this.media='all'">
+<style data-part="core">
+  /* 日历的底子：纸、两版油墨（红版、黑版）、字体。主图和元素库共用，复制哪一格都带着它 */
+  :root {
+    --cal-paper: #f7f2e7;   /* 撕历用的薄书写纸，偏暖 */
+    --cal-ink: #211c18;     /* 黑版 */
+    --cal-red: #c4271d;     /* 红版：偏橙的朱红，印在暖纸上不发粉 */
+    --cal-muted: #7a6f60;   /* 小字：黑版加网，印出来是暖灰 */
+    --cal-rule: #dccfb8;    /* 细线 */
+    --cal-num: "Bodoni Moda", Didot, "Bodoni 72", "Noto Serif SC", "Songti SC", serif;
+    --cal-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+    /* 纸纹两层：细的纤维点，大块的云絮（纸浆不匀）。都是半透明的棕色，叠在纸色上 */
+    --cal-grain:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .28 0 0 0 0 .17 .7 0 0 0 -.31'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23f)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 .32 0 0 0 -.125'/%3E%3C/filter%3E%3Crect width='520' height='520' filter='url(%23c)'/%3E%3C/svg%3E");
+  }
+</style>
+<style>
+  :root {
+    --wall: #e5dccb;   /* 刷过石灰的墙，年头久了泛黄 */
+    --gold: #dcb767;   /* 底板上的金色：哑光的印金，不反光 */
+    --board: #a3201a;  /* 底板的红卡纸 */
+    /* 主图高度只按窗口算，样式一到就占好；墙上的光也按它铺 */
+    --stage-h: clamp(540px, calc(100svh - 42px), 1040px);
+    --hero-h: calc(var(--stage-h) + 41px);
+    /* 墙面：石灰的粗颗粒和刷子留下的深浅 */
+    --wall-grain:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.62' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .24 0 0 0 0 .15 .9 0 0 0 -.38'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23w)'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .38 0 0 0 0 .3 0 0 0 0 .18 .5 0 0 0 -.19'/%3E%3C/filter%3E%3Crect width='700' height='700' filter='url(%23b)'/%3E%3C/svg%3E");
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--wall-grain), var(--wall); color: var(--cal-ink); font: 15px/1.7 var(--cal-serif); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主角：墙上的撕历 ---------- */
+  /* 页名、主图、元素库在同一面墙上（墙面画在 body 上）：左上角来光，主图右下角暗一点。
+     光画在一层往下伸出主图的底上，z-index -1 垫在元素库的纸片后面；暗角跨过主图底边、在元素库里慢慢淡掉，
+     不会在主图底边截出一道明暗断层 */
+  .hero { position: relative; }
+  .hero::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--hero-h) * -.5); z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(120% calc(var(--hero-h) * .85) at 16% 0, rgb(255 248 230 / .75), rgb(255 248 230 / 0) 62%),
+      radial-gradient(70% calc(var(--hero-h) * .6) at 100% var(--hero-h), rgb(96 70 40 / .17), rgb(96 70 40 / 0) 70%);
+  }
+  .hero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--cal-serif); letter-spacing: .12em; }
+  /* 日历按这块地方的高宽定字号，里面全用 em。
+     只在左右裁（落页往旁边飘不出横向滚动条），下边放开：撕下的页掉出主图底边时接着往下落、盖在元素库上面淡掉，
+     不会在主图底边被一刀齐齐切断。z-index 让落页压在元素库那些 position:relative 的格子上面；
+     contain: layout 让伸出去的落页只算“画出来的溢出”，不撑长页面（窗口高、元素库短时落页会伸过页尾）；
+     不认 clip 的老浏览器留在 hidden */
+  .stage {
+    position: relative; z-index: 1; overflow: hidden; overflow: clip visible; contain: layout; container-type: size;
+    height: var(--stage-h);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .cal {
+    position: absolute; left: 50%; top: 50%; width: 28em; height: 44.6em; margin: -20.4em 0 0 -14em;
+    font-size: min(1.8cqh, 3.2cqw);
+    /* 挂在钉子上：绕钉子转，平时微微歪一点，拽纸的时候会晃 */
+    transform-origin: 14em -3.75em; transform: rotate(var(--swing, -.45deg));
+  }
+  .cal-shadow {
+    position: absolute; left: .5em; top: .9em; width: 28em; height: 44.6em; border-radius: .2em;
+    background: rgb(70 48 24 / .42); filter: blur(.9em);
+  }
+  .hang { position: absolute; left: 12em; top: -4.6em; width: 4em; height: 7.2em; z-index: 5; overflow: visible; pointer-events: none; }
+  .board {
+    position: absolute; inset: 0; border-radius: .18em;
+    background:
+      radial-gradient(90% 60% at 30% 10%, rgb(255 200 170 / .14), rgb(255 200 170 / 0) 70%),
+      linear-gradient(rgb(0 0 0 / 0) 60%, rgb(40 0 0 / .16)),
+      var(--cal-grain), var(--board);
+    /* 卡纸的厚度：右边和下边露出一点切口 */
+    box-shadow: .07em .09em 0 #741510, inset 0 0 0 .06em rgb(255 220 200 / .1), 0 .1em .25em rgb(40 20 0 / .3);
+  }
+  .board-head { position: absolute; left: 1.3em; top: 2.75em; width: 25.4em; height: 7.4em; color: var(--gold); text-align: center; }
+  .board-head .fret { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .board-head p { position: absolute; left: 0; right: 0; margin: 0; white-space: nowrap; }
+  /* 绝对定位的盒子不设字号（不然 top 按自己的字号算），字号放在里面的字上 */
+  .bh-year { top: .5em; }
+  .bh-year span { font: 600 .74em/1 var(--cal-serif); letter-spacing: .6em; margin-right: -.6em; }
+  .bh-brand { top: 1.75em; height: 3.6em; display: flex; justify-content: center; align-items: center; padding: 0 1.4em; }
+  .bh-brand .brand { font: italic 600 3.3em/1 var(--cal-num); font-size: calc(3.3em * var(--fit, 1)); font-synthesis: none; letter-spacing: .01em; }
+  .bh-sub { top: 5.9em; display: flex; align-items: center; justify-content: center; gap: .8em; }
+  .bh-sub::before, .bh-sub::after { content: ""; width: 3.2em; height: .05em; background: currentColor; opacity: .7; }
+  .bh-sub span { font: 600 .72em/1 var(--cal-serif); letter-spacing: 1.2em; margin-right: -1.2em; }
+  html[data-cjk] .bh-brand .brand { font: 900 2.9em/1 var(--cal-serif); font-size: calc(2.9em * var(--fit, 1)); letter-spacing: .14em; text-indent: .14em; }
+  /* 纸垛：一页 22×29.5em；下沿那条是还没撕的页的厚度 */
+  .pad {
+    position: absolute; left: 3em; top: 12.2em; width: 22em; height: 29.5em; z-index: 2;
+    perspective: 70em; perspective-origin: 50% 0;
+  }
+  .pad::before {
+    content: ""; position: absolute; left: .04em; right: -.04em; top: 100%; height: var(--thick, .4em);
+    background: repeating-linear-gradient(#efe7d5 0 .045em, #d6c9ae .045em .075em);
+    border-radius: 0 0 .08em .08em;
+    box-shadow: 0 .1em .22em rgb(50 10 5 / .45), inset 0 -.04em 0 rgb(80 50 20 / .3);
+  }
+  .pad::after { content: ""; position: absolute; inset: 0; box-shadow: 0 .04em .2em rgb(60 10 5 / .4); pointer-events: none; }
+  .fringe { position: absolute; left: -.3em; top: -.2em; width: 22.6em; height: 2.4em; z-index: 4; pointer-events: none; }
+  /* 一页：外层管 3D 变换和投影，里层是纸（撕口用 clip-path 裁） */
+  .leaf { position: absolute; inset: 0; z-index: 1; }
+  /* 手指在这页上往下拖是撕；往上滑（往下翻网页）交给浏览器滚动，纸页不挡路。
+     不认 pan-down 的浏览器（Safari）留在 none，由脚本看手指方向，先往上走就自己滚页面 */
+  .leaf.top { z-index: 2; cursor: grab; outline: none; touch-action: none; touch-action: pan-down; }
+  .leaf.top.drag { cursor: grabbing; will-change: transform; filter: drop-shadow(0 calc(var(--lift, 0) * .5em) calc(var(--lift, 0) * .7em) rgb(40 20 5 / calc(var(--lift, 0) * .4))); }
+  .leaf.fall { z-index: 3; pointer-events: none; filter: drop-shadow(0 .5em .7em rgb(40 20 5 / .35)); }
+  .leaf.top:focus-visible .sheet { box-shadow: inset 0 0 0 .12em var(--cal-ink); }
+  .sheet { position: absolute; inset: 0; background: var(--cal-grain), var(--cal-paper); }
+  /* 屋里的光：左上亮，右下暗；拽起来以后纸朝下，再暗一点 */
+  .sheet::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(165deg, rgb(255 255 255 / .16), rgb(255 255 255 / 0) 38%, rgb(70 45 20 / calc(.06 + var(--lift, 0) * .18)));
+  }
+  /* 等字体时，底板和纸上印的字一起藏着，到了再一起显出来，不先露一下系统字 */
+  .cal[data-wait] :is(.pg, .board-head p, .band span, .board-foot) { visibility: hidden; }
+  .pg { position: absolute; inset: 0; color: var(--cal-ink); mix-blend-mode: multiply; }
+  .pg > * { position: absolute; left: 1.15em; right: 1.15em; margin: 0; }
+  .pg .r { color: var(--cal-red); }
+  .pg-hd { top: 1.5em; height: 1.2em; display: flex; justify-content: space-between; align-items: baseline; }
+  /* 品牌名能占掉年份以外的整行，再长就省略号，不切半个字 */
+  .pg-hd .brand { flex: 0 1 auto; min-width: 0; font: italic 600 1.05em/1.1 var(--cal-num); font-synthesis: none; color: var(--cal-red); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html[data-cjk] .pg-hd .brand { font: 900 .95em/1.1 var(--cal-serif); letter-spacing: .12em; }
+  .pg-hd span { flex: none; padding-left: 1em; font: 600 .68em/1 var(--cal-serif); letter-spacing: .22em; }
+  /* 双线：粗一道细一道，红版 */
+  .pg-rule { top: 2.82em; height: .3em; border-top: .12em solid var(--cal-red); border-bottom: .04em solid var(--cal-red); }
+  .pg-mo { top: 3.5em; height: 1.6em; display: flex; justify-content: space-between; align-items: baseline; }
+  .pg-mo b { font: 900 1.42em/1 var(--cal-serif); letter-spacing: .1em; }
+  .pg-mo span { font: 600 .7em/1 var(--cal-num); letter-spacing: .34em; text-transform: uppercase; }
+  /* 左右两条竖排：农历、星期 */
+  .pg-side {
+    top: 5.7em; height: 11.3em; width: 2.15em; display: flex; align-items: center; justify-content: center; gap: .55em;
+    writing-mode: vertical-rl; border-top: .05em solid currentColor; border-bottom: .05em solid currentColor;
+  }
+  .pg-side small { font: 600 .6em/1 var(--cal-serif); letter-spacing: .28em; }
+  .pg-side b { font: 900 1.16em/1 var(--cal-serif); letter-spacing: .14em; }
+  .pg-side em { font: italic 600 .6em/1 var(--cal-num); letter-spacing: .2em; text-transform: uppercase; }
+  .pg-lu { right: auto; color: var(--cal-red); }
+  .pg-wk { left: auto; }
+  .pg.red .pg-wk { color: var(--cal-red); }
+  /* 大号日子：红黑两种，墨不匀，有几处缺墨的小白点 */
+  .pg-num { top: 5.2em; height: 12.3em; left: 3.35em; right: 3.35em; display: grid; place-items: center; }
+  .pg-num b {
+    font: 900 12.2em/1 var(--cal-num); font-variation-settings: 'opsz' 12; letter-spacing: -.045em; text-indent: -.045em; font-variant-numeric: lining-nums;
+  }
+  .pg.red .pg-num b { color: var(--cal-red); }
+  /* 物候、节气、节日那一条 */
+  .pg-note { top: 17.75em; height: 1.45em; display: flex; align-items: center; justify-content: center; gap: .55em; }
+  .pg-note::before, .pg-note::after { content: ""; flex: 1; height: .05em; background: currentColor; opacity: .35; }
+  .pg-note span { font: 600 .74em/1 var(--cal-serif); letter-spacing: .2em; }
+  .pg-note .tag { padding: .32em .4em .32em .6em; border: .08em solid var(--cal-red); color: var(--cal-red); }
+  .pg-note .tag.on { background: var(--cal-red); color: var(--cal-paper); font-weight: 900; }
+  .pg-gz { top: 19.55em; height: 1.4em; display: flex; justify-content: space-between; align-items: center; border-top: .05em solid rgb(33 28 24 / .45); border-bottom: .05em solid rgb(33 28 24 / .45); }
+  .pg-gz span { font: 600 .62em/1 var(--cal-serif); letter-spacing: .14em; }
+  .pg-gz span + span { color: var(--cal-red); }
+  .pg-yj { height: 2.75em; display: flex; gap: .55em; align-items: flex-start; }
+  .pg-yj i { flex: none; width: 1.55em; height: 1.55em; display: grid; place-items: center; margin-top: .12em; font: 900 .95em/1 var(--cal-serif); font-style: normal; color: var(--cal-paper); background: var(--cal-red); }
+  .pg-yj.ji i { background: var(--cal-ink); }
+  .pg-yj p { margin: 0; display: flex; flex-wrap: wrap; gap: 0 .85em; font: 600 .8em/1.6 var(--cal-serif); letter-spacing: .06em; }
+  .pg-yj.yi { top: 21.25em; }
+  .pg-yj.ji { top: 24.15em; }
+  .pg-ft { top: 27.4em; height: 1.1em; display: flex; justify-content: space-between; align-items: flex-end; border-top: .04em solid rgb(33 28 24 / .3); color: var(--cal-muted); }
+  .pg-ft span { font: 600 .54em/1 var(--cal-serif); letter-spacing: .18em; }
+  /* 订在纸垛上沿的压条，两颗订书钉 */
+  .band {
+    position: absolute; left: 2.4em; width: 23.2em; top: 10.6em; height: 1.82em; z-index: 4;
+    display: flex; align-items: center; justify-content: center; color: var(--gold);
+    background: linear-gradient(rgb(255 255 255 / .1), rgb(0 0 0 / .14)), var(--cal-grain), #8f1b16;
+    box-shadow: 0 .1em .16em rgb(40 5 0 / .5), inset 0 .05em 0 rgb(255 220 200 / .14), inset 0 -.05em 0 rgb(0 0 0 / .3);
+  }
+  .band i { position: absolute; top: .78em; width: .95em; height: .22em; border-radius: .05em; background: linear-gradient(#f1f0ea, #a2a09a 55%, #6d6b66); box-shadow: 0 .04em .05em rgb(0 0 0 / .5); }
+  .band i:first-child { left: 3.6em; }
+  .band i:last-of-type { right: 3.6em; }
+  .band span { font: 600 .62em/1 var(--cal-serif); letter-spacing: 1em; margin-right: -1em; }
+  .board-foot { position: absolute; left: 0; right: 0; bottom: .9em; margin: 0; text-align: center; color: var(--gold); line-height: 1; opacity: .9; }
+  .board-foot span { font: 600 .6em/1 var(--cal-serif); letter-spacing: .9em; margin-right: -.9em; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--cal-serif); letter-spacing: .06em; }
+  /* 6 / 4 / 3 / 2 / 1 列，每种列数一张不留空的版面。
+     按各格内容本来的高矮配对：月历、周视图、撕页卡一样高（约 470px），日期范围对两行小格子，
+     日期行和倒计时、节气签一行（约 280px），宜忌和日期徽标一行（约 250px） */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "picker picker week  week  week  tear"
+      "range  range  line  line  count term"
+      "range  range  yiji  yiji  yiji  badge"
+      "year   year   year  month month month";
+  }
+  .spec[data-part="picker"] { grid-area: picker; }
+  .spec[data-part="week"] { grid-area: week; }
+  .spec[data-part="tear"] { grid-area: tear; }
+  .spec[data-part="count"] { grid-area: count; }
+  .spec[data-part="range"] { grid-area: range; }
+  .spec[data-part="yiji"] { grid-area: yiji; }
+  .spec[data-part="term"] { grid-area: term; }
+  .spec[data-part="line"] { grid-area: line; }
+  .spec[data-part="badge"] { grid-area: badge; }
+  .spec[data-part="year"] { grid-area: year; }
+  .spec[data-part="month"] { grid-area: month; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "picker picker week  week"
+        "range  range  tear  count"
+        "range  range  tear  term"
+        "line   line   yiji  yiji"
+        "badge  year   year  year"
+        "month  month  month month";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "picker picker tear"
+        "week   week   week"
+        "range  range  count"
+        "range  range  term"
+        "line   line   badge"
+        "yiji   yiji   yiji"
+        "year   year   year"
+        "month  month  month";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "picker picker" "tear count" "tear term" "week week" "range range"
+        "yiji yiji" "line line" "badge year" "month month";
+    }
+  }
+  /* 每一格是一张日历纸，钉在墙上 */
+  .spec {
+    display: flex; flex-direction: column; min-width: 0; border-radius: 2px;
+    background: var(--cal-grain), var(--cal-paper);
+    box-shadow: 0 0 0 1px rgb(120 96 60 / .14), 0 1px 2px rgb(80 60 30 / .12);
+    scroll-margin-top: 16px; transition: box-shadow .4s;
+  }
+  .spec:target { box-shadow: 0 0 0 1.5px var(--cal-red), 0 1px 2px rgb(80 60 30 / .12); }
+  .spec > header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { flex: none; margin: 0; font: 700 14px/1.3 var(--cal-serif); letter-spacing: .04em; white-space: nowrap; }
+  /* 英文名窄了就截掉，不折行 */
+  .spec > header > span:not(.acts) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 600 11px/1 var(--cal-num); letter-spacing: .1em; color: var(--cal-muted); text-transform: uppercase; }
+  .spec > header .acts { flex: none; }
+  .spec > header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 150px; padding: 20px 18px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+    background: none; color: var(--cal-muted); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--cal-ink); background: rgb(120 96 60 / .1); }
+  .cp:focus-visible { outline: 2px solid var(--cal-ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: var(--cal-red); }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .12em; color: var(--cal-muted); }
+  .end a { color: var(--cal-muted); text-decoration: none; }
+  .end a:hover { color: var(--cal-ink); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 18px 12px; }
+  }
+</style>
+<style data-part="picker">
+  /* 月历选择器：周末红字，每天下面一行农历小字；节日、节气印红字，初一写月名。
+     法定假日和调休上班日右上角印“休”“班”（日期写在 data-off / data-work 上，每年国务院公布后照着填）。
+     data-mode="range" 选一段（入住到离店），中间铺一层红色网点，像印刷的浅红底 */
+  .mcal { --mc-red: var(--cal-red); --mc-ink: var(--cal-ink); --mc-muted: var(--cal-muted); --mc-rule: var(--cal-rule); display: flex; flex-direction: column; width: 100%; max-width: 29em; color: var(--mc-ink); font: 15px/1.4 var(--cal-serif); }
+  .mcal-hd { display: flex; align-items: center; gap: .5em; padding-bottom: .6em; border-bottom: 4px double var(--mc-red); }
+  .mcal-t { display: flex; align-items: center; gap: .55em; margin-right: auto; }
+  .mcal-m { min-width: 1.2em; font: 900 2.5em/.9 var(--cal-num); font-variation-settings: 'opsz' 12; color: var(--mc-red); font-variant-numeric: lining-nums; text-align: center; }
+  .mcal-cn { display: block; font: 900 1.05em/1.2 var(--cal-serif); letter-spacing: .1em; }
+  .mcal-y { display: block; font: 600 .72em/1.4 var(--cal-serif); letter-spacing: .08em; color: var(--mc-muted); }
+  .mcal-nav { display: grid; place-items: center; width: 2em; height: 2em; padding: 0; border: 1px solid var(--mc-rule); border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: border-color .2s; }
+  .mcal-nav:hover { border-color: var(--mc-ink); }
+  .mcal-nav svg { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .mcal-wk { display: grid; grid-template-columns: repeat(7, 1fr); margin: .5em 0 .15em; text-align: center; font: 600 .74em/1.9 var(--cal-serif); color: var(--mc-muted); }
+  .mcal-wk .we { color: var(--mc-red); }
+  /* 放进比它高的格子里，行跟着拉开；格子本身最高 3.6em，多的高度变成行距，不把日子拉成竖条 */
+  .mcal-grid { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: minmax(2.95em, 1fr); align-items: center; row-gap: 2px; }
+  .mcal-d {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .05em;
+    min-width: 0; height: 100%; max-height: 3.6em; padding: 0; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; cursor: pointer;
+  }
+  .mcal-d b { position: relative; font: 600 1.12em/1.05 var(--cal-num); font-variant-numeric: lining-nums; }
+  .mcal-d small { position: relative; max-width: 100%; overflow: hidden; white-space: nowrap; font: 400 .64em/1.3 var(--cal-serif); color: var(--mc-muted); }
+  .mcal-d.we b, .mcal-d.hol b, .mcal-d.mark small { color: var(--mc-red); }
+  /* 放假的日子印红；周末要上班的那天印回黑字，跟挂历上一样 */
+  .mcal-d.off b { color: var(--mc-red); }
+  .mcal-d.work b { color: var(--mc-ink); }
+  .mcal-tag { position: absolute; top: .3em; right: .3em; padding: .2em .18em; border-radius: 1px; background: var(--mc-red); color: var(--cal-paper); font: 700 .54em/1 var(--cal-serif); font-style: normal; }
+  .mcal-tag.work { background: var(--mc-ink); }
+  .mcal-d.out { opacity: .34; }
+  .mcal-d:disabled { cursor: default; opacity: .26; }
+  .mcal-d:hover:not(:disabled):not(.sel):not(.peek) { background: color-mix(in srgb, var(--mc-red) 8%, transparent); }
+  .mcal-d:focus-visible { outline: 2px solid var(--mc-ink); outline-offset: -2px; }
+  /* 今天：红笔圈一下 */
+  .mcal-d.today::before { content: ""; position: absolute; left: 50%; top: 50%; width: 2.6em; height: 2.6em; margin: -1.3em 0 0 -1.3em; border: 1.5px solid var(--mc-red); border-radius: 50%; }
+  .mcal-d.in { border-radius: 0; background: radial-gradient(circle, color-mix(in srgb, var(--mc-red) 34%, transparent) .9px, transparent 1.25px) 0 0 / 4px 4px; }
+  /* 选范围时悬停的那天：先用红线描出终点，点下去才印成实心 */
+  .mcal-d.peek { border-radius: 0; background: color-mix(in srgb, var(--mc-red) 12%, transparent); box-shadow: inset 0 0 0 1.5px var(--mc-red); }
+  .mcal-d.peek b { color: var(--mc-red); }
+  .mcal-d.sel { background: var(--mc-red); color: var(--cal-paper); }
+  .mcal-d.sel b, .mcal-d.sel small { color: var(--cal-paper); }
+  .mcal-d.sel::before { border-color: var(--cal-paper); }
+  .mcal-d.sel .mcal-tag { background: var(--cal-paper); color: var(--mc-red); }
+  .mcal-ft { display: flex; align-items: center; gap: .9em; min-height: 3.4em; margin-top: .55em; padding-top: .55em; border-top: 1px solid var(--mc-rule); font-size: .86em; }
+  .mcal-out { margin-right: auto; line-height: 1.35; }
+  .mcal-out b { font-weight: 700; }
+  .mcal-out small { display: block; color: var(--mc-muted); font-size: .86em; }
+  .mcal-f { display: flex; flex-direction: column; line-height: 1.3; }
+  .mcal-f small { color: var(--mc-muted); font-size: .8em; letter-spacing: .1em; }
+  .mcal-f b { font-weight: 700; white-space: nowrap; }
+  .mcal-f.empty b { color: var(--mc-muted); font-weight: 400; }
+  .mcal-arrow { color: var(--mc-muted); }
+  .mcal-n { margin-left: auto; white-space: nowrap; }
+  .mcal-n b { font: 700 1.5em/1 var(--cal-num); color: var(--mc-red); margin-right: .15em; }
+  .mcal-btn { flex: none; padding: .35em .85em; border: 1px solid var(--mc-red); border-radius: 2px; background: none; color: var(--mc-red); font: 600 .95em/1 var(--cal-serif); letter-spacing: .1em; cursor: pointer; transition: background-color .2s, color .2s; }
+  .mcal-btn:hover { background: var(--mc-red); color: var(--cal-paper); }
+  .mcal-btn:focus-visible, .mcal-nav:focus-visible { outline: 2px solid var(--mc-ink); outline-offset: 2px; }
+</style>
+<style data-part="tear">
+  /* 撕页卡：一小本撕历，每页印日期、农历和一句话（写在 .tp-src 里）。按住往下拉把这页撕掉，露出下一天。
+     撕下时发出 tear 事件：detail.torn 是撕掉的那天（签到记这个），detail.showing 是露出来的那天 */
+  .tearpad {
+    --tp-red: var(--cal-red); --tp-band: color-mix(in srgb, var(--cal-red) 76%, #000); --tp-gold: #e5c47e;
+    position: relative; width: 12.5em; font: 15px/1.3 var(--cal-serif); color: var(--cal-ink);
+    user-select: none; -webkit-user-select: none; cursor: grab; outline: none;
+    /* 往下拉是撕；手指往上滑照常滚页面。Safari 不认 pan-down，留在 none，脚本里按方向兜底 */
+    touch-action: none; touch-action: pan-down;
+  }
+  .tearpad.drag { cursor: grabbing; }
+  .tearpad:focus-visible { outline: 2px solid var(--cal-ink); outline-offset: 6px; }
+  .tp-band {
+    position: relative; z-index: 4; display: flex; align-items: center; justify-content: space-between; height: 2.1em; padding: 0 .8em;
+    color: var(--tp-gold); border-radius: 3px 3px 1px 1px;
+    background: linear-gradient(rgb(255 255 255 / .12), rgb(0 0 0 / .16)), var(--tp-band);
+    box-shadow: 0 2px 3px rgb(50 5 0 / .4), inset 0 1px 0 rgb(255 220 200 / .18);
+  }
+  /* 品牌名：英文是 Bodoni 斜体；汉字退到宋体，font-synthesis 关掉，汉字正着排不被硬斜。太长就省略号 */
+  .tp-band .brand { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 600 1.05em/1.2 var(--cal-num); font-synthesis: none; }
+  .tp-band span { flex: none; margin-left: .9em; font: 600 .66em/1 var(--cal-serif); letter-spacing: .4em; margin-right: -.4em; }
+  /* 纸垛：底下一条是剩下那些页的厚度 */
+  .tp-stack { position: relative; height: 17.4em; margin: -1px .35em 0; perspective: 50em; perspective-origin: 50% 0; }
+  .tp-stack::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 5px; background: repeating-linear-gradient(#efe6d3 0 1px, #d3c6aa 1px 2px); box-shadow: 0 3px 5px -1px rgb(60 40 20 / .4); }
+  /* 撕剩的纸茬，压在压条下面 */
+  .tp-stubs { position: absolute; left: 0; right: 0; top: 0; height: 14px; z-index: 3; pointer-events: none; }
+  .tp-stub { position: absolute; inset: 0; background: #efe6d2; filter: drop-shadow(0 1px .5px rgb(70 45 20 / .35)); }
+  .tp-page {
+    position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 1em .9em 0;
+    background: var(--cal-grain), var(--cal-paper); transform-origin: 0 0;
+  }
+  .tp-page.top { z-index: 2; }
+  /* 撕下的那页往前一倒、往下一沉就淡掉：往前倒（rotateX）把页面压短，往下沉补回来，整体不出这本撕历的范围，不盖到旁边的东西 */
+  .tp-page.fall { transition: transform .6s cubic-bezier(.4, 0, .8, .5), opacity .34s .16s; opacity: 0; }
+  .tp-mo { display: flex; justify-content: space-between; align-items: baseline; align-self: stretch; padding-bottom: .4em; border-bottom: 3px double var(--tp-red); color: var(--tp-red); }
+  .tp-mo b { font: 900 .82em/1 var(--cal-serif); letter-spacing: .14em; }
+  .tp-mo span { font: 600 .66em/1 var(--cal-num); letter-spacing: .25em; }
+  .tp-num { margin-top: .08em; font: 900 6.1em/1.02 var(--cal-num); font-variation-settings: 'opsz' 12; letter-spacing: -.04em; font-variant-numeric: lining-nums; }
+  .tp-wk { font: 700 .86em/1 var(--cal-serif); letter-spacing: .4em; text-indent: .4em; }
+  .tp-page.red :is(.tp-num, .tp-wk) { color: var(--tp-red); }
+  /* 每页的一句话：按两行留好地方（每页一样高，撕的时候下面的农历不跳），一行的短句和出处一起居中 */
+  .tp-say { display: flex; flex-direction: column; justify-content: center; align-self: stretch; min-height: 4.3em; margin-top: .7em; padding: .5em .1em 0; border-top: 1px solid var(--cal-rule); text-align: center; }
+  .tp-say p { margin: 0; font: 600 .76em/1.6 var(--cal-serif); letter-spacing: .05em; text-wrap: balance; }
+  .tp-say small { display: block; margin-top: .25em; font-size: .62em; letter-spacing: .1em; color: var(--cal-muted); }
+  .tp-lu { margin-top: auto; align-self: stretch; padding: .55em 0 .7em; text-align: center; font: 600 .72em/1 var(--cal-serif); letter-spacing: .16em; color: var(--tp-red); }
+</style>
+<style data-part="badge">
+  /* 日期徽标：一张缩小的撕历页，红色页头印月份，下面大号日子、小字星期或节日；底下两道是后面几页的纸边。
+     用在文章列表、活动卡片、订单上；改 font-size 整体缩放 */
+  .dbadge {
+    --db-red: var(--cal-red);
+    display: inline-flex; flex-direction: column; width: 4.3em; font-size: 15px; text-align: center; color: var(--cal-ink); vertical-align: middle;   /* 大小不一的几枚排在一行时按中线对齐 */
+    background: var(--cal-grain), var(--cal-paper); border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(80 60 30 / .1), 0 .12em 0 -.02em #e4dac6, 0 .12em 0 -.02em rgb(80 60 30 / .2), 0 .24em 0 -.05em #d9ccb2, 0 .45em .55em -.3em rgb(60 40 20 / .5);
+  }
+  .db-mo { display: block; padding: .05em 0; border-radius: 2px 2px 0 0; background: var(--db-red); color: #fbefe2; font: 700 .7em/1.9 var(--cal-serif); letter-spacing: .25em; text-indent: .25em; }
+  .db-day { display: block; padding-top: .08em; font: 900 2.15em/1.05 var(--cal-num); font-variation-settings: 'opsz' 12; letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+  .db-wk { display: block; padding: .15em 0 .75em; font: 600 .62em/1 var(--cal-serif); letter-spacing: .2em; text-indent: .2em; color: var(--cal-muted); }
+  .dbadge.red :is(.db-day, .db-wk) { color: var(--db-red); }
+  /* 横排：订单行、行程单里用 */
+  .dbadge.row { flex-direction: row; align-items: stretch; width: auto; text-align: left; }
+  .dbadge.row .db-mo { display: grid; place-items: center; padding: .55em .25em; border-radius: 2px 0 0 2px; writing-mode: vertical-rl; line-height: 1; letter-spacing: .15em; text-indent: 0; }
+  .dbadge.row .db-day { align-self: center; padding: 0 .12em 0 .3em; font-size: 1.9em; }
+  .dbadge.row .db-wk { align-self: center; padding: 0 .9em 0 .2em; line-height: 1.55; text-indent: 0; letter-spacing: .1em; }
+  .dbadge.row .db-wk b { display: block; color: var(--cal-ink); font-size: 1.25em; letter-spacing: .05em; }
+</style>
+<style data-part="line">
+  /* 日期行：文章、日记、邮件里的日期，后面跟一段红字农历。
+     data-format="sign" 是竖排落款，年月日都用汉字数字，写在信尾、证书、请柬上 */
+  /* 两种横排写法上下叠着：完整的放文章页头，短的放列表和评论 */
+  .dl-stack { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .dl { font: 17px/1.7 var(--cal-serif); color: var(--cal-ink); }
+  .dl .dl-lu { color: var(--cal-red); }
+  .dl .dl-lu::before { content: "·"; margin: 0 .5em; color: var(--cal-muted); }
+  .dl.short { font-size: 14px; color: var(--cal-muted); }
+  /* 竖排的长度按字数定（每字 1em 加 .2em 字距，--len 由脚本填）：字体没到时系统字竖排每个字占得更长，不写死会把所在的版面撑高再缩回去 */
+  /* 落款自己带上下的留白：跟正文、日期行排在一起时不贴着上一行（上下一样多，左右并排时也不偏）。
+     竖排里 margin-block 指的是左右，所以这里写上下的物理边距 */
+  .dl.sign { display: inline-flex; flex-direction: column; gap: .55em; height: calc(var(--len, 10) * 1.2em); margin: 1em 0; writing-mode: vertical-rl; font-size: 17px; font-weight: 600; letter-spacing: .2em; line-height: 1; }
+  .dl.sign .dl-lu { font-size: .76em; letter-spacing: .25em; }
+  .dl.sign .dl-lu::before { content: none; }
+</style>
+<style data-part="count">
+  /* 倒计时卡：距某天还有几天。data-to 填日期（2027-06-01），或者节日、节气名（春节、中秋、冬至……），按农历自己找下一回 */
+  .cdown {
+    --cd-red: var(--cal-red);
+    display: flex; flex-direction: column; align-items: center; width: 11em; padding: .85em .9em .75em; font: 15px/1.3 var(--cal-serif); color: var(--cal-ink);
+    background: var(--cal-grain), var(--cal-paper);
+    border: 2px solid var(--cd-red); box-shadow: inset 0 0 0 2px var(--cal-paper), inset 0 0 0 3px var(--cd-red), 0 .35em .7em -.4em rgb(60 40 20 / .5);
+  }
+  .cd-hd { display: flex; align-items: baseline; gap: .35em; font-size: .86em; letter-spacing: .2em; }
+  .cd-hd b { color: var(--cd-red); font: 900 1.3em/1 var(--cal-serif); letter-spacing: .15em; }
+  .cd-num { display: flex; align-items: baseline; gap: .15em; margin: .1em 0 .05em; color: var(--cd-red); }
+  .cd-num b { font: 900 4.2em/1 var(--cal-num); font-variation-settings: 'opsz' 12; letter-spacing: -.03em; font-variant-numeric: lining-nums; }
+  .cd-num span { font: 900 .95em/1 var(--cal-serif); }
+  .cd-ft { align-self: stretch; padding-top: .5em; border-top: 1px dashed var(--cal-rule); text-align: center; font-size: .7em; line-height: 1.55; letter-spacing: .06em; color: var(--cal-muted); }
+  .cd-ft time { display: block; color: var(--cal-ink); font-weight: 600; }
+</style>
+<style data-part="term">
+  /* 节气和节日标签：竖排的红框签用在内容卡的角上，横的小签用在列表和标题旁边。
+     data-term="next" 自己算今天起的下一个节气；也可以直接写节气名 */
+  .jq { display: inline-flex; gap: .75em; align-items: stretch; font: 15px/1.4 var(--cal-serif); color: var(--cal-ink); }
+  /* 节气名都是两个字：竖排高度写死成两字加字距，字体没到时系统字竖排更长也不会把格子撑高 */
+  .jq-seal {
+    box-sizing: content-box; height: 2.6em;
+    display: flex; align-items: center; justify-content: center; padding: .55em .32em; writing-mode: vertical-rl;
+    color: var(--cal-red); background: var(--cal-paper); font: 900 1.55em/1 var(--cal-serif); letter-spacing: .3em;
+    border: 2px solid var(--cal-red); box-shadow: inset 0 0 0 2px var(--cal-paper), inset 0 0 0 3px var(--cal-red);
+  }
+  .jq-meta { display: flex; flex-direction: column; justify-content: space-between; gap: .3em; padding: .1em 0; }
+  .jq-meta time { font: 700 1.05em/1.1 var(--cal-serif); }
+  .jq-meta small { font-size: .74em; color: var(--cal-muted); letter-spacing: .06em; }
+  .jq-meta em { font-style: normal; font-size: .82em; letter-spacing: .2em; color: var(--cal-red); }
+  .jq-tags { display: flex; flex-wrap: wrap; gap: .45em; margin: 0; padding: 0; list-style: none; font: 15px/1 var(--cal-serif); }
+  .jq-tag { display: inline-flex; align-items: center; gap: .4em; padding: .3em .55em .3em .5em; border: 1px solid var(--cal-red); border-radius: 2px; color: var(--cal-red); font-size: .8em; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+  .jq-tag small { font: 600 .9em/1 var(--cal-num); letter-spacing: .02em; color: var(--cal-ink); }
+  .jq-tag.fest { background: var(--cal-red); color: var(--cal-paper); }
+  .jq-tag.fest small { color: var(--cal-paper); }
+</style>
+<style data-part="yiji">
+  /* 宜忌清单：黄历底下那两行，拿来写“推荐 / 避免”：设计规范、商品须知、上线检查。小的 .yj-tag 是行内的状态签 */
+  .yiji { width: 100%; margin: 0; font: 15px/1.6 var(--cal-serif); color: var(--cal-ink); border-top: 4px double var(--cal-red); border-bottom: 1px solid var(--cal-red); }
+  .yiji > div { display: flex; gap: .8em; align-items: flex-start; padding: .65em .1em; }
+  .yiji > div + div { border-top: 1px dashed var(--cal-rule); }
+  .yiji dt { flex: none; display: grid; place-items: center; width: 1.75em; height: 1.75em; border-radius: 1px; background: var(--cal-red); color: var(--cal-paper); font: 900 1em/1 var(--cal-serif); }
+  .yiji .ji dt { background: var(--cal-ink); }
+  .yiji dd { display: flex; flex-wrap: wrap; gap: 0 1.1em; margin: 0; padding-top: .1em; font-weight: 600; letter-spacing: .04em; }
+  .yj-list { width: 100%; margin: 0; padding: 0; list-style: none; font: 14px/1.5 var(--cal-serif); }
+  .yj-list li { display: flex; align-items: center; gap: .6em; padding: .4em 0; border-bottom: 1px dotted var(--cal-rule); }
+  .yj-list li small { margin-left: auto; color: var(--cal-muted); font-size: .86em; }
+  .yj-tag { flex: none; display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; border: 1.5px solid var(--cal-red); border-radius: 1px; color: var(--cal-red); font: 900 .8em/1 var(--cal-serif); }
+  .yj-tag.ji { border-color: var(--cal-ink); color: var(--cal-ink); }
+</style>
+<style data-part="week">
+  /* 台历周视图：顶上一排双线铁圈，下面一周七天（农历、节气、休/班、有几件事）；
+     跨几天的事（出差、请假、版本冻结）在日子下面画成一根日程条；点哪天看哪天的日程 */
+  .wkcal {
+    --wk-red: var(--cal-red); --wk-ink: var(--cal-ink);
+    position: relative; display: flex; flex-direction: column; width: 100%; padding: 0 1em 1em; font: 15px/1.4 var(--cal-serif); color: var(--wk-ink);
+    background: var(--cal-grain), var(--cal-paper); border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(80 60 30 / .12), 0 .2em 0 -.05em #e6dcc8, 0 .2em 0 -.05em rgb(80 60 30 / .18), 0 .5em .9em -.5em rgb(60 40 20 / .5);
+  }
+  .wk-wire { display: block; width: calc(100% + 2em); height: 1.5em; margin: -.55em -1em .3em; }
+  .wk-hd { display: flex; align-items: center; gap: .6em; padding-bottom: .55em; }
+  /* 窄的时候年份和周数换到下一行，不把月名拆开 */
+  .wk-hd .t { margin-right: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: .25em .6em; }
+  .wk-hd .t > * { white-space: nowrap; }
+  .wk-hd .t b { font: 900 1.15em/1 var(--cal-serif); letter-spacing: .1em; }
+  .wk-hd .t span { font: italic 600 .8em/1 var(--cal-num); color: var(--cal-muted); letter-spacing: .06em; }
+  .wk-btn { flex: none; display: grid; place-items: center; min-width: 2em; white-space: nowrap; height: 2em; padding: 0 .6em; border: 1px solid var(--cal-rule); border-radius: 999px; background: none; color: inherit; font: 600 .8em/1 var(--cal-serif); letter-spacing: .1em; cursor: pointer; transition: border-color .2s; }
+  .wk-btn:hover { border-color: var(--wk-ink); }
+  .wk-btn svg { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .wk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 4px double var(--wk-red); border-bottom: 1px solid var(--wk-red); }
+  .wk-d {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: .1em; min-width: 0; padding: .55em .1em .7em;
+    border: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+  }
+  .wk-d + .wk-d { box-shadow: -1px 0 0 var(--cal-rule); }
+  .wk-d small { font: 600 .66em/1.2 var(--cal-serif); color: var(--cal-muted); letter-spacing: .1em; }
+  .wk-d b { position: relative; display: grid; place-items: center; width: 1.75em; height: 1.75em; font: 700 1.35em/1 var(--cal-num); font-variant-numeric: lining-nums; }
+  .wk-d em { max-width: 100%; overflow: hidden; white-space: nowrap; font: 400 .62em/1.3 var(--cal-serif); font-style: normal; color: var(--cal-muted); }
+  .wk-d.we b, .wk-d.mark em, .wk-d.we small, .wk-d.off b { color: var(--wk-red); }
+  .wk-d.work b, .wk-d.work small { color: var(--wk-ink); }   /* 周末调休上班，印回黑字 */
+  .wk-tag { position: absolute; top: .45em; right: .45em; padding: .2em .18em; border-radius: 1px; background: var(--wk-red); color: var(--cal-paper); font: 700 .56em/1 var(--cal-serif); }
+  .wk-tag.work { background: var(--wk-ink); }
+  .wk-d.today b::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--wk-red); border-radius: 50%; }
+  .wk-d i { display: flex; gap: 3px; height: 5px; margin-top: .25em; }
+  .wk-d i::before { content: ""; width: calc(var(--n, 0) * 8px); height: 5px; background: radial-gradient(circle, var(--wk-ink) 2px, transparent 2.5px) 0 0 / 8px 5px; }
+  .wk-d.sel { background: color-mix(in srgb, var(--wk-red) 7%, transparent); }
+  .wk-d.sel::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 3px; background: var(--wk-red); }
+  .wk-d:focus-visible { outline: 2px solid var(--wk-ink); outline-offset: -2px; }
+  .wk-btn:focus-visible { outline: 2px solid var(--wk-ink); outline-offset: 2px; }
+  /* 日程条：台历上留给全天事项的那一栏，固定两道（没有事也空着，翻周时高度不跳）；
+     跟上面七天同一套列，按起止日子横跨；从上周接过来、到下周还没完的那头削成箭头 */
+  .wk-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(2, 1.75em); grid-auto-rows: 1.75em; gap: 4px 0; padding: 6px 0; border-bottom: 1px solid var(--cal-rule); }
+  /* 单行，放不下就省略号；行高 2.24em 正好是一道的高度（1.75em ÷ .78），字竖着居中 */
+  .wk-bar {
+    min-width: 0; margin: 0 3px; padding: 0 .7em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font: 700 .78em/2.24em var(--cal-serif); letter-spacing: .06em; color: var(--wk-ink);
+    background: color-mix(in srgb, var(--wk-ink) 7%, transparent); box-shadow: inset 3px 0 0 var(--wk-ink);
+  }
+  .wk-bar small { margin-left: .7em; font-family: var(--cal-num); font-size: .86em; font-weight: 600; color: var(--cal-muted); letter-spacing: .02em; }
+  .wk-bar.hot { color: var(--wk-red); background: color-mix(in srgb, var(--wk-red) 11%, transparent); box-shadow: inset 3px 0 0 var(--wk-red); }
+  .wk-bar.l { margin-left: 0; padding-left: 1.1em; box-shadow: none; clip-path: polygon(.6em 0, 100% 0, 100% 100%, .6em 100%, 0 50%); }
+  .wk-bar.r { margin-right: 0; clip-path: polygon(0 0, calc(100% - .6em) 0, 100% 50%, calc(100% - .6em) 100%, 0 100%); }
+  .wk-bar.l.r { clip-path: polygon(.6em 0, calc(100% - .6em) 0, 100% 50%, calc(100% - .6em) 100%, .6em 100%, 0 50%); }
+  .wk-agenda { flex: 1; min-height: 9.9em; margin: 0; padding: 0; list-style: none; background: repeating-linear-gradient(transparent 0 calc(3.3em - 1px), var(--cal-rule) calc(3.3em - 1px) 3.3em); }
+  .wk-agenda li { display: grid; grid-template-columns: 4.2em 1fr; align-content: center; gap: 0 .8em; height: 3.3em; padding-bottom: 1px; }
+  .wk-agenda .tm { grid-row: span 2; padding-left: .55em; border-left: 3px solid var(--wk-ink); font: 600 .95em/1.25 var(--cal-num); font-variant-numeric: lining-nums tabular-nums; }
+  .wk-agenda .tm small { display: block; font-size: .8em; color: var(--cal-muted); }
+  .wk-agenda .hot .tm { border-left-color: var(--wk-red); }
+  .wk-agenda b { font-weight: 700; }
+  .wk-agenda span { font-size: .78em; line-height: 1.3; color: var(--cal-muted); }
+  .wk-agenda b { line-height: 1.3; }
+  .wk-agenda .none { display: block; height: auto; padding-top: 1.05em; color: var(--cal-muted); font-size: .86em; letter-spacing: .2em; }
+</style>
+<style data-part="year">
+  /* 年度进度：按月分段的刻度尺，宽的时候一天一道、窄了一周一道，过去的日子印红；用在年度目标、会员剩余天数、年终总结 */
+  .ybar { --yb-red: var(--cal-red); --yb-ink: var(--cal-ink); container-type: inline-size; width: 100%; font: 15px/1.3 var(--cal-serif); color: var(--yb-ink); }
+  .yb-hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .9em; margin-bottom: 1.6em; }
+  .yb-y { font: 900 2em/1 var(--cal-num); font-variation-settings: 'opsz' 12; letter-spacing: -.01em; }
+  .yb-pct { font: 700 1.25em/1 var(--cal-num); color: var(--yb-red); }
+  .yb-hd small { font-size: .8em; color: var(--cal-muted); letter-spacing: .08em; }
+  .yb-hd small:last-child { margin-left: auto; }
+  .yb-track { position: relative; display: flex; height: 1.7em; }
+  .yb-track i { position: relative; flex: var(--d) 1 0; box-shadow: inset 1px 0 0 var(--yb-ink); font-style: normal; }
+  .yb-track i:last-child { box-shadow: inset 1px 0 0 var(--yb-ink), inset -1px 0 0 var(--yb-ink); }
+  /* 刻度：每 --every 天一道，间距是这个月宽度的 --every/天数；过去的那段用红的盖上去（垫一层浅红），按 --p 裁 */
+  .yb-track i::before, .yb-track i::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px calc(100% / var(--d) * var(--every, 1))); }
+  .yb-track i::before { --tick: rgb(33 28 24 / .3); }
+  .yb-track i::after { --tick: var(--yb-red); height: 100%; background-color: color-mix(in srgb, var(--yb-red) 14%, transparent); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
+  /* 一年 365 道，每天分到的宽度太窄，1px 的刻度就糊成一整条红带或者起摩尔纹：改成一周一道（每月 1、8、15、22、29 号）。
+     高清屏每天有 1.9px（条子 680px）就画得开；普通屏要 2.5px（900px） */
+  @container (max-width: 679px) { .yb-track { --every: 7; } }
+  @media (max-resolution: 1.5dppx) { @container (max-width: 899px) { .yb-track { --every: 7; } } }
+  .yb-track i span { position: absolute; left: 4px; top: 100%; padding-top: .35em; font: 600 .66em/1 var(--cal-num); color: var(--cal-muted); }
+  .yb-now { position: absolute; bottom: 100%; left: var(--at, 0%); padding-bottom: .35em; transform: translateX(-50%); white-space: nowrap; font: 700 .72em/1 var(--cal-num); color: var(--yb-red); }
+  .yb-now::after { content: ""; position: absolute; left: 50%; bottom: 0; margin-left: -4px; border: 4px solid transparent; border-top: 5px solid var(--yb-red); border-bottom: 0; }
+</style>
+<style data-part="month">
+  /* 月份分隔：归档页、时间线里按月分组的标题。大号红字月份，后面是中英文月名、这个月的节气、篇数 */
+  .mhead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4em .8em; width: 100%; padding-bottom: .55em; border-bottom: 4px double var(--cal-red); font: 15px/1.3 var(--cal-serif); color: var(--cal-ink); }
+  .mh-num { font: 900 4em/.78 var(--cal-num); font-variation-settings: 'opsz' 12; color: var(--cal-red); letter-spacing: -.03em; font-variant-numeric: lining-nums; }
+  .mh-t { display: flex; flex-direction: column; gap: .25em; padding-bottom: .1em; }
+  .mh-t b { font: 900 1.3em/1 var(--cal-serif); letter-spacing: .14em; }
+  .mh-t span { font: italic 500 .86em/1 var(--cal-num); color: var(--cal-muted); letter-spacing: .04em; }
+  .mh-tags { display: flex; gap: .4em; margin: 0 0 .1em auto; padding: 0; list-style: none; }
+  .mh-tags li { padding: .25em .5em; border: 1px solid var(--cal-red); border-radius: 1px; color: var(--cal-red); font-size: .72em; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
+  .mh-n { padding-bottom: .15em; font-size: .8em; color: var(--cal-muted); white-space: nowrap; }
+  .mh-n b { font: 700 1.3em/1 var(--cal-num); color: var(--cal-ink); margin-right: .15em; }
+</style>
+<style>
+  /* 元素库里摆放用的，不跟着复制 */
+  .spec[data-part="picker"] .demo, .spec[data-part="range"] .demo { align-items: stretch; }
+  .spec[data-part="week"] .demo { align-items: stretch; padding-top: 26px; }
+  .spec[data-part="badge"] .demo { gap: 14px; }
+  .spec[data-part="line"] .demo { gap: 18px 56px; padding-inline: 24px; }
+  /* 落款自带的上下留白是给单独贴出去用的；格子里两块靠上面的 gap 隔开，不再把这一行撑高 */
+  .spec[data-part="line"] .dl.sign { margin: 0; }
+  .spec[data-part="term"] .demo { flex-direction: column; }
+  .spec[data-part="yiji"] .demo { flex-direction: column; align-items: stretch; gap: 14px; }
+  .spec[data-part="year"] .demo { padding: 26px 24px 36px; }
+  .spec[data-part="month"] .demo { padding-inline: 24px; }
+  /* 撕页卡、倒计时卡按格子宽度放大一点（15–17px），窄格子里不溢出，宽格子里不空 */
+  .spec:is([data-part="tear"], [data-part="count"]) .demo { container-type: inline-size; }
+  .spec[data-part="tear"] .demo { padding-block: 28px; }
+  .spec[data-part="tear"] .tearpad { font-size: clamp(15px, calc((100cqi - 8px) / 12.5), 17px); }
+  .spec[data-part="count"] .cdown { font-size: clamp(15px, calc((100cqi - 8px) / 11), 17px); }
+</style>
+</head>
+<body>
+
+<a class="folio" href="index.html" title="回到目录">一千零一页 · 026</a>
+
+<div class="hero">
+  <header class="hero-head">
+    <h1>日历</h1>
+  </header>
+  <div class="stage" id="stage">
+    <div class="cal" id="cal" data-wait>
+      <div class="cal-shadow" aria-hidden="true"></div>
+      <div class="board">
+        <div class="board-head">
+          <svg class="fret" viewBox="0 0 254 74" preserveAspectRatio="none" aria-hidden="true">
+            <!-- 金色双线框，四角各一个回纹 -->
+            <g fill="none" stroke="#dcb767" stroke-linecap="square">
+              <rect x="1" y="1" width="252" height="72" stroke-width="1.4"/>
+              <rect x="4.5" y="4.5" width="245" height="65" stroke-width=".6"/>
+              <path id="fret-k" d="M4.5 16.5H12.5V8.5H8.5V12.5M16.5 4.5V12.5H24.5" stroke-width=".9"/>
+              <use href="#fret-k" transform="matrix(-1 0 0 1 254 0)"/>
+              <use href="#fret-k" transform="matrix(1 0 0 -1 0 74)"/>
+              <use href="#fret-k" transform="matrix(-1 0 0 -1 254 74)"/>
+            </g>
+          </svg>
+          <p class="bh-year"><span id="bh-year">二〇二六 · 丙午马年</span></p>
+          <p class="bh-brand"><b class="brand">Lumen</b></p>
+          <p class="bh-sub"><span>日历</span></p>
+        </div>
+        <div class="pad" id="pad"><canvas class="fringe" aria-hidden="true"></canvas></div>
+        <div class="band" aria-hidden="true"><i></i><span>撕日历</span><i></i></div>
+        <p class="board-foot" aria-hidden="true"><span>农历节气宜忌</span></p>
+      </div>
+      <svg class="hang" viewBox="0 0 40 72" aria-hidden="true">
+        <defs>
+          <radialGradient id="nail-g" cx=".36" cy=".32" r=".7"><stop offset="0" stop-color="#b9b4aa"/><stop offset=".45" stop-color="#6d675e"/><stop offset="1" stop-color="#2c2823"/></radialGradient>
+          <radialGradient id="grom-g" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f4dc9c"/><stop offset=".5" stop-color="#b98d3e"/><stop offset="1" stop-color="#6e4f1c"/></radialGradient>
+          <filter id="hang-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.1"/></filter>
+        </defs>
+        <!-- 影子落在墙上，往右下偏 -->
+        <g filter="url(#hang-blur)" opacity=".34" fill="none" stroke="#3a2a18" stroke-width="1.6">
+          <path d="M20.8 63.5 18.9 11.4Q21.2 8.6 23.6 11.4L22.2 63.5"/>
+          <circle cx="22.4" cy="11.2" r="3.4" fill="#3a2a18" stroke="none"/>
+        </g>
+        <!-- 铜圈：底板上打的挂孔 -->
+        <circle cx="20" cy="61.5" r="5.6" fill="url(#grom-g)"/>
+        <circle cx="20" cy="61.5" r="3.1" fill="#3b1a12"/>
+        <path d="M17.6 62.4Q20 64.6 22.4 62.4" fill="none" stroke="#7d1b15" stroke-width="1.5"/>
+        <!-- 红棉绳：两股挂在钉子上，带一点绞的亮纹 -->
+        <path d="M18.9 61 17.4 9.8Q20 6.2 22.6 9.8L21.1 61" fill="none" stroke="#a8241c" stroke-width="1.45" stroke-linejoin="round"/>
+        <path d="M18.9 61 17.4 9.8Q20 6.2 22.6 9.8L21.1 61" fill="none" stroke="#e0675a" stroke-width=".55" stroke-dasharray=".7 1.3" opacity=".7"/>
+        <!-- 钉子帽 -->
+        <circle cx="20" cy="8.5" r="3" fill="url(#nail-g)"/>
+        <circle cx="20" cy="8.5" r="3" fill="none" stroke="#1d1a16" stroke-width=".35" opacity=".6"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="picker" data-part="picker">
+      <header><h3>日期选择器</h3><span>Date Picker</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="mcal" data-value="" data-off="2027-01-01/2027-01-03 2027-02-05/2027-02-13 2027-04-03/2027-04-05 2027-05-01/2027-05-05 2027-06-09 2027-09-15 2027-10-01/2027-10-07" data-work="2027-01-31 2027-02-14 2027-05-08 2027-09-26 2027-10-09">
+          <div class="mcal-hd">
+            <div class="mcal-t"><b class="mcal-m"></b><span><span class="mcal-cn"></span><span class="mcal-y"></span></span></div>
+            <button class="mcal-nav" type="button" data-step="-1" aria-label="上个月"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></button>
+            <button class="mcal-nav" type="button" data-step="1" aria-label="下个月"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg></button>
+          </div>
+          <div class="mcal-wk" aria-hidden="true"></div>
+          <div class="mcal-grid"></div>
+          <div class="mcal-ft"><output class="mcal-out"></output><button class="mcal-btn" type="button" data-act="today">今天</button></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="week" data-part="week">
+      <header><h3>台历周视图</h3><span>Week Planner</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="wkcal" data-off="2027-01-01/2027-01-03 2027-02-05/2027-02-13 2027-04-03/2027-04-05 2027-05-01/2027-05-05 2027-06-09 2027-09-15 2027-10-01/2027-10-07" data-work="2027-01-31 2027-02-14 2027-05-08 2027-09-26 2027-10-09">
+          <svg class="wk-wire" aria-hidden="true">
+            <defs>
+              <linearGradient id="wk-wire-g" x1="0" x2="1"><stop offset="0" stop-color="#5f5d58"/><stop offset=".45" stop-color="#f3f2ee"/><stop offset="1" stop-color="#6d6b65"/></linearGradient>
+              <pattern id="wk-wire-p" width="18" height="22" patternUnits="userSpaceOnUse">
+                <ellipse cx="9" cy="15.5" rx="4.6" ry="2.4" fill="#4a3f33" opacity=".85"/>
+                <rect x="4.6" y="1" width="2.6" height="16" rx="1.3" fill="url(#wk-wire-g)"/>
+                <rect x="10.8" y="1" width="2.6" height="16" rx="1.3" fill="url(#wk-wire-g)"/>
+              </pattern>
+            </defs>
+            <rect width="100%" height="22" fill="url(#wk-wire-p)"/>
+          </svg>
+          <div class="wk-hd">
+            <div class="t"><b class="wk-m"></b><span class="wk-n"></span></div>
+            <button class="wk-btn" type="button" data-step="-7" aria-label="上一周"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></button>
+            <button class="wk-btn" type="button" data-step="0">本周</button>
+            <button class="wk-btn" type="button" data-step="7" aria-label="下一周"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg></button>
+          </div>
+          <div class="wk-days" role="tablist" aria-label="这一周"></div>
+          <div class="wk-bars"></div>
+          <ol class="wk-agenda" aria-live="polite"></ol>
+          <!-- 日程：data-dow 是每周几（1 = 周一）；data-date 是某一天，加 data-until 就是跨到那天的日程条。
+               日子可以写 2027-01-04，也可以写 +2 这种“今天往后几天”。data-hot 标红 -->
+          <ul class="wk-src" hidden>
+            <li data-date="-2" data-until="+1">妈妈来住几天</li>
+            <li data-date="+0" data-until="+4" data-hot>年终述职准备</li>
+            <li data-date="+0" data-time="08:40" data-end="09:10" data-where="社区医院">体检取报告</li>
+            <li data-date="+0" data-time="17:30" data-end="18:00" data-where="宠物医院">给猫打疫苗</li>
+            <li data-dow="1" data-time="09:30" data-end="10:00" data-where="三楼 小会议室">周会</li>
+            <li data-dow="2" data-time="14:00" data-end="15:30" data-where="线上" data-hot>新版首页评审</li>
+            <li data-dow="3" data-time="19:30" data-end="21:00" data-where="体育馆">羽毛球</li>
+            <li data-dow="4" data-time="11:00" data-end="12:00" data-where="财务部">季度预算对齐</li>
+            <li data-dow="5" data-time="11:00" data-end="11:30" data-where="线上" data-hot>发版前检查</li>
+            <li data-dow="6" data-time="15:00" data-end="16:00" data-where="少年宫">带孩子上钢琴课</li>
+            <li data-dow="7" data-time="20:00" data-end="20:30" data-where="家里">给爸妈打视频电话</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="tear" data-part="tear">
+      <header><h3>撕页卡</h3><span>Tear-off</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tearpad" tabindex="0" role="button" aria-label="今天这一页，往下拉撕掉">
+          <div class="tp-band"><b class="brand">Lumen</b><span>每日一句</span></div>
+          <div class="tp-stack"></div>
+          <!-- 每页印的那句话：按日子轮着用，同一天总是同一句；写了 data-date 的那句固定印在那天。data-by 是出处 -->
+          <ol class="tp-src" hidden>
+            <li data-by="陶渊明《杂诗》">及时当勉励，岁月不待人。</li>
+            <li data-by="王之涣《登鹳雀楼》">欲穷千里目，更上一层楼。</li>
+            <li data-by="白居易《问刘十九》">晚来天欲雪，能饮一杯无？</li>
+            <li data-by="陆游《游山西村》">山重水复疑无路，柳暗花明又一村。</li>
+            <li data-by="《论语·子罕》">逝者如斯夫，不舍昼夜。</li>
+            <li data-by="苏轼《赠刘景文》">一年好景君须记，最是橙黄橘绿时。</li>
+            <li data-by="杜甫《小至》">天时人事日相催，冬至阳生春又来。</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="count" data-part="count">
+      <header><h3>倒计时卡</h3><span>Countdown</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="cdown" data-to="春节">
+          <div class="cd-hd">距<b class="cd-name">春节</b></div>
+          <div class="cd-num"><b>0</b><span>天</span></div>
+          <div class="cd-ft"><time></time><span class="cd-lu"></span></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="range" data-part="range">
+      <header><h3>日期范围</h3><span>Date Range</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="mcal" data-mode="range" data-min="today" data-value="+3/+6" data-off="2027-01-01/2027-01-03 2027-02-05/2027-02-13 2027-04-03/2027-04-05 2027-05-01/2027-05-05 2027-06-09 2027-09-15 2027-10-01/2027-10-07" data-work="2027-01-31 2027-02-14 2027-05-08 2027-09-26 2027-10-09">
+          <div class="mcal-hd">
+            <div class="mcal-t"><b class="mcal-m"></b><span><span class="mcal-cn"></span><span class="mcal-y"></span></span></div>
+            <button class="mcal-nav" type="button" data-step="-1" aria-label="上个月"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></button>
+            <button class="mcal-nav" type="button" data-step="1" aria-label="下个月"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg></button>
+          </div>
+          <div class="mcal-wk" aria-hidden="true"></div>
+          <div class="mcal-grid"></div>
+          <div class="mcal-ft">
+            <span class="mcal-f" data-f="a"><small>入住</small><b></b></span>
+            <span class="mcal-arrow" aria-hidden="true">→</span>
+            <span class="mcal-f" data-f="b"><small>离店</small><b></b></span>
+            <span class="mcal-n"></span>
+            <button class="mcal-btn" type="button" data-act="clear">清除</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="yiji" data-part="yiji">
+      <header><h3>宜忌清单</h3><span>Do &amp; Don't</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <dl class="yiji">
+          <div class="yi"><dt>宜</dt><dd><span>早睡</span><span>喝热水</span><span>整理桌面</span><span>给老朋友打电话</span></dd></div>
+          <div class="ji"><dt>忌</dt><dd><span>熬夜</span><span>周五下午上线</span><span>空腹喝咖啡</span></dd></div>
+        </dl>
+        <ul class="yj-list">
+          <li><span class="yj-tag">宜</span>周二上午发版<small>回滚窗口最长</small></li>
+          <li><span class="yj-tag ji">忌</span>节前最后一天改配置<small>没人值班</small></li>
+        </ul>
+      </div>
+    </section>
+    <section class="spec" id="term" data-part="term">
+      <header><h3>节气节日签</h3><span>Seasons</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="jq" data-term="next">
+          <span class="jq-seal"></span>
+          <span class="jq-meta"><time></time><small></small><em></em></span>
+        </div>
+        <ul class="jq-tags" data-next="3" data-kind="fest"></ul>
+      </div>
+    </section>
+    <section class="spec" id="line" data-part="line">
+      <header><h3>日期行</h3><span>Date Line</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="dl-stack">
+          <time class="dl"></time>
+          <time class="dl short" data-format="short"></time>
+        </div>
+        <time class="dl sign" data-format="sign"></time>
+      </div>
+    </section>
+    <section class="spec" id="badge" data-part="badge">
+      <header><h3>日期徽标</h3><span>Date Badge</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <time class="dbadge" datetime="2026-12-18"><span class="db-mo">十二月</span><b class="db-day">18</b><span class="db-wk">周五</span></time>
+        <time class="dbadge red" datetime="2027-01-01" style="font-size: 12px"><span class="db-mo">一月</span><b class="db-day">1</b><span class="db-wk">元旦</span></time>
+        <time class="dbadge row" datetime="2026-12-24"><span class="db-mo">DEC</span><b class="db-day">24</b><span class="db-wk"><b>周四</b>19:30 开场</span></time>
+      </div>
+    </section>
+    <section class="spec" id="year" data-part="year">
+      <header><h3>年度进度</h3><span>Year Progress</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="ybar">
+          <div class="yb-hd"><b class="yb-y"></b><b class="yb-pct"></b><small class="yb-day"></small><small class="yb-left"></small></div>
+          <div class="yb-track"></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="month" data-part="month">
+      <header><h3>月份分隔</h3><span>Month Heading</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <header class="mhead">
+          <b class="mh-num">12</b>
+          <span class="mh-t"><b>十二月</b><span>December 2026</span></span>
+          <ul class="mh-tags"><li>大雪</li><li>冬至</li></ul>
+          <span class="mh-n"><b>8</b>篇</span>
+        </header>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>026 · 日历</span></footer>
+
+<script>
+  // ?name= 换品牌名：底板、每一页的页头、撕页卡的压条都跟着换；名字里有汉字就换成宋体。
+  // 底板上的名字按宽度缩字号，页头、压条放不下会省略号，一般的长名字原样用；
+  // 只有长得离谱（超过 40 个字符）才截，截在空格处、加省略号，不切半个词
+  (() => {
+    let name = (new URLSearchParams(location.search).get('name') || '').trim().replace(/\s+/g, ' ') || 'Lumen';
+    if (name.length > 40) {
+      const cut = name.slice(0, 40), sp = cut.lastIndexOf(' ');
+      name = (sp > 20 ? cut.slice(0, sp) : cut).replace(/[\s,.;:·、，。-]+$/, '') + '…';
+    }
+    document.documentElement.dataset.brand = name;
+    if (/[⺀-鿿豈-﫿]/.test(name)) document.documentElement.setAttribute('data-cjk', '');
+    document.querySelectorAll('.brand').forEach(el => { el.textContent = name; });
+  })();
+</script>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（字体、这一格的 HTML、共用的底子和它自己的样式、脚本，
+  // 要农历的再在最后附一段共用的农历表）。
+  // HTML 取页面刚加载时的原样（品牌名已经换好），不带脚本后来排进去的格子
+  (() => {
+    const FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Noto+Serif+SC:wght@400;600;900&display=swap">';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    // 日期范围就是日期选择器换个模式，用它的样式和脚本
+    const DEPS = { range: ['picker'] };
+    // 要农历的几格：农历表是几个元素共用的一大段，放在最后单独一个 <script>，读的时候先看到这一格自己的代码。
+    // 这一格的脚本写成 type="module"：module 会等整页解析完才跑，那时排在后面的农历表已经加载好了
+    const LUNAR = ['picker', 'range', 'tear', 'count', 'term', 'line', 'week'];
+    const S = 'script';   // 拆开写，免得这段字符串把本页的 <script> 提前结束
+    const code = (part, raw) => {
+      const own = [...(DEPS[part] || []), part], lunar = LUNAR.includes(part);
+      const css = pick('style', ['core', ...own]), js = pick(S, own);
+      let out = `${FONT}\n\n<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>`;
+      if (js) out += `\n\n<${S}${lunar ? ' type="module"' : ''}>\n${js}\n</${S}>`;
+      if (lunar) out += `\n\n<!-- 共用：农历、节气、干支（1900–2100），几个日历元素都用它。一页里只要一份，贴过就不用再贴 -->\n<${S}>\n${pick(S, ['lunar'])}\n</${S}>`;
+      return out + '\n';
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="lunar">
+  // 农历、节气、干支，1900–2100 年。几个元素共用；同一页贴进来两次也只建一次
+  window.CalLunar = window.CalLunar || (() => {
+    // 每个农历年一个数：低 4 位是闰几月（0 = 无闰），0x10000 位是闰月大小，往上 12 位从正月到腊月，1 = 大月 30 天，0 = 小月 29 天
+    const INFO = [
+      0x04bd8, 0x04ae0, 0x0a570, 0x054d5, 0x0d260, 0x0d950, 0x16554, 0x056a0, 0x09ad0, 0x055d2,  // 1900
+      0x04ae0, 0x0a5b6, 0x0a4d0, 0x0d250, 0x1d255, 0x0b540, 0x0d6a0, 0x0ada2, 0x095b0, 0x14977,  // 1910
+      0x04970, 0x0a4b0, 0x0b4b5, 0x06a50, 0x06d40, 0x1ab54, 0x02b60, 0x09570, 0x052f2, 0x04970,  // 1920
+      0x06566, 0x0d4a0, 0x0ea50, 0x16a95, 0x05ad0, 0x02b60, 0x186e3, 0x092e0, 0x1c8d7, 0x0c950,  // 1930
+      0x0d4a0, 0x1d8a6, 0x0b550, 0x056a0, 0x1a5b4, 0x025d0, 0x092d0, 0x0d2b2, 0x0a950, 0x0b557,  // 1940
+      0x06ca0, 0x0b550, 0x15355, 0x04da0, 0x0a5b0, 0x14573, 0x052b0, 0x0a9a8, 0x0e950, 0x06aa0,  // 1950
+      0x0aea6, 0x0ab50, 0x04b60, 0x0aae4, 0x0a570, 0x05260, 0x0f263, 0x0d950, 0x05b57, 0x056a0,  // 1960
+      0x096d0, 0x04dd5, 0x04ad0, 0x0a4d0, 0x0d4d4, 0x0d250, 0x0d558, 0x0b540, 0x0b6a0, 0x195a6,  // 1970
+      0x095b0, 0x049b0, 0x0a974, 0x0a4b0, 0x0b27a, 0x06a50, 0x06d40, 0x0af46, 0x0ab60, 0x09570,  // 1980
+      0x04af5, 0x04970, 0x064b0, 0x074a3, 0x0ea50, 0x06b58, 0x05ac0, 0x0ab60, 0x096d5, 0x092e0,  // 1990
+      0x0c960, 0x0d954, 0x0d4a0, 0x0da50, 0x07552, 0x056a0, 0x0abb7, 0x025d0, 0x092d0, 0x0cab5,  // 2000
+      0x0a950, 0x0b4a0, 0x0baa4, 0x0ad50, 0x055d9, 0x04ba0, 0x0a5b0, 0x15176, 0x052b0, 0x0a930,  // 2010
+      0x07954, 0x06aa0, 0x0ad50, 0x05b52, 0x04b60, 0x0a6e6, 0x0a4e0, 0x0d260, 0x0ea65, 0x0d530,  // 2020
+      0x05aa0, 0x076a3, 0x096d0, 0x04afb, 0x04ad0, 0x0a4d0, 0x1d0b6, 0x0d250, 0x0d520, 0x0dd45,  // 2030
+      0x0b5a0, 0x056d0, 0x055b2, 0x049b0, 0x0a577, 0x0a4b0, 0x0aa50, 0x1b255, 0x06d20, 0x0ada0,  // 2040
+      0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06b20, 0x1a6c4, 0x0aae0,  // 2050
+      0x092e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4,  // 2060
+      0x052d0, 0x0a9b8, 0x0a950, 0x0b4a0, 0x0b6a6, 0x0ad50, 0x055a0, 0x0aba4, 0x0a5b0, 0x052b0,  // 2070
+      0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160,  // 2080
+      0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a2d0, 0x0d150, 0x0f252,  // 2090
+      0x0d520  // 2100
+    ];
+    // 节气：每年 24 个，从小寒排到冬至；当天日期 = 下面的最早日 + 0–3，两个节气挤一位十六进制
+    const TERM_MIN = [4, 19, 3, 18, 4, 19, 4, 19, 4, 20, 4, 20, 6, 22, 6, 22, 6, 22, 7, 22, 6, 21, 6, 21];
+    const TERM_HEX =
+      '95a59a599aa5a5a6aa9aaaa9a9aaaeaaaaaaaafaeeaeeaaaeaa59a599aa5a5a6aa9aaaa9a9aaaaaaaaaaaafaeeaeeaaaeaa59a599aa5a5a6aa9aaaa9' +
+      'a9aaaaaaaaaaaafaeeaeeaaaeaa59a599a9595a6aa9a9aa9a5a6aaaaaaaaaabaaeaaeaaaaaa59a59969595a69a9a9aa9a5a6aaaaaaa9aabaaeaaeaaa' +
+      'aaa59a59969595a59a9a9aa5a5a6aaaaaaa9a9aaaeaaeaaaaaa59a59969595a59a9a9aa5a5a6aa9aaaa9a9aaaeaaeaaaaaa59a59955595a59a599aa5' +
+      'a5a6aa9aaaa9a9aaaeaaaaaaaaa59959955595a59a599aa5a5a6aa9aaaa9a9aaaaaaaaaaaaa59959955595a59a599aa5a5a6aa9aaaa9a9aaaaaaaaaa' +
+      'aaa59959955595a59a599aa5a5a6aa9aaaa9a9aaaaaaaaaaaaa55959955595a59a59969595a6aa9a9aa9a5a6aaaaaaaaaa655955955555a59a599695' +
+      '95a59a9a9aa9a5a6aaaaaaaaaa655955955555a59a59969595a59a9a9aa5a5a6aa9aaaa9aa555955955555a59a59969595a59a599aa5a5a6aa9aaaa9' +
+      'a9555955555555a59959955595a59a599aa5a5a6aa9aaaa9a9555955555555a59959955595a59a599aa5a5a6aa9aaaa9a9555555555555a599599555' +
+      '95a59a599aa5a5a6aa9aaaa9a9555555555555a55959955595a59a599aa5a5a6aa9a9aa9a9515555555555a55955955595a59a5996a595a69a9a9aa9' +
+      'a9515555555555a55955955595a59a59969595a59a9a9aa9a5515545555555655955955555a59a59969595a59a5a9aa5a55155455554555559555555' +
+      '55a59959969595a59a599aa5a5515545555454555955555555a59959955595a59a599aa5a5515545555454555555555555a59959955595a59a599aa5' +
+      'a5515545555454555555555555a59959955595a59a599aa5a5515545555454555555555555a55955955595a59a599aa5a55155454554545155555555' +
+      '55a55955955595a59a5996a5a5514545455454515545555555a55955955595a59a59969595504545455450515545555555655955955555a599599695' +
+      '95504504455450515545555455555955555555a59959969595504504455050515545555454555555555555a599599555955045044550505155455554' +
+      '54555555555555a59959955595504504455050515545555454555555555555a55955955595504504455050515545555454555555555555a559559555' +
+      '95504504455050514545455454515555555555a55955955595504504415050504545455454515545555555a559559555955044044140405045044554' +
+      '505155455555555559555555555044044140405045044554505155455555555555555555555044044140405045044550505155455554555555555555' +
+      '555044044000405045044550505155455554545555555555555044044000405045044550505155455554545555555555555004004000405045044550' +
+      '505145454554545555555555555004004000405045044150505145454554545155455555555004004000405045044150505045054554545155455555' +
+      '555004004000405044044140505045044554505155455555550004000000005044044140405045044554505155455555550000000000005044044140' +
+      '405045044550505155455554550000000000005044044000405045044550505155455554540000000000005044004000405045044550505155455554' +
+      '545555555555';
+    const TERMS = '小寒大寒立春雨水惊蛰春分清明谷雨立夏小满芒种夏至小暑大暑立秋处暑白露秋分寒露霜降立冬小雪大雪冬至'.match(/../g);
+    const GAN = '甲乙丙丁戊己庚辛壬癸', ZHI = '子丑寅卯辰巳午未申酉戌亥', ANIMAL = '鼠牛虎兔龙蛇马羊猴鸡狗猪';
+    const MONTHS = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '腊'];
+    const NUM = '一二三四五六七八九十';
+    // 公历节日只放日期固定、大家都认的；农历节日按月日，除夕另算（腊月最后一天）
+    const SOLAR_FEST = { '1-1': '元旦', '2-14': '情人节', '3-8': '妇女节', '3-12': '植树节', '5-1': '劳动节', '5-4': '青年节', '6-1': '儿童节', '7-1': '建党节', '8-1': '建军节', '9-10': '教师节', '10-1': '国庆节', '12-25': '圣诞节' };
+    const LUNAR_FEST = { '1-1': '春节', '1-15': '元宵', '2-2': '龙抬头', '5-5': '端午', '7-7': '七夕', '7-15': '中元', '8-15': '中秋', '9-9': '重阳', '12-8': '腊八', '12-23': '小年' };
+    // 印红字的节日：法定假日那几个。哪天放假、哪天调休上班每年不同，由用到的元素自己的 data-off / data-work 填
+    const RED = new Set(['元旦', '春节', '清明', '劳动节', '端午', '中秋', '国庆节']);
+
+    // 用 UTC 的天数算日子差，不受夏令时影响
+    const dn = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
+    const BASE = dn(1900, 1, 31);   // 1900 年正月初一
+    const monthDays = (y, m) => (INFO[y - 1900] & (0x10000 >> m)) ? 30 : 29;
+    const leapMonth = y => INFO[y - 1900] & 0xf;
+    const leapDays = y => leapMonth(y) ? ((INFO[y - 1900] & 0x10000) ? 30 : 29) : 0;
+    const yearDays = y => { let n = 348; for (let b = 0x8000; b > 0x8; b >>= 1) if (INFO[y - 1900] & b) n++; return n + leapDays(y); };
+    const dayName = d => d === 10 ? '初十' : d === 20 ? '二十' : d === 30 ? '三十' : '初十廿三'[Math.floor((d - 1) / 10)] + NUM[(d - 1) % 10];
+    const termDay = (y, k) => TERM_MIN[k] + ((parseInt(TERM_HEX[(y - 1900) * 12 + (k >> 1)], 16) >> (k & 1 ? 0 : 2)) & 3);
+    const inRange = (y, m, d) => { const n = dn(y, m, d); return n >= BASE && n <= dn(2100, 12, 31); };
+
+    // 公历年月日 → 农历和黄历上那些字；超出 1900-01-31 … 2100-12-31 返回 null
+    function of(y, m, d) {
+      if (!inRange(y, m, d)) return null;
+      let off = dn(y, m, d) - BASE, ly = 1900;
+      for (let n; off >= (n = yearDays(ly)); ly++) off -= n;
+      const leap = leapMonth(ly);
+      let lm = 1, isLeap = false;
+      for (let n; off >= (n = isLeap ? leapDays(ly) : monthDays(ly, lm)); ) {
+        off -= n;
+        if (!isLeap && lm === leap) isLeap = true; else { isLeap = false; lm++; }
+      }
+      const ld = off + 1, size = isLeap ? leapDays(ly) : monthDays(ly, lm);
+      // 节气：这个月的两个
+      const k0 = (m - 1) * 2, term = d === termDay(y, k0) ? TERMS[k0] : d === termDay(y, k0 + 1) ? TERMS[k0 + 1] : '';
+      // 干支：年按春节换，月按“节”换（交节当天算新月），日每天往下数；1949-10-01 是甲子日
+      const dIdx = ((dn(y, m, d) - dn(1949, 10, 1)) % 60 + 60) % 60;
+      const yIdx = ((ly - 4) % 60 + 60) % 60;
+      const zhiM = d >= termDay(y, k0) ? m % 12 : (m - 1) % 12;      // 小寒起丑月，立春起寅月……大雪起子月
+      const jieYear = (m < 2 || (m === 2 && d < termDay(y, 2))) ? y - 1 : y;   // 立春前还算上一年
+      const mIdx = ((jieYear - 1900) * 12 + (zhiM - 2 + 12) % 12 + 14) % 60;   // 1900 年寅月是戊寅
+      const gz = i => GAN[i % 10] + ZHI[i % 12];
+      const lunarFest = isLeap ? '' : (lm === 12 && ld === size) ? '除夕' : LUNAR_FEST[lm + '-' + ld] || '';
+      const fest = [SOLAR_FEST[m + '-' + d], lunarFest].filter(Boolean);
+      return {
+        year: ly, month: lm, day: ld, leap: isLeap, big: size === 30,
+        monthName: (isLeap ? '闰' : '') + MONTHS[lm - 1] + '月',
+        dayName: dayName(ld),
+        yearGZ: gz(yIdx), monthGZ: gz(mIdx), dayGZ: gz(dIdx), animal: ANIMAL[yIdx % 12],
+        monthZhi: zhiM, dayIdx: dIdx,
+        term, fest,
+        red: fest.some(f => RED.has(f)) || term === '清明',
+      };
+    }
+    // 某年第 k 个节气（0 = 小寒）的公历日期
+    const term = (y, k) => ({ name: TERMS[k], y, m: (k >> 1) + 1, d: termDay(y, k) });
+    // 从某天起往后找下一个节气（含当天）
+    function nextTerm(y, m, d) {
+      for (let yy = y; yy <= Math.min(y + 1, 2100); yy++)
+        for (let k = 0; k < 24; k++) { const t = term(yy, k); if (dn(t.y, t.m, t.d) >= dn(y, m, d)) return t; }
+      return null;
+    }
+    // 小字的写法：节日 > 节气 > 初一写月名 > 日子
+    const label = l => l ? (l.fest[0] || l.term || (l.day === 1 ? l.monthName : l.dayName)) : '';
+    return { of, term, nextTerm, label, dn, TERMS, GAN, ZHI, ANIMAL };
+  })();
+</script>
+
+<script>
+  // ---------- 主图：墙上的撕历 ----------
+  // 黄历上那几行：十二值星（建除）、冲煞、物候、宜忌。只有主图用
+  const Almanac = (() => {
+    const L = window.CalLunar;
+    const ZX = '建除满平定执破危成收开闭';
+    const SHA = '南东北西';   // 申子辰煞南，巳酉丑煞东，寅午戌煞北，亥卯未煞西：按日支 % 4 取
+    // 七十二候，从小寒排起，每个节气三候，每候五天
+    const HOU = ('雁北乡 鹊始巢 雉始雊 鸡始乳 征鸟厉疾 水泽腹坚 东风解冻 蛰虫始振 鱼陟负冰 獭祭鱼 候雁北 草木萌动 桃始华 仓庚鸣 鹰化为鸠 ' +
+      '玄鸟至 雷乃发声 始电 桐始华 田鼠化为鴽 虹始见 萍始生 鸣鸠拂其羽 戴胜降于桑 蝼蝈鸣 蚯蚓出 王瓜生 苦菜秀 靡草死 麦秋至 ' +
+      '螳螂生 鵙始鸣 反舌无声 鹿角解 蜩始鸣 半夏生 温风至 蟋蟀居壁 鹰始挚 腐草为萤 土润溽暑 大雨行时 凉风至 白露降 寒蝉鸣 ' +
+      '鹰乃祭鸟 天地始肃 禾乃登 鸿雁来 玄鸟归 群鸟养羞 雷始收声 蛰虫坯户 水始涸 鸿雁来宾 雀入大水为蛤 菊有黄花 豺乃祭兽 草木黄落 蛰虫咸俯 ' +
+      '水始冰 地始冻 雉入大水为蜃 虹藏不见 天气上升地气下降 闭塞而成冬 鹖鴠不鸣 虎始交 荔挺出 蚯蚓结 麋角解 水泉动').split(' ');
+    // 宜忌：传统通书按“月支 × 日干支”排的 720 组，每组取前 6 条；整理自开源历法库 lunar（MIT 许可）。
+    // 一个字符是一个词（词表按出现次数排，~ 开头的两字符是排在后面的词），逗号隔开宜和忌，分号隔开每组
+    const WORDS = '祭祀 嫁娶 安葬 祈福 出行 开市 入宅 开光 纳采 作灶 动土 订盟 馀事勿取 破土 求嗣 解除 安床 沐浴 移徙 斋醮 冠笄 伐木 入殓 交易 掘井 会亲友 出火 诸事不宜 修造 栽种 立券 裁衣 行丧 上梁 破屋 理发 坏垣 安门 治病 塑绘 纳财 盖屋 作梁 无 结网 除服 进人口 捕捉 平治道涂 塞穴 置产 安机械 移柩 成服 拆卸 纳畜 合帐 畋猎 修饰垣墙 求医 扫舍 造庙 探病 修坟 开仓 启钻 造桥 词讼 造畜稠 造船 谢土 出货财 牧养 造车器 挂匾 安香 开池 针灸 合寿木 赴任 教牛马 补垣 整手足甲 架马 竖柱 经络 取渔 开渠 开生坟 起基 入学 普渡 雕刻 酬神 断蚁 纳婿 问名 立碑 定磉 开厕 分居 安碓磑 习艺 割蜜 合脊 开柱眼 修门 筑堤 乘船'.split(' ');
+    const ALPHA = '!#%()*+-./0123456789:=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_abcdefghijklmnopqrstuvwxyz{|}';
+    const DATA = (
+      "@W!7X?,9+E03;#.1t!(,9=S%I;.1*@G),#03(C+;!YV_%2,#+.1A;.1!(-v,*h[A;#:!(49,~*3I%;KMO2,8+;6~!!P-),/Nm*%;#!(4-),=S06Fm;!7LQWF,B%+86*;.1!(4P,#*CW?" +
+      "z;+8)WE0,#*6F%(;o{,+8~7/Cv;1.t!(),3%I~*;1.B]-E,(C#+*3;!YjV_2,8+#A%;#:!(4~/,*.1/hp;#1.!(4,)A3I%;!7KM2,#8+i)R;:QAwC6,N03I%_;.18+)],#06mA;!7/QX" +
+      "d,*93%;(9.15~!,8*+%;.1!7:c,#(-A%I;cH{2,+03#/p;.1#!(v,9SAI%;Q*@GBW,#8+;!?^2,+E03NJ;P-1.H:,A=9/;!P-H:#,)%j*;!fKM2,D;!(9):],-FON/;P9)a5E,T;!76Q" +
+      "dX,*3;1.!(E0,#/;)7L|Z,+%;{2,+03;#)fO!(,*%;*G-5]J,#(;Y2,D;49P1.C,*#;#1.!(E,*%;OKM2,D;!(49-~-,mNLhF/;5M2,D;7Lg,=bJ+/o;!-(5S0,#)zR?+;SE0N/Z,#(A" +
+      "I%6;%l^?V_,2;#!(4)C,/PIn=%;L-5aE%,+8/(!#;!e2,D;+6-!Ca,#*/[S=;!52,D;KM!72,D;6!(4:=,NF/O;5g2,D;!-L}6/,=b3%~*#;!(4-aE,#W%)z+;7:|ZHE,8+#(-A;!7(9" +
+      "1.,k#8+;!52,D;751.H:,/!J);)#1.?6,T;eY?^2,#8+-;B.WE0~#,)O%*;!B)1.7,R*/+;5KM2,D;P-)1.V,+6;?V_^l%,3=;!(9P-V,kR%6;!)7H(9,F?%;!(976],/A#+;5g!{2,T" +
+      ";*@Gu-5,#!)[;*@GQw|,EJ+(iA;!5eY2,T;#!(40B,A%F)/*;#!(4-+,A%F)/*;KM2,D;#*@G-),6=(b;!?3V_l,T;!52,D;*@GQbo,#F%Lh/;6H@G?^,[#)-F0;!5o{x2,#0w%;7P-." +
+      "1*,+N!q;#)L6l%,A(q0+J;5Y2,8+AhFx;#!-=Ca,*IF)r%;#.1+86,=*@J/N;!KM52,*03;#.1-vC,(h!6q;!9?3l%,#+/.1;!9QXd,#*+63%;.1!(49,#c+I%;!(47~3@,+[#0F*;!{" +
+      "oB52,#+)03%;#-5CaE,/%!*.1;)~+6Q@G,u+J(nS;Y2,-#krp%;#1.B!],*)%I;7XdL}?,.1#J*9;!KM2,9#*;7kr*@G,(#6+p;!7|Z~15,h+E%I#;#.1~3!:,*6%j;1.B!97,h#)0%I" +
+      ";@GQ6Ho,-#*03;!5{B2,30%;.18Q*@,i!)JRq;#1.!(4,+-0;!:#BWH,8+h/O%;!~8U2,#%;#!7H)L,R*03;KM2,#*%;.1!4CP,(#h6q;?V_^l%,*=#S;!/?V2,*6;P-7:B/,#?%);#!" +
+      "-(4),+%=Sbo;!(4b?l,F-)x#+;-5=~#J@,+)8!#0;!(4-#),8+C/A;B:6]!(,#*0/%;/5Y2,!(%N;#!:e[,~%iR/0;.#!()E,*9;!75LgK,#%;.1!(vC,6/pB;ZU~(d,#N8+%;.!()BE" +
+      ",#*%3;.#!()*,8+CN%;!(49?V,#0-R3;.B~#JG?,!8+03;!(9)*G,-#/Ab;B4L:UX,*0%3;!Y2,#(A%;(49.#=,[R~=-iN;~-~9).1#,-*+0R;!7fOgK,+*%;!:#aE0,6FO/;!U?V_^," +
+      "2;P-(41.,=/%~(+;!7-P(4,%J+/;!(4~0H6,)#+0;Hc?V_B,!(8#+;!9Hc:1,A;6c+~3.4,9/%;/Y,!(%N2;P-~091.,RF%/;!(~01.:,F0*/;fK,D;(49P-1,/6;~(?V_^3,#J+/;!4" +
+      "7~01.,%/=S;!7(491,?%/+;!(4?l%,-Ax)#+;65H~#J@,#)0~)+!;#6-)!0,An;#-4B6s,+8C~7v/;/5Y,F)(Ib%;57,D;#!()5C,*GL/;!5OKMg,2;!(4-C),#/6;U?V_^%,D;8!-()" +
+      "5,#%3Sbs;#-(450,+/=%C);!cH~%=S,nC+;H=SQ@G,D;#!(4-),T;#:.)BJ,+/O%8;eY!2,D;t.1!(4,-R0/F;0?#^%3,*/6+JH;fOKM2,*#;!97~*V_,*#6B+/;!ZU3q%,#+;!7L/UF" +
+      ",#nI%s=;!7XF,#+8/%;!-P~091,F%;1.:aE0,/-#*+;(-P~01.,/A0F;!gZ,F/%#;-PH:=a,)#+%;:?V_^Y,R/Oi;!#(.Hc,F=;!(91.H,6*G/;KMfO,D;!0J1.#,-r;!-P.Ha,#F=%;" +
+      "Hc:#~26,/*%S;!1.E0(,/%*R;1.Hc:],!-#+;!)#:6?,A0/F;ZD,N/%#;-P4.Hc,)9%#;!#~2%,FR/+;!B1Hc],=S;!-P(9H,N;!OKM2,D;#!):G@,-/9%;*G@u!(,#I~!SLs;L:#W,[" +
+      "=bo%3;#!-(4C,c*%?;6=aE0J,#!-)C8;!(49#:,08+;Z}5XdU,#/A%;Q*G@-6,03%Iz);!(#:e[,krR/*@;#!-(4),0=%I;#-!(4),*@/QJ6;KMfO2,-#;.@G6]%,#-/;!(497-,#~5y" +
+      "%I;Q@GFXU,+R~#%;#1.!(),*@c%;:G@E0],#(C+;!B)G@:,#0A~+~53;!75gZs,#%IN;Q*@G-x,8+F;#:B]Q@,*RO/;#t.1!(,bLy;(9)8+E,.-6#*;KM2,#8*+;#:!)BE,P-mV_;-4)" +
+      ".:C,(#%3;L:#WFX,Q*%3;-(4)5=,.0*@;H~%=~?aE,!#)A;!BG@Hc,F0%Aji;gZ2,D;P-1.Hc,/)+%;!#~2V_?,0/+-6;(4-P91,z;!5?V_^,6#/+;KM,D;!)1.Hc,Sh;!-P1.c,h#=%" +
+      ";*@Gu!-,.~31#+k;!~@~(Qb2,#+;vC.1#*,/%!?;!)E0co,+/L-N;!e2,-E03;#!(49-,.)j%*G;!P-.#*,(+R03i;!/Y2,6+~8F;!(497b,8+#)6;.!(49),#*QC;!75fOK,(9*%;7X" +
+      "dU~(,!#+/%;!(49.1,C#*;!X52,#%;.#)*Gb,(03%?;!(49:/,-#A%Ni;!5{)2,03I-S%;795fOB,*#8+A%;4)51.#,(E03q;!/Y2,#%06O;t!(49*,+0kr;!(-49.,*0Aw;!7KMfO,#" +
+      "*@+%;D,T;!P-1.:,C+%=;!2,h#6;1.#WB@,?%+6;!(Hc6?,AN#.;!W#65:,A03%-;.-fO0J,#*%;!B*6l%,#03;!/AY,#%;!9*0?3,#8+;#.!()8,*03;!fO52,D;7U~(,#+%;T,D;5M" +
+      "2,D;#-)CaW,(?!/%i;#)c:6V,n-*;)eo{2,D;!(-45=,#Q%)*G;.#-)LB,q(J/9E;!Y5e2,D;!(-50Q,W)#[6z;!(4-5C,03QAu*;!5KM2,D;Zg2,D;!(4-5.,T;5K2,D;#(4-)5,!?%" +
+      "i;!H:6@G,#Ai*-F;!){g2,-=%3;!(4-.1,jm/)%R;-)@Z#L,(C[03%;!/dUeY,#6O;7!5%3q,9-#+J;!5?^l%,03;!75KMf,#*;7ZdU~(g,(%;#.!()0,9;.!(*fO,#%;#.)8+,03%;1" +
+      ".!03@,#%;#H!)6/,zX;ZU2,D;#1.)!(,8+;1.B6/o,*%;7Yg?^3,D;#!(4-),T;!-)5PH,#JEa~!+;!5KM2,D;#!(4-),T;*@G!(-,+8LC#);U52,D;#!(4-*,b+8%i=;#!(4)C,-Ak;" +
+      "5g2,D;*@Gu-),#6i/;WB,ZJ0=%n;7Yg?3%,#8=S6!;#!(4-C,T;!(4-5c,T;KM752,D;.1#t!(,*G;*@G!(-,#A+8%;5).:~#J,!=~!6E0;!(4-)*,+EN=?%;#@G~6|Z,6~)JE*-;Z~1" +
+      "Ud2,#%+)0n;.1#!(4,/6kR;-.H:6/,#FE0)=;.#HL)E,=%6!(;*@Gu!(,/#8+L;#.1!(4,*Gpy;!75KM2,-%;1.#5!(,/*~%;!(4-1.,6JH+#;!UX2,i#*;!(4-.1,+N%;#:!)8+,RmN" +
+      "%J;!5~1B2,#%;#.1!(O,*)6/%;#.1B]U,*/0I%;!783%g,(#+6/;!(94]b,03#;#.19-!,8+R~!;!75KM2,I%;7g2,9*#/;*@G]B-,#C8+;FXd2,*0!9%i;#!(491,*+iCR;2,T;Z~1U" +
+      "2,3%;-).#=~!,T;Ws[ZU2,D;-)#,BWE0~+8;#.)!(*,N;#.fOE0,*-;!KM2,D;!KM2,8+kr;!9P-)E,C+;*@Gu-5,/C!#+;!U2,+)A%;#.1:t!,I[%;#cH:=J,6()%I-;){~:2,9R03;" +
+      "#!(4-),%~*I;]!(475,#6/03p;!7L}eY,*+)En;#.!()G,-/R~!k;.1:!(9,#*y%;!7KM2,+#8;#]@)!(,/LmI%;.:fO*G,9!8+J#;!/2,*%3jA;!(49v5,cJ~%%?;#:E0/8,(-A*%;!" +
+      "@Q,9~)J03;#1.:B],I=S/;-4):#=,6r/03;!7L#/},9)Oy;]8+)!(,*=S/;!7XUd~(,*@#%I;KMfOd2,#+;#)]!P-,*NA/;1.BW~/a,T;!X~(e2,D;#.!(fO,*N;H/8+b,#%;!?^l%,J" +
+      "03;1.)(96,8+%;#.)fO*,03;#!7ge,I%;#1.)*!,/;1.)!(E,*%;D,T;#1.!(?,-*;-fO0J?,#;!F2,D;#-!(4),%*@G;4#.cH:,%)(F;!52,D;#!(C-4,%I=S;-4)5=C,[6;!LeY7}," +
+      ")NE#J+;#!-(4),T;!(4-)=,#*@I%j;KM2,D;*@GQw~6,#mn8N/;*@GQF6,#C=!+8;!/2,D;5M2,D;E0~+N6F,#A+8C);!{~12,98+0;.1#!(*,I%3/=9;#-!()5,.16q30;#!L/eY,3)" +
+      "F;#.1!(4,A3;dXU~(!7,#*%lI;.!(503,#8+;!KM2,D;#.*)0J,!(;#.*)0J,z;!/QX,*3;#*G!(0,h%;|ZU?V_,D;#.)!(5,0%;#!(9O3,*+;#)*6?l,(03;#!HU:7,kr[%03;+86-(" +
+      "4,#3[F%j;!57}?^,#+8/*@;KM2,D;#-)LSC,=!b;#-)(45,T;!/QFbW,%~%j3*6;!(4-*s,#)%?+/;!?3V_^,T;!)@~:o,#/%0nS;#!(4-C,T;#-56sL,/0JF+8;!52,D;!(4-=C,#FI" +
+      "Lj/;5!L?%3,#*C/[9;KM2,D;*@GQ0-,+8/!q;#.1!(4,A=by;!:/@QF,~)p6%3);#1!(4.,8F)I3%;~%!7|ZV,-O#A3%;#!)H:@,8+F03/;E0]!75,*+)6;#.1t-),J+E03!;!#dU,03" +
+      "O~);.1B~-!(,#/C[+%;!(5}67,#9*C+8;KM52,#%;#*G8+],!(iqm;#1.!(9,+*Any;.1#8+),%3*krl;.1#!7P,)%m;!?V_^3,*+#-R;!E)R~#t,03A%;!7P-~-5,#).+/;Q*@G)!,9" +
+      "+N%3I;!eY,*03#E%;1.!(-v,#%I3j;7LX?^3,C#+/J0;fOKM2,#);.1#8+),(JkAs;!(9).1,#*Fy;!WQbsX,*+60%;!P-fO#,R+/~-%I;!ZUd2,8*+#-N;*Q!P]:,03%O;8+OB!(,*6" +
+      ")~%;P):#WH,T;!:#XUd,T;7g2,D;#!(4C),9*k/p;3%^?!X,#+*@;KMO2,(.1#+%;#-!(4v,AL/03w;].1!(4,+#As;#!(4H:,I%)Sb=;#.1-!),+J?Ri/;!)SCaE,#+9-xA;#.1!(4," +
+      "FA063[;5!(4E0,C#-W)n;7LBP-F,*+03%/;!L/7eY,#F(m%N;#.1!(9,*G[/m;!~.X5Ud,*@+#;7KM2,9*;1.!(vC,03#A6;#!(9~.8,.1~%I%i;#1./:H,A)3I%;#1.!9~.,C+RN%;#" +
+      "~.!(|Z,03A-Jn;#:!7~.),*036kJ;!7L}:5,#)+*N;P:#BW~%,(*0I%;)71.H~#,#N0%;.1#!(~.,*GQ/;!Xdbs?,#.1*+;KMO2,I%;(9):#~/,016w;(451.0,T;P-51.#,T;()1.#H" +
+      ",T;#!(9/8,03;#)b!?l,/03;1.!(E0,#*;1.)BEJ,*%;7eY2,#(;#!(908,*%;XU?3%,#+;7OKM2,D;#1.)*!,03;#1.!(f,-x;1.!(]/,0%;#!(4)0,+SN=EJ;#!(4)C,R-LpA/;!(4" +
+      "-)5,3[A06;!57L}?,#BW)+8;P-Wb|Z,#Q(%E*;/7eY2,D;!4-)=S,#8;!Z?3%^,D;KM2,D;!?^Ul%,D;#Ca!(-,F/x);!-5W@G,03#L)+;#!(4-),R?%=+8;!0~AwBZ,-)EJ+N;!HNQg" +
+      "),60%~*y;!5aE0~+,#)W/+8;.1-)5v,=qI!/0;eY!7/,#nO[S(;!(eY?^,#+JN;!B.#-P,+=;!:Ba~+V,/+#;!7KM2,8+)F;!P-)51,m:RA;!BW0J-,~5%;!H:#~2B,8+/;D,?%*@;!H" +
+      ":#]a,6-*@;!)_V7?,0:8+*~#;!7z)2,D;D,T;7?^V_3,#8+*;#!(47C,T;-5~+0aJ,#)6/!+;KM2,D;#(4)Ca,T;*@Gu!-,#~4)=%I;!LBW#x,i~)%=/+;!~4jlV_,T;#)=aE0,A(6*+" +
+      "u;!)g2,D;#!P-)5,=I/S%;*@Gu-),/IL~B#%;!7eY2,D;#!(4-),T;5M2,D;!OKM2,D;#.1!-),*A~)mp;*@GQuF,#3W)+8;#!LW/^,kr=b*J;!jV_l^,*+#03%;#:]5bs,(-*+0;!)7" +
+      "g%2,03[A;#.!5)E,hI%=/p;.1*@Gu,9#I0/%;!7eY2,#+6);-(49E0,/CW~)+8;-5aE0~#,C+8(!6;KMfO2,8+;#.1!(4,*kN%;#.1!(4,%b)I=F;!:X2,#*RSy;!5Ud~(B,*(03?%;:" +
+      "7)E08,#*!(9.;!),#+E0B3;#1.!(),x=ShI%;)*@G]C,#%0m;!7eY2,9#8)J+;#t]!(-,.1~!n~);7X?V_3,!#6*+i;2,i;1.!(vC,#hmp/%;-4~/#1.,I%y;!#X,-03*E+;!~.5BXd," +
+      "#*0Aw%;)5:#=~!,!(-*6;!(4)7@,0/I%j;)5.:~/E,hNI%;-P)5:H,T;.1B7LH,*+)#j(;5!eYo2,#*@+~-%;?3l%V_,*+![|Z;#!(4-),+8AL=@;!7KM2,#+J)%;!4:WBN,(9.1#+;#" +
+      ".1*@G,ib=~+SR;!:8BQL,#*w~63;!(49-),N6H+%;#H:c!),*F[nNA;!t)EJR,rk03%I;!-)5=S,h#AFm/;.1*@GB,+J9Cq;!Y2,#*;Xd2,*@!+%;#.1!(4,*3Ay;!75KM2,*#;1.B@G" +
+      "Q,#*+(%;t#1.B!,J-R~!y;!/QXd2,03*%;#1.!(),*kr6N%;:!7/L},-#BFx%;.1#!(4,hp03%;)to5:H,#03j;7L:6*G,8+)(#;!oeY2,#*6A;XU?V_^,#!+R8;!(49hC,-#A=S;KM2" +
+      ",D;B#1.~2a,)(%/;!P-(9),k:=S;!/?V_d,F0%*;!(97~#1,/?%6;#!]?3%,0J;/o,I%;7L~-~9W,#+;-xBl%,*03;!Uo2,T;?V_^3l,8+;#1.)!(,*z;!5KM2,T;1.B]Qs,(%;#1.)*" +
+      "!,9N;!Z2,D;!(4-*),#/jN+~4;!5HL6/,#-BANF;!)H:Bo,0=SI%~*;!(4-)5,%j/3h0;*@GQB-,#/C)+8;oY2,D;?3%lV_,T;!?^~*3l,T;!5KM2,D;#4.WQU,J/=)%N;#!*-)+,b=[" +
+      "SI%;#!/Q,%*j~4;#!(4-),6%;#!(406,-F;!(4-)5,=I3#%~);!-)5L=,#%Inm/;!B#7E0,+/6k;LB|ZU,#+N8;!(1.Ha,/O=S;!(1.Ha,/O;!P-1.#,*@3/;!5KM2,D;!5(-P9,RO;!" +
+      "(1.Hc,#+Oz;7g2,D;D,T;(9)1.?,+/;!7):W2,#0%/;!(9P-1,*;D,T;*@GuQ-,F3[!#0;#!(4-),T;-5aE06,#*CF3+;KM2,D;#!-C)a,i%;!(4-5L,+/n8)z;!7U^?V,6*@r%j;52," +
+      "T;6!w|?^,+8#A/C;!72,T;#-)5Ca,[6;-HNB6U,#:)(%=;#-)CaE,(!=A/q;#!(4-C,FA[;!Lx5W},#0pwA);KMfO2,#%;.1#!(~/,JkrRp;!(4-5=,#W+8C);7gXd5Z,#+*63j;#:!(" +
+      "49,=JE?LB;cH#6?^,[p-A/;5e:)2,*03#%;.1#!(4,/~%6;!PLBsw,(q%J/*;)Q*@G0,hq/S=%;#.1!9-,[AnF;#.1!-),30N/*@;!5KMfO,#%;!g3%V_,#+E0;1.B!(E,#8C*+;!7Xd" +
+      "Ug,#.1603;*Q)!(4,8+C?%;!L[ZV_,#+6A-;!7)2,*03I%;#t)B8+,*.h6~)%;PB]ZUH,#*(9%;.8Q*@G,kRm!;1.Q*G!,#%A[p;#1.!(P,*h03;KM!2,#%;#.1!:H,Rp03;.1!(49,#" +
+      "*+C8;XdB5?V,6N3j%;!(497:,8+NS%;#:6.BZ,-A%qj;!72,D"
+    ).split(';');
+    const words = s => {
+      const out = [];
+      for (let i = 0; i < s.length; i++) out.push(WORDS[s[i] === '~' ? ALPHA.length + ALPHA.indexOf(s[++i]) : ALPHA.indexOf(s[i])]);
+      return out;
+    };
+    return (y, m, d) => {
+      const l = L.of(y, m, d);
+      if (!l) return null;
+      const dz = l.dayIdx % 12, [yi, ji] = DATA[l.monthZhi * 60 + l.dayIdx].split(',').map(words);
+      // 物候：上一个节气（含当天）过了几天，五天一候，第三候到下个节气为止
+      let k = -1, ty = y;
+      for (let i = 23; i >= 0 && k < 0; i--) { const t = L.term(y, i); if (L.dn(t.y, t.m, t.d) <= L.dn(y, m, d)) k = i; }
+      if (k < 0) { k = 23; ty = y - 1; }
+      const t = L.term(ty, k), since = L.dn(y, m, d) - L.dn(t.y, t.m, t.d);
+      const h = Math.min(2, Math.floor(since / 5));
+      return {
+        zhixing: ZX[(dz - l.monthZhi + 12) % 12],
+        chong: L.ANIMAL[(dz + 6) % 12], chongGZ: L.GAN[(l.dayIdx % 10 + 4) % 10] + L.ZHI[(dz + 6) % 12],
+        sha: SHA[dz % 4],
+        houTerm: t.name, houNo: '初二三'[h], hou: HOU[k * 3 + h],
+        yi, ji,
+      };
+    };
+  })();
+
+  (() => {
+    const L = window.CalLunar;
+    const stage = document.getElementById('stage'), cal = document.getElementById('cal'), pad = document.getElementById('pad');
+    const fringe = pad.querySelector('.fringe'), fx = fringe.getContext('2d');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const BRAND = document.documentElement.dataset.brand || 'Lumen';
+    const WEEK = '日一二三四五六', WEEK_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTH_CN = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+    const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const W = 22, H = 29.5;   // 一页的宽高（em）
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const day = (y, m, d) => { const t = new Date(y, m - 1, d); return { y: t.getFullYear(), m: t.getMonth() + 1, d: t.getDate() }; };
+    const next = t => day(t.y, t.m, t.d + 1);
+    const doy = t => L.dn(t.y, t.m, t.d) - L.dn(t.y, 1, 1) + 1;
+    const yearLen = y => L.dn(y + 1, 1, 1) - L.dn(y, 1, 1);
+    const cnYear = y => String(y).replace(/\d/g, c => '〇一二三四五六七八九'[c]);
+    const gzYear = y => L.GAN[((y - 4) % 10 + 10) % 10] + L.ZHI[((y - 4) % 12 + 12) % 12];
+    const isoWeek = t => {
+      const d = new Date(Date.UTC(t.y, t.m - 1, t.d)), wd = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - wd);
+      return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+    };
+
+    // 可重复的随机数：同一天的撕口、同一页的纸茬每次打开都一样
+    const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    // 撕口：大处一条慢慢游走、又被胶线拉回来的线，小处是纤维的毛刺；三成的页撕歪了，往下拖出一个舌头
+    function tearLine(seed, base) {
+      const r = rng(seed), pts = [];
+      const tongue = r() < .3 ? { x: 1.5 + r() * 19, w: 1 + r() * 2.6, h: .2 + r() * .45 } : null;
+      let y = base + (r() - .5) * .3, v = 0;
+      for (let x = -.25; ; x += .1 + r() * .16) {
+        v = v * .72 + (r() - .5) * .085;
+        y += v + (base - y) * .07;
+        let yy = y + (r() - .5) * .06;
+        if (tongue) { const k = 1 - Math.abs(x - tongue.x) / tongue.w; if (k > 0) yy += tongue.h * k * k * (3 - 2 * k); }
+        pts.push([Math.min(x, W + .25), yy]);
+        if (x >= W + .25) break;
+      }
+      return pts;
+    }
+
+    // ---- 一页印什么 ----
+    function pageHTML(t) {
+      const { y, m, d } = t, l = L.of(y, m, d), a = l && Almanac(y, m, d), w = new Date(y, m - 1, d).getDay();
+      const red = w === 0 || w === 6 || (l && l.red);
+      const words = list => list.map(s => `<span>${s}</span>`).join('');
+      const special = l && (l.fest[0] || l.term);
+      return `<div class="pg${red ? ' red' : ''}">
+        <div class="pg-hd"><b class="brand">${esc(BRAND)}</b><span>${cnYear(y)}年</span></div>
+        <i class="pg-rule"></i>
+        <div class="pg-mo"><b>${MONTH_CN[m - 1]}</b><span>${MONTH_EN[m - 1]}</span></div>
+        <div class="pg-side pg-lu">${l ? `<small>农历${l.monthName}${l.big ? '大' : '小'}</small><b>${l.dayName}</b>` : ''}</div>
+        <div class="pg-num"><b>${d}</b></div>
+        <div class="pg-side pg-wk"><b>星期${WEEK[w]}</b><em>${WEEK_EN[w]}</em></div>
+        ${a ? `<div class="pg-note"><span class="tag${special ? ' on' : ''}">${special || `${a.houTerm}${a.houNo}候`}</span><span>${a.hou}</span></div>
+        <div class="pg-gz"><span>${l.yearGZ}年 ${l.monthGZ}月 ${l.dayGZ}日</span><span>冲${a.chong}（${a.chongGZ}）煞${a.sha}</span></div>
+        <div class="pg-yj yi"><i>宜</i><p>${words(a.yi)}</p></div>
+        <div class="pg-yj ji"><i>忌</i><p>${words(a.ji)}</p></div>` : ''}
+        <div class="pg-ft"><span>第${doy(t)}天</span><span>${a ? `${a.zhixing}日` : ''}</span><span>第${isoWeek(t)}周</span></div>
+      </div>`;
+    }
+    function makeLeaf(t) {
+      const el = document.createElement('div');
+      el.className = 'leaf under';
+      el.innerHTML = `<div class="sheet">${pageHTML(t)}</div>`;
+      el.date = t;
+      el.cut = tearLine(t.y * 1000 + doy(t) + 7, .74);
+      return el;
+    }
+    const label = t => `${t.y}年${t.m}月${t.d}日，星期${WEEK[new Date(t.y, t.m - 1, t.d).getDay()]}。往下拖撕掉这一页，或者按回车`;
+    function promote(el) {
+      el.classList.replace('under', 'top');
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', label(el.date));
+    }
+
+    // ---- 纸茬：撕剩在压条下面的那一圈 ----
+    // 新撕的纸茬在旧的后面（一月一日那张最靠前），所以从新往旧画；只画最近 46 张，再多也看不出来
+    let em = 16, dpr = 1, stubs = [], tearing = null;
+    const grain = (() => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(96, 96);
+      for (let i = 0; i < img.data.length; i += 4) { img.data[i] = 110; img.data[i + 1] = 86; img.data[i + 2] = 52; img.data[i + 3] = Math.random() * 30; }
+      c.width = c.height = 96; g.putImageData(img, 0, 0);
+      return c;
+    })();
+    const stubCut = new Map();
+    const cutOf = t => {
+      const k = t.y * 1000 + doy(t);
+      if (!stubCut.has(k)) stubCut.set(k, tearLine(k + 7, .74));
+      return stubCut.get(k);
+    };
+    function layer(pts, age, shadow) {
+      fx.save();
+      fx.beginPath();
+      fx.moveTo(-.3, -.3);
+      for (const p of pts) fx.lineTo(p[0], p[1]);
+      fx.lineTo(W + .3, -.3);
+      fx.closePath();
+      if (shadow) { fx.shadowColor = 'rgba(70,45,18,.38)'; fx.shadowBlur = .1 * em * dpr; fx.shadowOffsetY = .045 * em * dpr; }
+      // 越早撕的越靠前，也晒得越黄
+      fx.fillStyle = `rgb(${247 - age * 9} ${242 - age * 16} ${231 - age * 30})`;
+      fx.fill();
+      fx.shadowColor = 'transparent';
+      fx.clip();
+      const pat = fx.createPattern(grain, 'repeat');
+      pat.setTransform(new DOMMatrix().scale(1 / (em * dpr)));
+      fx.fillStyle = pat;
+      fx.fillRect(-.3, -.3, W + .6, 2.4);
+      fx.restore();
+      // 撕口的毛边：纤维被扯出来的一道白
+      fx.beginPath();
+      pts.forEach((p, i) => i ? fx.lineTo(p[0], p[1] + .015) : fx.moveTo(p[0], p[1] + .015));
+      fx.strokeStyle = 'rgba(255,253,245,.8)';
+      fx.lineWidth = .05;
+      fx.stroke();
+    }
+    function drawFringe() {
+      fx.setTransform(1, 0, 0, 1, 0, 0);
+      fx.clearRect(0, 0, fringe.width, fringe.height);
+      fx.setTransform(dpr * em, 0, 0, dpr * em, .3 * dpr * em, .2 * dpr * em);   // 以 em 为单位，原点在纸垛左上角
+      fx.save();
+      fx.beginPath();
+      fx.rect(-.03, -.3, W + .06, 2.6);   // 纸茬和页一样宽，最多错开一丝
+      fx.clip();
+      if (tearing) layer(tearing, 0, false);   // 正在撕的这页，上沿留在原处
+      const n = Math.min(stubs.length, 46);
+      for (let i = stubs.length - 1; i >= stubs.length - n; i--) layer(cutOf(stubs[i]), Math.min(1, (stubs.length - i) / 120), true);
+      fx.restore();
+    }
+    function sizeFringe() {
+      em = parseFloat(getComputedStyle(cal).fontSize);
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      fringe.width = Math.round(22.6 * em * dpr);
+      fringe.height = Math.round(2.4 * em * dpr);
+      drawFringe();
+    }
+
+    // ---- 日历本身 ----
+    let cur, top, under;
+    function setYear(y) {
+      document.getElementById('bh-year').textContent = `${cnYear(y)} · ${gzYear(y)}${L.ANIMAL[((y - 4) % 12 + 12) % 12]}年`;
+      stubs = [];
+      for (let i = 1; i < doy(cur); i++) stubs.push(day(y, 1, i));
+    }
+    function thickness() {
+      const left = yearLen(cur.y) - doy(cur) + 1;
+      pad.style.setProperty('--thick', (.14 + .8 * left / 365).toFixed(3) + 'em');
+    }
+    function build() {
+      const now = new Date();
+      cur = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+      setYear(cur.y);
+      under = makeLeaf(next(cur));
+      top = makeLeaf(cur);
+      pad.prepend(under, top);
+      promote(top);
+      thickness();
+    }
+    build();
+
+    // ---- 挂在钉子上晃：弹簧加阻尼，拽的时候往拽的那边歪，撕下来那一下往回弹 ----
+    const swing = { a: 0, w: 0, target: 0, raf: 0, last: 0 };
+    function stepSwing(t) {
+      const dt = Math.min(.032, Math.max(0, t - (swing.last || t)) / 1000);
+      swing.last = t;
+      swing.w += (42 * (swing.target - swing.a) - 2.6 * swing.w) * dt;
+      swing.a += swing.w * dt;
+      cal.style.setProperty('--swing', (swing.a - .45).toFixed(3) + 'deg');
+      if (drag || Math.abs(swing.w) > .01 || Math.abs(swing.target - swing.a) > .005) swing.raf = requestAnimationFrame(stepSwing);
+      else swing.raf = swing.last = 0;
+    }
+    const kick = () => { if (!swing.raf && !reduce.matches) swing.raf = requestAnimationFrame(stepSwing); };
+
+    // ---- 撕：绕没拽的那边的上角转，越拽撕口张得越开，拽到头整页脱下来 ----
+    const clip = pts => `polygon(${pts.map(p => `${p[0].toFixed(3)}em ${p[1].toFixed(3)}em`).join(',')},${W + .25}em ${H + .5}em,-.25em ${H + .5}em)`;
+    function pose(el, s, side) {
+      el.style.transformOrigin = side > 0 ? `0 .74em` : `${W}em .74em`;
+      el.style.transform = `rotateZ(${(side * 7.5 * Math.pow(s, 1.3)).toFixed(3)}deg) rotateX(${(s * 17).toFixed(3)}deg)`;
+      el.style.setProperty('--lift', s.toFixed(3));
+    }
+    function beginTear(side) {
+      top.classList.add('drag');
+      top.firstElementChild.style.clipPath = clip(top.cut);
+      tearing = top.cut;
+      drawFringe();
+      top.side = side;
+    }
+    function cancelTear() {
+      const el = top, s0 = drag.s, side = el.side, t0 = performance.now();
+      drag = null;
+      swing.target = 0;
+      kick();
+      const back = now => {
+        const k = Math.min(1, Math.max(0, now - t0) / 260), e = 1 - Math.pow(1 - k, 3);
+        pose(el, s0 * (1 - e), side);
+        if (k < 1) { backRaf = requestAnimationFrame(back); return; }
+        backRaf = 0;
+        el.classList.remove('drag');
+        el.style.transform = el.style.transformOrigin = '';
+        el.firstElementChild.style.clipPath = '';
+        tearing = null;
+        drawFringe();
+      };
+      backRaf = requestAnimationFrame(back);
+    }
+    let backRaf = 0;   // 松手弹回的动画；弹回途中又按下去就停掉它，从当前姿态接着拽
+    // 整页脱下：下一页顶上来，纸茬留在压条下，这页带着拽的速度掉出画面
+    function release(vx, vy) {
+      const el = top, side = el.side, s = drag ? drag.s : 1;
+      const hadFocus = document.activeElement === el;   // 要在去掉 tabindex 之前看，去掉后浏览器会把焦点丢回 body
+      drag = null;
+      tearing = null;
+      el.classList.remove('drag', 'top');
+      el.classList.add('fall');
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+      el.removeAttribute('aria-label');
+      stubs.push(el.date);
+      cur = under.date;
+      top = under;
+      promote(top);
+      under = makeLeaf(next(cur));
+      pad.prepend(under);
+      if (cur.y !== el.date.y) setYear(cur.y);   // 翻过年：换一本新的
+      thickness();
+      drawFringe();
+      if (hadFocus) top.focus({ preventScroll: true });
+      swing.target = 0;
+      swing.w -= side * 7;
+      kick();
+      if (reduce.matches) {
+        el.style.transition = 'opacity .2s';
+        el.style.opacity = 0;
+        setTimeout(() => el.remove(), 240);
+        return;
+      }
+      // 落到 limit 为止；后 45% 的路程慢慢淡掉。往下滚过一点再撕、或者窗口比主图高时，落页会掉过主图底边、
+      // 飘过元素库，在半路淡没，不会到了终点“啪”地消失
+      const zr0 = side * 7.5 * Math.pow(s, 1.3), xr0 = s * 17, limit = stage.clientHeight + 6 * em;
+      let x = 0, y = 0, z = 0, zr = zr0, xr = xr0, wz = side * (55 + Math.random() * 40), t = 0, last = performance.now();
+      vy = Math.max(vy, 9 * em); vx *= .35;
+      const g = 150 * em, k = 2.3;   // 空气阻力大：很快到收尾速度，像纸不像石头
+      const fallStep = now => {
+        // rAF 给的是这一帧开始的时间，可能比松手那一刻还早：负的 dt 会让纸先往回跳一下
+        const dt = Math.min(.033, Math.max(0, now - last) / 1000);
+        last = now; t += dt;
+        vy += (g - k * vy) * dt;  y += vy * dt;
+        vx *= 1 - 1.5 * dt;        x += vx * dt + Math.cos(t * 4.6) * em * 2.2 * dt * side;
+        z = Math.min(6 * em, z + 3.5 * em * dt);
+        wz *= 1 - 1.1 * dt;        zr += wz * dt;
+        xr = xr0 + (34 - xr0) * Math.min(1, t * 1.6) + Math.sin(t * 6.3) * 9;
+        el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateZ(${zr.toFixed(2)}deg) rotateX(${xr.toFixed(2)}deg) rotateY(${(Math.sin(t * 3.7) * 12).toFixed(2)}deg)`;
+        const o = Math.max(0, Math.min(1, (limit - y) / (limit * .45), (4 - t) / .6));
+        el.style.opacity = (o * o * (3 - 2 * o)).toFixed(3);
+        if (y < limit && t < 4) requestAnimationFrame(fallStep);
+        else el.remove();
+      };
+      requestAnimationFrame(fallStep);
+    }
+
+    let drag = null;
+    // 认 touch-action: pan-down 的浏览器，手指往上滑根本不会发 pointermove（浏览器拿去滚了）；
+    // 不认的（Safari）纸页只能是 none：手指先往上走，就当这一下是在滚页面，按手指挪的距离自己滚
+    const PAN = CSS.supports('touch-action', 'pan-down');
+    pad.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || drag || !e.target.closest('.leaf.top')) return;
+      e.preventDefault();
+      cancelAnimationFrame(backRaf);
+      top.setPointerCapture(e.pointerId);
+      const r = top.getBoundingClientRect();
+      drag = { id: e.pointerId, y0: e.clientY, s: 0, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: e.timeStamp };
+      beginTear((e.clientX - r.left) / r.width > .5 ? 1 : -1);
+      kick();
+    });
+    pad.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!PAN && e.pointerType === 'touch' && (drag.scroll || (drag.s === 0 && e.clientY < drag.y0 - 6))) {
+        drag.scroll = true;   // 这一下认定是滚页面，松手前不再撕
+        scrollBy({ top: drag.ly - e.clientY, behavior: 'instant' });
+        drag.ly = e.clientY;
+        return;
+      }
+      const dt = Math.max(1, e.timeStamp - drag.lt) / 1000;
+      drag.vx = drag.vx * .6 + (e.clientX - drag.lx) / dt * .4;
+      drag.vy = drag.vy * .6 + (e.clientY - drag.ly) / dt * .4;
+      drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = e.timeStamp;
+      // 拉 1/3 页高撕到头；往上推不动
+      drag.s = Math.max(0, Math.min(1, (e.clientY - drag.y0) / (H * em * .34)));
+      pose(top, drag.s, top.side);
+      swing.target = top.side * drag.s * 1.6;
+      if (drag.s >= 1) release(drag.vx, drag.vy);
+    });
+    const up = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.s > .62 || (drag.s > .22 && drag.vy > 900)) release(drag.vx, drag.vy);
+      else cancelTear();
+    };
+    pad.addEventListener('pointerup', up);
+    pad.addEventListener('pointercancel', up);
+    // 键盘：回车、空格、下箭头自己撕一页
+    pad.addEventListener('keydown', e => {
+      if (!['Enter', ' ', 'ArrowDown'].includes(e.key) || drag || !e.target.classList.contains('top')) return;
+      e.preventDefault();
+      if (reduce.matches) { drag = { s: 1 }; beginTear(1); release(0, 0); return; }
+      drag = { s: 0, auto: true };
+      beginTear(1);
+      kick();
+      const t0 = performance.now();
+      const pull = now => {
+        if (!drag) return;
+        drag.s = Math.min(1, Math.max(0, now - t0) / 380);
+        pose(top, drag.s * drag.s, 1);
+        swing.target = drag.s * 1.6;
+        if (drag.s < 1) requestAnimationFrame(pull); else release(0, 14 * em);
+      };
+      requestAnimationFrame(pull);
+    });
+
+    // ---- 等字体：最多等 2 秒，到了再把印的字显出来，品牌名按底板宽度收一收 ----
+    const fit = () => {
+      const b = cal.querySelector('.bh-brand .brand');
+      b.style.setProperty('--fit', 1);
+      const room = b.parentElement.clientWidth - 2.8 * em;
+      b.style.setProperty('--fit', Math.min(1, room / b.getBoundingClientRect().width).toFixed(3));
+    };
+    const fontsReady = new Promise(res => {
+      const link = document.getElementById('font-css');
+      const text = cal.textContent + BRAND;
+      const go = () => Promise.all([
+        document.fonts.load('800 100px "Bodoni Moda"', '0123456789'),
+        document.fonts.load('italic 600 20px "Bodoni Moda"', BRAND + 'JanuaryFebruaryMarchAprilMayJuneJulyAugustSeptemberOctoberNovemberDecemberSundayMondayTuesdayWednesdayThursdayFridaySaturday'),
+        document.fonts.load('600 20px "Bodoni Moda"', 'JANUARYFEBRUARYMARCHAPRILMAYJUNEJULYAUGUSTSEPTEMBEROCTOBERNOVEMBERDECEMBER'),
+        document.fonts.load('900 20px "Noto Serif SC"', text),
+        document.fonts.load('600 20px "Noto Serif SC"', text),
+      ]).then(res, res);
+      if (link.media === 'all') go(); else { link.addEventListener('load', go, { once: true }); link.addEventListener('error', res, { once: true }); }   // 字体站打不开就直接用系统字
+      setTimeout(res, 2000);
+    });
+    fontsReady.then(() => {
+      fit();
+      cal.removeAttribute('data-wait');
+      sizeFringe();
+    });
+    document.fonts.addEventListener('loadingdone', fit);
+    new ResizeObserver(() => { sizeFringe(); fit(); }).observe(stage);
+  })();
+</script>
+
+<script data-part="picker">
+  // 月历选择器。data-mode="range" 选一段；data-min="today" 之前的日子不能选；
+  // data-value 可写 2026-12-08，或者 +3 这种“今天往后几天”，范围写成 起/止。选好了发出 select 事件。
+  // data-off / data-work：放假和调休上班的日子，空格隔开，连着几天写成 起/止
+  (() => {
+    const L = window.CalLunar, WEEK = '日一二三四五六';
+    const CN_M = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+    const p2 = n => String(n).padStart(2, '0');
+    const iso = t => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
+    const add = (t, n) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + n);
+    const same = (a, b) => a && b && a.getTime() === b.getTime();
+    const lunarOf = t => L.of(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    const short = t => `${t.getMonth() + 1}月${t.getDate()}日 周${WEEK[t.getDay()]}`;
+    // "2027-01-01/2027-01-03 2027-01-31" → 这些日子的集合
+    const daySet = s => {
+      const out = new Set();
+      for (const r of (s || '').split(/[\s,]+/).filter(Boolean)) {
+        const [a, b = a] = r.split('/').map(x => new Date(x + 'T00:00'));
+        for (let t = a; t <= b; t = add(t, 1)) out.add(iso(t));
+      }
+      return out;
+    };
+    document.querySelectorAll('.mcal:not([data-on])').forEach(root => {
+      root.dataset.on = '';
+      const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const offDays = daySet(root.dataset.off), workDays = daySet(root.dataset.work);
+      const parse = s => !s ? null : /^[+-]\d+$/.test(s) ? add(today, +s) : new Date(s + 'T00:00');
+      const range = root.dataset.mode === 'range', first = +(root.dataset.weekStart || 0);   // 0 = 周日在前
+      const min = root.dataset.min === 'today' ? today : parse(root.dataset.min);
+      let [a, b] = (root.dataset.value || '').split('/').map(parse);
+      if (!range && !a) a = today;
+      let view = new Date((a || today).getFullYear(), (a || today).getMonth(), 1), focus = a || today, hover = null;
+      const grid = root.querySelector('.mcal-grid');
+      root.querySelector('.mcal-wk').innerHTML = [...Array(7)].map((_, i) => { const w = (first + i) % 7; return `<span${w === 0 || w === 6 ? ' class="we"' : ''}>${WEEK[w]}</span>`; }).join('');
+      grid.setAttribute('role', 'grid');
+
+      function render() {
+        const y = view.getFullYear(), m = view.getMonth();
+        root.querySelector('.mcal-m').textContent = m + 1;
+        root.querySelector('.mcal-cn').textContent = CN_M[m];
+        const l = L.of(y, m + 1, 15);
+        root.querySelector('.mcal-y').textContent = l ? `${y} · ${l.yearGZ}${l.animal}年` : y;
+        const start = add(view, -((view.getDay() - first + 7) % 7));
+        const end = b || (range && a && hover > a ? hover : null);
+        let html = '';
+        for (let i = 0; i < 42; i++) {
+          const t = add(start, i), lu = lunarOf(t), w = t.getDay();
+          const mark = lu && (lu.fest[0] || lu.term);
+          const off = offDays.has(iso(t)), work = !off && workDays.has(iso(t));
+          const cls = ['mcal-d'];
+          if (t.getMonth() !== m) cls.push('out');
+          if (w === 0 || w === 6) cls.push('we');
+          if (lu && lu.red) cls.push('hol');
+          if (mark) cls.push('mark');
+          if (off) cls.push('off');
+          if (work) cls.push('work');
+          if (same(t, today)) cls.push('today');
+          if (same(t, a) || same(t, b)) cls.push('sel');
+          else if (range && a && end && t > a && t < end) cls.push('in');
+          else if (range && !b && same(t, end)) cls.push('peek');   // 还没点：悬停的那天先描成终点
+          const early = min && t < min;
+          html += `<button type="button" class="${cls.join(' ')}" data-i="${i}" tabindex="${same(t, focus) ? 0 : -1}"${early ? ' disabled' : ''} aria-pressed="${same(t, a) || same(t, b)}" aria-label="${t.getMonth() + 1}月${t.getDate()}日 星期${WEEK[w]}${lu ? ` 农历${lu.monthName}${lu.dayName}` : ''}${mark ? ' ' + mark : ''}${off ? ' 放假' : work ? ' 调休上班' : ''}"><b>${t.getDate()}</b><small>${L.label(lu)}</small>${off ? '<i class="mcal-tag" aria-hidden="true">休</i>' : work ? '<i class="mcal-tag work" aria-hidden="true">班</i>' : ''}</button>`;
+        }
+        grid.innerHTML = html;
+        grid.start = start;
+        footer();
+      }
+      function footer() {
+        if (!range) {
+          const lu = a && lunarOf(a);
+          root.querySelector('.mcal-out').innerHTML = a ? `<b>${a.getFullYear()}年${short(a)}</b><small>${lu ? `农历${lu.monthName}${lu.dayName}${lu.fest[0] || lu.term ? ' · ' + (lu.fest[0] || lu.term) : ''}` : ''}</small>` : '';
+          return;
+        }
+        const set = (k, t) => { const f = root.querySelector(`.mcal-f[data-f="${k}"]`); f.classList.toggle('empty', !t); f.querySelector('b').textContent = t ? short(t) : '请选择'; };
+        set('a', a); set('b', b);
+        const n = a && b ? Math.round((b - a) / 864e5) : 0;
+        root.querySelector('.mcal-n').innerHTML = n ? `<b>${n}</b>晚` : '';
+      }
+      function choose(t) {
+        if (!range) a = t;
+        else if (!a || b || t <= a) { a = t; b = null; }
+        else b = t;
+        focus = t;
+        if (t.getMonth() !== view.getMonth()) view = new Date(t.getFullYear(), t.getMonth(), 1);
+        render();
+        root.dispatchEvent(new CustomEvent('select', { bubbles: true, detail: range ? { start: a && iso(a), end: b && iso(b) } : { date: iso(a) } }));
+      }
+      grid.addEventListener('click', e => {
+        const btn = e.target.closest('.mcal-d');
+        if (btn && !btn.disabled) { choose(add(grid.start, +btn.dataset.i)); grid.querySelector('[tabindex="0"]').focus(); }
+      });
+      // 选范围时，悬停到哪天先把那一段铺上网点
+      grid.addEventListener('pointerover', e => {
+        const btn = e.target.closest('.mcal-d');
+        if (!range || !a || b || !btn || e.pointerType !== 'mouse') return;
+        const t = add(grid.start, +btn.dataset.i);
+        if (same(t, hover)) return;
+        hover = t;
+        render();
+      });
+      grid.addEventListener('pointerleave', () => { if (hover) { hover = null; render(); } });
+      // 键盘：方向键挪一天、一周，PageUp/PageDown 翻月
+      grid.addEventListener('keydown', e => {
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        let t = null;
+        if (step) t = add(focus, step);
+        else if (e.key === 'PageUp' || e.key === 'PageDown') t = new Date(focus.getFullYear(), focus.getMonth() + (e.key === 'PageUp' ? -1 : 1), Math.min(focus.getDate(), 28));
+        if (!t) return;
+        e.preventDefault();
+        focus = t;
+        if (t.getMonth() !== view.getMonth() || t.getFullYear() !== view.getFullYear()) view = new Date(t.getFullYear(), t.getMonth(), 1);
+        render();
+        grid.querySelector('[tabindex="0"]').focus();
+      });
+      root.querySelectorAll('.mcal-nav').forEach(btn => btn.addEventListener('click', () => {
+        view = new Date(view.getFullYear(), view.getMonth() + +btn.dataset.step, 1);
+        focus = new Date(view.getFullYear(), view.getMonth(), Math.min(focus.getDate(), 28));
+        render();
+      }));
+      root.querySelector('[data-act="today"]')?.addEventListener('click', () => choose(today));
+      root.querySelector('[data-act="clear"]')?.addEventListener('click', () => { a = b = hover = null; render(); });
+      render();
+    });
+  })();
+</script>
+
+<script data-part="tear">
+  // 撕页卡。按住往下拉，拉过一半松手就撕掉（键盘按回车也行），露出下一天；data-date 可以指定从哪天开始。
+  // 每页底下那句话从 .tp-src 里取：按日子轮着用，同一天总是同一句；li 上写了 data-date 的固定印在那天
+  (() => {
+    const L = window.CalLunar, WEEK = '日一二三四五六';
+    const CN_M = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const PAN = CSS.supports('touch-action', 'pan-down');   // Safari 不认，见 pointermove 里的兜底
+    const p2 = n => String(n).padStart(2, '0');
+    const iso = t => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
+    // 撕口：一串高低不齐的点，裁出页的上沿；纸茬用同一条线的另一边
+    const ragged = () => { const p = []; for (let x = 0; x <= 100; x += 2 + Math.random() * 3) p.push([Math.min(x, 100), 3 + Math.random() * 5 + Math.sin(x / 9) * 2]); p.push([100, 5]); return p; };
+    const below = p => `polygon(${p.map(([x, y]) => `${x}% ${y}px`).join(',')},100% 100%,0 100%)`;
+    const above = p => `polygon(0 0,100% 0,${p.slice().reverse().map(([x, y]) => `${x}% ${y + 1}px`).join(',')})`;
+    document.querySelectorAll('.tearpad:not([data-on])').forEach(root => {
+      root.dataset.on = '';
+      const stack = root.querySelector('.tp-stack');
+      const now = new Date();
+      let day = root.dataset.date ? new Date(root.dataset.date + 'T00:00') : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const says = [...root.querySelectorAll('.tp-src li')].map(li => ({ text: li.textContent.trim(), by: li.dataset.by || '', date: li.dataset.date }));
+      const pool = says.filter(s => !s.date);
+      const sayOf = t => says.find(s => s.date === iso(t)) || pool[L.dn(t.getFullYear(), t.getMonth() + 1, t.getDate()) % pool.length];
+      const page = t => {
+        const el = document.createElement('div'), l = L.of(t.getFullYear(), t.getMonth() + 1, t.getDate()), w = t.getDay(), say = sayOf(t);
+        el.className = 'tp-page' + (w === 0 || w === 6 || (l && l.red) ? ' red' : '');
+        el.innerHTML = `<div class="tp-mo"><b>${CN_M[t.getMonth()]}</b><span>${t.getFullYear()}</span></div><b class="tp-num">${t.getDate()}</b><div class="tp-wk">星期${WEEK[w]}</div>${say ? '<div class="tp-say"><p></p><small></small></div>' : ''}<div class="tp-lu">${l ? `${l.monthName}${l.dayName}${l.fest[0] || l.term ? ' · ' + (l.fest[0] || l.term) : ''}` : ''}</div>`;
+        if (say) {   // 用户写的字用 textContent 放进去，不当 HTML 解析
+          el.querySelector('.tp-say p').textContent = say.text;
+          el.querySelector('.tp-say small').textContent = say.by;
+        }
+        el.cut = ragged();
+        el.style.clipPath = below(el.cut);
+        return el;
+      };
+      const after = t => new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+      let top = page(day), under = page(after(day));
+      top.classList.add('top');
+      const stubs = document.createElement('div');
+      stubs.className = 'tp-stubs';
+      stack.append(under, top, stubs);
+      // 撕剩的纸茬：最多留四层，新的压在旧的后面
+      const stub = cut => {
+        const s = document.createElement('div');
+        s.className = 'tp-stub';
+        s.style.clipPath = above(cut);
+        stubs.prepend(s);
+        [...stubs.children].slice(4).forEach(o => o.remove());
+      };
+      let drag = null;
+      const pose = (s, side) => {
+        top.style.transformOrigin = side > 0 ? '0 0' : '100% 0';
+        top.style.transform = `rotate(${side * 9 * s}deg) rotateX(${s * 22}deg)`;
+      };
+      function tear(side) {
+        const el = top, torn = day;
+        stub(el.cut);
+        day = after(day);
+        top = under;
+        top.classList.add('top');
+        under = page(after(day));
+        stack.prepend(under);
+        root.setAttribute('aria-label', `${day.getMonth() + 1}月${day.getDate()}日这一页，往下拉撕掉`);
+        // torn：刚撕掉的那天（签到、打卡记这个）；showing：露出来的那天
+        root.dispatchEvent(new CustomEvent('tear', { bubbles: true, detail: { torn: iso(torn), showing: iso(day) } }));
+        if (reduce.matches) { el.remove(); return; }
+        el.classList.add('fall');
+        el.style.transform = `translate(${side * 14}px, 6%) rotate(${side * 12}deg) rotateX(62deg)`;
+        setTimeout(() => el.remove(), 700);
+      }
+      root.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;
+        root.setPointerCapture(e.pointerId);
+        const r = root.getBoundingClientRect();
+        drag = { id: e.pointerId, y0: e.clientY, ly: e.clientY, s: 0, side: e.clientX - r.left > r.width / 2 ? 1 : -1 };
+        root.classList.add('drag');
+        top.style.transition = 'none';
+      });
+      root.addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        // 不认 pan-down 时手指往上滑不会交给浏览器：先往上走就当是滚页面，自己滚
+        if (!PAN && e.pointerType === 'touch' && (drag.scroll || (!drag.s && e.clientY < drag.y0 - 6))) {
+          drag.scroll = true;
+          scrollBy({ top: drag.ly - e.clientY, behavior: 'instant' });
+          drag.ly = e.clientY;
+          return;
+        }
+        drag.s = Math.max(0, Math.min(1, (e.clientY - drag.y0) / (root.offsetHeight * .5)));
+        pose(drag.s, drag.side);
+      });
+      const up = e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const { s, side } = drag;
+        drag = null;
+        root.classList.remove('drag');
+        top.style.transition = '';
+        if (s > .5) tear(side);
+        else { top.style.transition = 'transform .25s cubic-bezier(.3, 1.4, .5, 1)'; top.style.transform = ''; }
+      };
+      root.addEventListener('pointerup', up);
+      root.addEventListener('pointercancel', up);
+      root.addEventListener('keydown', e => { if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); tear(1); } });
+    });
+  })();
+</script>
+
+<script data-part="line">
+  // 日期行：<time class="dl"> 按 datetime 写出日期和农历；不写 datetime 就是今天。
+  // data-format：不写是完整的一行，short 是短的，sign 是竖排落款（汉字数字）
+  (() => {
+    const L = window.CalLunar, WEEK = '日一二三四五六', D = '〇一二三四五六七八九';
+    const cn = n => n <= 10 ? (n === 10 ? '十' : D[n]) : n < 20 ? '十' + D[n % 10] : D[Math.floor(n / 10)] + '十' + (n % 10 ? D[n % 10] : '');
+    document.querySelectorAll('time.dl').forEach(el => {
+      const now = new Date(), v = el.getAttribute('datetime');
+      const t = v ? new Date(v + 'T00:00') : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const y = t.getFullYear(), m = t.getMonth() + 1, d = t.getDate(), l = L.of(y, m, d);
+      if (!v) el.setAttribute('datetime', `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+      const extra = l && (l.fest[0] || l.term);
+      const fmt = el.dataset.format;
+      if (fmt === 'sign') {
+        const main = `${String(y).replace(/\d/g, c => D[c])}年${cn(m)}月${cn(d)}日`;
+        el.style.setProperty('--len', main.length);
+        el.innerHTML = `<span>${main}</span>${l ? `<span class="dl-lu">${l.yearGZ}年${l.monthName}${l.dayName}</span>` : ''}`;
+      }
+      else if (fmt === 'short') el.innerHTML = `${m}月${d}日 周${WEEK[t.getDay()]}${l ? `<span class="dl-lu">${l.monthName}${l.dayName}</span>` : ''}`;
+      else el.innerHTML = `${y}年${m}月${d}日 星期${WEEK[t.getDay()]}${l ? `<span class="dl-lu">农历${l.monthName}${l.dayName}${extra ? ' ' + extra : ''}</span>` : ''}`;
+    });
+  })();
+</script>
+
+<script data-part="count">
+  // 倒计时卡：data-to 写日期就数到那天；写节日或节气名，就从今天起按农历找下一回（最多往后找 400 天）
+  (() => {
+    const L = window.CalLunar, WEEK = '日一二三四五六';
+    document.querySelectorAll('.cdown').forEach(el => {
+      const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const to = el.dataset.to || '';
+      let target = /^\d{4}-\d{2}-\d{2}$/.test(to) ? new Date(to + 'T00:00') : null;
+      for (let i = 0; !target && i < 400; i++) {
+        const t = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i), l = L.of(t.getFullYear(), t.getMonth() + 1, t.getDate());
+        if (l && (l.fest.includes(to) || l.term === to)) target = t;
+      }
+      if (!target) return;
+      const n = L.dn(target.getFullYear(), target.getMonth() + 1, target.getDate()) - L.dn(today.getFullYear(), today.getMonth() + 1, today.getDate());
+      const l = L.of(target.getFullYear(), target.getMonth() + 1, target.getDate());
+      if (el.dataset.label) el.querySelector('.cd-name').textContent = el.dataset.label;
+      el.querySelector('.cd-num').innerHTML = n === 0 ? '<b>今天</b>' : `<b>${Math.abs(n)}</b><span>${n < 0 ? '天前' : '天'}</span>`;
+      const time = el.querySelector('time');
+      time.dateTime = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+      time.textContent = `${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日 星期${WEEK[target.getDay()]}`;
+      el.querySelector('.cd-lu').textContent = l ? `农历${l.monthName}${l.dayName}` : '';
+    });
+  })();
+</script>
+
+<script data-part="term">
+  // 节气标签：.jq 写出下一个节气（data-term 写节气名就固定是它），带日期、还有几天、初候；
+  // .jq-tags 列出今天以后的几个节气和节日，data-next 是几个
+  (() => {
+    const L = window.CalLunar, WEEK = '日一二三四五六';
+    // 每个节气的初候，从小寒排起
+    const HOU = '雁北乡 鸡始乳 东风解冻 獭祭鱼 桃始华 玄鸟至 桐始华 萍始生 蝼蝈鸣 苦菜秀 螳螂生 鹿角解 温风至 腐草为萤 凉风至 鹰乃祭鸟 鸿雁来 雷始收声 鸿雁来宾 豺乃祭兽 水始冰 虹藏不见 鹖鴠不鸣 蚯蚓结'.split(' ');
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+    const today = L.dn(y, m, d);
+    document.querySelectorAll('.jq').forEach(el => {
+      const name = el.dataset.term;
+      let t = L.nextTerm(y, m, d);
+      if (name && name !== 'next') { const k = L.TERMS.indexOf(name); t = L.term(y, k); if (L.dn(t.y, t.m, t.d) < today) t = L.term(y + 1, k); }
+      if (!t) return;
+      const n = L.dn(t.y, t.m, t.d) - today, w = new Date(t.y, t.m - 1, t.d).getDay();
+      el.querySelector('.jq-seal').textContent = t.name;
+      const time = el.querySelector('time');
+      time.dateTime = `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
+      time.textContent = `${t.m}月${t.d}日 星期${WEEK[w]}`;
+      el.querySelector('small').textContent = n === 0 ? '今日交节' : `还有 ${n} 天`;
+      el.querySelector('em').textContent = HOU[L.TERMS.indexOf(t.name)];
+    });
+    // data-kind="fest" 只列节日，"term" 只列节气，不写两样都列
+    document.querySelectorAll('.jq-tags').forEach(ul => {
+      const want = +(ul.dataset.next || 3), kind = ul.dataset.kind, items = [];
+      for (let i = 1; items.length < want && i < 400; i++) {
+        const t = new Date(y, m - 1, d + i), l = L.of(t.getFullYear(), t.getMonth() + 1, t.getDate());
+        if (!l) break;
+        if (kind !== 'term') for (const f of l.fest) items.push({ name: f, t, fest: true });
+        if (kind !== 'fest' && l.term) items.push({ name: l.term, t });
+      }
+      ul.innerHTML = items.slice(0, want).map(it => `<li class="jq-tag${it.fest ? ' fest' : ''}">${it.name}<small>${it.t.getMonth() + 1}.${String(it.t.getDate()).padStart(2, '0')}</small></li>`).join('');
+    });
+  })();
+</script>
+
+<script data-part="week">
+  // 台历周视图：一周七天，每天下面是农历（节日、节气印红）和几个小圆点（几件事）；点一天，下面列出这天的日程。
+  // 日程写在 .wk-src 里：data-dow 每周几（1 = 周一），或 data-date 某一天；data-date 加 data-until 是跨几天的日程条。
+  // 日子可以写 2027-01-04，也可以写 +2 这种“今天往后几天”。data-off / data-work 是放假和调休上班的日子（起/止，空格隔开）
+  (() => {
+    const L = window.CalLunar, WEEK = '日一二三四五六';
+    const CN_M = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+    const p2 = n => String(n).padStart(2, '0');
+    const iso = t => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
+    const add = (t, n) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + n);
+    const md = t => `${t.getMonth() + 1}.${p2(t.getDate())}`;
+    const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const isoWeek = t => { const d = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())), wd = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - wd); return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+    document.querySelectorAll('.wkcal:not([data-on])').forEach(root => {
+      root.dataset.on = '';
+      const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const parse = s => /^[+-]\d+$/.test(s) ? add(today, +s) : new Date(s + 'T00:00');
+      const daySet = s => {
+        const out = new Set();
+        for (const r of (s || '').split(/[\s,]+/).filter(Boolean)) {
+          const [a, b = a] = r.split('/').map(parse);
+          for (let t = a; t <= b; t = add(t, 1)) out.add(iso(t));
+        }
+        return out;
+      };
+      const offDays = daySet(root.dataset.off), workDays = daySet(root.dataset.work);
+      const events = [...root.querySelectorAll('.wk-src li')].map(li => {
+        const d = li.dataset, e = { ...d, title: li.textContent.trim(), hot: 'hot' in d };
+        if (d.date) { e.from = parse(d.date); e.to = d.until ? parse(d.until) : e.from; }
+        return e;
+      });
+      const spans = events.filter(e => e.until);   // 跨天的
+      const timed = events.filter(e => !e.until);
+      const on = t => timed.filter(e => e.from ? e.from.getTime() === t.getTime() : +e.dow === (t.getDay() || 7)).sort((a, b) => a.time.localeCompare(b.time));
+      const monday = t => add(t, -((t.getDay() + 6) % 7));
+      let sel = today;
+      const days = root.querySelector('.wk-days'), bars = root.querySelector('.wk-bars'), list = root.querySelector('.wk-agenda');
+      function render() {
+        const mon = monday(sel), sun = add(mon, 6);
+        root.querySelector('.wk-m').textContent = mon.getMonth() === sun.getMonth() ? CN_M[mon.getMonth()] : `${CN_M[mon.getMonth()]} — ${CN_M[sun.getMonth()]}`;
+        root.querySelector('.wk-n').textContent = `${sun.getFullYear()} · 第 ${isoWeek(mon)} 周`;
+        days.innerHTML = [...Array(7)].map((_, i) => {
+          const t = add(mon, i), l = L.of(t.getFullYear(), t.getMonth() + 1, t.getDate()), w = t.getDay(), n = on(t).length;
+          const off = offDays.has(iso(t)), work = !off && workDays.has(iso(t));
+          const cls = ['wk-d'];
+          if (w === 0 || w === 6) cls.push('we');
+          if (l && (l.fest[0] || l.term)) cls.push('mark');
+          if (off) cls.push('off');
+          if (work) cls.push('work');
+          if (t.getTime() === today.getTime()) cls.push('today');
+          if (t.getTime() === sel.getTime()) cls.push('sel');
+          return `<button type="button" role="tab" class="${cls.join(' ')}" data-i="${i}" aria-selected="${t.getTime() === sel.getTime()}" tabindex="${t.getTime() === sel.getTime() ? 0 : -1}" aria-label="${t.getMonth() + 1}月${t.getDate()}日 星期${WEEK[w]}${off ? ' 放假' : work ? ' 调休上班' : ''}，${n ? n + ' 件事' : '没有安排'}"><small>周${WEEK[w]}</small><b>${t.getDate()}</b><em>${L.label(l)}</em><i style="--n:${n}"></i>${off ? '<span class="wk-tag" aria-hidden="true">休</span>' : work ? '<span class="wk-tag work" aria-hidden="true">班</span>' : ''}</button>`;
+        }).join('');
+        // 日程条：裁到这一周以内，按开始早晚一条条往下排，挤不下的另起一道
+        const lanes = [], week = spans.filter(e => e.from <= sun && e.to >= mon).sort((a, b) => a.from - b.from);
+        bars.innerHTML = week.map(e => {
+          const a = Math.max(0, Math.round((e.from - mon) / 864e5)), b = Math.min(6, Math.round((e.to - mon) / 864e5));
+          let lane = lanes.findIndex(end => end < a);
+          if (lane < 0) lane = lanes.length;
+          lanes[lane] = b;
+          const cls = ['wk-bar'];
+          if (e.hot) cls.push('hot');
+          if (e.from < mon) cls.push('l');
+          if (e.to > sun) cls.push('r');
+          return `<div class="${cls.join(' ')}" style="grid-column:${a + 1}/${b + 2};grid-row:${lane + 1}" title="${esc(e.title)} ${md(e.from)}–${md(e.to)}">${esc(e.title)}<small>${md(e.from)}–${md(e.to)}</small></div>`;
+        }).join('');
+        const items = on(sel);   // 跨天的已经画在日程条上，下面只列有钟点的
+        list.innerHTML = items.length ? items.map(e => `<li${e.hot ? ' class="hot"' : ''}><span class="tm">${e.time}${e.end ? `<small>${e.end}</small>` : ''}</span><b>${esc(e.title)}</b><span>${esc(e.where || '')}</span></li>`).join('') : '<li class="none">这天没有安排</li>';
+      }
+      days.addEventListener('click', e => {
+        const btn = e.target.closest('.wk-d');
+        if (!btn) return;
+        sel = add(monday(sel), +btn.dataset.i);
+        render();
+        days.querySelector('[tabindex="0"]').focus();
+      });
+      days.addEventListener('keydown', e => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        sel = add(sel, step);
+        render();
+        days.querySelector('[tabindex="0"]').focus();
+      });
+      root.querySelectorAll('.wk-btn').forEach(btn => btn.addEventListener('click', () => {
+        const step = +btn.dataset.step;
+        sel = step ? add(sel, step) : today;
+        render();
+      }));
+      render();
+    });
+  })();
+</script>
+
+<script data-part="year">
+  // 年度进度：按今天算今年过了多少；data-date 可以换成别的日子
+  (() => {
+    document.querySelectorAll('.ybar').forEach(el => {
+      const now = el.dataset.date ? new Date(el.dataset.date + 'T00:00') : new Date();
+      const y = now.getFullYear(), dn = (m, d) => Math.round(Date.UTC(y, m, d) / 864e5);
+      const total = dn(12, 1) - dn(0, 1), day = dn(now.getMonth(), now.getDate()) - dn(0, 1) + 1;
+      const track = el.querySelector('.yb-track');
+      track.innerHTML = [...Array(12)].map((_, m) => {
+        const d = dn(m + 1, 1) - dn(m, 1), done = Math.max(0, Math.min(d, day - (dn(m, 1) - dn(0, 1))));
+        return `<i style="--d:${d};--p:${(done / d).toFixed(4)}"><span>${m + 1}</span></i>`;
+      }).join('') + `<span class="yb-now" style="--at:${(day / total * 100).toFixed(2)}%">${now.getMonth() + 1}.${String(now.getDate()).padStart(2, '0')}</span>`;
+      el.querySelector('.yb-y').textContent = y;
+      el.querySelector('.yb-pct').textContent = (day / total * 100).toFixed(1) + '%';
+      el.querySelector('.yb-day').textContent = `第 ${day} 天`;
+      el.querySelector('.yb-left').textContent = `还剩 ${total - day} 天`;
+    });
+  })();
+</script>
+
+</body>
+</html>

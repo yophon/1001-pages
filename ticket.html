@@ -1,0 +1,2153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>票据 · 一千零一页</title>
+<meta name="description" content="墙上一台小票机正往外吐一张热敏小票，两边的挂单轨上夹着前几单的厨房单；拖住小票往下一扯，沿锯齿刀撕下来；下面拆出订单小票、出票口、门票副券、电影票、登机牌、优惠券、取号单、条码二维码、打孔撕线、状态章、集点卡和票夹。">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：小票在机器里等字体（最多 0.6 秒）再打；字体表打不开（onerror 记一笔）就不等，直接用系统字打 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" media="print" onload="this.media='all'" onerror="this.dataset.failed=''">
+<style data-part="core">
+  /* 字体：票面上窄而粗的西文、热敏小票的等宽字、中文黑体；没下载到就用系统字 */
+  :root {
+    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --cond: "Barlow Condensed", "Arial Narrow", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: "JetBrains Mono", Consolas, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", monospace;
+  }
+</style>
+<style>
+  :root {
+    /* 整页贴在一面刷了陶土色漆的灰泥墙上；元素库的格子是米白卡纸 */
+    --wall: #b0573a;
+    --on-wall: #f6ecdf;
+    --on-wall-dim: rgb(246 236 223 / .6);
+    --card: #f6f0e4;
+    --card-line: #e0d3bd;
+    --text: #2a2521;
+    --muted: #85796b;
+    --faint: #ab9e8c;
+    /* 灰泥：大块的明暗斑驳 + 细小的砂粒 */
+    --plaster: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .08 0 0 0 0 .03 0 0 0 1.25 -.56'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='2' seed='12' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .8 0 0 0 1.1 -.52'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23a)'/%3E%3Crect width='240' height='240' filter='url(%23b)'/%3E%3C/svg%3E");
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--plaster), var(--wall); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: var(--on-wall); opacity: .6; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主角：墙上的小票机 ---------- */
+  /* 首屏整块是墙：一盏灯从上面打在小票机上，往下、往两边慢慢暗下去，到首屏下沿就和下面的墙一样了 */
+  .hero {
+    position: relative; display: flex; flex-direction: column; height: clamp(600px, 100svh, 1120px); overflow: hidden;
+    background:
+      radial-gradient(60% 70% at 50% 12%, rgb(255 222 190 / .2), transparent 70%),
+      var(--plaster), var(--wall);
+  }
+  .hero-head { position: relative; z-index: 6; flex: none; height: 52px; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--sans); letter-spacing: .14em; color: var(--on-wall); }
+  .stage { position: relative; flex: 1; min-height: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* 整台机器和小票按舞台大小缩放；脚本按舞台高度算 --k，样式里先给 1，页面高度不靠它 */
+  .rig { position: absolute; left: 50%; top: 0; width: 460px; height: 1px; transform: translateX(-50%) scale(var(--k, 1)); transform-origin: 50% 0; }
+
+  /* 机身：哑光深灰塑料，上面是纸仓盖，一道合缝；右边电源灯、缺纸灯和走纸键；底下是出纸口 */
+  .printer {
+    position: absolute; left: 0; top: 14px; width: 460px; height: 138px; border-radius: 26px 26px 18px 18px;
+    background: radial-gradient(130% 150% at 28% -10%, #4b494e, #302f33 52%, #232226);
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / .16), inset 0 -16px 18px -12px rgb(0 0 0 / .6),
+      inset 1px 0 0 rgb(255 255 255 / .05), inset -1px 0 0 rgb(0 0 0 / .35),
+      0 2px 3px rgb(60 18 6 / .35), 0 36px 44px -22px rgb(58 16 4 / .62);
+  }
+  /* 磨砂塑料的细颗粒 */
+  .printer::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .55; mix-blend-mode: overlay;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.6'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .printer .lid {
+    position: absolute; left: 0; right: 0; top: 0; height: 60px; border-radius: 26px 26px 0 0;
+    background: linear-gradient(180deg, rgb(255 255 255 / .08), rgb(255 255 255 / 0) 60%);
+    box-shadow: 0 1px 0 #141316, 0 2px 0 rgb(255 255 255 / .06);
+  }
+  /* 纸仓盖前沿的开盖扳口 */
+  .printer .lid::after { content: ""; position: absolute; left: 50%; bottom: -1px; width: 64px; height: 7px; margin-left: -32px; border-radius: 0 0 7px 7px; background: #19181b; box-shadow: inset 0 -1px 0 rgb(255 255 255 / .07); }
+  .printer .badge {
+    position: absolute; left: 28px; top: 82px; font: 700 10px/1 var(--mono); letter-spacing: .32em; color: #5d5b61;
+    text-shadow: 0 -1px 0 rgb(0 0 0 / .7), 0 1px 0 rgb(255 255 255 / .07);
+  }
+  .printer .panel { position: absolute; right: 26px; top: 74px; display: flex; align-items: center; gap: 16px; }
+  .printer .led { display: grid; justify-items: center; gap: 5px; font: 600 6.5px/1 var(--mono); letter-spacing: .16em; color: #5d5b61; }
+  .printer .led i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1.5px #161518, inset 0 -1px 1px rgb(0 0 0 / .4); background: radial-gradient(circle at 38% 34%, #8a6d4b, #4c3620 70%); }
+  .printer .led.on i { background: radial-gradient(circle at 38% 34%, #e6ffd8, #7fd36c 42%, #2f8a32 80%); box-shadow: 0 0 0 1.5px #161518, 0 0 5px 1px rgb(150 230 120 / .35); }
+  .printer .key {
+    width: 50px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+    font: 700 8px/1 var(--mono); letter-spacing: .2em; color: #6e6c72;
+    background: linear-gradient(#3d3c41, #2a292d); box-shadow: inset 0 1px 0 rgb(255 255 255 / .13), 0 0 0 1px #161518, 0 2px 3px rgb(0 0 0 / .45);
+  }
+  /* 出纸口：机身底面往里凹的一道黑缝 */
+  .printer .mouth { position: absolute; left: 46px; right: 46px; bottom: 0; height: 12px; border-radius: 6px 6px 0 0; background: linear-gradient(#0b0a0c, #161518); box-shadow: inset 0 2px 4px #000; }
+  /* 锯齿刀：钢片，下沿一排齿，两头两颗螺丝 */
+  .cutter { position: absolute; left: 58px; top: 145px; width: 344px; height: 18px; z-index: 3; overflow: visible; filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / .35)); }
+
+  /* 出纸：只在出纸口这条线以下看得见；纸投在墙上的影子随它离墙多远变 */
+  .stubbox { position: absolute; left: 74px; top: 150px; width: 312px; height: 18px; z-index: 1; }
+  .stub { position: absolute; inset: 0; background: linear-gradient(#e9e8e3, #f3f2ee); }
+  .feed {
+    position: absolute; left: 74px; top: 150px; width: 312px; height: 0; z-index: 2;
+    clip-path: inset(0 -600px -3000px -600px);
+    filter: drop-shadow(1px 2px 1.5px rgb(70 22 6 / .22)) drop-shadow(10px 16px 10px rgb(70 22 6 / .32));
+    transition: filter .45s;
+  }
+  .js .feed { visibility: hidden; }
+  .feed.on { visibility: visible; }
+  /* 撕下来拿在手里：离墙远了，影子大而淡，提到锯齿刀前面 */
+  .feed.free { clip-path: none; z-index: 5; filter: drop-shadow(2px 4px 3px rgb(70 22 6 / .16)) drop-shadow(22px 34px 20px rgb(70 22 6 / .22)); }
+  /* 触屏：手指往上滑交给浏览器滚页面（pan-down），往下拉才留给撕纸。小票在手机上几乎铺满首屏，不能把滚动吃掉。
+     不加 will-change: transform：那样浏览器会把小票单独栅格化、倍率和热敏滤镜按缩放算好的取样格对不上，
+     撕下来拿在手里时整张字可能消失；不加时打印过程的帧间隔实测一样 */
+  .sheet {
+    --ext: 44px; --paper: #f5f4f0;
+    position: absolute; left: 0; top: calc(12px - var(--ext)); width: 312px;
+    transform-origin: 156px var(--ext); touch-action: pan-down; cursor: grab; outline: none;
+  }
+  .sheet.grab { cursor: grabbing; }
+  /* 用键盘移到小票上：纸面里描一圈虚框（纸被 clip-path 裁着，框画在里面） */
+  .sheet:focus-visible .main { outline: 2px dashed rgb(42 41 48 / .45); outline-offset: -7px; }
+  .sheet.busy { cursor: default; }
+  /* 平的那一大段：往上多出一截空白纸，没撕开之前一直伸进出纸口里 */
+  .sheet .main {
+    position: relative; padding: calc(var(--ext) + 16px) 18px 10px;
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0) 16%, rgb(255 255 255 / .5) 36%, rgb(255 255 255 / 0) 58%),
+      linear-gradient(180deg, #f1f0eb, var(--paper) 16%, #f3f2ed 72%, #efede7);
+  }
+  /* 打印头上一个加热点坏了：顺着走纸方向一道很细的白线，只在有字的地方看得出来。
+     放在靠左第 29px：正好落在条码左边的静区里，划过左列的字，不把条切断，码照样能扫 */
+  .sheet .main::after { content: ""; position: absolute; top: 0; bottom: 0; left: 29px; width: 1px; background: var(--paper); opacity: .78; pointer-events: none; }
+  /* 纸尾：热敏纸从卷上下来带着卷曲，末端往墙那边翘。是一整块纸（不拆段，所以没有接缝）：
+     脚本按「等曲率弯过去 + 透视」算出投影后的轮廓（越往下越窄、越短）和锯齿撕口，写进 clip-path；
+     弯过去的部分朝下、背着顶上的灯，越往下越暗，这层暗写进 --shade 渐变 */
+  /* 往上叠 1px 压住正文那段的下沿，两块之间不会漏出一条缝 */
+  .sheet .tail {
+    position: relative; height: 64px; margin-top: -1px;
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0) 16%, rgb(255 255 255 / .5) 36%, rgb(255 255 255 / 0) 58%),
+      var(--shade, linear-gradient(transparent, transparent)),
+      #efede7;
+  }
+  /* 手指捏住的地方：纸被压出一个浅窝；拉紧时从这儿往出纸口拉出几道受力的褶 */
+  .sheet .pinch {
+    position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .2s;
+    /* 光从左上来：窝的上半边背光，下沿被顶起来的一圈亮一点 */
+    background:
+      radial-gradient(circle at 44% 40%, rgb(70 55 40 / .1), rgb(70 55 40 / 0) 48%),
+      radial-gradient(circle at 54% 60%, rgb(255 255 255 / 0) 42%, rgb(255 255 255 / .38) 56%, rgb(255 255 255 / 0) 70%);
+  }
+  .sheet.grab .pinch { opacity: 1; }
+  .sheet .crease { position: absolute; left: 0; top: 0; height: 1px; transform-origin: 0 50%; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(60 45 30 / .22), rgb(60 45 30 / 0)); box-shadow: 0 1px 0 rgb(255 255 255 / .7); }
+
+  /* 挂单轨：小票机下面横贯整面墙的一根铝型材（拉丝面），下半截是一道往前鼓的唇口，单子的上沿插在唇口后面夹住。
+     刚打出来的小票从它前面垂下来；两边挂着前几单撕下来的厨房单。都是静止的，只有中间那张能撕 */
+  .rail {
+    position: absolute; left: -1600px; right: -1600px; top: 214px; height: 26px; pointer-events: none; border-radius: 2px;
+    background:
+      linear-gradient(rgb(255 255 255 / .6), rgb(255 255 255 / 0) 16%, rgb(0 0 0 / 0) 52%, rgb(0 0 0 / .34) 55%, rgb(255 255 255 / .38) 61%, rgb(255 255 255 / 0) 72%, rgb(0 0 0 / .1) 88%, rgb(0 0 0 / .34)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='26'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.003 .9' numOctaves='2' seed='6' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.55'/%3E%3C/filter%3E%3Crect width='400' height='26' filter='url(%23b)'/%3E%3C/svg%3E"),
+      linear-gradient(#cfccc6, #aeaba5 50%, #c4c1bb 62%, #96938c);
+    box-shadow: 0 2px 2px rgb(60 18 6 / .32), 0 10px 12px -5px rgb(60 18 6 / .42);
+  }
+  /* 固定螺丝：每隔一段一颗，沉在唇口上面的背板里 */
+  .rail::before {
+    content: ""; position: absolute; inset: 3px 0 auto; height: 8px;
+    background: radial-gradient(circle at 50% 50%, #7d7a73 0 2px, #5e5b55 2.2px 2.9px, rgb(255 255 255 / .35) 3.1px 3.6px, transparent 3.8px) 1563px 0 / 380px 8px repeat-x;
+  }
+  .slip {
+    position: absolute; top: 218px; left: var(--x); width: 236px; pointer-events: none;
+    transform: rotate(var(--r, 0deg)); transform-origin: 50% 0;
+    filter: drop-shadow(1px 2px 1.5px rgb(70 22 6 / .2)) drop-shadow(7px 14px 10px rgb(70 22 6 / .3));
+  }
+  /* 挂久了的单子：底下撕口是锯齿，末端微微往墙那边卷（越往下越暗） */
+  .slip > div {
+    --paper: #f2f1ec; padding: 36px 14px 20px;
+    background:
+      linear-gradient(90deg, rgb(255 255 255 / 0) 18%, rgb(255 255 255 / .45) 38%, rgb(255 255 255 / 0) 60%),
+      linear-gradient(rgb(64 46 34 / 0) calc(100% - 52px), rgb(64 46 34 / .07) calc(100% - 22px), rgb(64 46 34 / .16)),
+      var(--paper);
+    mask: linear-gradient(#000 0 0) top / 100% 51% no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 5px 51% repeat-x;
+  }
+  .slip .rcpt-ink { --fs: 12px; --lh: 18px; }
+  .slip .rcpt-ink li { grid-template-columns: minmax(0, 1fr) 4ch; }
+  /* 抬头：桌号、取餐号这种短码打倍高倍宽，旁边的中文用正常字（笔画多的汉字放大成 2×2 的点会糊成一团） */
+  .slip .hd { align-items: baseline; }
+  .slip .hd .x2 { display: inline-block; font-weight: 500; }
+  /* 主图整体按 --k 缩放过，热敏字换成按「像素比 × k」生成的那份滤镜（脚本里 fit() 生成），取样块才对得上屏幕像素 */
+  .rig .rcpt-ink { filter: url(#thermal-rig); }
+  .rig .rcpt-ink .x2 { filter: url(#thermal-rig-x2); }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1880px; margin: 0 auto; padding: 72px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 20px; }
+  .lib-head h2 { margin: 0; font: 800 clamp(32px, 3.6vw, 48px)/1 var(--cond); letter-spacing: .02em; color: var(--on-wall); }
+  /* 版面：按每个元素自己的形状排。窄而高的（取号单、电影票、会员码、票夹、出票口）放在一起，宽而矮的（门票、优惠券、集点卡、撕线、状态章）放在一起，
+     订单小票占两行、旁边两格的高度加起来正好和它差不多。6 / 4 / 3 / 2 列各一张，都铺满不留空 */
+  .grid {
+    display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "bp   bp   bp   code rcpt rcpt"
+      "adm  adm  cpn  cpn  rcpt rcpt"
+      "q    cin  slot slot wal  wal"
+      "pc   pc   perf perf stp  stp";
+  }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "bp   bp   bp   code"
+        "rcpt rcpt adm  adm"
+        "rcpt rcpt wal  wal"
+        "q    cin  slot slot"
+        "cpn  cpn  pc   pc"
+        "perf perf stp  stp";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "bp   bp   bp"
+        "rcpt rcpt code"
+        "rcpt rcpt pc"
+        "wal  wal  q"
+        "slot slot cin"
+        "adm  adm  stp"
+        "cpn  cpn  perf";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      /* 两列时并排的两格高度要相近：出票口和取号单都是一长条小票，电影票和票夹差不多高，会员码和撕线、集点卡和状态章 */
+      grid-template-areas: "bp bp" "rcpt rcpt" "adm adm" "q slot" "cin wal" "cpn cpn" "code perf" "pc stp";
+    }
+  }
+  .spec {
+    display: flex; flex-direction: column; min-width: 0; scroll-margin-top: 16px; border-radius: 6px;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .18 0 0 0 1.3 -.6'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E"),
+      var(--card);
+    box-shadow: 0 0 0 1px rgb(90 40 20 / .18), 0 1px 1px rgb(70 25 8 / .18), 0 10px 22px -12px rgb(70 25 8 / .4);
+    transition: box-shadow .4s;
+  }
+  .spec:target { box-shadow: 0 0 0 2px var(--on-wall), 0 10px 22px -12px rgb(70 25 8 / .4); }
+  .spec[data-part="receipt"] { grid-area: rcpt; }
+  .spec[data-part="slot"] { grid-area: slot; }
+  .spec[data-part="admit"] { grid-area: adm; }
+  .spec[data-part="cinema"] { grid-area: cin; }
+  .spec[data-part="board"] { grid-area: bp; }
+  .spec[data-part="coupon"] { grid-area: cpn; }
+  .spec[data-part="queue"] { grid-area: q; }
+  .spec[data-part="code"] { grid-area: code; }
+  .spec[data-part="perf"] { grid-area: perf; }
+  .spec[data-part="stamp"] { grid-area: stp; }
+  .spec[data-part="punch"] { grid-area: pc; }
+  .spec[data-part="wallet"] { grid-area: wal; }
+  /* 状态章在这一页上能点着重新盖（复制出去的不能点） */
+  #stamp .stp { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #stamp .stp:focus-visible { outline: 2px dashed var(--c, var(--red)); outline-offset: 6px; }
+  .spec > header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  /* 标题一行到底：英文小字放不下就省略，不把中文名挤成两行（系统字比网络字宽，等字体的那一下格子会变高） */
+  .spec > header h3 { flex: none; margin: 0; font: 700 13.5px/1.3 var(--sans); color: var(--text); white-space: nowrap; }
+  .spec > header > span:not(.acts) { min-width: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1 var(--cond); letter-spacing: .16em; color: var(--faint); text-transform: uppercase; }
+  .spec > header .acts { flex: none; }
+  .spec > header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 150px; padding: 22px 14px 24px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #ebe2d2; }
+  .cp:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #2f7d4a; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1880px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--on-wall-dim); }
+  .end a { color: var(--on-wall); text-decoration: none; opacity: .8; }
+  .end a:hover { opacity: 1; }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 52px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 20px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+<style data-part="thermal">
+  /* 热敏打印的字：58 毫米小票纸，一行 32 个半角字符，正文是一个点一个点烧出来的（滤镜 #thermal，由下面的脚本放进页面）；
+     大字用倍高倍宽（滤镜 #thermal-x2）。每行行高写死、不折行：换字体不改纸长 */
+  .rcpt-ink { --fs: 13px; --lh: 20px; color: var(--ink, #2a2930); font: 500 var(--fs)/var(--lh) var(--mono); filter: url(#thermal); }
+  .rcpt-ink p { margin: 0; white-space: nowrap; }
+  .rcpt-ink .c { text-align: center; }
+  .rcpt-ink .row { display: flex; justify-content: space-between; gap: 2ch; }
+  .rcpt-ink .x2 { font-size: calc(var(--fs) * 2.5); line-height: calc(var(--lh) * 2.2); font-weight: 500; letter-spacing: -.01em; filter: url(#thermal-x2); }
+  .rcpt-ink .sm { font-size: calc(var(--fs) * .85); line-height: calc(var(--lh) * .9); }
+  /* 分隔线就是一行减号 */
+  .rcpt-ink hr { height: 12px; margin: 0; border: 0; background: linear-gradient(90deg, currentColor 58%, transparent 0) 0 50% / .6em 1.5px repeat-x; }
+  .rcpt-ink hr.eq { background: linear-gradient(currentColor 0 0) 0 4px / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) 0 7px / 100% 1.5px no-repeat; }
+  .rcpt-ink ul { margin: 0; padding: 0; list-style: none; }
+  .rcpt-ink li { display: grid; grid-template-columns: minmax(0, 1fr) 3ch 7ch; white-space: nowrap; }
+  .rcpt-ink li > :nth-child(2), .rcpt-ink li > :nth-child(3) { text-align: right; }
+  .rcpt-ink li small { grid-column: 1 / -1; padding-left: 2ch; font-size: calc(var(--fs) * .85); line-height: calc(var(--lh) * .9); }
+  .rcpt-ink .bar { display: block; height: 46px; margin: 8px -4px 3px; }
+  .rcpt-ink .bar svg { display: block; width: 100%; height: 100%; }
+  /* 反白：整块烧黑，字留白 */
+  .rcpt-ink .inv { background: currentColor; }
+  .rcpt-ink .inv > * { color: var(--paper, #f6f5f1); }
+</style>
+<style data-part="receipt">
+  /* 订单小票：一截热敏纸，上下两头是锯齿刀撕出来的齿口（mask 画的，所以投影交给外层的 drop-shadow）。
+     当订单确认页、支付成功页的订单摘要用：改店名、明细和合计，条码内容写在 data-barcode 上。
+     --w 默认 400px，相当于 80 毫米的收银纸；放进窄的地方自己收窄，每行两头对齐，宽窄都排得开 */
+  .rcpt {
+    --paper: #f6f5f1; --ink: #2a2930; --w: 400px; --tooth: 8px;
+    width: min(100%, var(--w));
+    filter: drop-shadow(0 1px 1px rgb(40 25 15 / .16)) drop-shadow(0 12px 16px rgb(40 25 15 / .16));
+  }
+  .rcpt-paper {
+    padding: calc(var(--tooth) / 2 + 16px) 16px calc(var(--tooth) / 2 + 20px);
+    background:
+      linear-gradient(104deg, rgb(255 255 255 / 0) 28%, rgb(255 255 255 / .6) 44%, rgb(255 255 255 / 0) 60%),
+      linear-gradient(rgb(80 60 40 / 0) 55%, rgb(80 60 40 / .05)),
+      var(--paper);
+    mask:
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x;
+  }
+</style>
+<style data-part="slot">
+  /* 出票口：支付成功、下单完成时让凭条从出纸缝里一行一行吐出来。往下拖，纸先被拉紧，拉过头沿锯齿刀撕下、掉下去，过一会儿再打一张 */
+  /* --w 纸宽（窄的地方自己收），--len 出纸口下面看得见的长度，要比纸长一点 */
+  .slot { --plate: #2e2d31; --paper: #f6f5f1; --ink: #2a2930; --w: 280px; --len: 322px; width: min(100%, calc(var(--w) + 72px)); }
+  .slot-mouth {
+    position: relative; z-index: 2; height: 34px; border-radius: 12px;
+    background: linear-gradient(#423f45, var(--plate) 50%, #212023);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .15), inset 0 -2px 0 rgb(0 0 0 / .3), 0 8px 14px -8px rgb(0 0 0 / .55);
+  }
+  /* 出纸缝 */
+  .slot-mouth::before { content: ""; position: absolute; left: 24px; right: 24px; bottom: 6px; height: 7px; border-radius: 4px; background: #0b0a0c; box-shadow: inset 0 2px 3px #000, 0 1px 0 rgb(255 255 255 / .1); }
+  /* 锯齿刀：一条钢片，下沿一排往下的小齿 */
+  .slot-mouth::after {
+    content: ""; position: absolute; left: 20px; right: 20px; top: calc(100% - 7px); height: 11px;
+    background: linear-gradient(#f3f1ed, #a6a39d 40%, #d9d6d0 65%, #85827b);
+    mask: linear-gradient(#000 0 0) top / 100% 6px no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 6px 5px repeat-x;
+    filter: drop-shadow(0 1px .5px rgb(0 0 0 / .4));
+  }
+  /* 纸只在出纸缝以下看得见，掉出这一块就没了 */
+  .slot-feed { position: relative; height: calc(var(--len) + 24px); margin-top: -6px; overflow: hidden; }
+  /* 触屏上手指往上滑照常滚页面（pan-down），往下拉才是撕纸 */
+  .slot-paper {
+    --tooth: 8px; position: relative; width: min(var(--w), 100% - 40px); margin: 0 auto; padding: 24px 14px calc(var(--tooth) / 2 + 16px); cursor: grab; touch-action: pan-down; outline: none;
+    background: linear-gradient(104deg, rgb(255 255 255 / 0) 28%, rgb(255 255 255 / .6) 44%, rgb(255 255 255 / 0) 60%), var(--paper);
+    mask: linear-gradient(#000 0 0) top / 100% 51% no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x;
+    transform: translateY(-110%); filter: drop-shadow(0 6px 8px rgb(40 25 15 / .18));
+  }
+  .slot-paper:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  /* 拉紧时纸面靠出纸口那头发白（受力）；撕开以后上沿也是齿口 */
+  .slot-paper::after { content: ""; position: absolute; inset: 0 0 auto; height: 60px; pointer-events: none; opacity: var(--strain, 0); background: linear-gradient(rgb(255 255 255 / .7), rgb(255 255 255 / 0)); }
+  .slot-paper.is-torn { mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x; }
+  .slot-paper .rcpt-ink .x2 { font-size: 28px; line-height: 40px; }
+  .slot-paper .bar { height: 36px; margin-inline: 10px; }
+</style>
+<style data-part="admit">
+  /* 活动门票：厚卡纸，主票和副券之间一排打孔，上下各一个半圆缺口。打孔是两边各一半的小半圆拼起来的，
+     所以撕开以后两边的边上都是一排小半圆，跟真撕过的一样。副券用手撕：往右拖，撕线从上往下裂开、副券绕着左下角转开，
+     裂到底整张下来，松手放到旁边；点一下也能撕，撕下的再点一下装回去。检票页、电子票详情、活动报名成功页都能用 */
+  .adm {
+    --stock: #f3ead7; --ink: #1d2a55; --accent: #d9502e; --notch: 10px; --hole: 2.2px; --pitch: 8px; --stub: 104px;
+    position: relative; display: flex; width: min(100%, 470px); color: var(--ink); font-family: var(--sans); container: adm / inline-size;
+    filter: drop-shadow(0 1px 1px rgb(40 25 10 / .2)) drop-shadow(0 10px 14px rgb(40 25 10 / .16));
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .14 0 0 0 1.4 -.62'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+  .adm-main {
+    flex: 1; min-width: 0; display: flex; border-radius: 8px 0 0 8px; background: var(--grain), var(--stock);
+    mask:
+      radial-gradient(circle at 100% 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 100% 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 100% 50%, #0000 var(--hole), #000 calc(var(--hole) + .5px)) 0 calc(var(--notch) + 2px) / 100% var(--pitch) repeat-y;
+    mask-composite: intersect;
+  }
+  /* 左边一条套色色带，竖排票号 */
+  .adm-band { flex: none; display: grid; place-items: center; width: 34px; margin: 8px 0 8px 8px; border-radius: 4px; background: var(--accent); color: var(--stock); }
+  .adm-band span { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 11px/1 var(--cond); letter-spacing: .22em; }
+  .adm-body { flex: 1; min-width: 0; margin: 8px; padding: 12px 14px 12px; border: 1.5px solid currentColor; border-radius: 4px; box-shadow: inset 0 0 0 2.5px var(--stock), inset 0 0 0 3.5px currentColor; }
+  .adm-org { margin: 0; font: 600 11px/1.2 var(--cond); letter-spacing: .2em; text-transform: uppercase; }
+  .adm-title { margin: 4px 0 10px; font: 900 27px/1.05 var(--sans); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adm-title small { display: block; margin-top: 4px; font: 700 13px/1 var(--cond); letter-spacing: .14em; color: var(--accent); }
+  .adm-meta { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; margin: 0; }
+  .adm-meta div { min-width: 0; }
+  .adm-meta dt { font: 600 10px/1.2 var(--sans); opacity: .62; }
+  .adm-meta dd { margin: 2px 0 0; font: 700 16px/1.1 var(--cond); white-space: nowrap; }
+  .adm-venue { margin: 10px 0 0; padding-top: 7px; border-top: 1px dashed rgb(29 42 85 / .35); font-size: 11px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 副券的位置由 --x、--y、--r 三个数给（绕左下角转）：没撕时都是 0，撕下来放在旁边是下面 .is-torn 那一组；
+     拖的时候脚本直接写这三个数，松手把它们去掉，副券就缓回当前状态该在的地方。触屏上竖着滑照常滚页面（pan-y） */
+  .adm-stub {
+    position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: var(--stub); padding: 16px 8px 14px;
+    border: 0; border-radius: 0 8px 8px 0; color: inherit; font: inherit; text-align: center; cursor: grab; touch-action: pan-y;
+    background: var(--grain), var(--stock);
+    mask:
+      radial-gradient(circle at 0 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 0 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 0 50%, #0000 var(--hole), #000 calc(var(--hole) + .5px)) 0 calc(var(--notch) + 2px) / 100% var(--pitch) repeat-y;
+    mask-composite: intersect;
+    transform-origin: 0 100%; transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--r, 0deg));
+  }
+  .adm.is-torn .adm-stub { --x: 30px; --y: 16px; --r: 8deg; --rip: 1; cursor: pointer; }
+  .adm-stub.grab { cursor: grabbing; }
+  .adm-stub.easing { transition: transform .55s cubic-bezier(.2, .9, .25, 1.15); }
+  .adm-stub:focus-visible { outline: 2px solid var(--ink); outline-offset: -6px; }
+  /* 撕口：孔和孔之间的纸桥被扯断，露出里面更白的纤维；撕得越开越清楚 */
+  .adm-stub::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; pointer-events: none; opacity: var(--rip, 0);
+    background: repeating-linear-gradient(rgb(255 252 245 / .95) 0 1px, rgb(255 252 245 / .45) 1px 2px, rgb(255 252 245 / .8) 2px 3px);
+  }
+  /* 按住的地方：厚卡纸被手指压下去一个浅窝 */
+  .adm-stub::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s;
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(70 50 25 / .16), rgb(70 50 25 / .05) 12px, rgb(255 250 240 / .25) 15px, transparent 22px);
+  }
+  .adm-stub.grab::after { opacity: 1; }
+  .adm-stub .k { font: 600 10px/1 var(--sans); letter-spacing: .3em; opacity: .7; }
+  .adm-stub .admit { font: 800 21px/.95 var(--cond); letter-spacing: .04em; text-transform: uppercase; }
+  .adm-stub .admit em { display: block; font-style: normal; color: var(--accent); }
+  .adm-stub .seat { font: 700 13px/1.25 var(--cond); letter-spacing: .06em; }
+  .adm-stub .no { font: 500 10px/1 var(--mono); letter-spacing: .08em; opacity: .75; }
+  @media (prefers-reduced-motion: reduce) { .adm-stub.easing { transition: none; } }
+  /* 窄屏：色带和副券收窄，四项信息排成两行两列，场馆地址可以折行 */
+  @container adm (max-width: 400px) {
+    .adm-band { width: 26px; }
+    .adm-body { padding: 10px 10px 10px; }
+    .adm-title { font-size: 22px; }
+    .adm-title small { font-size: 11px; letter-spacing: .08em; }
+    .adm-meta { grid-template-columns: repeat(2, auto); gap: 6px 10px; }
+    .adm-venue { white-space: normal; }
+    .adm-stub { width: 84px; padding-inline: 6px; }
+  }
+</style>
+<style data-part="cinema">
+  /* 电影票：购票成功页、订单详情里的电子票。上半截是片名和场次，中间一道打孔撕线，下半截是取票码和二维码；
+     二维码按 data-qr 生成，扫得出来 */
+  .cin {
+    --c: #7c1f24; --c2: #f2c46d; --paper: #fbf7ef; --ink: #2b2220; --notch: 11px; --at: 66%;
+    container: cin / inline-size; width: min(100%, 268px); color: var(--ink); font-family: var(--sans);
+    filter: drop-shadow(0 1px 1px rgb(40 15 10 / .2)) drop-shadow(0 12px 16px rgb(40 15 10 / .18));
+  }
+  .cin-card {
+    position: relative; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--paper);
+    mask:
+      radial-gradient(circle at 0 var(--at), #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 100% var(--at), #0000 var(--notch), #000 calc(var(--notch) + .5px));
+    mask-composite: intersect;
+  }
+  .cin-top { padding: 16px 18px 14px; color: #fbf1e3; background: radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / .12), transparent 60%), var(--c); }
+  .cin-house { margin: 0; font: 500 11px/1.3 var(--sans); letter-spacing: .08em; opacity: .85; }
+  .cin-film { margin: 8px 0 2px; font: 900 24px/1.15 var(--sans); letter-spacing: .04em; }
+  /* 英文片名一行，放不下就省略，版本（国语 2D）总是露着：行数不随字体变，票不会忽高忽低 */
+  .cin-en { display: flex; margin: 0; white-space: nowrap; font: 600 11.5px/1.2 var(--cond); letter-spacing: .16em; color: var(--c2); text-transform: uppercase; }
+  .cin-en span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .cin-en span:last-child { flex: none; padding-left: .5em; }
+  .cin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0; padding: 14px 18px 16px; }
+  .cin-grid dt { font-size: 10.5px; line-height: 1.2; color: #8a7d73; }
+  .cin-grid dd { margin: 2px 0 0; font: 700 13.5px/1.25 var(--sans); }
+  .cin-grid .wide { grid-column: 1 / -1; }
+  .cin-grid .seat dd { font-size: 15px; color: var(--c); }
+  /* 撕线：一排点，两头是半圆缺口 */
+  .cin-cut { height: 0; margin: 0 calc(var(--notch) + 6px); border-top: 2px dotted #d8cdbf; }
+  .cin-code { display: flex; align-items: center; gap: 14px; padding: 14px 18px 18px; }
+  .cin-qr { flex: none; display: block; width: 78px; height: 78px; color: var(--ink); }
+  .cin-qr svg { display: block; width: 100%; height: 100%; }
+  .cin-code small { display: block; font-size: 10.5px; color: #8a7d73; }
+  .cin-code b { display: block; margin: 2px 0 4px; font: 700 21px/1.1 var(--mono); letter-spacing: .04em; white-space: nowrap; }
+  @container cin (max-width: 236px) { .cin-en { letter-spacing: .1em; } .cin-grid { grid-template-columns: 1fr; gap: 8px; } .cin-code { gap: 10px; } .cin-qr { width: 64px; height: 64px; } .cin-code b { font-size: 17px; } }
+</style>
+<style data-part="board">
+  /* 登机牌：行程卡、出行订单、日程里的航班或车次。大号三字代码，中间一条点线航路；右边副联带座位和二维码。
+     窄的地方（容器窄于 520px）副联挪到下面，撕线变成横的 */
+  .bp {
+    --c: #163a6e; --accent: #e2672f; --paper: #fbfaf6; --ink: #1d2433; --notch: 11px;
+    container: bp / inline-size; width: min(100%, 680px); color: var(--ink); font-family: var(--sans);
+    filter: drop-shadow(0 1px 1px rgb(20 25 40 / .18)) drop-shadow(0 12px 18px rgb(20 25 40 / .16));
+  }
+  .bp-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) 150px; border-radius: 12px; background: var(--paper);
+    mask:
+      radial-gradient(circle at calc(100% - 150px) 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at calc(100% - 150px) 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px));
+    mask-composite: intersect;
+  }
+  .bp-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-radius: 12px 0 0 0; color: #fff; background: var(--c); }
+  .bp-hd b { font: 800 15px/1 var(--sans); letter-spacing: .04em; white-space: nowrap; }
+  .bp-hd b span { margin-left: 6px; font: 700 13px/1 var(--cond); letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+  .bp-hd > span { font: 600 11px/1 var(--cond); letter-spacing: .2em; opacity: .8; white-space: nowrap; }
+  .bp-hd > span i { font-style: normal; }
+  .bp-main { min-width: 0; }
+  .bp-route { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 12px; padding: 16px 20px 4px; }
+  .bp-port b { display: block; font: 800 50px/.9 var(--cond); letter-spacing: .01em; }
+  .bp-port span { display: block; margin-top: 4px; font-size: 11.5px; color: #6b7282; white-space: nowrap; }
+  .bp-port:last-child { text-align: right; }
+  .bp-path { position: relative; height: 34px; color: var(--c); }
+  .bp-path svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .bp-path .air { position: absolute; left: 50%; top: 2px; width: 22px; height: 22px; margin-left: -11px; fill: var(--c); }
+  .bp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; gap: 10px 14px; margin: 0; padding: 12px 20px 16px; }
+  .bp-grid dt { font: 600 10px/1.2 var(--sans); color: #7a8191; white-space: nowrap; }
+  .bp-grid dt i { font: 600 9.5px/1 var(--cond); font-style: normal; letter-spacing: .1em; text-transform: uppercase; margin-left: 3px; }
+  .bp-grid dd { margin: 3px 0 0; font: 700 19px/1 var(--cond); letter-spacing: .02em; white-space: nowrap; }
+  .bp-grid .hot dd { color: var(--accent); }
+  .bp-foot { margin: 0 20px; padding: 9px 0 13px; border-top: 1px solid #e6e3da; font: 600 11.5px/1.3 var(--cond); letter-spacing: .12em; color: #6b7282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bp-stub { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; padding: 14px 14px 16px; border-left: 2px dashed #d9d5ca; }
+  .bp-stub p { margin: 0; text-align: center; white-space: nowrap; }
+  .bp-stub .r { font: 800 20px/1 var(--cond); letter-spacing: .04em; }
+  .bp-stub .s { font: 600 11px/1.3 var(--cond); letter-spacing: .1em; color: #6b7282; }
+  .bp-stub .s b { color: var(--accent); font-size: 14px; }
+  .bp-qr { display: block; width: 100px; height: 100px; color: var(--ink); }
+  .bp-qr svg { display: block; width: 100%; height: 100%; }
+  @container bp (max-width: 520px) {
+    .bp-card {
+      grid-template-columns: minmax(0, 1fr);
+      mask:
+        radial-gradient(circle at 0 calc(100% - 132px), #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+        radial-gradient(circle at 100% calc(100% - 132px), #0000 var(--notch), #000 calc(var(--notch) + .5px));
+      mask-composite: intersect;
+    }
+    .bp-hd { border-radius: 12px 12px 0 0; padding-inline: 16px; }
+    .bp-hd > span i, .bp-hd b span { display: none; }
+    .bp-route { padding-inline: 16px; }
+    .bp-port b { font-size: 40px; }
+    /* 八项还是排四列两行（不留空格），英文小字收掉，数字小一号 */
+    .bp-grid { gap: 10px 8px; padding-inline: 16px; }
+    .bp-grid dt i { display: none; }
+    .bp-grid dd { font-size: 17px; }
+    /* 窄卡上底栏允许折行，但只在「·」处断：每段不拆，免得「关闭」被拆成一个字掉到下一行 */
+    .bp-foot { margin-inline: 16px; white-space: normal; }
+    .bp-foot span { white-space: nowrap; }
+    .bp-stub { height: 132px; flex-direction: row; justify-content: space-between; border-left: 0; border-top: 2px dashed #d9d5ca; margin: 0 var(--notch); padding: 14px 6px; }
+    .bp-stub p { text-align: left; }
+  }
+</style>
+<style data-part="coupon">
+  /* 优惠券：两头是邮票那样的波浪齿边，面额和使用说明之间一道虚线，上下各一个半圆缺口。券列表、领券弹窗、结算页选券都能用。
+     三种状态写在 data-state 上：ready 能领（实心按钮）、claimed 已领（描边的「去使用」）、used 已使用（灰下去，盖一个章） */
+  .cpn {
+    --c: #d8432f; --paper: #fffaf2; --ink: #2b2522; --cut: 108px; --notch: 8px; --scal: 4px; --gap: 12px;
+    position: relative; display: flex; width: min(100%, 372px); height: 104px; color: var(--ink); font-family: var(--sans);
+    filter: drop-shadow(0 1px 1px rgb(60 20 10 / .16)) drop-shadow(0 8px 12px rgb(60 20 10 / .14));
+  }
+  .cpn-face {
+    display: flex; width: 100%; background: var(--paper);
+    mask:
+      radial-gradient(circle at var(--cut) 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at var(--cut) 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 0 50%, #0000 var(--scal), #000 calc(var(--scal) + .5px)) left 0 top calc(var(--gap) / -2 + 52px) / 51% var(--gap) repeat-y,
+      radial-gradient(circle at 100% 50%, #0000 var(--scal), #000 calc(var(--scal) + .5px)) right 0 top calc(var(--gap) / -2 + 52px) / 51% var(--gap) repeat-y;
+    mask-composite: intersect, intersect, add;
+  }
+  .cpn-val {
+    flex: none; display: flex; flex-direction: column; justify-content: center; align-items: center; width: var(--cut); color: #fff;
+    background: radial-gradient(90% 80% at 30% 20%, rgb(255 255 255 / .16), transparent 60%), var(--c);
+    border-right: 2px dashed rgb(255 255 255 / .55);
+  }
+  .cpn-val b { font: 800 44px/.9 var(--cond); letter-spacing: -.01em; }
+  .cpn-val b small { font-size: 20px; margin-right: 1px; vertical-align: 14px; }
+  .cpn-val span { margin-top: 6px; font-size: 11px; opacity: .92; }
+  .cpn-body { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 4px 10px; padding: 0 16px 0 18px; }
+  .cpn-name { margin: 0; font: 700 14.5px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cpn-date { grid-row: 2; margin: 0; font: 500 11px/1.3 var(--mono); color: #8d8178; }
+  .cpn-btn {
+    grid-row: 1 / 3; grid-column: 2; align-self: center; height: 30px; padding: 0 14px; border: 0; border-radius: 15px; cursor: pointer;
+    font: 700 12.5px/1 var(--sans); color: #fff; background: var(--c); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .15);
+    transition: background-color .2s, color .2s, box-shadow .2s;
+  }
+  .cpn-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .cpn[data-state="claimed"] .cpn-btn { color: var(--c); background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+  .cpn[data-state="used"] { --c: #b7aea4; }
+  .cpn[data-state="used"] .cpn-name, .cpn[data-state="used"] .cpn-date { color: #a39a90; }
+  .cpn[data-state="used"] .cpn-btn { visibility: hidden; }
+  /* 已使用的章：橡皮章盖上去的双圈日戳。字和日期排在内圈正中，日期上面一道横线；
+     印泥不匀是滤镜 #cpn-ink 做的（细碎的缺墨 + 大块的浓淡 + 边缘轻微洇开，由下面的脚本放进页面），正片叠底压在券面上 */
+  .cpn-stamp {
+    position: absolute; right: 20px; top: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    width: 72px; height: 72px; margin-top: -36px; border-radius: 50%; pointer-events: none;
+    color: #c43b2c; border: 3px solid currentColor;
+    transform: rotate(-16deg); opacity: .9; mix-blend-mode: multiply; filter: url(#cpn-ink);
+  }
+  /* 内圈：细线，和外圈之间空一道 */
+  .cpn-stamp::before { content: ""; position: absolute; inset: 2.5px; border: 1.5px solid currentColor; border-radius: 50%; }
+  .cpn-stamp b { font: 900 15px/1 var(--sans); letter-spacing: .06em; margin-right: -.06em; }
+  .cpn-stamp small { padding: 3px 4px 0; border-top: 1.5px solid currentColor; font: 700 9px/1 var(--mono); letter-spacing: .04em; }
+  /* 刚盖上的章：从上面落下来压实 */
+  .cpn-stamp.is-new { animation: cpn-stamp .38s cubic-bezier(.3, .8, .4, 1); }
+  @keyframes cpn-stamp {
+    0% { transform: rotate(-16deg) scale(1.5); opacity: 0; }
+    55% { transform: rotate(-16deg) scale(.94); opacity: 1; }
+    100% { transform: rotate(-16deg) scale(1); opacity: .9; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cpn-stamp.is-new { animation: none; } }
+  .cpn-list { display: grid; gap: 14px; justify-items: center; width: 100%; }
+</style>
+<style data-part="queue">
+  /* 取号单：排队取号、等位、叫号页。大号码是倍高倍宽打的；「前面还有几桌」会往下数，到号了整块反白 */
+  .q {
+    --paper: #f6f5f1; --ink: #2a2930; --w: 214px; --tooth: 8px;
+    width: min(100%, var(--w));
+    filter: drop-shadow(0 1px 1px rgb(40 25 15 / .16)) drop-shadow(0 10px 14px rgb(40 25 15 / .16));
+  }
+  .q-paper {
+    padding: calc(var(--tooth) / 2 + 14px) 14px calc(var(--tooth) / 2 + 16px);
+    background: linear-gradient(104deg, rgb(255 255 255 / 0) 28%, rgb(255 255 255 / .6) 44%, rgb(255 255 255 / 0) 60%), var(--paper);
+    mask:
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x,
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x;
+  }
+  .q-paper .rcpt-ink { --fs: 12px; --lh: 19px; }
+  .q-paper .q-no { font-size: 52px; line-height: 60px; letter-spacing: .02em; }
+  .q-paper .q-call { margin: 4px -4px; padding: 3px 0; text-align: center; }
+  .q-paper .q-qr { display: block; width: 96px; height: 96px; margin: 8px auto 2px; }
+  .q-paper .q-qr svg { display: block; width: 100%; height: 100%; }
+  .q-paper .big { font-weight: 700; }
+</style>
+<style data-part="code">
+  /* 会员码 / 核销码：上面条码、中间数字、下面二维码，两个码都按同一串内容生成；点「刷新」换一串 */
+  .code {
+    --ink: #1f1d22; --paper: #fffdf8; --accent: #b0573a;
+    width: min(100%, 236px); padding: 16px 18px 14px; border-radius: 12px; color: var(--ink); background: var(--paper); font-family: var(--sans); text-align: center;
+    box-shadow: 0 0 0 1px rgb(40 25 15 / .08), 0 10px 16px -8px rgb(40 25 15 / .25);
+  }
+  .code-hd { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; font: 700 13px/1.2 var(--sans); }
+  .code-hd span { font: 600 10.5px/1 var(--cond); letter-spacing: .16em; color: #9a9088; text-transform: uppercase; }
+  .code-bar { display: block; height: 52px; margin: 0 -6px; }
+  .code-bar svg { display: block; width: 100%; height: 100%; }
+  .code-num { margin: 6px 0 10px; font: 500 13px/1 var(--mono); letter-spacing: .18em; }
+  .code-qr { display: block; width: 132px; height: 132px; margin: 0 auto; }
+  .code-qr svg { display: block; width: 100%; height: 100%; }
+  .code-re { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; padding: 4px 8px; border: 0; background: none; color: var(--accent); font: 600 12px/1 var(--sans); cursor: pointer; border-radius: 6px; }
+  .code-re svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; transition: transform .5s; }
+  .code-re:hover svg { transform: rotate(180deg); }
+  .code-re:focus-visible { outline: 2px solid var(--accent); }
+  .code.is-new .code-bar, .code.is-new .code-qr { animation: code-in .4s; }
+  @keyframes code-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .code.is-new .code-bar, .code.is-new .code-qr { animation: none; } .code-re svg { transition: none; } }
+</style>
+<style data-part="perf">
+  /* 打孔撕线：任何卡片加上 .perf，就在 --at 的位置出现一排真透的孔，两头各一个半圆缺口。
+     .perf-x 横着撕（分开订单卡的上下两截），.perf-y 竖着撕（会员卡、券的左右两截）。孔和缺口都是 mask 挖的，放在什么底上都透 */
+  .perf { --at: 60%; --notch: 9px; --hole: 1.7px; --pitch: 7px; position: relative; }
+  .perf-x {
+    mask:
+      radial-gradient(circle at 0 var(--at), #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at 100% var(--at), #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle, #000 var(--hole), #0000 calc(var(--hole) + .5px)) 0 calc(var(--at) - var(--pitch) / 2) / var(--pitch) var(--pitch) repeat-x;
+    mask-composite: intersect, subtract;
+  }
+  .perf-y {
+    mask:
+      radial-gradient(circle at var(--at) 0, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle at var(--at) 100%, #0000 var(--notch), #000 calc(var(--notch) + .5px)),
+      radial-gradient(circle, #000 var(--hole), #0000 calc(var(--hole) + .5px)) calc(var(--at) - var(--pitch) / 2) 0 / var(--pitch) var(--pitch) repeat-y;
+    mask-composite: intersect, subtract;
+  }
+  /* 下面是演示用的两张卡：外卖订单、会员积分卡 */
+  .perf-demo { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: center; gap: 14px; width: min(100%, 540px); }
+  .perf-order { --at: 104px; --paper: #fffdf8; --ink: #2a2521; --muted: #8a7f74; --ok: #3f8a5a; padding: 14px 16px 0; border-radius: 10px; background: var(--paper); color: var(--ink); font-family: var(--sans); filter: drop-shadow(0 8px 10px rgb(40 25 15 / .16)); }
+  .perf-order header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .perf-order header b { font: 700 13.5px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .perf-order header .st { flex: none; font: 600 11px/1 var(--sans); color: var(--ok); }
+  .perf-order p { margin: 6px 0 0; font-size: 12px; color: var(--muted); height: 58px; }
+  .perf-order footer { display: flex; justify-content: space-between; align-items: center; height: 52px; font-size: 12px; color: var(--muted); }
+  .perf-order footer b { font: 800 22px/1 var(--cond); color: var(--ink); }
+  .perf-card { --at: 68%; --c: #2b3c34; --fg: #fbf3e6; --accent: #f2c46d; display: grid; grid-template-columns: 68% 32%; height: 86px; border-radius: 10px; color: var(--fg); background: var(--c); font-family: var(--sans); filter: drop-shadow(0 8px 10px rgb(40 25 15 / .2)); }
+  .perf-card div { display: flex; flex-direction: column; justify-content: center; padding: 0 14px; }
+  .perf-card small { font-size: 10.5px; opacity: .7; }
+  .perf-card b { font: 800 26px/1.1 var(--cond); letter-spacing: .02em; }
+  .perf-card button { all: unset; display: grid; place-items: center; font: 700 13px/1 var(--sans); color: var(--accent); cursor: pointer; }
+  .perf-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: -8px; border-radius: 8px; }
+</style>
+<style data-part="stamp">
+  /* 状态章：订单的「已付」「已退款」「作废」、审批结果、核销标记。印泥不匀是滤镜 #stamp-ink 做的（细碎的缺墨 + 边缘轻微洇开）。
+     章只是显示状态，所以是普通的 span，不是按钮；状态变了调 章.stamp() 重新盖一次：抬起、落下压实，每次的缺墨都不一样 */
+  /* 四枚排成两行两列：已付、收银圆章 / 已退款、作废。窄的地方整体缩小一号，还是两行两列 */
+  .stp-sheet {
+    --red: #c43b2c; --blue: #2e4c95; --black: #2b2a30;
+    display: grid; grid-template-columns: repeat(2, auto); align-items: center; justify-items: center; justify-content: center; gap: 16px 22px; width: 100%;
+    container: stp / inline-size;
+  }
+  .stp { display: block; color: var(--c, var(--red)); filter: url(#stamp-ink); transform: rotate(var(--r, -6deg)); transform-origin: 50% 60%; }
+  /* 方章的框：外沿 3px 再往里压 3.5px，一道 6.5px 的粗框，橡皮章刻的边都这么粗 */
+  .stp-rect { padding: 6px 12px 5px; border: 3px solid currentColor; border-radius: 6px; box-shadow: inset 0 0 0 3.5px currentColor; text-align: center; }
+  .stp-rect b { display: block; font: 900 26px/1.05 var(--sans); letter-spacing: .3em; margin-right: -.3em; }
+  .stp-rect small { display: block; margin-top: 2px; font: 700 10px/1 var(--cond); letter-spacing: .2em; }
+  .stp-round { width: 112px; height: 112px; }
+  .stp-round svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .stp-round text { fill: currentColor; font: 700 13px var(--sans); letter-spacing: .06em; }
+  @container stp (max-width: 260px) {
+    .stp-sheet { gap: 12px 10px; }
+    .stp-rect { padding: 5px 9px 4px; }
+    .stp-rect b { font-size: 21px; }
+    .stp-round { width: 96px; height: 96px; }
+  }
+  .stp.is-down { animation: stp-down .34s cubic-bezier(.3, .8, .4, 1); }
+  @keyframes stp-down {
+    0% { transform: rotate(var(--r, -6deg)) scale(1.35); opacity: 0; }
+    55% { transform: rotate(var(--r, -6deg)) scale(.95); opacity: 1; }
+    100% { transform: rotate(var(--r, -6deg)) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .stp.is-down { animation: none; } }
+</style>
+<style data-part="punch">
+  /* 集点卡：牛皮纸卡，一格一个杯子，买一杯打一个孔。孔是 mask 挖穿的（放在什么底上都透），打下来的小圆片掉出去。
+     会员集点、签到打卡、任务进度都能用；点下一格打孔，集满以后再点一下换新卡 */
+  .pc {
+    --kraft: #c9a171; --ink: #3a2717; --hole: 10px;
+    position: relative; width: min(100%, 420px); padding: 14px 16px 12px; border-radius: 10px; color: var(--ink); font-family: var(--sans); container: pc / inline-size;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .9' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .18 0 0 0 0 .08 0 0 0 1.6 -.72'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 1.4 -.66'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23f)'/%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E"),
+      radial-gradient(120% 90% at 20% 0%, rgb(255 240 215 / .22), transparent 60%),
+      var(--kraft);
+    filter: drop-shadow(0 1px 1px rgb(40 20 5 / .22)) drop-shadow(0 10px 14px rgb(40 20 5 / .2));
+  }
+  .pc-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .pc-hd b { font: 900 20px/1.1 var(--sans); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pc-hd > span { font: 700 11px/1 var(--cond); letter-spacing: .18em; white-space: nowrap; }
+  .pc-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 6px; margin: 12px 0 10px; padding: 0; list-style: none; }
+  .pc-slots button {
+    all: unset; position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; max-width: 48px; margin: 0 auto; border-radius: 50%; cursor: pointer;
+    box-shadow: inset 0 0 0 1.5px var(--ink); -webkit-tap-highlight-color: transparent;
+  }
+  .pc-slots button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .pc-slots svg { width: 46%; height: 46%; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+  .pc-slots button[aria-pressed="true"] svg { opacity: 0; }
+  .pc-slots button.gift { background: var(--ink); }
+  .pc-slots button.gift svg { stroke: var(--kraft); }
+  /* 打下来的小圆片 */
+  .pc-chad { position: absolute; width: calc(var(--hole) * 2); height: calc(var(--hole) * 2); border-radius: 50%; background: var(--kraft); pointer-events: none; animation: pc-fall .7s cubic-bezier(.4, 0, .9, .5) forwards; box-shadow: 0 2px 3px rgb(40 20 5 / .3); }
+  @keyframes pc-fall { to { transform: translate(var(--dx, 10px), 70px) rotate(160deg) scaleX(.4); opacity: 0; } }
+  /* 卡底两句：卡宽够就左右排一行，窄卡排成两行。按卡宽切、不靠自动折行，换字体时卡的高度不变 */
+  .pc-ft { display: flex; justify-content: space-between; gap: 2px 10px; font: 600 10.5px/1.3 var(--sans); white-space: nowrap; }
+  @container pc (max-width: 280px) { .pc-ft { flex-direction: column; } }
+  .pc-ft span:last-child { font-family: var(--mono); font-weight: 500; opacity: .8; }
+  @media (prefers-reduced-motion: reduce) { .pc-chad { display: none; } }
+</style>
+<style data-part="wallet">
+  /* 票夹：几张票叠在一起，只露出各自的抬头。点一张：它撑开，露出底下的二维码（到闸机、检票口出示）；
+     其余几张滑到下面，收成一排只露边的色条。再点它收回去。我的票券、卡包、待使用列表都能用。
+     层次始终按 DOM 顺序、开合都不换，所以动起来没有谁突然跳到谁前面；整组的高度固定，开合不挤动周围。
+     --h 收起时每张卡的高度（正好装下抬头和信息，最前面那张整张露着，不留空），--open 撑开的高度（多出二维码那一截）。
+     整组高度 --H 按打开时算；收起的那一叠矮一些，往下挪一半差值，在里面居中。四张卡，所以下面写的是 3 道 --peek */
+  .wal {
+    --h: 160px; --open: 262px; --peek: 46px; --edge: 12px; --bar: 26px;
+    --H: calc(var(--open) + 14px + var(--edge) * 2 + var(--bar));
+    position: relative; width: min(100%, 380px); height: var(--H); font-family: var(--sans);
+  }
+  .wal-pass {
+    all: unset; position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; box-sizing: border-box; height: var(--h); overflow: hidden; padding: 0 16px; border-radius: 14px; cursor: pointer;
+    color: var(--fg, #fff); background: radial-gradient(120% 80% at 20% 0%, rgb(255 255 255 / .14), transparent 55%), var(--c);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 -1px 0 rgb(0 0 0 / .08), 0 10px 18px -10px rgb(20 10 5 / .5);
+    transform: translateY(calc((var(--H) - var(--h) - var(--peek) * 3) / 2 + var(--i) * var(--peek)));
+    transition: transform .5s cubic-bezier(.3, .9, .25, 1), height .5s cubic-bezier(.3, .9, .25, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wal-pass > * { transition: opacity .25s; }
+  .wal-pass:focus-visible { outline: 2px solid var(--fg, #fff); outline-offset: -5px; }
+  .wal-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: var(--peek); font: 700 13.5px/1 var(--sans); white-space: nowrap; }
+  .wal-top b { font: inherit; overflow: hidden; text-overflow: ellipsis; }
+  .wal-top > span { font: 700 13px/1 var(--cond); letter-spacing: .12em; opacity: .85; }
+  .wal-body { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding-top: 12px; border-top: 1px dashed color-mix(in srgb, var(--fg, #fff) 35%, transparent); }
+  .wal-body .big { grid-column: 1 / -1; font: 800 34px/1 var(--cond); letter-spacing: .02em; }
+  .wal-body .big i { font-style: normal; opacity: .55; margin: 0 .25em; }
+  .wal-body small, .wal-code small { display: block; font-size: 10px; opacity: .7; }
+  .wal-body b { font: 700 16px/1.2 var(--cond); letter-spacing: .04em; }
+  /* 撑开以后才露出来的码：白底上的二维码，旁边是券号 */
+  .wal-code { flex: none; display: flex; align-items: center; gap: 14px; margin-top: 16px; opacity: 0; }
+  .wal-pass.is-on .wal-code { opacity: 1; transition-delay: .15s; }
+  .wal-qr { flex: none; display: block; width: 84px; height: 84px; padding: 5px; border-radius: 8px; color: #1d1d22; background: #fff; }
+  .wal-qr svg { display: block; width: 100%; height: 100%; }
+  .wal-code > span:last-child { min-width: 0; }
+  .wal-code b { display: block; margin-top: 3px; font: 600 14px/1.25 var(--mono); letter-spacing: .04em; overflow-wrap: anywhere; }
+  /* 打开：选中的那张撑到 --open 高；其余按原来的顺序滑到下面，各露 --edge 一道边，最后一张整条露出（--bar 高），里面的字先淡掉 */
+  .wal.is-open .wal-pass { height: var(--bar); transform: translateY(calc(var(--open) + 14px + var(--j, 0) * var(--edge))); }
+  .wal.is-open .wal-pass:not(.is-on) > * { opacity: 0; }
+  .wal.is-open .wal-pass.is-on { height: var(--open); transform: none; }
+  @media (prefers-reduced-motion: reduce) { .wal-pass, .wal-pass > * { transition: none; } }
+</style>
+</head>
+<body>
+
+<a class="folio" href="index.html" title="回到目录">一千零一页 · 019</a>
+
+<script data-part="thermal">
+  // 热敏字的两个滤镜：#thermal 给正文，#thermal-x2 给倍高倍宽的大字。生成器挂在 window.Thermal 上、已经有了就不再定义，
+  // 几段热敏的代码粘进同一页也只放一份滤镜。
+  // 正文先变成「一个点一个点烧出来的字」：高分屏（1 个 CSS px 至少 2 个设备像素）按 1px 的网格取样，一格一个点，
+  // 再往右、往下各挪半格补满成一个方点，斜笔和弯笔上就是一级一级的台阶。
+  // 取样前先把每格里的几个设备像素取平均（往左、往上各挪半格、各对半混一次），平均浓度到四成就烧这个点：
+  // 只看左上角那一个像素的话，10 来 px 的中文细横落在格子下半截就整笔丢了（2 倍屏上「请重新」会缺笔）；
+  // 换成「格里有一点就烧」又会把笔画之间的空隙填死，密的字糊成一团。平均再定阈值，细笔留得住、空隙也留得住；
+  // 不到 2 倍时点距比笔画还宽，取样点会落在笔画之间、字缺笔，所以和 1 倍屏一样：一个像素本来就是一个点，只把字边抖毛一点再切硬（烧和不烧两种）。
+  // 然后乘上两层浓淡：顺着走纸方向一道道竖纹（各加热点冷热不一），大块斑驳（压纸辊压力不匀）。滤镜只改透明度，字色还是 color 给的。
+  // 倍高倍宽：每 2×2 只取左上角那一点，再涨满这一格，大字的边上就是一格一格的台阶。
+  // 取样块按屏幕上的实际像素算，不能写死成 CSS 尺寸：浏览器按设备像素跑滤镜，取样块不到 1 个设备像素时
+  // 会被整块舍掉，字就整片消失（元素被缩小、或者浏览器缩放到 90%、系统缩放 150% 时都会碰到）。
+  // 所以滤镜由 Thermal.put(id, s) 按 s =「1 个 CSS px 在屏幕上是几个设备像素」生成，像素比变了就重建
+  (() => {
+    if (window.Thermal) return;
+    const make = (id, s) => {
+      // 倍高字的取样块 b 至少 1 个设备像素；正文的点阵只在 2 倍及以上用，半格 0.5 本来就不小于 1 个设备像素
+      const b = Math.max(1, 1 / s);
+      const dots = s >= 2
+        ? '<feOffset in="SourceGraphic" dx="-.5" result="l"/><feComposite in="SourceGraphic" in2="l" operator="arithmetic" k2=".5" k3=".5" result="o1"/><feOffset dy="-.5" result="u"/><feComposite in="o1" in2="u" operator="arithmetic" k2=".5" k3=".5" result="o"/>'
+          + '<feFlood x="0" y="0" width=".5" height=".5"/><feComposite width="1" height="1"/><feTile result="t"/><feComposite in="o" in2="t" operator="in" result="d"/><feOffset dx=".5"/><feComposite in2="d" result="d2"/><feOffset dy=".5"/><feComposite in2="d2"/><feComponentTransfer result="b"><feFuncA type="discrete" tableValues="0 0 1 1 1"/></feComponentTransfer>'
+        : '<feTurbulence type="fractalNoise" baseFrequency="1.4" seed="4" result="g"/><feDisplacementMap in="SourceGraphic" in2="g" scale=".8" xChannelSelector="R" yChannelSelector="G"/><feComponentTransfer result="b"><feFuncA type="discrete" tableValues="0 1 1"/></feComponentTransfer>';
+      return `<filter id="${id}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">${dots}
+        <feTurbulence type="fractalNoise" baseFrequency=".11 .004" numOctaves="2" seed="7"/>
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.7 0 0 0 .1" result="s"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="2" seed="11"/>
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 .12" result="m"/>
+        <feComposite in="b" in2="s" operator="in"/>
+        <feComposite in2="m" operator="in"/>
+      </filter>
+      <filter id="${id}-x2" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feFlood x="0" y="0" width="${b}" height="${b}"/><feComposite width="${2 * b}" height="${2 * b}"/><feTile result="t"/>
+        <feComposite in="SourceGraphic" in2="t" operator="in"/>
+        <feMorphology operator="dilate" radius="${b}"/>
+        <feComponentTransfer><feFuncA type="discrete" tableValues="0 1"/></feComponentTransfer>
+      </filter>`;
+    };
+    const put = (id, s) => {
+      let box = document.getElementById(id + '-defs');
+      if (!box) {
+        box = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        box.id = id + '-defs';
+        box.setAttribute('width', 0); box.setAttribute('height', 0); box.setAttribute('aria-hidden', 'true');
+        box.style.position = 'absolute';
+        document.body.prepend(box);
+      }
+      // 同一档就不重建，免得每次 resize 都让所有热敏字重画
+      const key = s >= 2 ? 'hi' : 'lo' + Math.max(1, 1 / s).toFixed(3);
+      if (box.dataset.key !== key) { box.dataset.key = key; box.innerHTML = make(id, s); }
+    };
+    // 一行放不下（店名长、纸变窄、换了字体）就把这一行的字缩小到刚好放下，和收银机自动缩字一样。
+    // 每一行不折行、行高在 CSS 里写死，所以缩字不会改纸长。倍宽的大字缩到 20px 以下，2×2 的大点就糊了，
+    // 这时去掉倍宽的滤镜、按正文的点阵打（收银机上放不下倍宽也是退回正常字）。Thermal.fit(那一块) 可以在改了内容以后手动调
+    const fit = root => (root || document).querySelectorAll('.rcpt-ink p').forEach(p => {
+      if (p.style.fontSize) p.style.fontSize = p.style.filter = '';
+      let fs = parseFloat(getComputedStyle(p).fontSize);
+      for (let i = 0; i < 6 && p.scrollWidth > p.clientWidth + .5 && fs > 8; i++) {
+        fs = Math.max(8, Math.floor(fs * p.clientWidth / p.scrollWidth * 2) / 2);
+        p.style.fontSize = fs + 'px';
+      }
+      if (p.style.fontSize && p.classList.contains('x2') && fs < 20) p.style.filter = 'none';
+    });
+    window.Thermal = { put, fit };
+    // 页面上的热敏纸按原尺寸显示，只看像素比；浏览器缩放会改像素比并触发 resize，跟着重建
+    const sync = () => put('thermal', devicePixelRatio);
+    sync();
+    addEventListener('resize', sync);
+    // 纸宽变了（窗口、格子变窄）重新量；字体晚到、字宽变了，全部再量一次
+    const ro = new ResizeObserver(es => es.forEach(e => fit(e.target)));
+    const watch = () => document.querySelectorAll('.rcpt-ink').forEach(el => ro.observe(el));
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', watch); else watch();
+    document.fonts.addEventListener('loadingdone', () => fit());
+  })();
+</script>
+
+<div class="hero">
+  <header class="hero-head">
+    <h1>票据</h1>
+  </header>
+  <div class="stage" id="stage">
+    <div class="rig" id="rig">
+      <!-- 前几单：A-0039 到 A-0041 的厨房单，插在挂单轨上 -->
+      <div class="slip" style="--x: -572px; --r: 1.1deg" aria-hidden="true"><div><div class="rcpt-ink">
+        <p class="c">厨房单 · 外卖</p>
+        <hr>
+        <p class="row hd"><b class="x2">#18</b><span>外卖 · 打包</span></p>
+        <p class="row"><span>A-0040</span><span>骑手 14:40 取</span></p>
+        <hr>
+        <ul>
+          <li><span>冷萃 · 大杯</span><span>×2</span><small>去冰</small></li>
+          <li><span>肉桂卷</span><span>×1</span></li>
+          <li><span>巴斯克芝士</span><span>×1</span></li>
+          <li><span>海盐焦糖曲奇</span><span>×2</span><small>单独装袋</small></li>
+        </ul>
+        <hr>
+        <p>备注：不要吸管</p>
+        <p>打包 · 共 6 件</p>
+        <p class="c sm">14:26:51 · 收银 03</p>
+      </div></div></div>
+      <div class="slip" style="--x: -284px; --r: -.7deg" aria-hidden="true"><div><div class="rcpt-ink">
+        <p class="c">厨房单 · 吧台</p>
+        <hr>
+        <p class="row hd"><b class="x2">07</b><span>号桌 · 堂食</span></p>
+        <p class="row"><span>A-0041 · 3 人</span><span>14:28</span></p>
+        <hr>
+        <ul>
+          <li><span>燕麦拿铁 · 大杯</span><span>×1</span><small>少冰 / 换燕麦奶</small></li>
+          <li><span>美式 · 中杯</span><span>×2</span><small>加一份浓缩</small></li>
+          <li><span>可颂</span><span>×2</span><small>加热</small></li>
+        </ul>
+        <hr>
+        <p class="row"><span>共 5 件</span><span>先上饮品</span></p>
+      </div></div></div>
+      <div class="slip" style="--x: 512px; --r: .6deg" aria-hidden="true"><div><div class="rcpt-ink">
+        <p class="c">厨房单 · 自提</p>
+        <hr>
+        <p class="row hd"><b class="x2">B12</b><span>到店自提</span></p>
+        <p class="row"><span>A-0039</span><span>14:35 前取</span></p>
+        <hr>
+        <ul>
+          <li><span>热可可</span><span>×1</span><small>少糖</small></li>
+          <li><span>原味司康</span><span>×2</span></li>
+          <li><span>手冲 · 埃塞俄比亚</span><span>×1</span></li>
+        </ul>
+        <hr>
+        <p class="row"><span>共 4 件</span><span>到店自取</span></p>
+        <p class="c sm">14:21:07 · 收银 03</p>
+      </div></div></div>
+      <div class="slip" style="--x: 796px; --r: -1deg" aria-hidden="true"><div><div class="rcpt-ink">
+        <p class="c">厨房单 · 吧台</p>
+        <hr>
+        <p class="row hd"><b class="x2">12</b><span>号桌 · 堂食</span></p>
+        <p class="row"><span>A-0038 · 2 人</span><span>14:17</span></p>
+        <hr>
+        <ul>
+          <li><span>冷萃 · 大杯</span><span>×1</span></li>
+          <li><span>热可可</span><span>×1</span><small>少糖</small></li>
+        </ul>
+        <hr>
+        <p class="row"><span>共 2 件</span><span>加急</span></p>
+      </div></div></div>
+      <i class="rail" aria-hidden="true"></i>
+      <div class="printer" aria-hidden="true">
+        <i class="lid"></i>
+        <span class="badge">TP-58 THERMAL</span>
+        <span class="panel">
+          <span class="led on"><i></i>POWER</span>
+          <span class="led"><i></i>PAPER</span>
+          <span class="key">FEED</span>
+        </span>
+        <i class="mouth"></i>
+      </div>
+      <div class="stubbox" aria-hidden="true"><i class="stub" id="stub"></i></div>
+      <div class="feed" id="feed">
+        <div class="sheet busy" id="sheet" tabindex="0" role="button" aria-label="小票机吐出的一张小票，往下拖住一扯就撕下来；按回车也行">
+          <div class="main"><div class="rcpt-ink" id="ink"></div></div>
+          <div class="tail"></div>
+          <i class="pinch"></i><i class="crease"></i><i class="crease"></i><i class="crease"></i>
+        </div>
+      </div>
+      <svg class="cutter" viewBox="0 0 344 18" aria-hidden="true">
+        <defs>
+          <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f4f2ee"/><stop offset=".3" stop-color="#b9b6b0"/><stop offset=".55" stop-color="#dedbd5"/><stop offset=".8" stop-color="#9b9891"/><stop offset="1" stop-color="#77746d"/>
+          </linearGradient>
+          <linearGradient id="brush" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".35"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="tooth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9a69f"/><stop offset="1" stop-color="#d9d6cf"/></linearGradient>
+          <pattern id="teeth" x="14.5" y="10" width="5" height="8" patternUnits="userSpaceOnUse"><path d="M-2.5 0h5L0 6.6z" fill="url(#tooth)"/></pattern>
+        </defs>
+        <rect x="14" y="10" width="316" height="7" fill="url(#teeth)"/>
+        <path d="M5 0h334a5 5 0 0 1 5 5v5.6H0V5a5 5 0 0 1 5-5z" fill="url(#steel)"/>
+        <path d="M5 0h334a5 5 0 0 1 5 5v5.6H0V5a5 5 0 0 1 5-5z" fill="url(#brush)"/>
+        <path d="M1 10.6h342" stroke="#5e5b55" stroke-width=".8"/>
+        <g fill="#8c8982" stroke="#5e5b55" stroke-width=".6"><circle cx="8" cy="5.3" r="2.8"/><circle cx="336" cy="5.3" r="2.8"/></g>
+        <g stroke="#4a4842" stroke-width=".8" stroke-linecap="round"><path d="M6.4 5.3h3.2M8 3.7v3.2M334.4 5.3h3.2M336 3.7v3.2"/></g>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+  </div>
+  <div class="grid">
+    <section class="spec" id="receipt" data-part="receipt">
+      <header><h3>订单小票</h3><span>Order Receipt</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="rcpt">
+          <div class="rcpt-paper">
+            <div class="rcpt-ink">
+              <p class="c x2" data-brand>Lumen</p>
+              <p class="c">静安寺店 · 南京西路 1001 号</p>
+              <p class="c">电话 021-6100 1001</p>
+              <hr>
+              <p class="row"><span>单号 A-0042</span><span>堂食 07 号桌</span></p>
+              <p class="row"><span>2026-12-04 14:32</span><span>收银 03</span></p>
+              <hr>
+              <ul>
+                <li><span>品名</span><span>数</span><span>金额</span></li>
+                <li><span>燕麦拿铁 · 大杯</span><span>1</span><span>32.00</span><small>少冰 / 换燕麦奶</small></li>
+                <li><span>手冲 · 埃塞俄比亚</span><span>1</span><span>38.00</span></li>
+                <li><span>可颂</span><span>2</span><span>36.00</span></li>
+                <li><span>海盐焦糖曲奇</span><span>1</span><span>16.00</span></li>
+              </ul>
+              <hr>
+              <p class="row"><span>商品合计 5 件</span><span>122.00</span></p>
+              <p class="row"><span>会员 9 折</span><span>-12.20</span></p>
+              <hr class="eq">
+              <p class="row x2"><span>实付</span><span>¥109.80</span></p>
+              <p class="row"><span>微信支付</span><span>109.80</span></p>
+              <hr>
+              <span class="bar" data-barcode="A004212041432"></span>
+              <p class="c">A0042 1204 1432</p>
+              <p class="c">谢谢惠顾 · 欢迎再来</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="board" data-part="board">
+      <header><h3>登机牌</h3><span>Boarding Pass</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <article class="bp">
+          <div class="bp-card">
+            <div class="bp-main">
+              <header class="bp-hd"><b><i data-brand style="font-style:normal">Lumen</i> 航空<span>Airlines</span></b><span>登机牌<i> · BOARDING PASS</i></span></header>
+              <div class="bp-route">
+                <div class="bp-port"><b>SHA</b><span>上海虹桥 T2</span></div>
+                <div class="bp-path">
+                  <svg viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><path d="M2 30Q50 -6 98 30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0 6" vector-effect="non-scaling-stroke"/></svg>
+                  <svg class="air" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 11.2 14 9.6 10.6 2.5H8.8l1.6 7.4-5 .9-1.9-2.3H2.2l.9 3.5-.9 3.5h1.3l1.9-2.3 5 .9-1.6 7.4h1.8l3.4-7.1 7.5-1.6c.7-.2.7-.9 0-1.1Z"/></svg>
+                </div>
+                <div class="bp-port"><b>CTU</b><span>成都天府 T1</span></div>
+              </div>
+              <dl class="bp-grid">
+                <div><dt>航班<i>Flight</i></dt><dd>LM 2817</dd></div>
+                <div><dt>日期<i>Date</i></dt><dd>20 DEC</dd></div>
+                <div class="hot"><dt>登机口<i>Gate</i></dt><dd>B17</dd></div>
+                <div><dt>登机<i>Boarding</i></dt><dd>08:05</dd></div>
+                <div><dt>起飞<i>Departs</i></dt><dd>08:40</dd></div>
+                <div><dt>舱位<i>Class</i></dt><dd>经济 Y</dd></div>
+                <div class="hot"><dt>座位<i>Seat</i></dt><dd>32K</dd></div>
+                <div><dt>登机组<i>Group</i></dt><dd>G3</dd></div>
+              </dl>
+              <p class="bp-foot"><span>ZHANG / SAN</span> · <span>ETKT 781 2405 9931 07</span> · <span>登机口 08:25 关闭</span></p>
+            </div>
+            <div class="bp-stub">
+              <p class="r">SHA → CTU</p>
+              <span class="bp-qr" data-qr="M1ZHANG/SAN E7812405 SHACTULM 2817 354Y032K0007"></span>
+              <p class="s">LM 2817 · 座位 <b>32K</b></p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="spec" id="admit" data-part="admit">
+      <header><h3>活动门票</h3><span>Admit Ticket</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="adm">
+          <div class="adm-main">
+            <div class="adm-band"><span>No. 004217</span></div>
+            <div class="adm-body">
+              <p class="adm-org"><span data-brand>Lumen</span> Presents</p>
+              <h4 class="adm-title">冬夜开放日<small>OPEN HOUSE · WINTER 2026</small></h4>
+              <dl class="adm-meta">
+                <div><dt>日期</dt><dd>12.20 SAT</dd></div>
+                <div><dt>入场</dt><dd>19:30</dd></div>
+                <div><dt>区域</dt><dd>A 区 07 排</dd></div>
+                <div><dt>票价</dt><dd>¥280</dd></div>
+              </dl>
+              <p class="adm-venue">西岸艺术中心 B 馆 · 龙腾大道 2555 号</p>
+            </div>
+          </div>
+          <button class="adm-stub" type="button" aria-label="副券：往右拖或者点一下撕下来，撕下后点一下装回去" aria-pressed="false">
+            <span class="k">副券</span>
+            <span class="admit">Admit<em>One</em></span>
+            <span class="seat">12.20<br>A · 07</span>
+            <span class="no">004217</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="queue" data-part="queue">
+      <header><h3>取号单</h3><span>Queue Ticket</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="q">
+          <div class="q-paper">
+            <div class="rcpt-ink">
+              <p class="c big" data-brand>Lumen</p>
+              <p class="c">静安寺店 · 排队取号</p>
+              <hr>
+              <p class="c x2 q-no">A047</p>
+              <p class="c">小桌 · 1–2 人</p>
+              <div class="q-call"><p class="c">前面还有 <b class="q-ahead">6</b> 桌</p></div>
+              <p class="c">预计等待约 <span class="q-wait">18</span> 分钟</p>
+              <hr>
+              <span class="q-qr" data-qr="LUMEN-QUEUE-A047-1204"></span>
+              <p class="c sm">扫码看叫号进度</p>
+              <p class="c sm">12-04 14:32:08 · 过号请重新取号</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="code" data-part="code">
+      <header><h3>会员码</h3><span>Barcode &amp; QR</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="code">
+          <p class="code-hd"><b data-brand>Lumen</b><span>Member</span></p>
+          <span class="code-bar" data-barcode="880204417004"></span>
+          <p class="code-num">8802 0441 7004</p>
+          <span class="code-qr" data-qr="880204417004"></span>
+          <button class="code-re" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.6h-2.6"/></svg>刷新</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="slot" data-part="slot">
+      <header><h3>出票口</h3><span>Print-out</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="slot">
+          <div class="slot-mouth" aria-hidden="true"></div>
+          <div class="slot-feed">
+            <div class="slot-paper" tabindex="0" role="button" aria-label="支付凭条，往下拖撕下来">
+              <div class="rcpt-ink">
+                <p class="c" data-brand>Lumen</p>
+                <p class="c x2">支付成功</p>
+                <hr>
+                <p class="row"><span>金额</span><span>¥109.80</span></p>
+                <p class="row"><span>单号</span><span>A-0042</span></p>
+                <p class="row"><span>时间</span><span>12-04 14:32</span></p>
+                <p class="row"><span>方式</span><span>微信支付</span></p>
+                <p class="row"><span>积分</span><span>+109</span></p>
+                <hr>
+                <span class="bar" data-barcode="A0042"></span>
+                <p class="c">A0042</p>
+                <p class="c sm">凭此小票 7 日内可开发票</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="coupon" data-part="coupon">
+      <header><h3>优惠券</h3><span>Coupon</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="cpn-list">
+          <div class="cpn" data-state="ready">
+            <div class="cpn-face">
+              <div class="cpn-val"><b><small>¥</small>20</b><span>满 199 可用</span></div>
+              <div class="cpn-body">
+                <p class="cpn-name"><span data-brand>Lumen</span> 全场通用券</p>
+                <p class="cpn-date">2026.12.04–12.31</p>
+                <button class="cpn-btn" type="button">领取</button>
+              </div>
+            </div>
+          </div>
+          <div class="cpn" data-state="used">
+            <div class="cpn-face">
+              <div class="cpn-val"><b><small>¥</small>50</b><span>满 399 可用</span></div>
+              <div class="cpn-body">
+                <p class="cpn-name">冬季新品专享券</p>
+                <p class="cpn-date">2026.11.20–12.03</p>
+                <button class="cpn-btn" type="button">领取</button>
+              </div>
+            </div>
+            <span class="cpn-stamp"><b>已使用</b><small>12.02</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="stamp" data-part="stamp">
+      <header><h3>状态章</h3><span>Stamp</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="stp-sheet">
+          <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+            <filter id="stamp-ink" x="-10%" y="-10%" width="120%" height="120%">
+              <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/>
+              <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3 0 0 0 2.1" result="holes"/>
+              <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="5"/>
+              <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.4 0 0 0 -.25" result="blot"/>
+              <feComposite in="SourceGraphic" in2="holes" operator="in"/>
+              <feComposite in2="blot" operator="in" result="ink"/>
+              <feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="1" seed="2" result="w"/>
+              <feDisplacementMap in="ink" in2="w" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+            </filter>
+          </svg>
+          <span class="stp stp-rect" style="--r: -7deg"><b>已付</b><small>PAID · 12.04</small></span>
+          <span class="stp stp-round" style="--r: 9deg">
+            <svg viewBox="0 0 120 120" role="img" aria-label="收银章 · 付讫 · 2026.12.04">
+              <!-- 环形字的路径：从正下方起顺时针绕一圈，50% 处是正上方；文字居中排在那儿，往左右两边铺 -->
+              <defs><path id="stp-ring" d="M60 101a41 41 0 1 1 0-82a41 41 0 1 1 0 82"/></defs>
+              <circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" stroke-width="4"/>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" stroke-width="1.2"/>
+              <text text-anchor="middle"><textPath href="#stp-ring" startOffset="50%"><tspan data-brand>Lumen</tspan> · 收银台 · 付讫</textPath></text>
+              <path d="M60 41l4.6 13.9H79l-11.8 8.6 4.5 14-11.7-8.7-11.7 8.7 4.5-14L41 54.9h14.4z" fill="currentColor"/>
+              <text x="60" y="95" text-anchor="middle" style="font-size:10px;letter-spacing:.2em">2026.12.04</text>
+            </svg>
+          </span>
+          <span class="stp stp-rect" style="--c: var(--blue); --r: 4deg"><b>已退款</b><small>REFUNDED</small></span>
+          <span class="stp stp-rect" style="--c: var(--black); --r: -3deg"><b>作废</b><small>VOID</small></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="wallet" data-part="wallet">
+      <header><h3>票夹</h3><span>Ticket Wallet</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="wal">
+          <button class="wal-pass" type="button" aria-expanded="false" style="--i: 0; --c: #163a6e">
+            <span class="wal-top"><b><span data-brand>Lumen</span> 航空</b><span>12.20</span></span>
+            <span class="wal-body"><span class="big">SHA<i>→</i>CTU</span><span><small>登机口</small><b>B17</b></span><span><small>座位</small><b>32K</b></span></span>
+            <span class="wal-code"><span class="wal-qr" data-qr="M1ZHANG/SAN E7812405 SHACTULM 2817 354Y032K0007"></span><span><small>LM 2817 · 08:05 登机</small><b>ETKT 781 2405</b></span></span>
+          </button>
+          <button class="wal-pass" type="button" aria-expanded="false" style="--i: 1; --c: #7c1f24">
+            <span class="wal-top"><b>雾中的灯塔</b><span>19:40</span></span>
+            <span class="wal-body"><span class="big">4 号厅</span><span><small>座位</small><b>7 排 12–13</b></span><span><small>取票码</small><b>2841 7730</b></span></span>
+            <span class="wal-code"><span class="wal-qr" data-qr="TKT 2841 7730"></span><span><small>2 张 · 影城闸机扫码</small><b>2841 7730</b></span></span>
+          </button>
+          <button class="wal-pass" type="button" aria-expanded="false" style="--i: 2; --c: #e3ad3c; --fg: #1d2a55">
+            <span class="wal-top"><b>冬夜开放日</b><span>A · 07</span></span>
+            <span class="wal-body"><span class="big">12.20 SAT</span><span><small>入场</small><b>19:30</b></span><span><small>场馆</small><b>西岸 B 馆</b></span></span>
+            <span class="wal-code"><span class="wal-qr" data-qr="ADMIT 004217 A07"></span><span><small>入口检票 · 1 人</small><b>No. 004217</b></span></span>
+          </button>
+          <button class="wal-pass" type="button" aria-expanded="false" style="--i: 3; --c: #2b3c34; --fg: #f6eddc">
+            <span class="wal-top"><b><span data-brand>Lumen</span> 会员卡</b><span>No. 0042</span></span>
+            <span class="wal-body"><span class="big">7<i>/</i>10</span><span><small>积分</small><b>1,280</b></span><span><small>余额</small><b>¥ 236.50</b></span></span>
+            <span class="wal-code"><span class="wal-qr" data-qr="880204417004"></span><span><small>结账时出示</small><b>8802 0441 7004</b></span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="cinema" data-part="cinema">
+      <header><h3>电影票</h3><span>Cinema Ticket</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <article class="cin">
+          <div class="cin-card">
+            <header class="cin-top">
+              <p class="cin-house"><span data-brand>Lumen</span> 影城 · 静安店</p>
+              <h4 class="cin-film">雾中的灯塔</h4>
+              <p class="cin-en"><span>The Lighthouse in Fog</span><span>· 国语 2D</span></p>
+            </header>
+            <dl class="cin-grid">
+              <div><dt>日期</dt><dd>12月20日 周六</dd></div>
+              <div><dt>场次</dt><dd>19:40–21:52</dd></div>
+              <div><dt>影厅</dt><dd>4 号激光厅</dd></div>
+              <div class="seat"><dt>座位</dt><dd>7排12·13座</dd></div>
+            </dl>
+            <div class="cin-cut"></div>
+            <footer class="cin-code">
+              <span class="cin-qr" data-qr="TKT 2841 7730"></span>
+              <div><small>取票码</small><b>2841 7730</b><small>2 张 · ¥98.00 / 张</small></div>
+            </footer>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="spec" id="perf" data-part="perf">
+      <header><h3>打孔撕线</h3><span>Perforation</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="perf-demo">
+          <article class="perf perf-x perf-order">
+            <header><b><span data-brand>Lumen</span> · 外卖</b><span class="st">已送达</span></header>
+            <p>燕麦拿铁 · 大杯 等 3 件<br>12-04 14:32 下单 · 38 分钟送达</p>
+            <footer><span>实付</span><b>¥58.40</b></footer>
+          </article>
+          <article class="perf perf-y perf-card">
+            <div><small>会员积分</small><b>1,280</b></div>
+            <button type="button">兑换</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="punch" data-part="punch">
+      <header><h3>集点卡</h3><span>Punch Card</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pc" data-done="7">
+          <header class="pc-hd"><b><span data-brand>Lumen</span> 咖啡</b><span>STAMP CARD</span></header>
+          <ol class="pc-slots">
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button"><svg viewBox="0 0 24 24"><path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h1.5a2.5 2.5 0 0 1 0 5H15.6M8 3.5c-.8 1 .8 1.8 0 2.8M11.5 3.5c-.8 1 .8 1.8 0 2.8"/></svg></button></li>
+            <li><button type="button" class="gift"><svg viewBox="0 0 24 24"><path d="M4 10h16v3H4zM5.5 13h13v7h-13zM12 10v10M12 10c-1.5-3.5-5.5-4-5.5-1.5S10 10 12 10zM12 10c1.5-3.5 5.5-4 5.5-1.5S14 10 12 10z"/></svg></button></li>
+          </ol>
+          <footer class="pc-ft"><span>集满 10 杯 · 第 10 杯请你</span><span>No. 0042 · 至 2027.06</span></footer>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>019 · 票据</span></footer>
+
+<script>
+  // 品牌名：网址参数 ?name= 换掉票面上所有 data-brand 的地方。要在下面记录「复制用的原样 HTML」之前换，复制出去的就是当前的名字
+  window.BRAND = ((new URLSearchParams(location.search).get('name') || '').trim().slice(0, 20)) || 'Lumen';
+  document.querySelectorAll('[data-brand]').forEach(el => { el.textContent = window.BRAND; });
+</script>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、要用到的共用部分和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样（条码、二维码还没画进去，复制出去由脚本现画）
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    // 热敏字要带上滤镜（thermal）；条码、二维码各带各的生成器，只用条码的不带二维码那一大段。
+    // 共用的部分都写成「已经有了就不再定义」，几格的代码粘进同一页不会冲突
+    const DEPS = { receipt: ['thermal', 'barcode'], slot: ['thermal', 'barcode'], queue: ['thermal', 'qr'], cinema: ['qr'], board: ['qr'], code: ['barcode', 'qr'], wallet: ['qr'] };
+    const NAMES = { thermal: '热敏字滤镜', barcode: '条码', qr: '二维码' };
+    const FONT = '<link rel="stylesheet" href="' + document.getElementById('font-css').href + '">';
+    // 顺序：HTML → 样式 → 这一格自己的脚本 → 共用的生成器。生成器（二维码那段一百多行）放到最后、单独一段，
+    // 先读到的是这一格自己的东西。各格自己的脚本初始化时都用不到生成器，所以放在它前面也能跑
+    const code = (part, raw) => {
+      const deps = DEPS[part] || [], css = pick('style', ['core', ...deps, part]), own = pick('script', [part]), lib = pick('script', deps);
+      const end = '</' + 'script>';
+      return `<!-- 字体（不加载就用系统字） -->\n${FONT}\n\n<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>`
+        + (own ? `\n\n<script>\n${own}\n${end}` : '')
+        + (lib ? `\n\n<!-- 共用的生成器：${deps.map(d => NAMES[d]).join('、')}。照抄就行，不用看 -->\n<script>\n${lib}\n${end}` : '') + '\n';
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.copyCode = sp => code(sp.dataset.part, sp._raw);
+    document.querySelectorAll('.spec').forEach(sp => {
+      sp._raw = sp.querySelector('.demo').innerHTML;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(sp.dataset.part, sp._raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：上面的小票等字体才开始打，前一两秒页面可能变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="barcode">
+  // 条码（Code 128）：按 data-barcode 的内容现画成 SVG，印在票面上能真的扫出来，颜色跟着 color 走。
+  // 内容改了以后调 Codes.render(那一块) 重画。生成器挂在 window.Codes 上、已经有了就不再定义，几段代码放进同一页不冲突
+  (() => {
+    const Codes = window.Codes = window.Codes || {};
+    if (!Codes.barcodeSVG) {
+      // 订单号、票号这类字母数字串。连续 4 位以上的数字切到 C 集，两位一码，条码短一截
+      const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+      function code128(text) {
+        const s = [...String(text)].filter(ch => ch >= ' ' && ch <= '~').join('');
+        const run = i => { let j = i; while (/\d/.test(s[j] || '')) j++; return j - i; };
+        const out = [];
+        let set = run(0) >= 4 ? 'C' : 'B';
+        out.push(set === 'C' ? 105 : 104);
+        for (let i = 0; i < s.length;) {
+          if (set === 'C') {
+            if (run(i) >= 2) { out.push(+s.substr(i, 2)); i += 2; continue; }
+            out.push(100); set = 'B';
+          }
+          const r = run(i);
+          // 后面的数字够长（或者一直到结尾）就切到 C 集；奇数个先用 B 集打掉一位
+          if (r >= 6 || (r >= 4 && i + r === s.length)) {
+            if (r % 2) { out.push(s.charCodeAt(i) - 32); i++; }
+            out.push(99); set = 'C'; continue;
+          }
+          out.push(s.charCodeAt(i) - 32); i++;
+        }
+        out.push(out.reduce((sum, v, k) => sum + v * Math.max(k, 1), 0) % 103, 106);
+        return out.map(v => C128[v]).join('');
+      }
+      // 一个模块一个单位宽，两头各留 10 个模块的静区；条高交给外面的 CSS
+      function barcodeSVG(text, quiet = 10) {
+        let x = quiet, d = '';
+        [...code128(text)].forEach((n, k) => { n = +n; if (k % 2 === 0) d += `M${x} 0h${n}v1h-${n}z`; x += n; });
+        // 条拉伸到任意宽度时不对齐像素：一个模块常常不到两像素，硬对齐会把宽窄比例弄乱，留着边缘的灰度扫码更稳
+        return `<svg viewBox="0 0 ${x + quiet} 1" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+      }
+      Codes.barcodeSVG = barcodeSVG;
+    }
+    // 画码：页面里有哪种生成器就画哪种（条码、二维码两段里这几行一样，谁后到谁覆盖，没关系）
+    Codes.render = (root = document) => {
+      if (Codes.barcodeSVG) root.querySelectorAll('[data-barcode]').forEach(el => { el.innerHTML = Codes.barcodeSVG(el.dataset.barcode); });
+      if (Codes.qrSVG) root.querySelectorAll('[data-qr]').forEach(el => { el.innerHTML = Codes.qrSVG(el.dataset.qr); });
+    };
+    Codes.render();
+  })();
+</script>
+
+<script data-part="qr">
+  // 二维码（QR）：按 data-qr 的内容现画成 SVG，扫得出来，颜色跟着 color 走。字节模式（UTF-8，中文也行），纠错 M 级，
+  // 版本 1–10 按长度自动选，八种掩码按扣分规则挑一个。内容改了以后调 Codes.render(那一块) 重画；已经有了就不再定义
+  (() => {
+    const Codes = window.Codes = window.Codes || {};
+    if (!Codes.qrSVG) {
+      const QR = (() => {
+        const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];   // M 级每块纠错码字数
+        const BLK = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];               // M 级分块数
+        const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z; };
+        const rawModules = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+        const dataCw = v => Math.floor(rawModules(v) / 8) - ECC[v] * BLK[v];
+        const rsDiv = deg => { const r = Array(deg - 1).fill(0).concat(1); let root = 1; for (let i = 0; i < deg; i++) { for (let j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; };
+        const rsRem = (data, div) => { const r = div.map(() => 0); for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); } return r; };
+        return text => {
+          const bytes = [...new TextEncoder().encode(String(text))];
+          let v = 1;
+          while (v < 10 && 4 + 8 + bytes.length * 8 > dataCw(v) * 8) v++;
+          // 数据位：模式 0100、长度、内容、终止符，补齐到整字节，再用 EC / 11 交替填满
+          const bits = [];
+          const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+          put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+          const cap = dataCw(v) * 8;
+          put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+          for (let p = 0xec; bits.length < cap; p ^= 0xec ^ 0x11) put(p, 8);
+          const data = [];
+          for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => a * 2 + b, 0));
+          // 分块算纠错码，再交错排开
+          const nb = BLK[v], el = ECC[v], raw = Math.floor(rawModules(v) / 8), nShort = nb - raw % nb, sLen = Math.floor(raw / nb), div = rsDiv(el), blocks = [];
+          for (let i = 0, k = 0; i < nb; i++) {
+            const d = data.slice(k, k + sLen - el + (i < nShort ? 0 : 1));
+            k += d.length;
+            const e = rsRem(d, div);
+            if (i < nShort) d.push(0);
+            blocks.push(d.concat(e));
+          }
+          const cw = [];
+          for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== sLen - el || j >= nShort) cw.push(b[i]); });
+          // 功能图形：三个定位角、时序线、校正块、格式和版本信息
+          const n = v * 4 + 17, m = [...Array(n)].map(() => Array(n).fill(false)), fn = [...Array(n)].map(() => Array(n).fill(false));
+          const set = (x, y, on) => { m[y][x] = on; fn[y][x] = true; };
+          for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+          [[3, 3], [n - 4, 3], [3, n - 4]].forEach(([cx, cy]) => {
+            for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+              const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy));
+              if (x >= 0 && x < n && y >= 0 && y < n) set(x, y, d !== 2 && d !== 4);
+            }
+          });
+          if (v > 1) {
+            const na = Math.floor(v / 7) + 2, step = Math.floor((v * 8 + na * 3 + 5) / (na * 4 - 4)) * 2, pos = [6];
+            for (let p = n - 7; pos.length < na; p -= step) pos.splice(1, 0, p);
+            pos.forEach((y, i) => pos.forEach((x, j) => {
+              if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) return;
+              for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+            }));
+          }
+          const fmt = mask => {
+            let r = mask; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);   // M 级的格式位是 00
+            const b = ((mask << 10) | r) ^ 0x5412, bit = i => ((b >>> i) & 1) === 1;
+            for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+            set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+            for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+            for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+            for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+            set(8, n - 8, true);
+          };
+          fmt(0);
+          if (v >= 7) {
+            let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
+            const b = (v << 12) | r;
+            for (let i = 0; i < 18; i++) { const on = ((b >>> i) & 1) === 1, a = n - 11 + i % 3, c = Math.floor(i / 3); set(a, c, on); set(c, a, on); }
+          }
+          // 数据两列一组，之字形往里填
+          let i = 0;
+          for (let right = n - 1; right >= 1; right -= 2) {
+            if (right === 6) right = 5;
+            for (let vert = 0; vert < n; vert++) for (let j = 0; j < 2; j++) {
+              const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - vert : vert;
+              if (!fn[y][x] && i < cw.length * 8) { m[y][x] = ((cw[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; }
+            }
+          }
+          const MASK = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+            (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+            (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+          const flip = k => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fn[y][x] && MASK[k](x, y)) m[y][x] = !m[y][x]; };
+          // 扣分：同色连成长条、2×2 色块、黑白比例偏离一半；取分最低的掩码
+          const score = () => {
+            let s = 0, dark = 0;
+            for (let a = 0; a < n; a++) {
+              let rx = 1, ry = 1;
+              for (let b = 0; b < n; b++) {
+                if (m[a][b]) dark++;
+                if (b > 0) {
+                  if (m[a][b] === m[a][b - 1]) { rx++; if (rx === 5) s += 3; else if (rx > 5) s++; } else rx = 1;
+                  if (m[b][a] === m[b - 1][a]) { ry++; if (ry === 5) s += 3; else if (ry > 5) s++; } else ry = 1;
+                }
+                if (a > 0 && b > 0 && m[a][b] === m[a - 1][b] && m[a][b] === m[a][b - 1] && m[a][b] === m[a - 1][b - 1]) s += 3;
+              }
+            }
+            return s + Math.floor(Math.abs(dark * 20 - n * n * 10) / (n * n)) * 10;
+          };
+          let best = 0, bestScore = Infinity;
+          for (let k = 0; k < 8; k++) { flip(k); fmt(k); const sc = score(); if (sc < bestScore) { best = k; bestScore = sc; } flip(k); }
+          flip(best); fmt(best);
+          return m;
+        };
+      })();
+      function qrSVG(text, quiet = 2) {
+        const m = QR(text), n = m.length;
+        let d = '';
+        m.forEach((row, y) => { for (let x = 0; x < n;) { if (!row[x]) { x++; continue; } let e = x; while (e < n && row[e]) e++; d += `M${x + quiet} ${y + quiet}h${e - x}v1h-${e - x}z`; x = e; } });
+        return `<svg viewBox="0 0 ${n + quiet * 2} ${n + quiet * 2}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+      }
+      Codes.qrSVG = qrSVG;
+    }
+    Codes.render = (root = document) => {
+      if (Codes.barcodeSVG) root.querySelectorAll('[data-barcode]').forEach(el => { el.innerHTML = Codes.barcodeSVG(el.dataset.barcode); });
+      if (Codes.qrSVG) root.querySelectorAll('[data-qr]').forEach(el => { el.innerHTML = Codes.qrSVG(el.dataset.qr); });
+    };
+    Codes.render();
+  })();
+</script>
+
+<script data-part="slot">
+  // 出票口：滚到眼前开始打；一行一行往外送（走一行 70ms，停 40ms），送完可以往下拖着撕
+  (() => {
+    document.querySelectorAll('.slot').forEach(slot => {
+      const paper = slot.querySelector('.slot-paper');
+      const still = matchMedia('(prefers-reduced-motion: reduce)');
+      let H = 0, state = 'wait', y0 = 0;
+      const put = v => { paper.style.transform = `translateY(${v}px)`; };
+      const print = () => {
+        paper.classList.remove('is-torn');
+        paper.style.transition = paper.style.opacity = '';
+        H = paper.offsetHeight + 10;
+        if (still.matches) { put(0); state = 'ready'; return; }
+        state = 'print';
+        const t0 = performance.now(), STEP = 19;
+        const tick = now => {
+          const t = now - t0, n = Math.floor(t / 110), f = Math.min((t % 110) / 70, 1);
+          const v = Math.min(-H + (n + (.5 - Math.cos(f * Math.PI) / 2)) * STEP, 0);
+          put(v);
+          if (v < 0) requestAnimationFrame(tick); else state = 'ready';
+        };
+        put(-H);
+        requestAnimationFrame(tick);
+      };
+      // 撕下来：上沿换成齿口，带一点转往下掉，出了出票口下沿就看不见；过一会儿打下一张
+      const tear = () => {
+        state = 'drop';
+        paper.style.setProperty('--strain', 0);
+        paper.classList.add('is-torn');
+        paper.style.transition = still.matches ? 'opacity .3s' : 'transform .75s cubic-bezier(.5, 0, .9, .45), opacity .75s .1s';
+        paper.style.transform = still.matches ? paper.style.transform : `translateY(${H + 40}px) rotate(4deg)`;
+        paper.style.opacity = 0;
+        setTimeout(print, 1100);
+      };
+      paper.addEventListener('pointerdown', e => {
+        if (state !== 'ready') return;
+        state = 'pull'; y0 = e.clientY; paper.setPointerCapture(e.pointerId); paper.style.cursor = 'grabbing';
+      });
+      paper.addEventListener('pointermove', e => {
+        if (state !== 'pull') return;
+        // 纸被拉紧：越拉越费劲，最多被拽出来十几像素；拉过 70px 就从锯齿刀那儿断开
+        const d = Math.max(0, e.clientY - y0);
+        put(16 * (1 - Math.exp(-d / 40)));
+        paper.style.setProperty('--strain', Math.min(d / 70, 1));
+        if (d > 70) tear();
+      });
+      const release = () => {
+        paper.style.cursor = '';
+        if (state !== 'pull') return;
+        state = 'ready';
+        paper.style.setProperty('--strain', 0);
+        paper.style.transition = 'transform .35s cubic-bezier(.3, 1.6, .5, 1)';
+        put(0);
+        setTimeout(() => { if (state === 'ready') paper.style.transition = ''; }, 360);
+      };
+      paper.addEventListener('pointerup', release);
+      paper.addEventListener('pointercancel', release);
+      paper.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && state === 'ready') { e.preventDefault(); tear(); } });
+      new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); print(); } }, { threshold: .35 }).observe(slot);
+    });
+  })();
+</script>
+
+<script data-part="admit">
+  // 活动门票的副券：指针就是手。
+  // 往右拖：还连着的时候，撕线从上往下裂开，副券绕左下角转开（抓的地方跟着手走，转到二十来度就拽不动了）；
+  // 拖过 RIP 就断开，整张拿在手里跟着走；松手落到旁边放好。没拖断就松手，弹回去。
+  // 点一下（或回车、空格）直接撕下；已经撕下的点一下装回去。外面也能调 ticket.tear(true / false)，比如检票成功以后
+  (() => {
+    document.querySelectorAll('.adm').forEach(t => {
+      const stub = t.querySelector('.adm-stub'), RIP = 56, MAX = 24;
+      let drag = null;
+      const torn = () => t.classList.contains('is-torn');
+      const pose = (x, y, r, rip) => {
+        stub.style.setProperty('--x', x.toFixed(1) + 'px'); stub.style.setProperty('--y', y.toFixed(1) + 'px'); stub.style.setProperty('--r', r.toFixed(2) + 'deg');
+        if (rip !== undefined) stub.style.setProperty('--rip', rip.toFixed(2));
+      };
+      // 松手：去掉拖动时写的数，副券缓回当前状态该在的位置
+      const settle = () => {
+        stub.classList.add('easing');
+        ['--x', '--y', '--r', '--rip'].forEach(v => stub.style.removeProperty(v));
+        clearTimeout(stub._tm); stub._tm = setTimeout(() => stub.classList.remove('easing'), 600);
+      };
+      const tear = on => { t.classList.toggle('is-torn', on); stub.setAttribute('aria-pressed', on); settle(); };
+      t.tear = tear;
+      // 拿着撕下来的副券在原处附近晃：离放好的位置越远越拽不动
+      const band = (d, m) => m * Math.tanh(d / m);
+      stub.addEventListener('pointerdown', e => {
+        const r = stub.getBoundingClientRect();
+        drag = { x0: e.clientX, y0: e.clientY, moved: 0, from: torn(), ripped: false, h: Math.max(24, r.bottom - e.clientY), at: null };
+        stub.setPointerCapture(e.pointerId);
+        stub.classList.remove('easing'); stub.classList.add('grab');
+        stub.style.setProperty('--gx', e.clientX - r.left + 'px'); stub.style.setProperty('--gy', e.clientY - r.top + 'px');
+      });
+      stub.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+        drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+        if (drag.from) { pose(30 + band(dx, 40), 16 + band(dy, 30), 8 + band(dx, 40) * .12); return; }
+        if (!drag.ripped) {
+          // 还连着：绕左下角转 a 度，抓的那一点大约右移 h·sin a，正好跟上手；到 MAX 度就转不动了，纸绷着。撕线上的纤维越扯越白
+          const u = Math.max(0, dx), a = Math.min(MAX, Math.atan2(u * .9, drag.h) * 180 / Math.PI);
+          pose(Math.min(u, RIP) * .06, 0, a, Math.min(1, u / RIP));
+          if (u >= RIP) { drag.ripped = true; drag.at = { dx, dy, x: RIP * .06, r: a }; }
+        } else {
+          // 断了：整张拿在手里，跟着手走
+          pose(drag.at.x + dx - drag.at.dx, dy - drag.at.dy, drag.at.r, 1);
+        }
+      });
+      stub.addEventListener('pointerup', () => {
+        if (!drag) return;
+        const d = drag;
+        drag = null; stub.classList.remove('grab');
+        if (d.moved < 4) tear(!d.from);           // 点一下：撕下 / 装回去
+        else if (d.ripped) tear(true);           // 拖断了：放到旁边
+        else settle();                           // 没拖断，或者拎着撕下的晃了晃：回原位
+      });
+      stub.addEventListener('pointercancel', () => { if (drag) { drag = null; stub.classList.remove('grab'); settle(); } });
+      // 键盘的回车、空格也会触发 click（detail 为 0）；鼠标、手指的点在 pointerup 里处理过了
+      stub.addEventListener('click', e => { if (e.detail === 0) tear(!torn()); });
+    });
+  })();
+</script>
+
+<script data-part="coupon">
+  // 优惠券：coupon.setState('ready' | 'claimed' | 'used', 章上的日期) 切状态，切到 used 会落一个「已使用」的章。
+  // 点「领取」自己切到已领，并发出 coupon-claim 事件；点「去使用」发出 coupon-use 事件，由你的页面去结算、用完再 setState('used')
+  (() => {
+    // 章的印泥滤镜：页面里没有就放一份（几段代码粘进同一页也只放一份）
+    if (!document.getElementById('cpn-ink')) document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="cpn-ink" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="8" result="n"/>
+        <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.6 0 0 0 2.05" result="holes"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="21"/>
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2 0 0 0 .1" result="blot"/>
+        <feComposite in="SourceGraphic" in2="holes" operator="in"/>
+        <feComposite in2="blot" operator="in" result="ink"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".06" seed="2" result="w"/>
+        <feDisplacementMap in="ink" in2="w" scale="2" xChannelSelector="R" yChannelSelector="G"/>
+      </filter></svg>`);
+    const today = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
+    document.querySelectorAll('.cpn').forEach(c => {
+      const btn = c.querySelector('.cpn-btn');
+      c.setState = (st, date) => {
+        c.dataset.state = st;
+        btn.textContent = st === 'claimed' ? '去使用' : '领取';
+        const old = c.querySelector('.cpn-stamp');
+        if (st !== 'used') { if (old) old.remove(); return; }
+        if (old) return;
+        c.insertAdjacentHTML('beforeend', `<span class="cpn-stamp is-new"><b>已使用</b><small>${date || today()}</small></span>`);
+      };
+      btn.addEventListener('click', () => {
+        if (c.dataset.state === 'ready') { c.setState('claimed'); c.dispatchEvent(new CustomEvent('coupon-claim', { bubbles: true })); }
+        else if (c.dataset.state === 'claimed') c.dispatchEvent(new CustomEvent('coupon-use', { bubbles: true }));
+      });
+    });
+  })();
+</script>
+
+<script data-part="queue">
+  // 取号单：queue.setAhead(n) 改「前面还有几桌」，预计等待按每桌 data-per 分钟（默认 3）估；n 为 0 时这一块反白成「到号了」。
+  // 叫号进度从你的服务器来，收到一次调一次
+  (() => {
+    document.querySelectorAll('.q').forEach(q => {
+      const call = q.querySelector('.q-call'), wait = q.querySelector('.q-wait'), per = +q.dataset.per || 3;
+      q.setAhead = n => {
+        call.classList.toggle('inv', n === 0);
+        call.innerHTML = n ? `<p class="c">前面还有 <b>${n}</b> 桌</p>` : '<p class="c"><b>到号了 · 请到前台就座</b></p>';
+        if (wait) wait.textContent = n * per;
+      };
+    });
+  })();
+</script>
+
+<script data-part="code">
+  // 会员码：code.setCode('880204417004') 换一串，条码、数字、二维码一起换。
+  // 点「刷新」发出 code-refresh 事件：由你的页面向服务器要一串新码，再调 setCode
+  (() => {
+    document.querySelectorAll('.code').forEach(c => {
+      const bar = c.querySelector('.code-bar'), qr = c.querySelector('.code-qr'), num = c.querySelector('.code-num');
+      c.setCode = v => {
+        bar.dataset.barcode = qr.dataset.qr = v;
+        num.textContent = v.replace(/(\d{4})(?=\d)/g, '$1 ');
+        Codes.render(c);
+        c.classList.remove('is-new'); void c.offsetWidth; c.classList.add('is-new');
+      };
+      c.querySelector('.code-re').addEventListener('click', () => c.dispatchEvent(new CustomEvent('code-refresh', { bubbles: true })));
+    });
+  })();
+</script>
+
+<script data-part="stamp">
+  // 状态章：章.stamp() 重新盖一次（比如订单从「已付」变成「已退款」，换了字以后调）：
+  // 换一个噪声种子（缺墨的地方每次不一样），再放一遍落下压实的动画
+  (() => {
+    document.querySelectorAll('.stp').forEach(s => {
+      s.stamp = () => {
+        document.querySelectorAll('#stamp-ink feTurbulence').forEach((f, i) => f.setAttribute('seed', Math.floor(Math.random() * 999) + i));
+        s.classList.remove('is-down'); void s.offsetWidth; s.classList.add('is-down');
+      };
+    });
+    // 圆章的环形字：按字的实际长度缩字号，名字长了也排得下。最多占一圈的七成，正下方留给日期
+    const fitRing = () => document.querySelectorAll('.stp-round').forEach(st => {
+      const tp = st.querySelector('textPath'), text = tp && tp.parentNode, ring = tp && st.querySelector(tp.getAttribute('href'));
+      if (!ring) return;
+      text.style.fontSize = '';
+      const max = ring.getTotalLength() * .7, len = text.getComputedTextLength();
+      if (len > max) text.style.fontSize = (parseFloat(getComputedStyle(text).fontSize) * max / len).toFixed(2) + 'px';
+    });
+    // 字体是异步来的，到了以后字宽会变，再量一次
+    fitRing();
+    document.fonts.addEventListener('loadingdone', fitRing);
+  })();
+</script>
+
+<script data-part="punch">
+  // 集点卡：已打的格子用 mask 在卡上挖一个圆孔（按格子在卡上的位置算），打下来的小圆片掉出去。点下一格打孔，集满后再点换新卡
+  (() => {
+    document.querySelectorAll('.pc').forEach(card => {
+      const slots = [...card.querySelectorAll('.pc-slots button')];
+      let done = +card.dataset.done || 0;
+      const holes = () => {
+        const r = parseFloat(getComputedStyle(card).getPropertyValue('--hole')) || 10, box = card.getBoundingClientRect();
+        const list = slots.slice(0, done).map(b => {
+          const s = b.getBoundingClientRect(), x = s.left - box.left + s.width / 2, y = s.top - box.top + s.height / 2;
+          return `radial-gradient(circle at ${x}px ${y}px, #0000 ${r}px, #000 ${r + .6}px)`;
+        });
+        card.style.mask = list.length ? list.join(',') : '';
+        card.style.maskComposite = 'intersect';
+        slots.forEach((b, i) => b.setAttribute('aria-pressed', i < done));
+      };
+      slots.forEach((b, i) => b.addEventListener('click', () => {
+        if (done >= slots.length) { done = 0; holes(); return; }
+        if (i !== done) return;
+        done++;
+        holes();
+        // 小圆片：从孔的位置掉下去
+        const box = card.getBoundingClientRect(), s = b.getBoundingClientRect(), chad = document.createElement('i');
+        chad.className = 'pc-chad';
+        chad.style.left = `${s.left - box.left + s.width / 2 - 10}px`;
+        chad.style.top = `${s.top - box.top + s.height / 2 - 10}px`;
+        chad.style.setProperty('--dx', `${(Math.random() - .5) * 40}px`);
+        card.append(chad);
+        setTimeout(() => chad.remove(), 800);
+      }));
+      new ResizeObserver(holes).observe(card);
+    });
+  })();
+</script>
+
+<script data-part="wallet">
+  // 票夹：点一张撑开看码，其余按原顺序（--j）收到下面；点撑开的那张收回去。二维码由 qr 那段按 data-qr 画
+  (() => {
+    document.querySelectorAll('.wal').forEach(w => {
+      const passes = [...w.querySelectorAll('.wal-pass')];
+      passes.forEach(p => p.addEventListener('click', () => {
+        const open = !p.classList.contains('is-on');
+        passes.forEach(q => q.classList.toggle('is-on', open && q === p));
+        w.classList.toggle('is-open', open);
+        if (open) passes.filter(q => q !== p).forEach((q, j) => q.style.setProperty('--j', j));
+        passes.forEach(q => q.setAttribute('aria-expanded', open && q === p));
+      }));
+    });
+  })();
+</script>
+
+<script>
+  // 这一页上的演示，不在复制出去的代码里：取号单每隔几秒少一桌、到号以后重新排；
+  // 优惠券点「去使用」当作用掉了，盖章，过一会儿复原；会员码点「刷新」给一串随机号（真实产品里这串由服务器给）
+  (() => {
+    document.querySelectorAll('.q').forEach(q => { let n = 6; setInterval(() => { n = n ? n - 1 : 6; q.setAhead(n); }, 4200); });
+    document.addEventListener('coupon-use', e => { const c = e.target; c.setState('used'); setTimeout(() => c.setState('ready'), 2600); });
+    document.addEventListener('code-refresh', e => e.target.setCode('8802' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0')));
+    // 状态章在这一页上可以点着玩：点一下（或者 Tab 过去按回车）重新盖。复制出去的章是不能点的 span，这几行不带
+    document.querySelectorAll('#stamp .stp').forEach(s => {
+      s.tabIndex = 0;
+      s.setAttribute('role', 'button');
+      s.addEventListener('click', s.stamp);
+      s.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); s.stamp(); } });
+    });
+  })();
+</script>
+
+<script>
+  // ---------- 主图：墙上的小票机 ----------
+  // 纸往下出、字要正着读，所以和自助机一样倒着打：先出来的是小票的末尾，品牌名最后从出纸口出来。
+  // 拖住纸往下扯：先被拉紧（纸往下让一点、末端的卷曲被拉直、手指那儿压出浅窝和几道受力褶），再从一侧沿锯齿刀裂开，
+  // 裂口跟着拉的距离往另一侧走；松手没撕完就停在那儿，撕完了纸在手里跟着走，松手掉下去，机器接着打下一张
+  (() => {
+    const stage = document.getElementById('stage'), rig = document.getElementById('rig'), feed = document.getElementById('feed');
+    const sheet = document.getElementById('sheet'), ink = document.getElementById('ink'), stub = document.getElementById('stub');
+    const tail = sheet.querySelector('.tail'), pinch = sheet.querySelector('.pinch'), creases = [...sheet.querySelectorAll('.crease')];
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    // TAIL：纸尾那一截的长度；CURL：卷到头时末端转过去的角度（弧度）；PERSP：透视距离
+    const W = 312, EXT = 44, TAIL = 64, CURL = .95, PERSP = 520, AMP = 3, PITCH = 5, TIP0 = 3.5;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+    // ---- 小票内容：一家咖啡店，单号往上加，菜随机换几样 ----
+    const MENU = [['燕麦拿铁 · 大杯', 32, '少冰 / 换燕麦奶'], ['手冲 · 埃塞俄比亚', 38], ['可颂', 18], ['海盐焦糖曲奇', 16], ['美式 · 中杯', 24, '加一份浓缩'],
+      ['肉桂卷', 22], ['冷萃 · 大杯', 30, '去冰'], ['巴斯克芝士', 36], ['热可可', 28, '少糖'], ['原味司康', 15]];
+    const PAY = ['微信支付', '支付宝', '会员储值', '银联闪付'];
+    let order = 42;
+    const pad = (n, w = 2) => String(n).padStart(w, '0');
+    function receipt(first) {
+      const d = new Date(), no = pad(order, 4);
+      const picks = first ? [[0, 1], [1, 1], [2, 2], [3, 1]] : MENU.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 3 + Math.floor(Math.random() * 2)).map(i => [i, Math.random() < .25 ? 2 : 1]);
+      const items = picks.map(([i, q]) => ({ name: MENU[i][0], q, sum: MENU[i][1] * q, note: MENU[i][2] }));
+      const total = items.reduce((a, b) => a + b.sum, 0), count = items.reduce((a, b) => a + b.q, 0), off = Math.round(total * 10) / 100, pay = total - off;
+      const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const code = `A${no}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}`;
+      const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      ink.innerHTML = `
+        <p class="c x2 ln brand">${esc(window.BRAND)}</p>
+        <p class="c ln">静安寺店 · 南京西路 1001 号</p>
+        <p class="c ln">电话 021-6100 1001</p>
+        <hr class="ln">
+        <p class="row ln"><span>单号 A-${no}</span><span>堂食 ${pad(3 + order % 17)} 号桌</span></p>
+        <p class="row ln"><span>${stamp}</span><span>收银 03</span></p>
+        <hr class="ln">
+        <ul>
+          <li class="ln"><span>品名</span><span>数</span><span>金额</span></li>
+          ${items.map(it => `<li class="ln"><span>${it.name}</span><span>${it.q}</span><span>${it.sum.toFixed(2)}</span></li>${it.note ? `<li class="ln"><small>${it.note}</small></li>` : ''}`).join('')}
+        </ul>
+        <hr class="ln">
+        <p class="row ln"><span>商品合计 ${count} 件</span><span>${total.toFixed(2)}</span></p>
+        <p class="row ln"><span>会员 9 折</span><span>-${off.toFixed(2)}</span></p>
+        <hr class="eq ln">
+        <p class="row x2 ln"><span>实付</span><span>¥${pay.toFixed(2)}</span></p>
+        <p class="row ln"><span>${PAY[order % PAY.length]}</span><span>${pay.toFixed(2)}</span></p>
+        <hr class="ln">
+        <span class="bar ln" data-slow data-barcode="${code}"></span>
+        <p class="c ln">${code.replace(/^(.{5})(.{4})(.{4})$/, '$1 $2 $3')}</p>
+        <p class="c ln">谢谢惠顾 · 欢迎再来</p>
+        <p class="c sm ln">凭此小票 7 日内可开发票</p>`;
+      Codes.render(ink);
+      // 品牌名太长就把倍宽大字缩到放得下（热敏那段的 Thermal.fit；行高在 CSS 里定死，缩字不改纸长）
+      Thermal.fit(ink);
+      order++;
+    }
+
+    // ---- 撕口：沿锯齿刀的一条折线，齿距 5px，齿尖对着刀齿，带一点随机和缓慢的走偏 ----
+    function tearLine() {
+      const pts = [], wander = Math.random() * 6.3, amp = .4 + Math.random() * .5;
+      for (let i = 0, x = TIP0 - PITCH; x <= W + PITCH; x += PITCH / 2, i++) pts.push([x, (i % 2 ? 0 : AMP) + (Math.random() - .5) * .9 + Math.sin(x / 41 + wander) * amp]);
+      const at = x => { const j = pts.findIndex(p => p[0] >= x); const [a, b] = [pts[j - 1], pts[j]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); };
+      const line = [[0, at(0)], ...pts.filter(p => p[0] > 0 && p[0] < W), [W, at(W)]];
+      line.at = at;
+      return line;
+    }
+    const poly = pts => `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}px ${y.toFixed(2)}px`).join(',')})`;
+    let gTop = tearLine(), gBot = tearLine();
+
+    // ---- 状态 ----
+    let k = 1, H = 0, mainH = 0, plan = [], planEnd = 0, printT = 0;
+    let state = 'boot', p = 0, curl = 0, tension = 0, s = 0, rot = 0, f = 0, side = null, tx = 0, ty = 0;
+    let grip = { x: W / 2, y: 120 }, start = null, hold = null, vx = 0, vy = 0, vr = 0, hist = [], age = 0, sway = 0;
+
+    // 缩放：高度要放得下整张小票，宽度要放得下整台机器（手机上不能把机身两头裁掉）
+    function fit() {
+      const r = stage.getBoundingClientRect(), need = 170 + (H || 610) + 34;
+      k = clamp(Math.min((r.height - 8) / need, (r.width - 24) / 460), .5, 1.16);
+      rig.style.setProperty('--k', k.toFixed(4));
+      Thermal.put('thermal-rig', devicePixelRatio * k);
+    }
+
+    // 纸尾：一整块纸按等曲率往墙那边弯过去（末端转过 CURL·c 弧度），再按透视投影回屏幕。
+    // 沿纸长 u（0–1）：下移 y = R·sin(θu)，离墙近了 z = R·(1−cos θu)，缩放 sc = PERSP/(PERSP+z)；
+    // 两条边跟着 sc 往里收，末端是上一刀撕出来的锯齿口（gBot），同样投影过去。暗部按弯过去的角度加深
+    function drawTail(c) {
+      const th = CURL * c, R = th > 1e-4 ? TAIL / th : 0;
+      const at = u => {
+        const a = th * u, y = R ? R * Math.sin(a) : TAIL * u, z = R ? R * (1 - Math.cos(a)) : 0, sc = PERSP / (PERSP + z);
+        return [y * sc, sc];
+      };
+      const left = [], right = [], N = 12;
+      for (let i = 0; i <= N; i++) {
+        const [y, sc] = at(i / N * (TAIL - AMP) / TAIL);
+        left.push([W / 2 * (1 - sc), y]); right.push([W / 2 * (1 + sc), y]);
+      }
+      const bottom = gBot.map(([x, y]) => { const [yy, sc] = at(Math.min(1.02, (TAIL - AMP + y) / TAIL)); return [W / 2 + (x - W / 2) * sc, yy]; });
+      // 左边从上往下、撕口从左往右、右边从下往上，围成一圈
+      tail.style.clipPath = poly([...left, ...bottom, ...right.reverse()]);
+      const stops = [0, .25, .5, .7, .85, 1].map(u => `rgb(64 46 34 / ${(.2 * c * Math.pow(u, 1.5)).toFixed(3)}) ${at(u)[0].toFixed(1)}px`);
+      tail.style.setProperty('--shade', `linear-gradient(${stops.join(',')})`);
+    }
+
+    // 纸的轮廓：上沿没撕开的地方一直伸进出纸口（-EXT），撕开的地方是撕口；纸尾的齿口在 drawTail 里
+    function clipTop() {
+      let top;
+      if (f >= 1) top = gTop;
+      else if (f <= 0) top = [[0, -EXT], [W, -EXT]];
+      else if (side === 'L') { const xf = f * W; top = [...gTop.filter(q => q[0] < xf), [xf, gTop.at(xf)], [xf, -EXT], [W, -EXT]]; }
+      else { const xf = W - f * W; top = [[0, -EXT], [xf, -EXT], [xf, gTop.at(xf)], ...gTop.filter(q => q[0] > xf)]; }
+      const B = H + EXT + 400;
+      sheet.style.clipPath = poly([[0, B], ...top.map(([x, y]) => [x, y + EXT]), [W, B]]);
+    }
+    // 留在出纸口里的那一截：下沿就是这一刀的撕口
+    function clipEnds() {
+      stub.style.clipPath = poly([[0, 0], [W, 0], ...[...gTop].reverse().map(([x, y]) => [x, 12 + y])]);
+    }
+
+    // ---- 打印计划：按每一行在纸上的位置，从纸尾往上一段一段送；空白走得快，条码（位图）走得慢，打完一行停一下 ----
+    function layout() {
+      mainH = sheet.querySelector('.main').offsetHeight - EXT;
+      H = mainH + TAIL - 1;
+      const lines = [...ink.querySelectorAll('.ln')].map(el => {
+        let top = 0;
+        for (let e = el; e && e !== sheet; e = e.offsetParent) top += e.offsetTop;
+        return { top: top - EXT, bot: top - EXT + el.offsetHeight, slow: el.hasAttribute('data-slow') };
+      });
+      const cuts = [...new Set([0, H, ...lines.flatMap(l => [H - l.top, H - l.bot])])].filter(v => v >= 0 && v <= H).sort((a, b) => a - b);
+      plan = [];
+      let t = 0;
+      for (let i = 1; i < cuts.length; i++) {
+        const a = cuts[i - 1], b = cuts[i], mid = H - (a + b) / 2, l = lines.find(q => mid > q.top && mid < q.bot), d = b - a;
+        const dur = !l ? d * 1.5 : l.slow ? d * 10 : 22 + d * 2.1;
+        plan.push({ t0: t, t1: t + dur, a, b, lin: !l || l.slow });
+        t += dur;
+        if (l && !l.slow) t += 26 + Math.random() * 26;
+      }
+      planEnd = t;
+    }
+    const pAt = t => {
+      for (const q of plan) {
+        if (t < q.t0) return q.a;
+        if (t <= q.t1) { const u = (t - q.t0) / (q.t1 - q.t0); return q.a + (q.b - q.a) * (q.lin ? u : .5 - Math.cos(u * Math.PI) / 2); }
+      }
+      return H;
+    };
+
+    function startPrint(first) {
+      receipt(first);
+      gBot = gTop; gTop = tearLine();
+      f = 0; side = null; rot = 0; tx = 0; s = 0; tension = 0; curl = 0;
+      feed.classList.remove('free');
+      sheet.style.transition = sheet.style.opacity = '';
+      sheet.style.transformOrigin = `${W / 2}px ${EXT}px`;
+      layout(); fit(); clipTop(); clipEnds();
+      sheet.classList.add('busy');
+      feed.classList.add('on');
+      if (still.matches) { p = H; curl = 1; state = 'idle'; sheet.classList.remove('busy'); render(); return; }
+      // 第一张从三分之一处接着打：打开页面时它已经打了一截（条码、合计都出来了），首屏不会只有一台空机器
+      state = 'print'; printT = first ? planEnd * .36 : 0; p = pAt(printT);
+      curl = clamp(p / 120, 0, 1); curl = curl * curl * (3 - 2 * curl);
+      render(); loop();
+    }
+
+    // ---- 每帧 ----
+    function render() {
+      if (state === 'print' || state === 'idle' || state === 'pull' || state === 'relax') { tx = 0; ty = state === 'print' ? p - H : s; }
+      sheet.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${rot.toFixed(5)}rad)`;
+      // 纸尾的卷曲：刚出来时是平的，出来越多卷得越明显；被拉紧时拉直一大半
+      drawTail(curl * (1 - .72 * tension));
+      // 受力褶：从手指那儿伸向还连着的上沿，拉得越紧越清楚，撕开就松掉
+      const show = (state === 'pull' ? tension : 0) * (1 - .55 * f);
+      const targets = f > 0 ? (side === 'L' ? [[W, 0], [W * .78, 0], [f * W, 0]] : [[0, 0], [W * .22, 0], [W - f * W, 0]]) : [[8, 0], [W / 2, 0], [W - 8, 0]];
+      creases.forEach((el, i) => {
+        const [x, y] = targets[i], dx = x - grip.x, dy = y - grip.y, len = Math.hypot(dx, dy) * (.5 + i * .08);
+        el.style.cssText = `left:${grip.x}px;top:${grip.y + EXT}px;width:${len.toFixed(1)}px;transform:rotate(${Math.atan2(dy, dx).toFixed(4)}rad);opacity:${(show * (.75 - i * .12)).toFixed(3)}`;
+      });
+      pinch.style.left = grip.x + 'px';
+      pinch.style.top = grip.y + EXT + 'px';
+    }
+
+    let raf = 0, last = 0;
+    function loop() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+    function tick(now) {
+      raf = 0;
+      const dt = Math.min(now - last, 40); last = now;
+      let more = false;
+      if (state === 'print') {
+        // 打印走自己的钟：每帧最多记 40ms，主线程卡一下纸只是慢一拍，不会一下蹦出一大截
+        const t = printT += dt;
+        p = pAt(t);
+        curl = clamp(p / 120, 0, 1); curl = curl * curl * (3 - 2 * curl);
+        if (t >= planEnd) { p = H; curl = 1; state = 'idle'; sheet.classList.remove('busy'); }
+        more = true;
+      } else if (state === 'relax') {
+        // 松手没撕断：纸弹回去，褶子消掉
+        s += (0 - s) * Math.min(1, dt / 70); rot += (0 - rot) * Math.min(1, dt / 90); tension += (0 - tension) * Math.min(1, dt / 80);
+        if (Math.abs(s) + Math.abs(rot) * 100 + tension < .02) { s = rot = tension = 0; state = 'idle'; } else more = true;
+      } else if (state === 'held') {
+        // 拿在手里：纸挂在手指下面，横着一晃就往反方向摆，再自己回正
+        vr += ((clamp(-vx * .55, -.5, .5)) - rot) * .009 * dt; vr *= Math.pow(.9, dt / 16); rot += vr * dt / 16;
+        vx *= Math.pow(.85, dt / 16);
+        more = true;
+      } else if (state === 'drop') {
+        // 纸轻、兜风：往下加速很快就到头（约 1.1px/ms），一边落一边左右飘、跟着摆
+        age += dt;
+        vy += (.0042 - vy * .0038) * dt; vx += (Math.sin(age / 210 + sway) * .0016 - vx * .004) * dt;
+        tx += vx * dt; ty += vy * dt; vr += (vx * .045 - rot) * .0006 * dt; vr *= Math.pow(.997, dt); rot += vr * dt / 16;
+        if (ty > (stage.clientHeight / k) + 40) { state = 'gone'; feed.classList.remove('on'); setTimeout(() => startPrint(false), 420); }
+        else more = true;
+      }
+      if (tension > 0 && state !== 'pull' && state !== 'relax') { tension = Math.max(0, tension - dt / 160); more = true; }
+      render();
+      if (more) loop();
+    }
+
+    // ---- 手 ----
+    const local = e => { const r = rig.getBoundingClientRect(); return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
+    sheet.addEventListener('pointerdown', e => {
+      if (state !== 'idle' && state !== 'relax') return;
+      e.preventDefault();
+      sheet.setPointerCapture(e.pointerId);
+      const l = local(e);
+      // 手指捏住的点，换算到纸自己的坐标（纸顶边在撕线上，往下为正）
+      grip = { x: clamp(l.x - 74, 8, W - 8), y: clamp(l.y - 162 - s, 6, H - 6) };
+      start = { x: e.clientX, y: e.clientY }; hist = [{ t: e.timeStamp, x: l.x, y: l.y }];
+      state = 'pull'; sheet.classList.add('grab');
+      loop();
+    });
+    sheet.addEventListener('pointermove', e => {
+      if (!start || (state !== 'pull' && state !== 'held')) return;
+      const dx = (e.clientX - start.x) / k, dy = (e.clientY - start.y) / k, l = local(e);
+      hist.push({ t: e.timeStamp, x: l.x, y: l.y }); while (hist.length > 6) hist.shift();
+      if (state === 'pull') {
+        tension = clamp(dy / 70, 0, 1);
+        s = dy > 0 ? 10 * (1 - Math.exp(-dy / 34)) : Math.max(dy * .06, -1.5);
+        // 撕到哪儿：主要看往下拉了多少，往旁边拽也会帮着撕；只进不退
+        const want = clamp((dy - 16) / 130 + Math.max(0, Math.abs(dx) - 24) / 280, 0, 1);
+        if (want > f) {
+          if (!side) side = Math.abs(dx) > 6 ? (dx > 0 ? 'R' : 'L') : (grip.x < W / 2 ? 'L' : 'R');
+          f = want;
+        }
+        // 往哪边拽，纸就往哪边偏一点，撕开的那一侧往下掉
+        rot = clamp(dx / 1500, -.03, .03) * (1 + f);
+        clipTop();
+        if (f >= 1) detach(dx, dy);
+      } else {
+        tx = hold.tx + dx - hold.dx; ty = hold.ty + dy - hold.dy;
+        if (hist.length > 1) { const a = hist[0], b = hist[hist.length - 1]; vx = (b.x - a.x) / Math.max(8, b.t - a.t); }
+      }
+      loop();
+    });
+    function detach(dx, dy) {
+      state = 'held'; f = 1; clipTop();
+      // 转轴从上沿中点换到手指捏的地方，换完画面不能跳：补上 (I - R)(o0 - o1)
+      const o0 = [W / 2, EXT], o1 = [grip.x, grip.y + EXT], d = [o0[0] - o1[0], o0[1] - o1[1]], cs = Math.cos(rot), sn = Math.sin(rot);
+      tx = d[0] - (cs * d[0] - sn * d[1]); ty = s + d[1] - (sn * d[0] + cs * d[1]);
+      sheet.style.transformOrigin = `${o1[0]}px ${o1[1]}px`;
+      feed.classList.add('free');
+      hold = { tx, ty, dx, dy }; vr = 0; vx = 0;
+      tension = Math.max(tension, .6);
+      // 换了转轴要当帧画出来，不然这一帧会用新转轴配旧位移，闪一下
+      render();
+    }
+    // 减少动态：撕下来的纸不飘落，淡出，直接出下一张
+    function vanish() {
+      state = 'gone';
+      sheet.style.transition = 'opacity .25s';
+      sheet.style.opacity = 0;
+      setTimeout(() => { feed.classList.remove('on'); startPrint(false); }, 280);
+    }
+    function release() {
+      sheet.classList.remove('grab');
+      if (!start) return;
+      start = null;
+      if (state === 'pull') { state = 'relax'; loop(); }
+      else if (state === 'held' && still.matches) vanish();
+      else if (state === 'held') {
+        // 松手：按最后几帧的手速甩出去，然后往下掉
+        const a = hist[0], b = hist[hist.length - 1], dt = Math.max(8, b.t - a.t);
+        vx = clamp((b.x - a.x) / dt, -2, 2); vy = clamp((b.y - a.y) / dt, -1, 2.5);
+        vr = clamp(vx * .02, -.04, .04) + (Math.random() - .5) * .01;
+        age = 0; sway = Math.random() * 6.3; state = 'drop'; loop();
+      }
+    }
+    sheet.addEventListener('pointerup', release);
+    sheet.addEventListener('pointercancel', release);
+    sheet.addEventListener('lostpointercapture', release);
+    // 键盘：回车、空格自己撕一张（从右边撕开）
+    sheet.addEventListener('keydown', e => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || state !== 'idle') return;
+      e.preventDefault();
+      side = 'R'; grip = { x: W * .7, y: Math.min(220, H - 20) };
+      sheet.classList.add('busy');
+      if (still.matches) { f = 1; clipTop(); detach(0, 0); vanish(); return; }
+      state = 'pull'; tension = .8;
+      const t0 = performance.now();
+      const auto = now => {
+        const u = clamp((now - t0) / 520, 0, 1);
+        s = 9 * Math.sin(u * Math.PI / 2); f = u; rot = .025 * u; clipTop(); render();
+        if (u < 1) requestAnimationFrame(auto);
+        else { detach(0, 0); vx = .05; vy = .2; vr = .006; age = 0; sway = Math.random() * 6.3; state = 'drop'; loop(); }
+      };
+      requestAnimationFrame(auto);
+    });
+
+    addEventListener('resize', () => { fit(); });
+    fit(); clipEnds();
+    // 开打：字体到了（缓存里一般一两百毫秒）就打；等了 0.6 秒还没到就先用系统字打，字到了再换字形。
+    // 每一行的行高在 CSS 里写死、都不折行，换字只换字形，纸的长度和打印进度都不变；放不下的行换字后由 Thermal.fit 重新量。
+    // 字体表在这段脚本之前就可能已经到了、或者已经失败了（打不开谷歌字体很常见）：前者看 media，后者看 link 上 onerror 记的 data-failed
+    const css = document.getElementById('font-css');
+    const sheetReady = new Promise(res => {
+      if ((css.sheet && css.media === 'all') || 'failed' in css.dataset) return res();
+      css.addEventListener('load', res, { once: true }); css.addEventListener('error', res, { once: true });
+    });
+    const fonts = sheetReady.then(() => Promise.all(['700 32px "JetBrains Mono"', '500 13px "JetBrains Mono"', '500 13px "Noto Sans SC"'].map(q => document.fonts.load(q, 'Lumen 静安寺店 南京西路 电话 单号 堂食 收银 品名 燕麦拿铁 实付 谢谢惠顾'))));
+    Promise.race([fonts, new Promise(r => setTimeout(r, 600))]).catch(() => {}).then(() => startPrint(true));
+  })();
+</script>
+</body>
+</html>
