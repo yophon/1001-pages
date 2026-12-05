@@ -1,0 +1,1771 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>报纸 · 一千零一页</title>
+<meta name="description" content="一份对开报纸的头版：套红报头、日期线、引题主题副题、分栏正文、网点新闻照片和转版；下面拆出一套能直接用的报纸排版元素。">
+<!-- 字体不在这里整套引：中文字体整套切成一百多片、好几 MB。页尾的脚本按页面上真用到的字去要子集（见「字体」一段），
+     头版的字先藏着，最多等 2 秒。两条预连接先把握手做掉；字体请求都是跨域匿名的，所以都带 crossorigin -->
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>document.documentElement.classList.add('fwait');</script>
+<style data-part="core">
+  /* 报纸的底子：新闻纸、黑墨、套红，几种字。头版和元素库共用 */
+  :root {
+    --paper: #ebe5d6;   /* 新闻纸：偏灰偏黄，不是白纸 */
+    --ink: #1f1d1a;     /* 黑墨印在新闻纸上发灰，不用纯黑 */
+    --red: #b8291f;     /* 套红：报头和要紧处用的第二色 */
+    --song: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;               /* 书宋：正文和大标题 */
+    /* 黑体：小标题、日期线；细一档（400）排图片说明、编者按、落款。
+       中文报纸这几处常用楷体，但网上没有合用的简体楷体（Windows 自带的小字号发虚，霞鹜文楷 TC 的标点居中），就用细黑体和正文的宋体分开 */
+    --hei: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --latin: "Newsreader", Georgia, "Noto Serif SC", serif;                         /* 西文正文和标题 */
+    --mast: "Playfair Display", "Ma Shan Zheng", Georgia, "Noto Serif SC", serif;   /* 报头：西文用粗现代体，中文落到毛笔楷书 */
+    /* 中文里夹着西文、数字时自动留一点空：不用手打空格，品牌名换成中文也不会凭空多出空格 */
+    text-autospace: normal;
+  }
+</style>
+<style>
+  /* Newsreader 没赶上时用 Georgia 顶上，按 Newsreader 的字宽缩放好（正体、斜体、粗体差得不一样） */
+  @font-face { font-family: "Newsreader Fallback"; src: local("Georgia"); size-adjust: 98%; }
+  @font-face { font-family: "Newsreader Fallback"; src: local("Georgia Italic"), local("Georgia-Italic"); font-style: italic; size-adjust: 84%; }
+  @font-face { font-family: "Newsreader Fallback"; src: local("Georgia Bold"), local("Georgia-Bold"); font-weight: 600 900; size-adjust: 98%; }
+  :root {
+    --latin: "Newsreader", "Newsreader Fallback", Georgia, "Noto Serif SC", serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--song); }
+  /* 新闻纸的纸毛：一张细颗粒小图铺开（大块的深浅不匀放在头版的光影层里，小图里有会看出重复） */
+  :root {
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='a' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .27 0 0 0 0 .2 0 0 0 -1.2 .66'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E");
+    --desk: #2b2824;
+  }
+
+  /* 角落的页码，点了回目录；用反色混合，深色桌面和浅色纸上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：桌上摊开的一份头版 ---------- */
+  /* 桌面：一张深色的桌子，灯从上方偏后打下来 */
+  .top { --table: radial-gradient(130% 70% at 50% 18%, #4a453d 0%, #34302b 48%, #252320 100%); background: var(--table); }
+  .hero-head { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 14px; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--song); letter-spacing: .08em; color: #e9e3d3; }
+  /* 横向裁掉：翻起来的纸角能被拖到纸外面，不能因此让整页多出横向滚动（纵向不裁，纸角可以压到桌沿下面） */
+  .stage { container: stage / inline-size; padding: 2px 0 56px; overflow-x: clip; }
+  /* 纸的尺寸全在 CSS 里定：宽屏是对开报纸的比例（1 : 1.414），窄屏换成更瘦长的小报。字到没到都不改变高度 */
+  .desk { --w: min(1160px, 100cqw - 96px); position: relative; width: var(--w); height: calc(var(--w) * 1.414); margin: 0 auto; }
+  @container stage (max-width: 1079.98px) { .desk { --w: calc(100cqw - 48px); } }
+  @container stage (max-width: 759.98px) { .desk { --w: calc(100cqw - 24px); height: calc(var(--w) * .9 + 560px); } }
+  /* 投在桌上的影子单独一层：纸角翻起来时纸被裁掉一块，影子不能跟着被裁 */
+  .desk::before { content: ""; position: absolute; inset: 0; box-shadow: 0 1px 1px rgb(0 0 0 / .35), 0 10px 22px -6px rgb(0 0 0 / .5), 0 30px 60px -20px rgb(0 0 0 / .45); pointer-events: none; }
+  .sheet { position: absolute; inset: 0; overflow: hidden; background: var(--paper); isolation: isolate; color: var(--ink); }
+  .sheet .page { position: absolute; inset: 0; }
+  /* 透印：背面 A2 版的字和图从纸里透过来，左右是反的 */
+  .ghost { position: absolute; inset: 0; transform: scaleX(-1); opacity: .055; filter: blur(.45px); mix-blend-mode: multiply; pointer-events: none; }
+  /* 背面整块的黑底广告透过来太像一块污渍，压淡一半；文字照常透 */
+  .ghost .a2-ad { opacity: .5; }
+  /* 纸毛盖在油墨上面：墨跟着纸的纹理深一块浅一块 */
+  .grain { position: absolute; inset: 0; background: var(--grain); background-size: 360px; mix-blend-mode: multiply; opacity: .8; pointer-events: none; }
+  /* 折痕和光：对折过的报纸，正中一道横折（暗线贴着亮线，上半张略亮、下半张略暗），一道很浅的竖折；灯在左上方 */
+  .light {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(to bottom, transparent 43%, rgb(255 255 255 / .05) 47%, rgb(0 0 0 / .05) 49.3%, rgb(0 0 0 / .15) 49.9%, rgb(255 255 255 / .42) 50.06%, rgb(255 255 255 / .1) 50.5%, rgb(0 0 0 / .05) 52.5%, transparent 58%),
+      linear-gradient(to right, transparent 47.5%, rgb(0 0 0 / .025) 49.8%, rgb(255 255 255 / .12) 50.03%, transparent 51.5%),
+      linear-gradient(160deg, rgb(255 255 255 / .1), transparent 40%, transparent 70%, rgb(60 40 10 / .09)),
+      radial-gradient(140% 100% at 50% 50%, transparent 70%, rgb(90 70 30 / .1));
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .25), inset 0 0 30px rgb(110 85 40 / .07);
+  }
+  /* 等字体的那一小会儿：头版的字和元素库先不露面。字体是在显出来之前一次装好的，之后不再换字，版面和页面高度都不会再动 */
+  .fwait .a1 { opacity: 0; }
+  .fwait :is(.lib-in, .end) { visibility: hidden; }
+  .a1 { transition: opacity .45s; }
+
+  /* 四个纸角能抓：鼠标靠过去纸角微微翘起，按住拖就把这一角翻过来，露出背面 */
+  .hot { position: absolute; z-index: 3; width: 72px; height: 72px; touch-action: none; cursor: grab; }
+  .hot[data-c="tl"] { left: 0; top: 0; } .hot[data-c="tr"] { right: 0; top: 0; }
+  .hot[data-c="bl"] { left: 0; bottom: 0; } .hot[data-c="br"] { right: 0; bottom: 0; }
+  /* 抓住时只改热区自己的光标：改在整张纸上会让两个整版的样式全部重算，松手那一帧要多花几十毫秒 */
+  .hot:active { cursor: grabbing; }
+  @container stage (max-width: 759.98px) { .hot { width: 56px; height: 56px; } }
+  /* 纸角翻走以后露出来的那块桌面：用同一张桌面渐变对齐着盖上去，纸本身不用重画 */
+  .under { position: absolute; z-index: 1; background: var(--table) no-repeat; pointer-events: none; }
+  /* 不用时只是看不见，排版留着：A2 这一版很大，每次从 display:none 里重新排要好几百毫秒 */
+  .under.off, .flapwrap.off { visibility: hidden; }
+  .flapwrap { position: absolute; inset: 0; z-index: 2; pointer-events: none; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .28)) drop-shadow(0 1px 1px rgb(0 0 0 / .2)); }
+  .flap { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; background: var(--paper); overflow: hidden; color: var(--ink); }
+  .flap .page { position: absolute; inset: 0; }
+  .flap-shade { position: absolute; inset: 0; }
+  /* 翻起来那块外面套着投影滤镜，里面再用正片叠底会让第一帧慢几百毫秒；纸纹本来就是半透明的深色细点，普通叠上去差不多 */
+  .flap .grain { mix-blend-mode: normal; opacity: .6; }
+
+  /* ---------- 头版的版面：宽屏六栏 ---------- */
+  .page { padding: 28px 40px 34px; }
+  .a1 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 18px;
+    grid-template-areas: "mast mast mast mast mast mast" "lead lead lead lead lead side" "feat feat feat vt s3 s3" "ad ad ad ad ad ad"; }
+  /* 油墨在新闻纸上会往外洇一点 */
+  .a1, .a2 { text-shadow: 0 0 .4px rgb(31 29 26 / .45); }
+  .a1 > .mast { grid-area: mast; --mast-size: 112px; --ear-w: 200px; }
+  .a1 .mast-name { height: 120px; line-height: 120px; outline: none; cursor: text; border-radius: 2px; transition: background-color .2s; }
+  .a1 .mast-name:hover, .a1 .mast-name:focus { background: rgb(184 41 31 / .05); }
+  .a1 .mast-name[data-cjk="1"] { letter-spacing: .14em; text-indent: .14em; }
+  .lead { grid-area: lead; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto auto; column-gap: 18px; padding-top: 16px;
+    grid-template-areas: "hed hed hed hed hed" "pic pic pic body body"; }
+  .lead > .hed { grid-area: hed; --hed-size: 66px; margin-bottom: 16px; }
+  .lead > .ht { grid-area: pic; }
+  .lead-body { grid-area: body; position: relative; contain: size; }
+  /* 正文栏高度固定，排不下的接着往右边看不见的栏里排，最后一栏底下写「下转」——报纸本来就是这么转版的 */
+  .page .flow { position: absolute; inset: 0 0 1.9em; columns: 2; column-gap: 18px; column-fill: auto; overflow: hidden; column-rule: 1px solid rgb(31 29 26 / .4); }
+  .page .flow p { orphans: 1; widows: 1; }
+  .jump-at { position: absolute; right: 0; bottom: 0; margin: 0; }
+  .side { grid-area: side; position: relative; contain: size; padding-top: 16px; }
+  .side::before, .vtbox::before, .s3::before { content: ""; position: absolute; left: -9.5px; top: 16px; bottom: 0; border-left: 1px solid rgb(31 29 26 / .55); }
+  .side-in { position: absolute; inset: 16px 0 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; }
+  /* 头版和 A2 的简讯栏：撑满栏里剩下的高度，排不下的藏起来 */
+  .page .briefs { --brief-size: 12.5px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .briefs-body { position: relative; flex: 1; }
+  .page .briefs-body .flow { inset: 0; columns: 1; column-rule: none; }
+  /* 折线以下 */
+  .feat, .vtbox, .s3 { position: relative; contain: size; margin-top: 18px; padding-top: 16px; }
+  .feat { grid-area: feat; } .vtbox { grid-area: vt; } .s3 { grid-area: s3; }
+  .feat::after { content: ""; position: absolute; left: 0; right: -9px; top: 0; border-top: 3px solid; }
+  .vtbox::after, .s3::after { content: ""; position: absolute; left: -9px; right: 0; top: 0; border-top: 3px solid; }
+  .story { position: absolute; inset: 16px 0 0; display: flex; flex-direction: column; }
+  .story > .hed { --hed-size: 36px; margin-bottom: 12px; }
+  .s3 .story > .hed { --hed-size: 27px; }
+  .story-body { position: relative; flex: 1; }
+  .page .feat .flow { columns: 3; }
+  .vtbox .vt { position: absolute; inset: 16px 0 0; inline-size: auto; --vt-size: 14px; overflow: hidden; }
+  .ad { grid-area: ad; margin-top: 18px; }
+  .a1 .cols, .a2 .cols { font-size: 13px; line-height: 1.62; }
+
+  /* 通栏广告：压在头版最底下 */
+  .ad-in { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 28px; height: 128px; padding: 0 30px; background: var(--ink); color: var(--paper); text-shadow: none; }
+  .ad-name { font: 900 64px/1 var(--mast); letter-spacing: -.01em; white-space: nowrap; }
+  .ad-copy { font: 900 30px/1.25 var(--song); letter-spacing: .12em; border-left: 1px solid rgb(235 229 214 / .5); padding-left: 28px; }
+  .ad-copy small { display: block; margin-top: 6px; font: 500 14px/1.4 var(--hei); letter-spacing: .2em; opacity: .85; }
+  .ad-tag { text-align: right; font: 700 15px/1.5 var(--hei); letter-spacing: .14em; }
+  .ad-tag b { display: block; font: 900 40px/1 var(--latin); letter-spacing: 0; color: #f0c9b8; }
+
+  /* ---------- 背面 A2 版：透印和翻起来的纸角里看到的就是它 ---------- */
+  /* 四个角翻起来都要看得到满版的内容：左上是版眉和头条，右上是菜价，右下是订阅广告，左下是两条稿子 */
+  .a2 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1.5fr) minmax(0, 1fr); column-gap: 18px;
+    grid-template-areas: "rh rh rh rh rh rh" "lead lead lead lead rail rail" "s2 s2 s4 s4 rail rail"; }
+  .a2 > .runhead { grid-area: rh; }
+  .a2-lead { grid-area: lead; position: relative; contain: size; }
+  .a2-lead .story { inset: 18px 0 0; }
+  .a2-lead .story > .hed { --hed-size: 44px; }
+  .page .a2-lead .flow { columns: 4; }
+  .a2-rail { grid-area: rail; position: relative; contain: size; }
+  .a2-rail > div { position: absolute; inset: 18px 0 calc(var(--a2-ad-h) + 18px); overflow: hidden; display: flex; flex-direction: column; gap: 16px; }
+  .a2 { --a2-ad-h: 250px; }
+  .a2-rail .briefs-body { min-height: 0; }
+  .a2-rail::before { content: ""; position: absolute; left: -9.5px; top: 18px; bottom: 0; border-left: 1px solid rgb(31 29 26 / .55); }
+  .a2-rail .mk { --mk-size: 13px; width: 100%; max-width: none; }
+  .letter { font: 13px/1.62 var(--song); text-align: justify; font-feature-settings: "halt"; }
+  .a2-rail .tv { --tv-size: 12.5px; max-width: none; }
+  /* 长稿中间的小标题：栏里另起一段，黑体，上面空出半行 */
+  .page .flow .flow-sub { margin: .6em 0 .3em; font: 900 13.5px/1.5 var(--hei); break-after: avoid; }
+  .letter h4 { margin: 0 0 6px; font: 900 18px/1.3 var(--song); }
+  .letter h4 small { display: block; font: 700 12px/1.4 var(--hei); color: var(--red); letter-spacing: .1em; }
+  .letter p { margin: 0; text-indent: 2em; }
+  .a2-ad { grid-area: rail; align-self: end; height: var(--a2-ad-h); box-sizing: border-box; display: grid; align-content: center; justify-items: center; gap: 10px; background: var(--ink); color: var(--paper); text-align: center; padding: 18px; text-shadow: none; }
+  .a2-ad b { font: 900 34px/1.2 var(--song); letter-spacing: .06em; }
+  .a2-ad b span { font-family: var(--mast); }
+  .a2-ad p { margin: 0; font: 500 13px/1.7 var(--hei); letter-spacing: .12em; }
+  .a2-s2, .a2-s4 { position: relative; contain: size; margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--ink); }
+  .a2-s2 { grid-area: s2; } .a2-s4 { grid-area: s4; }
+  .a2-s2 .story, .a2-s4 .story { inset: 14px 0 0; }
+  .a2-s2 .story > .hed, .a2-s4 .story > .hed { --hed-size: 24px; margin-bottom: 10px; }
+  .page .a2-s2 .flow, .page .a2-s4 .flow { columns: 2; inset: 0; }
+
+  /* ---------- 中屏：四栏，右栏和第三条新闻收起来 ---------- */
+  @container stage (max-width: 1079.98px) {
+    .page { padding: 22px 26px 26px; }
+    .a1 { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px; grid-template-areas: "mast mast mast mast" "lead lead lead lead" "feat feat feat vt" "ad ad ad ad"; }
+    .a1 > .mast { --mast-size: 84px; --ear-w: 150px; }
+    .a1 .mast-name { height: 92px; line-height: 92px; }
+    .lead { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px; grid-template-areas: "hed hed hed hed" "pic pic body body"; }
+    .lead > .hed { --hed-size: 50px; }
+    .side, .s3 { display: none; }
+    .page .feat .flow { columns: 2; }
+    .vtbox .vt { --vt-size: 13px; }
+    .vtbox .vt-more { display: none; }
+    .ad-in { height: 104px; padding: 0 22px; gap: 0 20px; }
+    .ad-name { font-size: 46px; } .ad-copy { font-size: 22px; padding-left: 20px; } .ad-tag b { font-size: 30px; }
+    .a2 { --a2-ad-h: 200px; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px; grid-template-areas: "rh rh rh rh" "lead lead lead rail" "s2 s2 s2 rail"; }
+    .a2-s4 { display: none; }
+    .page .a2-lead .flow { columns: 3; }
+    .page .a2-s2 .flow { columns: 3; }
+    .a2-lead .story > .hed { --hed-size: 34px; }
+    .a2-ad { padding: 12px; } .a2-ad b { font-size: 21px; } .a2-ad p { font-size: 11px; letter-spacing: .04em; }
+  }
+  /* ---------- 手机：两栏小报，只留头条和广告 ---------- */
+  @container stage (max-width: 759.98px) {
+    .page { padding: 16px 16px 18px; }
+    .a1 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 12px; grid-template-areas: "mast mast" "lead lead" "ad ad"; }
+    .a1 > .mast { --mast-size: clamp(54px, 12cqw, 84px); --ear-w: 0px; }
+    .a1 .mast-name { height: calc(var(--mast-size) * 1.1); line-height: calc(var(--mast-size) * 1.1); }
+    .a1 .mast-ear { display: none; }
+    .lead { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto minmax(0, 1fr); column-gap: 12px; padding-top: 10px; grid-template-areas: "hed hed" "pic pic" "body body"; }
+    .lead > .hed { --hed-size: clamp(32px, 6.6cqw, 46px); margin-bottom: 10px; }
+    .lead-body { margin-top: 10px; }
+    .page .flow { column-gap: 12px; }
+    .feat, .vtbox { display: none; }
+    .ad { margin-top: 12px; }
+    .ad-in { grid-template-columns: auto 1fr; height: 74px; padding: 0 14px; gap: 0 12px; }
+    .ad-name { font-size: 30px; } .ad-copy { font-size: 15px; padding-left: 12px; letter-spacing: .06em; } .ad-copy small { font-size: 11px; letter-spacing: .08em; margin-top: 3px; }
+    .ad-tag { display: none; }
+    .a2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; grid-template-rows: auto minmax(0, 1fr) 150px; grid-template-areas: "rh rh" "lead lead" "ad ad"; }
+    .a2-rail, .a2-s2, .a2-s4 { display: none; }
+    .a2-ad { grid-area: ad; height: auto; margin-top: 12px; }
+    .page .a2-lead .flow { columns: 2; }
+    .a2-lead .story > .hed { --hed-size: 26px; }
+    .a2-ad b { font-size: 24px; } .a2-ad p { font-size: 12px; }
+  }
+
+  /* ---------- 元素库：一版内页，格子之间是细线 ---------- */
+  .lib { background: var(--paper) var(--grain); background-size: 360px; padding: 72px clamp(16px, 3vw, 40px) 24px; }
+  .lib-in { max-width: 2000px; margin: 0 auto; }
+  .lib-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(34px, 4vw, 54px)/1 var(--song); letter-spacing: .06em; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面；格子之间的 1px 缝露出底下的墨色，就是报纸上的栏线 */
+  .grid {
+    display: grid; gap: 1px; background: rgb(31 29 26 / .62);
+    border-top: 3px solid var(--ink); border-bottom: 1px solid rgb(31 29 26 / .62); padding-top: 3px;
+    background-clip: content-box; box-shadow: inset 0 3px 0 var(--paper), inset 0 4px 0 var(--ink);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "mast  mast  mast  photo  photo  vert"
+      "cols  cols  cols  toc    briefs briefs"
+      "west  west  west  heads  heads  heads"
+      "west  west  west  quote  quote  quote"
+      "class class class class  class  wx"
+      "mkt   mkt   note  note   jump   jump";
+  }
+  .spec[data-part="mast"] { grid-area: mast; }
+  .spec[data-part="heads"] { grid-area: heads; }
+  .spec[data-part="cols"] { grid-area: cols; }
+  .spec[data-part="vert"] { grid-area: vert; }
+  .spec[data-part="photo"] { grid-area: photo; }
+  .spec[data-part="quote"] { grid-area: quote; }
+  .spec[data-part="note"] { grid-area: note; }
+  .spec[data-part="toc"] { grid-area: toc; }
+  .spec[data-part="west"] { grid-area: west; }
+  .spec[data-part="class"] { grid-area: class; }
+  .spec[data-part="wx"] { grid-area: wx; }
+  .spec[data-part="mkt"] { grid-area: mkt; }
+  .spec[data-part="briefs"] { grid-area: briefs; }
+  .spec[data-part="jump"] { grid-area: jump; }
+  /* 格子高度按同一排里最高的那格走：每张版面都把高度相近的放在一排（照片定高，宽窄变化时不跟着忽高忽低） */
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "mast  mast  mast  vert"
+        "photo photo heads heads"
+        "photo photo quote quote"
+        "cols  cols  cols  toc"
+        "west  west  west  briefs"
+        "class class class wx"
+        "mkt   mkt   note  note"
+        "jump  jump  jump  jump";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "mast  mast  mast"
+        "photo photo vert"
+        "cols  cols  briefs"
+        "heads heads mkt"
+        "quote quote mkt"
+        "west  west  west"
+        "toc   wx    note"
+        "class class class"
+        "jump  jump  jump";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas: "mast mast" "photo photo" "cols cols" "vert mkt" "heads heads" "briefs toc" "quote quote" "wx note" "west west" "class class" "jump jump";
+    }
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--paper) var(--grain); background-size: 360px; scroll-margin-top: 16px; }
+  .spec:target { background-color: #e6dcc6; }
+  .spec > header { display: flex; align-items: baseline; gap: 8px; min-height: 36px; padding: 12px 14px 0; }
+  /* 只管格子自己的标题：演示里也有 h3（竖排标题、导读的栏头），不能被这条盖掉 */
+  .spec > header h3 { margin: 0; font: 700 14px/1.3 var(--hei); letter-spacing: .06em; }
+  .spec > header > span:not(.acts) { font: italic 500 12.5px/1 var(--latin); color: rgb(31 29 26 / .5); }
+  .spec > header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px; min-height: 140px; padding: 20px 22px 26px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+    background: none; color: rgb(31 29 26 / .45); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: rgb(31 29 26 / .07); }
+  .cp:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: var(--red); }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .spec[data-part="cols"] .demo, .spec[data-part="west"] .demo { align-items: flex-start; }
+  .spec[data-part="cols"] .cols { width: 100%; }
+  .spec[data-part="photo"] .ht { width: 100%; }
+  /* 竖排一列多高是定的，宽度由列数定、不会跟着格子折行。窄格子（四列、六列时的一格）里整块缩一点字号放下，
+     示例这段连标题和落款约 17.5 个字宽；宽格子还是 15px。竖排元素上的 cqi 指的是竖向，所以用 cqw */
+  .spec[data-part="vert"] .demo { container-type: inline-size; }
+  .spec[data-part="vert"] .vt { --vt-size: clamp(12.5px, round(down, (100cqw + 24px) / 17.5, .5px), 15px); }
+  @media (min-width: 560px) { .spec[data-part="photo"] .ht-pic > svg { height: 300px; } }
+  .spec[data-part="class"] .demo, .spec[data-part="briefs"] .demo { align-items: flex-start; }
+  .spec[data-part="mkt"] .demo { gap: 18px 16px; align-items: flex-start; align-content: center; }
+  /* 两张表放得下就并排、跟着格子放宽一些，放不下就上下叠 */
+  .spec[data-part="mkt"] :is(.mk, .tv) { flex: 1 1 12em; max-width: 18em; }
+  /* 六列时简讯格比较宽，字放大一号，和同一排的分栏正文一样高 */
+  @media (min-width: 1500px) { .spec[data-part="briefs"] .briefs { --brief-size: 14px; } }
+  .spec[data-part="briefs"] .briefs { width: 100%; max-width: 30em; }
+  .spec[data-part="mast"] .demo { flex-direction: column; align-items: stretch; gap: 30px; }
+  .spec[data-part="note"] .demo, .spec[data-part="jump"] .demo { flex-direction: column; align-items: stretch; gap: 16px; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2080px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 500 12px/1 var(--latin); letter-spacing: .12em; color: rgb(31 29 26 / .55); }
+  .end a { color: rgb(31 29 26 / .75); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 52px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 18px 16px 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .a1 { transition: none; }
+  }
+</style>
+
+<style data-part="mast">
+  /* 报头：两边报耳，正中刊名，底下一条日期线（日期、农历、期号、版数、价格）。刊名的字、颜色、大小都是变量 */
+  .mast { --mast-size: 76px; --mast-color: var(--red); --ear-w: 150px; container-type: inline-size; display: grid; grid-template-columns: minmax(0, var(--ear-w)) minmax(0, 1fr) minmax(0, var(--ear-w)); align-items: center; gap: 0 18px; color: var(--ink); }
+  .mast-name { grid-column: 2; margin: 0; overflow: hidden; white-space: nowrap; text-align: center; font: 900 var(--mast-size)/1.18 var(--mast); letter-spacing: -.01em; color: var(--mast-color); }
+  .mast-ear { display: grid; gap: 4px; align-content: center; min-height: 64%; padding: 7px 10px; border: 1px solid; font: 12px/1.4 var(--song); }
+  .mast-ear b { font: 700 13px/1.3 var(--hei); letter-spacing: .08em; }
+  .mast-ear:first-child { grid-column: 1; grid-row: 1; }
+  .mast-ear:last-of-type { grid-column: 3; grid-row: 1; text-align: right; }
+  .mast-sub { grid-column: 2; margin: 2px 0 0; text-align: center; font: 500 11px/1.4 var(--hei); letter-spacing: .16em; }
+  /* 日期线：上面一粗一细两道线，下面一道细线 */
+  .mast-line {
+    grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 18px; margin: 10px 0 0; padding: 9px 2px 5px;
+    background: linear-gradient(currentColor 0 0) top / 100% 3px no-repeat, linear-gradient(currentColor 0 0) 0 5px / 100% 1px no-repeat;
+    border-bottom: 1px solid; font: 500 12.5px/1.45 var(--hei); letter-spacing: .04em;
+  }
+  .mast-line b { font-weight: 700; }
+  /* 西文报头：黑体花体刊名、黑色 */
+  .mast.west { --mast: "UnifrakturMaguntia", "Ma Shan Zheng", serif; --mast-color: var(--ink); }
+  .mast.west .mast-name { font-weight: 400; }
+  .mast.west .mast-ear, .mast.west .mast-line { font-family: var(--latin); }
+  .mast.west .mast-ear b { font-family: var(--latin); font-variant: small-caps; letter-spacing: .06em; font-size: 14px; }
+  .mast.west .mast-line { text-transform: uppercase; letter-spacing: .1em; font-size: 11.5px; }
+  /* 窄了先收报耳，刊名占满一行（报耳那两栏能缩到 0，窄屏不会把整页撑宽） */
+  @container (max-width: 620px) { .mast-ear { display: none; } .mast-name { grid-column: 1 / -1; } .mast-sub { grid-column: 1 / -1; } }
+</style>
+<style data-part="heads">
+  /* 中文报纸的三层标题：引题交代背景，主题说事，副题补充要点。字号都跟着 --hed-size 走 */
+  .hed { --hed-size: 48px; --hed-color: var(--ink); margin: 0; color: var(--ink); }
+  .hed > * { margin: 0; }
+  .hed-kicker { font: 500 calc(var(--hed-size) * .36)/1.35 var(--hei); letter-spacing: .06em; }
+  .hed-main { margin: .1em 0 .14em; font: 900 var(--hed-size)/1.14 var(--song); letter-spacing: -.01em; color: var(--hed-color); text-wrap: balance; }
+  .hed-sub { font: 600 calc(var(--hed-size) * .4)/1.4 var(--song); text-wrap: balance; }
+  .hed-sub::before { content: "——"; letter-spacing: -.05em; margin-right: .2em; }
+  .hed-by { margin-top: .8em; font: 500 13px/1.4 var(--hei); letter-spacing: .12em; }
+</style>
+<style data-part="cols">
+  /* 分栏正文：栏宽 + 栏间线，两端对齐，段首空两格；加 .drop 就有首字下沉。
+     报纸的栏很窄，一行十来个字，标点占满一格的话，「字，」这种不能拆的两格常常挤不进行尾，整行就被拉稀。
+     所以标点一律收成半格（halt），和报纸排版的标点挤压一个意思，行尾多出来的空就小得多 */
+  .cols { --cols-width: 12em; --cols-gap: 1.5em; --cols-rule: rgb(31 29 26 / .4); --drop-color: var(--red); columns: var(--cols-width); column-gap: var(--cols-gap); column-rule: 1px solid var(--cols-rule);
+    font: 400 14px/1.75 var(--song); color: var(--ink); text-align: justify; font-feature-settings: "halt"; }
+  .cols p { margin: 0; text-indent: 2em; }
+  .cols b { font-family: var(--hei); font-weight: 700; }
+  .cols.drop p:first-child { text-indent: 0; }
+  /* 首字下沉三行：支持 initial-letter 的浏览器按行对齐，其余的退回浮动 */
+  .cols.drop p:first-child::first-letter { -webkit-initial-letter: 3; initial-letter: 3; margin-right: .14em; color: var(--drop-color); font-weight: 900; }
+  @supports not ((initial-letter: 3) or (-webkit-initial-letter: 3)) {
+    .cols.drop p:first-child::first-letter { float: left; font-size: 4.6em; line-height: .95; margin: .04em .1em 0 0; }
+  }
+</style>
+<style data-part="vert">
+  /* 竖排：从右往左读；--vt-height 是一列多高。数字用 .tcy 横着挤进一格 */
+  .vt { --vt-size: 15px; --vt-height: 22em; writing-mode: vertical-rl; inline-size: var(--vt-height); max-inline-size: 100%; margin: 0; padding: 1em .9em; border: 3px double var(--ink);
+    font: 400 var(--vt-size)/1.8 var(--song); color: var(--ink); text-align: justify; }
+  .vt-title { margin: 0 0 0 .9em; padding-left: .7em; border-left: 1px solid; font: 900 1.3em/1.3 var(--song); letter-spacing: .1em; }
+  .vt-title small { display: block; margin-bottom: .6em; font: 700 .62em/1 var(--hei); letter-spacing: .3em; color: var(--red); }
+  .vt p { margin: 0; text-indent: 2em; }
+  .vt .vt-by { text-align: end; font: 400 .9em/1.8 var(--hei); }
+  .vt .vt-sign { font: 400 .9em/1 var(--hei); }
+  .tcy { text-combine-upright: all; }
+</style>
+<style data-part="photo">
+  /* 网点照片：任何 <img>、<svg>、<canvas> 放进 .ht-pic 都会变成 45° 网屏印出来的样子，图片说明跟在下面。
+     滤镜只管把图变成黑色网点；墨色是盖在上面的一层 --ht-ink，用「变亮」混合：黑点变成墨色，纸还是纸。
+     所以同一页里每张图都可以有自己的墨色（墨色要比纸深） */
+  .ht { --ht-ink: var(--ink); margin: 0; position: relative; }
+  .ht-pic { position: relative; isolation: isolate; background: var(--paper); }
+  .ht-pic > :is(img, svg, canvas, video) { display: block; width: 100%; height: auto; filter: url(#halftone); }
+  .ht-pic::after { content: ""; position: absolute; inset: 0; background: var(--ht-ink); mix-blend-mode: lighten; pointer-events: none; }
+  .ht-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .ht figcaption { margin-top: .55em; font: 400 12.5px/1.65 var(--hei); font-feature-settings: "halt"; }
+  .ht figcaption b { font-family: var(--hei); font-weight: 700; }
+  .ht-credit { white-space: nowrap; font: 500 .9em/1 var(--hei); margin-left: .6em; }
+</style>
+<style data-part="quote">
+  /* 引文框：从正文里拎出来的一句话，上面一道粗线、下面一道细线，红色大引号 */
+  .pull { --pull-size: 22px; --pull-mark: var(--red); margin: 0; padding: .9em 0 .8em; border-top: 4px solid var(--ink); border-bottom: 1px solid var(--ink); color: var(--ink); }
+  .pull blockquote { margin: 0; font: 900 var(--pull-size)/1.45 var(--song); text-wrap: balance; }
+  .pull blockquote::before { content: "“"; display: block; height: .5em; margin-bottom: .05em; font: 900 2.6em/1 var(--latin); color: var(--pull-mark); }
+  .pull figcaption { margin-top: .8em; font: 500 13px/1.4 var(--hei); letter-spacing: .08em; text-align: right; }
+  .pull figcaption::before { content: "—— "; }
+</style>
+<style data-part="note">
+  /* 编者按和更正：前面一块反白的小标签，细黑体正文；更正用套红 */
+  .note { --note-accent: var(--ink); margin: 0; padding: .75em 0; border-block: 1px solid var(--note-accent); font: 400 14.5px/1.8 var(--hei); color: var(--ink); text-align: justify; font-feature-settings: "halt"; }
+  .note-tag { display: inline-block; margin-right: .7em; padding: .2em .55em .25em; background: var(--note-accent); color: var(--paper); font: 700 .82em/1.2 var(--hei); letter-spacing: .14em; vertical-align: .08em; }
+  .note.fix { --note-accent: var(--red); border-top-width: 2px; }
+</style>
+<style data-part="toc">
+  /* 导读：栏目、标题、虚线引到版号，整条是链接。栏目名挂在左边，标题折成两行时第二行和第一行对齐；
+     虚线和版号都对着最后一行（last baseline），不会一个在上一个在下 */
+  .toc { --toc-accent: var(--red); --toc-tag: 2.7em; color: var(--ink); width: 100%; }
+  .toc-hd { margin: 0; padding: .35em .6em; background: var(--ink); color: var(--paper); font: 900 15px/1.2 var(--hei); letter-spacing: .4em; }
+  .toc ol { margin: 0; padding: 0; list-style: none; }
+  .toc li { border-bottom: 1px solid rgb(31 29 26 / .35); }
+  .toc li > :is(a, span) { display: flex; align-items: last baseline; gap: .45em; padding: .6em .1em .55em; color: inherit; text-decoration: none; font: 600 14px/1.45 var(--song); }
+  .toc .t { flex: 0 1 auto; padding-left: var(--toc-tag); text-indent: calc(-1 * var(--toc-tag)); text-wrap: pretty; }
+  .toc i { display: inline-block; width: var(--toc-tag); text-indent: 0; font: normal 700 11px/1 var(--hei); letter-spacing: .1em; color: var(--toc-accent); }
+  .toc .dots { flex: 1 0 1.5em; margin-bottom: .18em; border-bottom: 1.5px dotted rgb(31 29 26 / .5); }
+  .toc b { flex: none; font: 800 15px/1 var(--latin); }
+  .toc a:hover .t { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  .toc a:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+</style>
+<style data-part="west">
+  /* 西文报纸的标题组：栏目小标、标题、导语、署名，正文两栏加首字下沉 */
+  .wh { --wh-size: 34px; --wh-accent: var(--red); width: 100%; color: var(--ink); font-family: var(--latin); }
+  .wh > p, .wh > h2 { margin: 0; }
+  .wh-kicker { font: 700 12px/1 var(--latin); letter-spacing: .16em; text-transform: uppercase; color: var(--wh-accent); }
+  .wh-hed { margin: .3em 0 .25em !important; font: 800 var(--wh-size)/1.08 var(--latin); font-variation-settings: "opsz" 72; letter-spacing: -.015em; text-wrap: balance; }
+  .wh-dek { font: italic 400 calc(var(--wh-size) * .52)/1.4 var(--latin); text-wrap: pretty; }
+  .wh-by { margin: .9em 0 1em !important; padding-top: .6em; border-top: 1px solid rgb(31 29 26 / .4); font: 500 12px/1 var(--latin); letter-spacing: .1em; text-transform: uppercase; }
+  .wh-by b { font-weight: 700; }
+  /* 西文窄栏不两端对齐：浏览器一行一行地断，没法像排版软件那样通盘调词距，首字下沉旁边那几行会被拉出很宽的词缝。
+     靠左排、长词里预先放好软连字符（&shy;），行尾参差但词距均匀；栏宽不到 16em 就不分栏 */
+  .wh-body { columns: 2 16em; column-gap: 1.6em; column-rule: 1px solid rgb(31 29 26 / .3); font: 400 15px/1.55 var(--latin); text-align: start; hyphens: auto; }
+  .wh-body p { margin: 0; text-indent: 1.2em; }
+  .wh-body p:first-child { text-indent: 0; }
+  .wh-body p:first-child::first-letter { -webkit-initial-letter: 3; initial-letter: 3; margin-right: .08em; font-weight: 800; color: var(--wh-accent); }
+  @supports not ((initial-letter: 3) or (-webkit-initial-letter: 3)) {
+    .wh-body p:first-child::first-letter { float: left; font-size: 4.4em; line-height: .82; margin: .06em .06em 0 0; }
+  }
+</style>
+<style data-part="class">
+  /* 分类广告：一则一格，格子等高，横线竖线都对齐成一张网。栏数跟着宽度在 4 / 2 / 1 之间换，8 则正好排满不留空格
+     （条数改了就挑能整除的栏数）。类别是一块反白的小标，电话压在格子最底下，一排的电话齐平 */
+  .cls { --cls-rule: rgb(31 29 26 / .55); --cls-accent: var(--red); container-type: inline-size; width: 100%; color: var(--ink); }
+  .cls-hd { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1em; margin: 0; padding: 0 .1em .4em;
+    border-bottom: 3px double var(--ink); font: 900 20px/1.2 var(--hei); letter-spacing: .3em; }
+  .cls-hd small { font: 500 12px/1.4 var(--hei); letter-spacing: .06em; }
+  .cls-grid { --cls-cols: 1; display: grid; grid-template-columns: repeat(var(--cls-cols), minmax(0, 1fr)); grid-auto-rows: 1fr; overflow: hidden; }
+  @container (min-width: 300px) { .cls-grid { --cls-cols: 2; } }
+  @container (min-width: 640px) { .cls-grid { --cls-cols: 4; } }
+  /* 每格只画右边和下边的线，再往外伸 1px：最右一列和最底一行的线被外框裁掉，里面的线正好一格一道 */
+  .cls article { display: flex; flex-direction: column; align-items: flex-start; margin: 0 -1px -1px 0; padding: .65em .85em .7em; border: solid var(--cls-rule); border-width: 0 1px 1px 0;
+    font: 400 13px/1.6 var(--song); text-align: justify; font-feature-settings: "halt"; }
+  .cls article h4 { margin: 0 0 .35em; padding: .15em .45em; background: var(--ink); color: var(--paper); font: 900 13px/1.25 var(--hei); letter-spacing: .2em; }
+  .cls article h4.r { background: var(--cls-accent); }
+  .cls p { margin: 0; }
+  .cls .tel { margin-top: auto; padding-top: .3em; font: 700 13px/1.3 var(--hei); letter-spacing: .04em; }
+</style>
+<style data-part="wx">
+  /* 天气：今天一大格（图标、气温、天气），下面风力空气，最底下几天的预报。
+     图标是一组线刻小图（晴、多云、阴、雨、雪），定义一次、用 <use> 引；云挡住太阳的地方用遮罩挖掉，不靠填底色，放在什么底上都干净 */
+  .wx { --wx-accent: var(--red); --wx-ic: 46px; width: 100%; max-width: 17em; color: var(--ink); border: 1px solid; font: 13px/1.5 var(--song); }
+  .wx-hd { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: .3em .7em; border-bottom: 1px solid; font: 900 13px/1.3 var(--hei); letter-spacing: .3em; }
+  .wx-hd small { font: 500 11px/1 var(--hei); letter-spacing: .04em; }
+  .wx svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wx-now { display: flex; align-items: center; gap: .7em; padding: .7em .7em .4em; }
+  .wx-now svg { width: var(--wx-ic); height: var(--wx-ic); }
+  .wx-now p { margin: 0; line-height: 1.25; }
+  .wx-now strong { font: 800 26px/1 var(--latin); letter-spacing: -.02em; }
+  .wx-now small { display: block; margin-top: .25em; font: 600 13px/1.2 var(--song); }
+  .wx dl { display: grid; grid-template-columns: auto 1fr; gap: .1em .8em; margin: 0; padding: .3em .7em .6em; }
+  .wx dt { font: 700 12px/1.6 var(--hei); color: var(--wx-accent); }
+  .wx dd { margin: 0; }
+  /* 预报：一天一列，列间一道细线 */
+  .wx-days { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid; }
+  .wx-days li { display: grid; justify-items: center; gap: .15em; padding: .45em .2em .5em; text-align: center; font: 12px/1.25 var(--song); }
+  .wx-days li + li { border-left: 1px solid rgb(31 29 26 / .35); }
+  .wx-days b { font: 700 12px/1.3 var(--hei); }
+  .wx-days svg { width: calc(var(--wx-ic) * .62); height: calc(var(--wx-ic) * .62); stroke-width: 1.6; }
+  .wx-days span { font: 500 11.5px/1.2 var(--latin); white-space: nowrap; }
+  .wx-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>
+<style data-part="mkt">
+  /* 小表两种：行情（名称、价格、涨跌，数字等宽对齐，涨用红、跌用墨色）和节目表（时间、节目）。
+     报纸上的菜价、汇率、电视节目、开会议程，都是这个样子 */
+  .mk, .tv { width: 100%; max-width: 15em; border-collapse: collapse; color: var(--ink); }
+  .mk { --mk-size: 13.5px; --mk-up: var(--red); --mk-down: var(--ink); font: 400 var(--mk-size)/1.5 var(--song); font-variant-numeric: tabular-nums; }
+  .mk caption, .tv caption { padding: .3em .1em; border-bottom: 2px solid; text-align: left; font: 900 1em/1.3 var(--hei); letter-spacing: .12em; }
+  .mk caption small, .tv caption small { float: right; font: 500 .82em/1.6 var(--hei); letter-spacing: 0; }
+  .mk th, .mk td { padding: .32em .1em; border-bottom: 1px solid rgb(31 29 26 / .3); }
+  .mk th { text-align: left; font-weight: 600; }
+  .mk td { text-align: right; font-family: var(--latin); }
+  .mk .up { color: var(--mk-up); }
+  .mk .down { color: var(--mk-down); }
+  .mk .up::before { content: "▲"; font-size: .72em; margin-right: .2em; }
+  .mk .down::before { content: "▼"; font-size: .72em; margin-right: .2em; }
+  .tv { --tv-size: 13.5px; font: 400 var(--tv-size)/1.5 var(--song); }
+  .tv th, .tv td { padding: .28em .1em; border-bottom: 1px dotted rgb(31 29 26 / .45); vertical-align: top; text-align: left; }
+  .tv th { width: 3.4em; font: 700 .9em/1.65 var(--latin); font-variant-numeric: tabular-nums; }
+  .tv td small { display: inline-block; font: 500 .82em/1 var(--hei); color: var(--red); margin-left: .4em; white-space: nowrap; }
+</style>
+<style data-part="briefs">
+  /* 简讯：一条一段，黑体小标题打头、空一格接正文，条与条之间一道虚线。换成更新日志、站内公告、周报条目都是这个样子 */
+  .briefs { --brief-size: 13px; --brief-accent: var(--red); color: var(--ink); font: 400 var(--brief-size)/1.62 var(--song); text-align: justify; font-feature-settings: "halt"; }
+  .briefs h4 { margin: 0; padding-bottom: .3em; border-bottom: 2px solid; font: 900 1.2em/1.2 var(--hei); letter-spacing: .1em; }
+  .briefs p { margin: 0; padding: .5em 0 .55em; border-bottom: 1px dotted rgb(31 29 26 / .5); }
+  .briefs p:last-child { border-bottom: 0; }
+  .briefs b { font-family: var(--hei); font-weight: 700; }
+  .briefs b::before { content: "■"; margin-right: .3em; font-size: .7em; vertical-align: .12em; color: var(--brief-accent); }
+</style>
+<style data-part="jump">
+  /* 版眉：版号、版名、日期、编辑；转版：A1 的稿子末尾「下转第 A3 版」，A3 版眉下面「上接第 A1 版」，两个链接互相指着 */
+  .runhead { --rh-accent: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; width: 100%; padding-bottom: 6px; color: var(--ink);
+    background: linear-gradient(currentColor 0 0) bottom 3px left / 100% 1px no-repeat, linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat;
+    font: 500 12.5px/1.4 var(--hei); }
+  .runhead .rh-page { padding: 4px 8px 2px; background: var(--rh-accent); color: var(--paper); font: 800 22px/1 var(--latin); }
+  .runhead .rh-sec { font: 900 24px/1 var(--song); letter-spacing: .3em; }
+  .runhead .rh-ed { margin-left: auto; }
+  .jump { color: var(--ink); font: 700 .86em/1 var(--hei); letter-spacing: .04em; text-decoration: none; white-space: nowrap; }
+  a.jump:hover { color: var(--red); }
+  .jump-text { margin: 0; font: 400 14px/1.75 var(--song); color: var(--ink); text-align: justify; text-indent: 2em; font-feature-settings: "halt"; }
+  .jump-text:target { background: rgb(184 41 31 / .07); }
+  /* 示例的摆法：窄的时候上下接着排；宽了左右摊开成两个版，左边是 A1 稿子的末尾，右边是 A3 的版眉和接着的正文，
+     免得一行字拉得比报纸的栏宽好几倍 */
+  .jumps { container-type: inline-size; width: 100%; }
+  .jumps-in { display: grid; gap: 16px; }
+  @container (min-width: 680px) {
+    .jumps-in { grid-template-columns: 1fr 1fr; column-gap: 37px; }
+    .jumps-in > .jump-text { position: relative; align-self: end; }
+    .jumps-in > .jump-text::after { content: ""; position: absolute; top: 0; bottom: 0; right: -19px; border-right: 1px solid rgb(31 29 26 / .4); }
+    .jumps-in > div { display: grid; gap: 12px; align-content: start; }
+  }
+  @container (max-width: 679.98px) { .jumps-in > div { display: contents; } }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../index.html" title="回到目录">一千零一页 · 023</a>
+
+<div class="top">
+<header class="hero-head">
+  <h1>报纸</h1>
+</header>
+<div class="stage" id="stage">
+  <div class="desk" id="desk">
+    <div class="sheet" id="sheet">
+
+      <!-- 背面 A2 版：镜像着透过来；脚本另克隆一份放进翻起来的纸角 -->
+      <div class="ghost" aria-hidden="true">
+        <div class="page a2" id="a2">
+          <header class="runhead"><b class="rh-page">A2</b><span class="rh-sec">要闻</span><time data-today>2026年12月4日　星期五</time><span class="rh-ed">责任编辑　何川　　美术编辑　韩冬</span></header>
+          <article class="a2-lead">
+            <div class="story">
+              <hgroup class="hed"><p class="hed-kicker">历时两年半　十二座老厂房保留原貌</p><h3 class="hed-main">城东旧船坞片区改造完工</h3><p class="hed-sub">即日起向市民开放　江边步道全线贯通</p></hgroup>
+              <div class="story-body"><div class="cols flow">
+                <p><b>本报讯</b>（记者　顾言）历时两年半，城东旧船坞片区改造工程日前全部完工，即日起向市民开放。改造范围约二十六公顷，十二座建于上世纪五六十年代的老厂房全部保留原有结构，分别改作展馆、书店、排练厅和社区食堂。</p>
+                <p>记者在现场看到，原船台的龙门吊被完整保留下来，刷成了深灰色，吊臂下方是一片下沉式广场；老厂房的红砖外墙只做了清洗和加固，窗框换成了钢制的，室内则留出大片空间。片区负责人介绍，设计时定下的原则是“能留的都留下，必须改的少改”，前后光是测绘就做了四个多月。</p>
+                <p>与片区同步完工的还有长约三点二公里的江边步道，从旧船坞一直延伸到城东码头，沿途设置了十一处休息平台和三座公共卫生间。步道夜间照明采用暖色低位灯，避免对江面和沿岸居民造成光污染。</p>
+                <p>据了解，片区内已有四十余家商户签约入驻，其中近一半是本地的小型工作室和独立书店。为照顾周边老居民，社区食堂和便民理发店的租金按市场价的三成收取。</p>
+                <p>不少附近居民昨天专程来看。“小时候我爸就在这里上班，”六十二岁的陈阿姨站在龙门吊下说，“没想到这些老家伙还在，还收拾得这么体面。”</p>
+                <p>改造中最费周折的是三号厂房。这座建于一九五八年的厂房屋顶是木桁架，近三分之一的木构件已经腐朽。施工方没有整体更换，而是逐根检测、逐根修补，能用的旧木料全部留用，换下来的部分做成了展馆里的长凳和书架。</p>
+                <p>片区的排水也做了彻底改造。过去旧船坞地势低洼，一到雨季就积水，周边几条老街常常“看海”。这次新建了两座雨水调蓄池，总容量约一万二千立方米，下沉式广场在暴雨时也能临时蓄水，雨停后再慢慢排入江中。</p>
+                <p>交通方面，片区北侧新开了两条公交线路，与地铁二号线船坞路站相接；南侧设了三百多个非机动车停车位。片区内部不通机动车，只保留消防和货运通道，每天早上七点到九点允许送货车辆进出。</p>
+                <p>开放首日，片区还办了一场老照片展，展出的两百多张照片大多由附近居民提供，记录了船坞从建成到停产的几十年。展览持续到明年一月底，免费参观。</p>
+                <p>一位参与设计的建筑师告诉记者，团队最初曾考虑拆掉部分厂房建新楼，走访了上百户居民之后放弃了这个想法。“很多人跟我们说，这里的每一根柱子他们都认得，”她说，“拆掉了，再好的新楼也只是新楼。”</p>
+                <p>记者注意到，片区里的指示牌都用了大字号和高对比度的配色，主要出入口设有无障碍坡道，公共卫生间配了第三卫生间和母婴室。管理方表示，开放后会根据市民意见继续调整，意见可以投进现场的留言箱。</p>
+                <p>按照规划，片区二期将在明年启动，主要改造江对岸的两座旧仓库，届时会有一座步行桥把两岸连起来。</p>
+                <p>傍晚，江边步道上的人渐渐多了起来。有人在龙门吊下拍照，有人坐在台阶上看江，几个孩子沿着当年运船板的铁轨来回跑。一位在船坞干了三十年的老师傅说，他退休那年船坞停产，此后十几年再没进来过，“今天总算又进来了，走一圈，像回了趟家。”</p>
+                <h4 class="flow-sub">记者手记　留下来的不只是厂房</h4>
+                <p>跑了两年旧船坞，记者见过它最狼狈的样子：屋顶漏雨，铁轨埋在荒草里，龙门吊锈得看不出颜色。那时候不少人觉得，这片地早晚要推平。</p>
+                <p>改造方案几经反复，最后定下来的办法，说起来并不复杂——先问住在这里的人想留下什么。于是留下了龙门吊，留下了铁轨，留下了厂房墙上那排褪了色的标语，也留下了每天傍晚到江边走一圈的习惯。</p>
+                <p>城市更新常被说成一道算术题：拆多少、建多少、能收回多少。旧船坞给出的答案多了一项——留多少。这一项算不进账本，却决定了这里将来是谁的地方。</p>
+              </div></div>
+            </div>
+          </article>
+          <aside class="a2-rail"><div>
+            <table class="mk">
+              <caption>本市菜价<small>元／500克</small></caption>
+              <tbody>
+                <tr><th>大白菜</th><td>1.20</td><td class="down">0.10</td></tr>
+                <tr><th>土豆</th><td>1.80</td><td class="down">0.05</td></tr>
+                <tr><th>西红柿</th><td>3.50</td><td class="up">0.30</td></tr>
+                <tr><th>猪肉（精瘦）</th><td>16.80</td><td class="up">0.40</td></tr>
+                <tr><th>鸡蛋</th><td>4.60</td><td class="down">0.05</td></tr>
+                <tr><th>草鱼</th><td>9.50</td><td class="up">0.20</td></tr>
+              </tbody>
+            </table>
+            <section class="letter">
+              <h4><small>读者来信</small>江边步道的路灯该修了</h4>
+              <p>编辑同志：我家住在城东码头附近，每天晚饭后都到江边步道散步。最近一个月，码头往北那一段有七八盏路灯一直不亮，晚上黑乎乎的，老人孩子走着都不放心。希望有关部门尽快修一修，也希望以后能定期巡查，别等到市民反映了才动。</p>
+              <p>读者　周先生</p>
+            </section>
+            <table class="tv">
+              <caption>今晚荧屏<small>城市频道</small></caption>
+              <tbody>
+                <tr><th>19:00</th><td>本市新闻</td></tr>
+                <tr><th>19:35</th><td>天气预报</td></tr>
+                <tr><th>20:00</th><td>电视剧《江边人家》（12、13）</td></tr>
+                <tr><th>21:30</th><td>纪录片《老厂房》</td></tr>
+                <tr><th>22:15</th><td>体育新闻</td></tr>
+                <tr><th>23:00</th><td>午夜剧场《雾港》</td></tr>
+              </tbody>
+            </table>
+            <section class="briefs">
+              <h4>本市简讯</h4>
+              <div class="briefs-body"><div class="flow">
+              <p><b>江北大桥夜间检修</b>　本周一至周四每晚零时至五时，江北大桥全封闭检修，过江车辆请绕行江底隧道。</p>
+              <p><b>南湖公园菊展延期</b>　原定本月初结束的菊展延长至本月二十日，开放时间不变。</p>
+              <p><b>市民卡可乘城际铁路</b>　下月一日起，持市民卡可直接刷卡乘坐城际铁路，享受与地铁相同的换乘优惠。</p>
+              <p><b>游泳馆执行冬季时间</b>　全市十四座公共游泳馆即日起每天开放至晚九时，周一闭馆清洁。</p>
+              <p><b>旧衣回收点增至两百个</b>　新增的回收箱主要设在老旧小区门口，回收的衣物经消毒后捐给山区学校。</p>
+              <p><b>周末有小雨</b>　受冷空气影响，周六夜间到周日本市有小雨，最低气温五度左右，出门请带伞。</p>
+              <p><b>老年大学春季班报名</b>　下周一起开始报名，新开书法、摄影、智能手机使用等十二门课，可到各区分校现场报名。</p>
+              <p><b>城东码头渡轮恢复</b>　停航检修两个月的城东至江北渡轮本周六恢复运营，首班六时半，末班二十一时。</p>
+              <p><b>菜市场试点夜间营业</b>　城西三家菜市场本月起试点营业到晚九时，下班族买菜不用再赶时间。</p>
+              <p><b>失物招领</b>　十一月二十八日在五号线列车上拾到黑色双肩包一个，内有笔记本电脑，请失主到运营服务中心认领。</p>
+              </div></div>
+            </section>
+          </div></aside>
+          <aside class="a2-ad"><b>订阅 2027 年度《<span class="bn">Lumen</span>》</b><p>全年 360 元　各地邮局均可订阅<br>邮发代号 1-42</p></aside>
+          <article class="a2-s2">
+            <div class="story">
+              <hgroup class="hed"><h3 class="hed-main">五号线南延段今起试运行</h3></hgroup>
+              <div class="story-body"><div class="cols flow">
+                <p><b>本报讯</b>（记者　许言）记者从市轨道交通集团获悉，地铁五号线南延段今日起开始空载试运行。南延段全长九点六公里，设六座车站，其中两座可与既有线路换乘。试运行期间，列车将按正式运营的时刻表跑图，检验信号、供电和车站设备。</p>
+                <p>据介绍，南延段计划在明年春节前开通初期运营。开通后，城南几个大型居住区到市中心的通勤时间，预计可缩短二十分钟左右。</p>
+                <p>南延段六座车站的站名此前已经公布，其中会展中心站可与七号线换乘，终点高铁南站可与城际铁路换乘。为配合试运行，沿线新设了十二个公交停靠站，原有四条公交线路将调整走向，与地铁站接驳。</p>
+                <p>市轨道交通集团提醒，试运行期间车站不对外开放，市民请勿进入施工区域。正式开通的时间和票价方案，将在完成各项验收后另行公布。</p>
+                <p>五号线一期工程于二〇二一年开通，目前日均客流约三十六万人次，是全市客流最大的线路之一。南延段开通后，五号线全长将达到四十二公里。</p>
+                <p>家住城南的刘先生每天开车上班，早高峰单程要一个多小时。他说，等南延段开通，打算把车停在家里，改坐地铁，“至少路上能看会儿书”。</p>
+                <p>据了解，南延段的车站在设计上做了不少细节调整：每座车站都设有两部以上无障碍电梯，站台层加装了座椅，出入口的雨棚加长了一倍，下雨天出站不用一路小跑。</p>
+                <p>市轨道交通集团还表示，南延段开通初期，高峰时段行车间隔为五分钟，平峰时段八分钟，之后将根据客流情况逐步加密。</p>
+              </div></div>
+            </div>
+          </article>
+          <article class="a2-s4">
+            <div class="story">
+              <hgroup class="hed"><h3 class="hed-main">古籍修复室首次开放参观</h3></hgroup>
+              <div class="story-body"><div class="cols flow">
+                <p><b>本报讯</b>（记者　苏晴）本周六起，市图书馆古籍修复室首次对公众开放参观，每周六上午、下午各一场，每场限二十人，需提前在图书馆网站预约。</p>
+                <p>修复室成立于一九八五年，现有修复师六人。馆藏的四万余册古籍中，约有一成需要不同程度的修复；一册破损严重的古籍，往往要修上几个月甚至一年多。</p>
+                <p>参观者可以近距离看修复师揭页、补洞、托裱，还可以在体验区用浆糊和薄纸亲手补一张书页。图书馆方面表示，开放参观是希望更多人了解古籍保护，也希望吸引年轻人入行。</p>
+                <p>在这里工作了二十六年的修复师说，修复不是把旧书变新，而是让它能再被翻下去，“每一处补过的地方，都要让后来的人看得出是补的。”</p>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- 头版 A1 -->
+      <div class="page a1">
+        <header class="mast">
+          <div class="mast-ear">
+            <b>今日天气</b>
+            <span>晴转多云　3～12℃</span>
+            <span>北风 2 级　空气良</span>
+          </div>
+          <div class="mast-name" id="mast-name" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="报头：可以改成别的名字">Lumen</div>
+          <div class="mast-ear">
+            <b>「灯下」周刊创刊</b>
+            <span>慢慢读的十六版</span>
+            <span>见 B1—B16</span>
+          </div>
+          <p class="mast-sub">国内统一连续出版物号 CN 00-0042　邮发代号 1-42</p>
+          <p class="mast-line"><time data-today>2026年12月4日　星期五</time><span data-lunar>农历丙午年十月十五</span><span>第 <b data-since="2018-03-01">3201</b> 期</span><span>今日 24 版</span><span>零售价 2.00 元</span></p>
+        </header>
+
+        <article class="lead">
+          <hgroup class="hed">
+            <p class="hed-kicker">筹备九百天　七次推倒重来</p>
+            <h2 class="hed-main"><span class="bn">Lumen</span>昨晚亮灯</h2>
+            <p class="hed-sub">首批两万台一小时订完　创始团队：先把一件事做好</p>
+          </hgroup>
+          <figure class="ht">
+            <div class="ht-pic">
+              <svg class="pic" viewBox="0 0 900 600" role="img" aria-label="发布会现场：大屏上亮着品牌名，台下观众举着手机拍">
+                <defs>
+                  <linearGradient id="p-hall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e2e"/><stop offset=".3" stop-color="#5e5e5e"/><stop offset=".62" stop-color="#7c7c7c"/><stop offset="1" stop-color="#3c3c3c"/></linearGradient>
+                  <radialGradient id="p-haze" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#d6d6d6" stop-opacity=".6"/><stop offset=".6" stop-color="#bdbdbd" stop-opacity=".2"/><stop offset="1" stop-color="#bdbdbd" stop-opacity="0"/></radialGradient>
+                  <linearGradient id="p-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                  <linearGradient id="p-screen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fafafa"/><stop offset="1" stop-color="#d4d4d4"/></linearGradient>
+                  <linearGradient id="p-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4b4b4"/><stop offset="1" stop-color="#7a7a7a"/></linearGradient>
+                  <radialGradient id="p-vig" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+                  <filter id="p-soft" x="-30%" y="-10%" width="160%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
+                  <filter id="p-b1" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".8"/></filter>
+                  <filter id="p-b2" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="1.5"/></filter>
+                  <filter id="p-b3" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="2.6"/></filter>
+                  <filter id="p-b4" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="4.5"/></filter>
+                </defs>
+                <rect width="900" height="600" fill="url(#p-hall)"/>
+                <!-- 旧船坞的钢屋架和两侧的立柱 -->
+                <g stroke="#262626" fill="none" filter="url(#p-b1)">
+                  <path d="M0 34H900M0 78H900" stroke-width="6"/>
+                  <path d="M0 78L44 34L88 78L132 34L176 78L220 34L264 78L308 34L352 78L396 34L440 78L484 34L528 78L572 34L616 78L660 34L704 78L748 34L792 78L836 34L880 78L900 58" stroke-width="3"/>
+                  <path d="M62 78V430M838 78V430" stroke-width="16"/>
+                </g>
+                <rect width="900" height="600" fill="url(#p-haze)"/>
+                <!-- 顶灯打下来的光柱，雾里看得见 -->
+                <g fill="url(#p-beam)" filter="url(#p-soft)">
+                  <path d="M196 80H214L300 390H130Z" opacity=".55"/>
+                  <path d="M443 80H457L540 390H360Z" opacity=".35"/>
+                  <path d="M686 80H704L770 390H600Z" opacity=".55"/>
+                </g>
+                <g fill="#fff"><circle cx="205" cy="82" r="6"/><circle cx="450" cy="82" r="5"/><circle cx="695" cy="82" r="6"/></g>
+                <!-- 大屏：白底黑字，台口打亮。屏上的字用粗黑体：印成网点以后细笔画会被吃掉（Playfair 的 e 那一横就没了），粗黑体的笔画比网点宽，换什么名字都认得出 -->
+                <rect x="222" y="104" width="456" height="232" fill="#1e1e1e"/>
+                <rect x="228" y="110" width="444" height="220" fill="url(#p-screen)"/>
+                <text class="bn scr" x="450" y="220" text-anchor="middle" dominant-baseline="central" fill="#111" style="font: 900 112px var(--hei); letter-spacing: .01em">Lumen</text>
+                <!-- 舞台和地面上大屏的倒影 -->
+                <path d="M30 360H870L900 404H0Z" fill="url(#p-floor)"/>
+                <rect x="250" y="364" width="400" height="30" fill="#e8e8e8" opacity=".45" filter="url(#p-soft)"/>
+                <rect y="404" width="900" height="34" fill="#5c5c5c"/>
+                <rect y="404" width="900" height="70" fill="#d8d8d8" opacity=".25" filter="url(#p-soft)"/>
+                <path d="M0 404H900" stroke="#d0d0d0" stroke-width="2"/>
+                <!-- 台上讲话的人：站在大屏右边的追光里、侧身指着屏幕，不挡屏上的名字（名字长了也不挡） -->
+                <g fill="#232323" filter="url(#p-b1)" transform="translate(1360 0) scale(-1 1)">
+                  <ellipse cx="618" cy="244" rx="12.5" ry="15"/>
+                  <path d="M606 260Q618 266 630 260L644 268Q648 300 642 330L636 334L634 390H624L619 338L614 390H604L601 334L595 330Q589 300 593 268Z"/>
+                  <path d="M644 272Q660 286 662 300" stroke="#232323" stroke-width="7" stroke-linecap="round" fill="none"/>
+                  <ellipse cx="619" cy="392" rx="26" ry="4" fill="#555"/>
+                </g>
+                <!-- 观众：脚本按前后几排生成，越近越大、越暗、越糊 -->
+                <g class="crowd"></g>
+                <rect width="900" height="600" fill="url(#p-vig)"/>
+              </svg>
+            </div>
+            <figcaption>昨晚，<span class="bn">Lumen</span>发布会现场。约八百名观众挤满由旧船坞改造的主厅，不少人举起手机，拍下大屏亮起的一刻。<span class="ht-credit">本报记者　周屿　摄</span></figcaption>
+          </figure>
+          <div class="lead-body">
+            <div class="cols flow">
+              <p><b>本报讯</b>（记者　林晚）昨晚八时整，城东旧船坞改造的主厅里，一块十二米宽的大屏亮起一行字：<span class="bn">Lumen</span>。台下八百多名观众安静了两秒，随后掌声响起，不少人举起手机，拍下这一刻。</p>
+              <p>这是<span class="bn">Lumen</span>成立以来第一次公开亮相，也是这支不到五十人的团队推倒重来七次之后，交出的第一件产品：一盏只有一个旋钮的台灯。</p>
+              <p>“很多人问我们，为什么一盏灯要做九百天。”创始人沈默在台上说，“因为每次做到一半，我们都发现它还不够简单。”据介绍，最初的方案有十一个按键和一块屏幕，第三版砍掉了屏幕，第五版只剩三个按键，到第七版，只留下一个旋钮：拧是调亮度，按是开关，长按是换色温。</p>
+              <p>发布会结束后不到一小时，首批两万台预订全部售罄。记者在现场看到，不少观众散场后仍排队等候试用，队伍从主厅一直排到船坞外的江边步道。</p>
+              <p>“它不是最亮的灯，”一位刚试用完的读者说，“但你一伸手就知道怎么用。”</p>
+              <p>据了解，这款台灯即日起在全国一百二十家门店同步接受预订。公司表示，接下来一年不会推出第二款产品，而是把力气花在售后和用户反馈上。</p>
+              <p>业内人士认为，在消费电子“功能越堆越多”的大环境下，这种做减法的思路并不多见，能否持续，还要经受市场的长期检验。另据记者了解，<span class="bn">Lumen</span>的生产线设在本市南郊，目前约有两百名工人，满负荷时每月可生产三万台。</p>
+              <p>当晚十时许，最后一批观众离开船坞，工作人员开始拆除舞台。大屏关掉之前，有人用手机又拍了一张。</p>
+            </div>
+            <p class="jump-at"><a class="jump" href="#jump-a3">（下转第 A3 版）</a></p>
+          </div>
+        </article>
+
+        <aside class="side">
+          <div class="side-in">
+            <nav class="toc" aria-label="今日导读">
+              <h3 class="toc-hd">今日导读</h3>
+              <ol>
+                <li><span><span class="t"><i>要闻</i>七个版本</span><span class="dots"></span><b>A3</b></span></li>
+                <li><span><span class="t"><i>要闻</i>旧船坞开放</span><span class="dots"></span><b>A2</b></span></li>
+                <li><span><span class="t"><i>经济</i>商圈回暖</span><span class="dots"></span><b>A6</b></span></li>
+                <li><span><span class="t"><i>灯下</i>夜里读报</span><span class="dots"></span><b>B1</b></span></li>
+                <li><span><span class="t"><i>体育</i>江边长跑</span><span class="dots"></span><b>B9</b></span></li>
+              </ol>
+            </nav>
+            <section class="briefs">
+              <h4>简讯</h4>
+              <div class="briefs-body"><div class="flow">
+              <p><b>市图书馆延长夜间开放</b>　即日起至明年二月，市图书馆每周五、周六开放至晚十时，自习区座位增加三百个。</p>
+              <p><b>城南新增两条夜班公交</b>　本周起开通 N21、N23 两条夜班线路，末班车凌晨一时发车，途经火车站和城东码头。</p>
+              <p><b>冬季献血者可获纪念品</b>　市中心血站提醒，冬季血液库存偏紧，即日起无偿献血者可领取保温杯一只。</p>
+              <p><b>老城区燃气管道改造</b>　涉及十四个小区，施工期间请居民留意物业通知，按时配合入户检查。</p>
+              <p><b>江边长跑周日开跑</b>　全程十公里，沿江边步道往返，约两万名市民报名。当天上午部分路段临时交通管制。</p>
+              </div></div>
+            </section>
+          </div>
+        </aside>
+
+        <article class="feat">
+          <div class="story">
+            <hgroup class="hed">
+              <p class="hed-kicker">特写</p>
+              <h3 class="hed-main">旧船坞里的九百天</h3>
+              <p class="hed-sub">一支不到五十人的团队，把一盏灯改了七遍</p>
+            </hgroup>
+            <div class="story-body">
+              <div class="cols drop flow">
+                <p>早上七点，江边的雾还没散，旧船坞的铁门已经开了。三年前，这里还是一片堆满废钢的空厂房；如今，二楼的长桌上摆着一排排拆开的灯头、电路板和写满字的便签纸。</p>
+                <p>“这是第三版，那是第五版。”工程师许禾指着墙上的一排样机说，“每一版我们都真的做出来，放到家里用一个月，再决定留下什么、砍掉什么。”</p>
+                <p>团队里流传着一句话：能不加的，就不加。第五版的样机曾经有一个夜灯模式，测试时很受欢迎，最后还是被拿掉了。“用户喜欢，但它让旋钮多了一种意思。”许禾说，“我们宁可少一个功能，也不想让人犹豫。”</p>
+                <p>做减法并不轻松。第四版定型前，团队花了整整两个月只研究旋钮的手感：转一圈要有几格，每一格的阻尼多大，按下去要多深才算“按到了”。他们找来六十多位不同年龄的用户，蒙着眼睛试，把每个人第一次伸手的动作都录下来。</p>
+                <p>最难熬的是第六版。那一版几乎所有指标都达标了，可大家用了一个月，总觉得哪里不对。最后发现，问题出在灯光打开的那一瞬间：亮得太快，像被人推了一下。工程师们把渐亮的时间从零点二秒改到零点八秒，又改回零点六秒，前后试了四十多次。</p>
+                <p>“外人看来，这些都是看不见的地方。”沈默说，“可是一盏灯每天要开关好几次，一年就是上千次。每一次都舒服一点，加起来就差很多。”</p>
+                <p>如今，这排样机已经被搬进了船坞一楼的小展厅，按顺序摆着，旁边贴着每一版被砍掉的东西：第一版的屏幕，第二版的触摸条，第四版的定时器，第五版的夜灯模式。最后一块标签上只写了一句话：“剩下的，就是你看到的。”</p>
+                <p>九百天里，团队换过两次办公室，最难的时候账上的钱只够发三个月工资。许禾记得，有一次投资人来看样机，问他们能不能先把第三版卖出去，“回点血再说”。团队开了一整夜的会，第二天早上回了一封邮件：再给我们半年。</p>
+                <p>那半年里，他们做出了第六版和第七版。发布会前一周，沈默把第七版带回家，放在女儿的书桌上。第二天早上，女儿问他：这个灯怎么关？他伸手按了一下旋钮。女儿说：哦。</p>
+                <p>“那一声‘哦’，”沈默说，“比什么评测都管用。”</p>
+              </div>
+              <p class="jump-at"><span class="jump">（下转第 A4 版）</span></p>
+            </div>
+          </div>
+        </article>
+
+        <aside class="vtbox">
+          <div class="vt">
+            <h3 class="vt-title"><small>短评</small>慢一点，也是本事</h3>
+            <p>九百天做一盏灯，在讲究速度的今天，听起来近乎固执。</p>
+            <p class="vt-more">可多少产品赶着上市，又悄悄下架；多少功能热闹登场，最后无人问津。快，并不总是赢。</p>
+            <p>把一件事想清楚、做扎实，未必是落伍，倒可能是另一种本事。<span class="vt-sign">（晓舟）</span></p>
+          </div>
+        </aside>
+
+        <article class="s3">
+          <div class="story">
+            <hgroup class="hed">
+              <h3 class="hed-main">今冬首场寒潮周末来袭</h3>
+              <p class="hed-sub">最低气温或跌破零度　供热站提前进入值守</p>
+            </hgroup>
+            <div class="story-body">
+              <div class="cols flow">
+                <p><b>本报讯</b>（记者　顾言）记者从市气象台获悉，受一股强冷空气影响，本周末起本市将迎来今冬首场寒潮，气温将下降八至十摄氏度，部分郊区最低气温或跌破零度，并伴有四到五级偏北风。</p>
+                <p>气象专家提醒，此次降温幅度大、风力强，市民外出时注意防寒保暖，老人和儿童尽量减少清晨外出；户外作业单位要做好防风措施，及时加固广告牌和临时搭建物。</p>
+                <p>记者同时从市供热公司了解到，各供热站已提前进入二十四小时值守状态，抢修队伍和物资均已到位。如遇家中暖气不热等问题，市民可拨打供热服务热线反映，工作人员将在两小时内上门查看。</p>
+                <p>另据了解，本市各大菜市场蔬菜供应充足，价格总体平稳，叶菜类受降温影响或小幅上涨。市商务部门表示，已协调主要批发市场增加储备，确保寒潮期间“菜篮子”供应不断档。</p>
+                <p>交通部门提醒，降温期间早晚路面可能结冰，桥梁、高架和背阴路段尤其要注意。驾车出行请减速慢行、保持车距；骑行和步行的市民也要留意脚下。公交集团表示，寒潮期间将视客流情况增开早高峰班次，并在主要站点安排工作人员疏导。</p>
+                <p>据气象台预计，此次寒潮过程将持续到下周二前后，之后气温逐步回升，但仍将低于常年同期。</p>
+                <p>市气象台首席预报员介绍，这股冷空气路径偏东，前锋预计周六傍晚抵达本市。周六白天气温仍然偏高，入夜后北风逐渐加大，周日清晨将是这一轮降温中最冷的时段，郊区和山区可能出现今冬首次结冰。</p>
+                <p>针对寒潮天气，市民政部门已启动低温救助预案，全市十二个救助站延长开放时间，为流浪人员提供热食和棉被。各街道也将组织志愿者走访独居老人，帮忙检查取暖设备和用电安全，发现问题及时报修。</p>
+                <p>农业部门提醒，城郊蔬菜大棚要提前加盖草帘、检查棚膜，露地种植的叶菜可适当提前采收；养殖户要做好圈舍保温，防止牲畜受冻。园林部门已为城区一千多株新栽的行道树缠上了草绳，部分不耐寒的花木将移入温室过冬。</p>
+                <p>学校方面，市教育部门要求各中小学提前检查教室供暖，寒潮期间早上可适当推迟户外晨练，雨雪天气取消大课间室外活动。</p>
+              </div>
+              <p class="jump-at"><span class="jump">（下转第 A5 版）</span></p>
+            </div>
+          </div>
+        </article>
+
+        <aside class="ad" aria-label="广告">
+          <div class="ad-in">
+            <span class="ad-name bn">Lumen</span>
+            <p class="ad-copy">一个旋钮，一盏灯<small>即日起　全国门店同步预订</small></p>
+            <p class="ad-tag"><b>120</b>家门店</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="grain" aria-hidden="true"></div>
+      <div class="light" aria-hidden="true"></div>
+    </div>
+    <i class="under off" aria-hidden="true"></i>
+    <div class="flapwrap off" aria-hidden="true"><div class="flap"><div class="grain"></div><i class="flap-shade"></i></div></div>
+    <i class="hot" data-c="tl" aria-hidden="true"></i><i class="hot" data-c="tr" aria-hidden="true"></i><i class="hot" data-c="bl" aria-hidden="true"></i><i class="hot" data-c="br" aria-hidden="true"></i>
+  </div>
+</div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-in">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+
+    <section class="spec" id="mast" data-part="mast">
+      <header><h3>报头与日期线</h3><span>Masthead</span></header>
+      <div class="demo">
+        <header class="mast">
+          <div class="mast-ear"><b>每日一份</b><span>讲清一件事</span></div>
+          <p class="mast-name"><span class="bn">Lumen</span></p>
+          <div class="mast-ear"><b>今日 16 版</b><span>A 要闻　B 灯下</span></div>
+          <p class="mast-line"><time data-today>2026年12月4日　星期五</time><span data-lunar>农历丙午年十月十五</span><span>第 <b data-since="2018-03-01">3201</b> 期</span><span>零售价 2.00 元</span></p>
+        </header>
+        <header class="mast west" lang="en">
+          <div class="mast-ear"><b>Late Edition</b><span>Clear and cold. High 54.</span></div>
+          <p class="mast-name"><span class="bn">Lumen</span></p>
+          <div class="mast-ear"><b>$3.00</b><span>Vol. IX · No. <span data-since="2018-03-01">3201</span></span></div>
+          <p class="mast-line"><time data-today>Friday, December 4, 2026</time><span>Est. 2018</span><span>Printed on recycled paper</span></p>
+        </header>
+      </div>
+    </section>
+
+    <section class="spec" id="heads" data-part="heads">
+      <header><h3>三层标题</h3><span>Kicker · Headline · Deck</span></header>
+      <div class="demo">
+        <hgroup class="hed">
+          <p class="hed-kicker">筹备九百天　七次推倒重来</p>
+          <h2 class="hed-main"><span class="bn">Lumen</span>昨晚亮灯</h2>
+          <p class="hed-sub">首批两万台一小时订完　创始团队：先把一件事做好</p>
+          <p class="hed-by">本报记者　林晚　周屿</p>
+        </hgroup>
+      </div>
+    </section>
+
+    <section class="spec" id="cols" data-part="cols">
+      <header><h3>分栏正文</h3><span>Columns &amp; Drop Cap</span></header>
+      <div class="demo">
+        <div class="cols drop">
+          <p>早上七点，江边的雾还没散，旧船坞的铁门已经开了。三年前，这里还是一片堆满废钢的空厂房；如今，二楼的长桌上摆着一排排拆开的灯头、电路板和写满字的便签纸。</p>
+          <p>“这是第三版，那是第五版。”工程师许禾指着墙上的一排样机说，“每一版我们都真的做出来，放到家里用一个月，再决定留下什么、砍掉什么。”</p>
+          <p>团队里流传着一句话：能不加的，就不加。第五版的样机曾经有一个夜灯模式，测试时很受欢迎，最后还是被拿掉了。“用户喜欢，但它让旋钮多了一种意思。”许禾说，“我们宁可少一个功能，也不想让人犹豫。”</p>
+          <p>做减法并不轻松。第四版定型前，团队花了整整两个月只研究旋钮的手感：转一圈要有几格，每一格的阻尼多大，按下去要多深才算“按到了”。他们找来六十多位不同年龄的用户，蒙着眼睛试，把每个人第一次伸手的动作都录下来。</p>
+          <p>最难熬的是第六版。那一版几乎所有指标都达标了，可大家用了一个月，总觉得哪里不对。最后发现，问题出在灯光打开的那一瞬间：亮得太快，像被人推了一下。工程师们把渐亮的时间从零点二秒改到零点八秒，又改回零点六秒，前后试了四十多次。</p>
+          <p>如今，这排样机被搬进了船坞一楼的小展厅，按顺序摆着，旁边贴着每一版被砍掉的东西。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="vert" data-part="vert">
+      <header><h3>竖排短文</h3><span>Vertical</span></header>
+      <div class="demo">
+        <aside class="vt">
+          <h3 class="vt-title"><small>灯下</small>夜里读报的人</h3>
+          <p>父亲读报，总要等到夜里。饭后收拾停当，拧亮桌上那盏旧台灯，把报纸对折，再对折，从头版一路读到中缝。</p>
+          <p>灯光只照着巴掌大的一块，他读到哪里，就把报纸挪到哪里。</p>
+          <p class="vt-by"><span class="tcy">12</span>月记</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="spec" id="photo" data-part="photo">
+      <header><h3>网点照片</h3><span>Halftone</span></header>
+      <div class="demo">
+        <figure class="ht">
+          <div class="ht-pic">
+            <!-- 换成自己的图：<img src="photo.jpg" alt="……">，什么图都会印成网点 -->
+            <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="傍晚的旧船坞：龙门吊的剪影立在江边，太阳落在对岸的楼群后面">
+              <defs>
+                <linearGradient id="d-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2a2a"/><stop offset=".5" stop-color="#8c8c8c"/><stop offset="1" stop-color="#e4e4e4"/></linearGradient>
+                <radialGradient id="d-sun" cx="420" cy="228" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".16" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+                <linearGradient id="d-river" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2d2d2"/><stop offset="1" stop-color="#3c3c3c"/></linearGradient>
+                <linearGradient id="d-quay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#383838"/><stop offset="1" stop-color="#0c0c0c"/></linearGradient>
+                <filter id="d-cloud" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+                <filter id="d-haze"><feGaussianBlur stdDeviation="1.4"/></filter>
+                <!-- 横梁的桁架：一格 40px，实心里挖出一正一倒两个三角，铺满整根梁 -->
+                <pattern id="d-truss" x="44" y="80" width="40" height="26" patternUnits="userSpaceOnUse"><path fill="#141414" fill-rule="evenodd" d="M0 0h40v26H0ZM4 23l16-18 16 18ZM24 3h32l-16 18ZM-16 3h32l-16 18Z"/></pattern>
+              </defs>
+              <rect width="600" height="262" fill="url(#d-sky)"/>
+              <rect width="600" height="262" fill="url(#d-sun)"/>
+              <!-- 晚霞里几道压暗的云 -->
+              <g fill="#505050" opacity=".75" filter="url(#d-cloud)"><ellipse cx="140" cy="118" rx="170" ry="11"/><ellipse cx="480" cy="146" rx="150" ry="8"/><ellipse cx="300" cy="192" rx="130" ry="5"/></g>
+              <circle cx="420" cy="228" r="23" fill="#fff"/>
+              <!-- 对岸的楼，隔着江上的雾发灰 -->
+              <path d="M0 262V244h30v-14h22v8h26v-20h18v26h40v-12h30v18h50v-30h16v30h60v-10h36v14h44v-24h20v24h70v-8h40v-16h24v22h52v-6h22v24Z" fill="#8c8c8c" filter="url(#d-haze)"/>
+              <!-- 江面越近越暗，太阳的倒影碎成一道 -->
+              <rect y="262" width="600" height="72" fill="url(#d-river)"/>
+              <path d="M398 267.3h40M406 273.3h28M396 279.3h46M409 285.3h24M403 291.3h36M408 297.3h18M401 303.3h30M416 309.3h14M406 315.3h24M413 321.3h10M416 327.3h16" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>
+              <!-- 码头、老厂房的锯齿屋顶、两条旧铁轨 -->
+              <path d="M0 332H600V400H0Z" fill="url(#d-quay)"/>
+              <path d="M0 334V296l30-18v18l30-18v18l30-18v56Z" fill="#262626"/>
+              <path d="M196 400L262 334M346 400L300 334" stroke="#8a8a8a" stroke-width="3"/>
+              <!-- 龙门吊：两副 A 字腿、一根桁架横梁伸到江面上，梁下的小车吊着钩；腿边站着两个人 -->
+              <g fill="#141414">
+                <path d="M40 80H566V106H40Z" fill="url(#d-truss)"/>
+                <path d="M200 80V64h52v16Z"/>
+                <path d="M98 340L134 106h14L114 340ZM182 340L148 106h14l36 234ZM112 226h72v7h-72ZM340 340L376 106h14L356 340ZM424 340L390 106h14l36 234ZM354 226h72v7h-72Z"/>
+                <path d="M92 334h30v8H92ZM176 334h30v8h-30ZM334 334h30v8h-30ZM418 334h30v8h-30Z"/>
+                <path d="M396 106h30v26h-30Z"/>
+                <path d="M478 106h32v12h-32Z"/>
+                <path d="M486 118v112M502 118v112" stroke="#141414" stroke-width="2"/>
+                <path d="M484 230h20v14h-20Z"/>
+                <path d="M494 244v8q0 7 6 7" stroke="#141414" stroke-width="3" fill="none"/>
+                <circle cx="252" cy="317" r="4"/><path d="M247 322h10l1 14h-3l-1 8h-5l-1-8h-3Z"/>
+                <circle cx="268" cy="319" r="3.6"/><path d="M263.5 324h9l1 12h-3l-1 7h-4l-1-7h-3Z"/>
+              </g>
+              <rect x="401" y="111" width="20" height="8" fill="#9a9a9a"/>
+            </svg>
+          </div>
+          <figcaption>傍晚的旧船坞。龙门吊保留了下来，片区今起向市民开放；<span class="bn">Lumen</span>昨晚的发布会，就在吊臂后面的老厂房里。<span class="ht-credit">本报记者　周屿　摄</span></figcaption>
+          <!-- 网点滤镜：整页放一份就够，页面上所有 .ht-pic 都用它 -->
+          <svg class="ht-defs" aria-hidden="true" focusable="false">
+            <filter id="halftone" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+              <!-- 0. 先垫一层白：图片边上半个像素、透明的地方，不垫的话下一步会被算成深灰，四边多出一圈虚点框（浅色图上很明显） -->
+              <feFlood flood-color="#fff"/>
+              <feComposite in="SourceGraphic" operator="over"/>
+              <!-- 1. 转灰度并压窄明暗：新闻纸上最黑约九成墨，最亮处也留一点小点 -->
+              <feColorMatrix type="matrix" values=".25 .49 .1 0 .1  .25 .49 .1 0 .1  .25 .49 .1 0 .1  0 0 0 0 1"/>
+              <!-- 2. 先糊一点：网点只表现大块明暗，不去追比网点还细的东西。
+                   糊的时候滤镜区域外的透明也被糊进来，四边一圈变深；颜色矩阵按「去掉透明度以后的颜色」算，把透明度扶回 1，边上就和里面接得上 -->
+              <feGaussianBlur stdDeviation=".7"/>
+              <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1" result="tone"/>
+              <!-- 3. 网屏：45° 排开的圆点，每个点中心最黑、往外渐白。只画一小块（6px，中心一个点、四角各四分之一个点），铺满整张图。
+                   网点疏密改 width、height 两个数（一起改）；照片小的时候点要密一些，不然细节全糊掉 -->
+              <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cdefs%3E%3CradialGradient id='d'%3E%3Cstop offset='0' stop-color='%23000'/%3E%3Cstop offset='1' stop-color='%23fff'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='6' height='6' fill='%23fff'/%3E%3Ccircle cx='3' cy='3' r='3' fill='url(%23d)' style='mix-blend-mode:darken'/%3E%3Ccircle cx='0' cy='0' r='3' fill='url(%23d)' style='mix-blend-mode:darken'/%3E%3Ccircle cx='6' cy='0' r='3' fill='url(%23d)' style='mix-blend-mode:darken'/%3E%3Ccircle cx='0' cy='6' r='3' fill='url(%23d)' style='mix-blend-mode:darken'/%3E%3Ccircle cx='6' cy='6' r='3' fill='url(%23d)' style='mix-blend-mode:darken'/%3E%3C/svg%3E" x="0" y="0" width="6" height="6"/>
+              <feTile result="screen"/>
+              <!-- 4. 纸面的毛糙：让网点边缘不那么规整 -->
+              <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/>
+              <feColorMatrix type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="fiber"/>
+              <!-- 5. 明暗 + 网屏 + 毛糙，加起来不到一半的地方上墨 -->
+              <feComposite in="tone" in2="screen" operator="arithmetic" k2="1" k3="1" k4="-.5" result="sum"/>
+              <feComposite in="sum" in2="fiber" operator="arithmetic" k2="1" k3=".18" k4="-.09"/>
+              <!-- 6. 只出黑色的网点，其余透明；墨色由 CSS 盖上去（见 .ht-pic::after），这样一页一份滤镜，每张图的墨色还能不一样 -->
+              <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -5 0 0 0 3"/>
+              <!-- 7. 墨只上在图片本身的范围里（圆角、透明 PNG 也一样），图外一点不沾 -->
+              <feComposite in2="SourceAlpha" operator="in"/>
+            </filter>
+          </svg>
+        </figure>
+      </div>
+    </section>
+
+    <section class="spec" id="quote" data-part="quote">
+      <header><h3>引文框</h3><span>Pull Quote</span></header>
+      <div class="demo">
+        <figure class="pull">
+          <blockquote>我们不想做最亮的那盏灯，只想做你每天都会伸手去开的那一盏。</blockquote>
+          <figcaption><span class="bn">Lumen</span>创始人　沈默</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="spec" id="note" data-part="note">
+      <header><h3>编者按与更正</h3><span>Editor's Note</span></header>
+      <div class="demo">
+        <aside class="note"><b class="note-tag">编者按</b>从今天起，本报每周推出「灯下」周刊，不追热点，只登值得慢慢读的长文。欢迎读者来稿。</aside>
+        <aside class="note fix"><b class="note-tag">更正</b>本报昨日 A3 版《一盏灯的七个版本》一文中，“首批预订一万台”应为“两万台”。特此更正，并向读者致歉。</aside>
+      </div>
+    </section>
+
+    <section class="spec" id="toc" data-part="toc">
+      <header><h3>导读</h3><span>Index</span></header>
+      <div class="demo">
+        <nav class="toc" aria-label="今日导读">
+          <h3 class="toc-hd">今日导读</h3>
+          <ol>
+            <li><a href="#heads"><span class="t"><i>要闻</i><span class="bn">Lumen</span>昨晚亮灯</span><span class="dots"></span><b>A1</b></a></li>
+            <li><a href="#photo"><span class="t"><i>要闻</i>旧船坞片区今起向市民开放</span><span class="dots"></span><b>A2</b></a></li>
+            <li><a href="#jump"><span class="t"><i>要闻</i>一盏灯的七个版本</span><span class="dots"></span><b>A3</b></a></li>
+            <li><a href="#vert"><span class="t"><i>灯下</i>夜里读报的人</span><span class="dots"></span><b>B1</b></a></li>
+            <li><a href="#mkt"><span class="t"><i>服务</i>今晚荧屏</span><span class="dots"></span><b>C6</b></a></li>
+            <li><a href="#class"><span class="t"><i>分类</i>招聘与出租</span><span class="dots"></span><b>C8</b></a></li>
+          </ol>
+        </nav>
+      </div>
+    </section>
+
+    <section class="spec" id="west" data-part="west">
+      <header><h3>西文标题</h3><span>Headline &amp; Dek</span></header>
+      <div class="demo">
+        <article class="wh" lang="en">
+          <p class="wh-kicker">Design</p>
+          <h2 class="wh-hed">A Lamp With One Knob, Nine Hundred Days in the Making</h2>
+          <p class="wh-dek">After seven complete redesigns, <span class="bn">Lumen</span> showed its first product on Wednesday night. The first batch sold out within the hour.</p>
+          <p class="wh-by">By <b>Nora Ellison</b> · <time>Dec. 4, 2026</time></p>
+          <div class="wh-body">
+            <p>The screen went bright at eight o’&shy;clock sharp, and for two sec&shy;onds no&shy;body in the old dock&shy;yard hall said any&shy;thing at all. Then the ap&shy;plause start&shy;ed, and eight hun&shy;dred phones went up to catch the mo&shy;ment.</p>
+            <p>What they were pho&shy;tog&shy;raph&shy;ing was, by most mea&shy;sures, a mod&shy;est thing: a desk lamp with a sin&shy;gle knob. Turn it for bright&shy;ness, press it to switch on, hold it to warm the light. Ear&shy;li&shy;er ver&shy;sions had elev&shy;en but&shy;tons and a screen. “Ev&shy;ery time we got half&shy;way,” the found&shy;er said, “we found it still wasn’t sim&shy;ple e&shy;nough.”</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="spec" id="class" data-part="class">
+      <header><h3>分类广告</h3><span>Classifieds</span></header>
+      <div class="demo">
+        <section class="cls" aria-label="分类广告">
+          <h4 class="cls-hd">分类广告<small>刊登热线　0000 1100</small></h4>
+          <div class="cls-grid">
+            <article><h4>诚聘</h4><p><span class="bn">Lumen</span>城东门店招店员四名，熟悉灯具者优先，周末轮休。</p><p class="tel">电话　0000 1206</p></article>
+            <article><h4>出租</h4><p>旧船坞片区临街铺面一间，约四十平方米，适合书店、咖啡。</p><p class="tel">电话　0000 3318</p></article>
+            <article><h4 class="r">遗失声明</h4><p>城东码头咖啡馆遗失营业执照副本一份，声明作废。</p><p class="tel">特此声明</p></article>
+            <article><h4>转让</h4><p>九成新绘图桌一张，带台灯夹，自提，价格面议。</p><p class="tel">电话　0000 7742</p></article>
+            <article><h4>寻物</h4><p>周日江边步道遗失灰色围巾一条，有拾到者请联系，必谢。</p><p class="tel">电话　0000 5590</p></article>
+            <article><h4>家教</h4><p>师范大学在读研究生，辅导初中语文和作文，周末上门。</p><p class="tel">电话　0000 2463</p></article>
+            <article><h4>搬家</h4><p>小件搬运、钢琴搬运，城区当日可约，不另收楼层费。</p><p class="tel">电话　0000 8061</p></article>
+            <article><h4>求租</h4><p>求租城东码头附近一居室，近地铁，长租，可押二付三。</p><p class="tel">电话　0000 4127</p></article>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="spec" id="wx" data-part="wx">
+      <header><h3>天气</h3><span>Weather</span></header>
+      <div class="demo">
+        <section class="wx" aria-label="天气预报">
+          <!-- 图标：定义一次，用 <svg><use href="#wx-rain"/></svg> 引；有 wx-sun 晴、wx-partly 多云、wx-cloud 阴、wx-rain 雨、wx-snow 雪 -->
+          <svg class="wx-sprite" aria-hidden="true" focusable="false">
+            <defs>
+              <path id="wx-c" d="M14 36h22.5a6.5 6.5 0 0 0 .6-12.97A9.5 9.5 0 0 0 19.3 24.6 5.8 5.8 0 0 0 14 36z"/>
+              <mask id="wx-m1" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><use href="#wx-c" transform="translate(3 2)" fill="#000" stroke="#000" stroke-width="5"/></mask>
+              <mask id="wx-m2" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><use href="#wx-c" transform="translate(-4 3)" fill="#000" stroke="#000" stroke-width="5"/></mask>
+            </defs>
+            <symbol id="wx-sun" viewBox="0 0 48 48"><circle cx="24" cy="24" r="8"/><path d="M24 8v5M24 35v5M8 24h5M35 24h5M12.7 12.7l3.5 3.5M31.8 31.8l3.5 3.5M12.7 35.3l3.5-3.5M31.8 16.2l3.5-3.5"/></symbol>
+            <symbol id="wx-partly" viewBox="0 0 48 48"><g mask="url(#wx-m1)"><circle cx="18" cy="18" r="7"/><path d="M18 5v4M18 27v3M5 18h4M27 18h3M8.8 8.8l2.8 2.8M27.2 8.8l-2.8 2.8M8.8 27.2l2.8-2.8"/></g><use href="#wx-c" transform="translate(3 2)"/></symbol>
+            <symbol id="wx-cloud" viewBox="0 0 48 48"><g mask="url(#wx-m2)"><use href="#wx-c" transform="translate(5 -6) scale(.9)"/></g><use href="#wx-c" transform="translate(-4 3)"/></symbol>
+            <symbol id="wx-rain" viewBox="0 0 48 48"><use href="#wx-c" transform="translate(2.4 -7) scale(.9)"/><path d="M19 30.5l-3.5 8.5M26.5 30.5l-3.5 8.5M34 30.5l-3.5 8.5"/></symbol>
+            <symbol id="wx-snow" viewBox="0 0 48 48"><use href="#wx-c" transform="translate(2.4 -7) scale(.9)"/><path d="M18 31.3v6.4M15.2 32.9l5.5 3.2M15.2 36.1l5.5 -3.2M30 31.3v6.4M27.2 32.9l5.5 3.2M27.2 36.1l5.5 -3.2M24 39.9v5.2M21.7 41.2l4.5 2.6M21.7 43.8l4.5 -2.6"/></symbol>
+          </svg>
+          <h4 class="wx-hd">天气预报<small>市气象台</small></h4>
+          <div class="wx-now">
+            <svg viewBox="0 0 48 48" role="img" aria-label="晴转多云"><use href="#wx-partly"/></svg>
+            <p><strong>3～12℃</strong><small>晴转多云</small></p>
+          </div>
+          <dl>
+            <dt>风力</dt><dd>北风 2 级</dd>
+            <dt>空气</dt><dd>良　62</dd>
+            <dt>日落</dt><dd>16:58</dd>
+          </dl>
+          <ol class="wx-days">
+            <li><b>明天</b><svg viewBox="0 0 48 48" role="img" aria-label="小雨"><use href="#wx-rain"/></svg><span>5～9℃</span></li>
+            <li><b data-ahead="2">周日</b><svg viewBox="0 0 48 48" role="img" aria-label="阴"><use href="#wx-cloud"/></svg><span>−1～6℃</span></li>
+            <li><b data-ahead="3">周一</b><svg viewBox="0 0 48 48" role="img" aria-label="小雪"><use href="#wx-snow"/></svg><span>−3～2℃</span></li>
+            <li><b data-ahead="4">周二</b><svg viewBox="0 0 48 48" role="img" aria-label="晴"><use href="#wx-sun"/></svg><span>−2～5℃</span></li>
+          </ol>
+        </section>
+      </div>
+    </section>
+
+    <section class="spec" id="mkt" data-part="mkt">
+      <header><h3>行情与节目表</h3><span>Listings</span></header>
+      <div class="demo">
+        <table class="mk">
+          <caption>本市菜价<small>元／500克</small></caption>
+          <tbody>
+            <tr><th>大白菜</th><td>1.20</td><td class="down">0.10</td></tr>
+            <tr><th>西红柿</th><td>3.50</td><td class="up">0.30</td></tr>
+            <tr><th>猪肉</th><td>16.80</td><td class="up">0.40</td></tr>
+            <tr><th>鸡蛋</th><td>4.60</td><td class="down">0.05</td></tr>
+            <tr><th>草鱼</th><td>9.50</td><td class="up">0.20</td></tr>
+          </tbody>
+        </table>
+        <table class="tv">
+          <caption>今晚荧屏<small>城市频道</small></caption>
+          <tbody>
+            <tr><th>19:00</th><td>本市新闻</td></tr>
+            <tr><th>19:35</th><td>天气预报</td></tr>
+            <tr><th>20:00</th><td>电视剧《江边人家》<small>12、13</small></td></tr>
+            <tr><th>21:30</th><td>纪录片《老厂房》<small>首播</small></td></tr>
+            <tr><th>22:15</th><td>体育新闻</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="spec" id="briefs" data-part="briefs">
+      <header><h3>简讯</h3><span>Briefs</span></header>
+      <div class="demo">
+        <section class="briefs">
+          <h4>简讯</h4>
+          <p><b><span class="bn">Lumen</span>门店延长营业</b>　即日起至本月底，全国一百二十家门店每晚营业至十时，到店可以试用新款台灯。</p>
+          <p><b>市图书馆延长夜间开放</b>　即日起至明年二月，每周五、周六开放至晚十时，自习区座位增加三百个。</p>
+          <p><b>城南新增两条夜班公交</b>　本周起开通 N21、N23 两条夜班线路，末班车凌晨一时发车，途经火车站和城东码头。</p>
+          <p><b>江边长跑周日开跑</b>　全程十公里，沿江边步道往返，当天上午部分路段临时交通管制。</p>
+        </section>
+      </div>
+    </section>
+
+    <section class="spec" id="jump" data-part="jump">
+      <header><h3>版眉与转版</h3><span>Running Head &amp; Jump</span></header>
+      <div class="demo">
+        <div class="jumps"><div class="jumps-in">
+          <p class="jump-text" id="jump-a1">……业内人士认为，在“功能越堆越多”的大环境下，这种做减法的思路并不多见，能否持续，还要经受市场的长期检验。另据记者了解，<span class="bn">Lumen</span>的生产线设在本市南郊，目前约有两百名<a class="jump" href="#jump-a3">（下转第 A3 版）</a></p>
+          <div>
+            <header class="runhead"><b class="rh-page">A3</b><span class="rh-sec">要闻</span><time data-today>2026年12月4日　星期五</time><span class="rh-ed">责任编辑　何川　　美术编辑　韩冬</span></header>
+            <p class="jump-text" id="jump-a3"><a class="jump" href="#jump-a1">（上接第 A1 版）</a>工人，满负荷时每月可生产三万台。工厂负责人说，每一盏灯出厂前都要在暗房里点亮二十四小时，确认亮度和色温没有漂移，才会装箱。</p>
+          </div>
+        </div></div>
+      </div>
+    </section>
+
+  </div>
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>023 · 报纸</span></footer>
+
+<script>
+  // 品牌名：网址参数 ?name= 换掉页面上所有 .bn 和头版报头；不带参数就是 Lumen
+  (() => {
+    const name = (new URLSearchParams(location.search).get('name') || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Lumen';
+    document.querySelectorAll('.bn').forEach(el => { el.textContent = name; });
+    document.getElementById('mast-name').textContent = name;
+  })();
+</script>
+
+<script data-part="mast">
+  // 日期线：带 data-today 的 <time> 换成今天（中文或英文看所在元素的 lang），带 data-lunar 的写农历，带 data-since 的从创刊那天数期号
+  (() => {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const DAYS = '初一 初二 初三 初四 初五 初六 初七 初八 初九 初十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十 廿一 廿二 廿三 廿四 廿五 廿六 廿七 廿八 廿九 三十'.split(' ');
+    document.querySelectorAll('time[data-today]').forEach(t => {
+      const en = (t.closest('[lang]')?.lang || '').startsWith('en');
+      t.dateTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      t.textContent = en
+        ? now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+        : `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日　${now.toLocaleDateString('zh-CN', { weekday: 'long' })}`;
+    });
+    document.querySelectorAll('[data-lunar]').forEach(el => {
+      // 浏览器自带中国农历：年给干支、月给「十月」，日是数字，换成「十五」的写法
+      const p = Object.fromEntries(new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric', month: 'long', day: 'numeric' }).formatToParts(now).map(x => [x.type, x.value]));
+      if (p.month && p.day) el.textContent = `农历${p.yearName ? p.yearName + '年' : ''}${p.month}${DAYS[+p.day - 1] || p.day}`;
+    });
+    document.querySelectorAll('[data-since]').forEach(el => {
+      el.textContent = Math.floor((now - new Date(el.dataset.since + 'T00:00')) / 864e5) + 1;
+    });
+    // 刊名太长就缩字号，保证一行放得下；只看宽度变没变，缩字引起的高度变化不再触发
+    const fit = el => {
+      el.style.fontSize = '';
+      const room = el.clientWidth, need = el.scrollWidth;
+      el._w = room;
+      if (need > room) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * room / need * .97}px`;
+    };
+    const ro = new ResizeObserver(es => es.forEach(e => { if (e.target.clientWidth !== e.target._w) fit(e.target); }));
+    document.querySelectorAll('.mast-name').forEach(el => {
+      ro.observe(el);
+      new MutationObserver(() => fit(el)).observe(el, { characterData: true, childList: true, subtree: true });
+    });
+    // 字到了刊名的宽度会变，再量一次
+    const refit = () => document.querySelectorAll('.mast-name').forEach(fit);
+    document.fonts?.ready.then(refit);
+    document.fonts?.addEventListener('loadingdone', refit);
+  })();
+</script>
+
+<script data-part="cols">
+  // 西文词（品牌名、型号、数字）挤不进行尾时整个换到下一行，上一行就被两端对齐拉得很稀。
+  // 找出这种行，在西文词前面补一个 <br>：那一行成了「强制换行前的一行」，按 text-align-last 靠左排，不再硬拉满。
+  // 本来就断在这里，补一个换行不会让别的行挪动。栏宽变了、字到了、文字改了，都重新找一遍
+  (() => {
+    const WORD = /[A-Za-z0-9][\w.&'’-]*/g;
+    const rect = (node, i) => { const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 1); return r.getClientRects()[0]; };
+    const even = box => {
+      box.querySelectorAll('br.unloose').forEach(br => br.remove());
+      box.normalize();
+      box.style.textAlign = 'start';   // 先靠左排一遍，量出每行本来多长（断行位置和两端对齐时一样）
+      const fs = parseFloat(getComputedStyle(box).fontSize), todo = [];
+      for (const p of box.querySelectorAll('p')) {
+        const frags = [...p.getClientRects()];   // 分栏时一栏一块
+        const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        let last = null;                           // 上一个看得见的字
+        for (let n; (n = walk.nextNode());) {
+          for (const m of n.data.matchAll(WORD)) {
+            let k = m.index - 1;
+            while (k >= 0 && /\s/.test(n.data[k])) k--;
+            const prev = k >= 0 ? rect(n, k) : last && rect(...last), here = rect(n, m.index);
+            if (!prev || !here) continue;
+            // 词在新的一行（或下一栏）开头：看上一行右边空了多少，空出一个字以上就算稀
+            if (Math.abs(here.top - prev.top) > fs * .5) {
+              const f = frags.find(f => prev.top >= f.top - 1 && prev.bottom <= f.bottom + 1 && prev.left >= f.left - 1);
+              if (f && f.right - prev.right > fs) todo.push([n, m.index]);
+            }
+          }
+          const t = n.data.trimEnd();
+          if (t) last = [n, t.length - 1];
+        }
+      }
+      box.style.textAlign = '';
+      // 从后往前插，前面记下的位置才不会错
+      todo.reverse().forEach(([n, i]) => {
+        const br = document.createElement('br');
+        br.className = 'unloose';
+        (i ? n.splitText(i) : n).before(br);
+      });
+    };
+    // 透印、翻起来的背面这些只给人看个影子的（aria-hidden）不管
+    const boxes = [...document.querySelectorAll('.cols')].filter(b => !b.closest('[aria-hidden="true"]'));
+    let queued = false;
+    const mo = new MutationObserver(() => run());
+    const run = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; boxes.forEach(even); mo.takeRecords(); });
+    };
+    const ro = new ResizeObserver(run);
+    boxes.forEach(b => { ro.observe(b); mo.observe(b, { characterData: true, childList: true, subtree: true }); });
+    // 字体到了断行会变，栏的大小却不一定变（ResizeObserver 不响），所以字体加载完也重找一遍
+    document.fonts?.ready.then(run);
+    document.fonts?.addEventListener('loadingdone', run);
+  })();
+</script>
+
+<script data-part="wx">
+  // 预报里明天以后的几天写星期几，跟着今天算
+  document.querySelectorAll('.wx [data-ahead]').forEach(el => {
+    const d = new Date();
+    d.setDate(d.getDate() + +el.dataset.ahead);
+    el.textContent = '周' + '日一二三四五六'[d.getDay()];
+  });
+</script>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格用到的字体、HTML、共用的底子和它自己的样式、脚本）。
+  // HTML 取这段脚本运行时的样子（日期是今天），品牌名在点按钮的时候换成当前的名字（报头上改过名也跟着走）
+  (() => {
+    // 每一格用到哪几种字体、哪几个字重：复制出去只带这些，并且和正页一样不挡渲染（先用系统字体，字到了再换）
+    const NEWS = 'Newsreader:ital,opsz,wght@0,6..72,400..800;1,6..72,400..600';
+    const FONTS = {
+      mast: ['Noto+Serif+SC:wght@400', 'Noto+Sans+SC:wght@500;700', 'Playfair+Display:wght@900', 'Ma+Shan+Zheng', 'UnifrakturMaguntia', NEWS],
+      heads: ['Noto+Serif+SC:wght@600;900', 'Noto+Sans+SC:wght@500'],
+      cols: ['Noto+Serif+SC:wght@400;900', 'Noto+Sans+SC:wght@700'],
+      vert: ['Noto+Serif+SC:wght@400;900', 'Noto+Sans+SC:wght@400;700'],
+      photo: ['Noto+Sans+SC:wght@400;500;700'],
+      quote: ['Noto+Serif+SC:wght@900', 'Noto+Sans+SC:wght@500', NEWS],
+      note: ['Noto+Sans+SC:wght@400;700'],
+      toc: ['Noto+Serif+SC:wght@600', 'Noto+Sans+SC:wght@700;900', NEWS],
+      west: [NEWS],
+      class: ['Noto+Serif+SC:wght@400', 'Noto+Sans+SC:wght@500;700;900'],
+      wx: ['Noto+Serif+SC:wght@400;600;900', 'Noto+Sans+SC:wght@500;700;900', NEWS],
+      mkt: ['Noto+Serif+SC:wght@400;600', 'Noto+Sans+SC:wght@500;700;900', NEWS],
+      briefs: ['Noto+Serif+SC:wght@400', 'Noto+Sans+SC:wght@700;900'],
+      jump: ['Noto+Serif+SC:wght@400;900', 'Noto+Sans+SC:wght@500;700', NEWS],
+    };
+    // 网点照片复制出去换成一张 <img>：页面上那幅手画的船坞有四十多行路径，拿去用的人只需要换图。
+    // 这张占位图是一行 SVG 写的天空、落日和岸，换成自己的图片地址就行
+    const SAMPLE = `<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23262626'/%3E%3Cstop offset='.72' stop-color='%23e8e8e8'/%3E%3C/linearGradient%3E%3CradialGradient id='b'%3E%3Cstop offset='.18' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3Crect width='600' height='400' fill='url(%23a)'/%3E%3Ccircle cx='400' cy='268' r='150' fill='url(%23b)'/%3E%3Cpath d='M0 296q160-36 300-8t300-22v134H0z' fill='%23181818'/%3E%3C/svg%3E" alt="示例图：江边落日" width="600" height="400">`;
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const html = raw => {
+      const t = document.createElement('template');
+      t.innerHTML = raw;
+      const name = document.querySelector('span.bn')?.textContent || 'Lumen';
+      t.content.querySelectorAll('.bn').forEach(e => { e.textContent = name; });
+      const pic = t.content.querySelector('.ht-pic > svg');
+      if (pic) { pic.insertAdjacentHTML('beforebegin', SAMPLE); pic.remove(); }
+      // 西文正文里的软连字符是看不见的字，写回 &shy; 让人看得出来
+      return dedent(t.innerHTML.replace(/­/g, '&shy;'));
+    };
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', [part]);
+      const font = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${FONTS[part].map(f => 'family=' + f).join('&')}&display=swap" media="print" onload="this.media='all'">`;
+      return `${font}\n\n<!-- HTML -->\n${html(raw)}\n\n<style>\n${css}\n</style>${js ? `\n\n<script>\n${js}\n</` + `script>` : ''}\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    const ICONS = {
+      link: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>',
+      code: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>',
+      ok: '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>',
+    };
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      const acts = document.createElement('span');
+      acts.className = 'acts';
+      acts.innerHTML = `<button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICONS.link}${ICONS.ok}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICONS.code}${ICONS.ok}</button>`;
+      sp.querySelector(':scope > header').append(acts);
+      acts.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script>
+  // 头版：照片里的观众、等字体、报头改名、纸角翻起
+  (() => {
+    const desk = document.getElementById('desk'), sheet = document.getElementById('sheet');
+    const mast = document.getElementById('mast-name');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // ---- 照片里的观众：前后五排，越近越大越糊；有人举着手机，屏幕是亮的 ----
+    (() => {
+      let s = 7;
+      const rnd = () => ((s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0) >>> 0) / 4294967296;
+      const NS = 'http://www.w3.org/2000/svg';
+      const g = document.querySelector('.pic .crowd');
+      const rows = [
+        { y: 446, r: 9, n: 44, f: 'p-b1', c: '#3a3a3a', rim: '#a8a8a8' },
+        { y: 468, r: 12, n: 34, f: 'p-b1', c: '#333', rim: '#959595' },
+        { y: 498, r: 17, n: 24, f: 'p-b2', c: '#2a2a2a', rim: '#7a7a7a' },
+        { y: 538, r: 24, n: 17, f: 'p-b3', c: '#222', rim: '#5a5a5a' },
+        { y: 600, r: 38, n: 10, f: 'p-b4', c: '#151515', rim: '#3e3e3e' },
+      ];
+      const el = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
+      for (const row of rows) {
+        const grp = el('g', row.f ? { filter: `url(#${row.f})` } : {});
+        const step = 960 / row.n;
+        for (let i = 0; i < row.n; i++) {
+          const x = -30 + step * (i + .5) + (rnd() - .5) * step * .6, y = row.y + (rnd() - .5) * row.r * .5, r = row.r * (.88 + rnd() * .24);
+          // 举手机的：一条胳膊、一块亮着的屏
+          if (row.r < 30 && rnd() < .13) {
+            const hx = x + (rnd() - .5) * r * 1.2, hy = y - r * (2.4 + rnd() * .8);
+            grp.append(el('path', { d: `M${x + r * .9} ${y + r * 1.2}Q${hx + r * .6} ${y} ${hx} ${hy + r * .5}`, stroke: row.c, 'stroke-width': r * .42, fill: 'none', 'stroke-linecap': 'round' }));
+            grp.append(el('rect', { x: hx - r * .45, y: hy - r * .8, width: r * .9, height: r * 1.5, rx: r * .12, fill: '#111' }));
+            grp.append(el('rect', { x: hx - r * .36, y: hy - r * .7, width: r * .72, height: r * 1.3, fill: rnd() < .5 ? '#fafafa' : '#e0e0e0' }));
+          }
+          // 舞台的光从前面打过来，头顶和肩膀上沿亮一道边
+          grp.append(el('ellipse', { cx: x, cy: y + r * 1.75, rx: r * 1.95, ry: r * 1.15, fill: row.rim }));
+          grp.append(el('ellipse', { cx: x, cy: y - r * .1, rx: r * .82, ry: r, fill: row.rim }));
+          grp.append(el('ellipse', { cx: x, cy: y + r * 1.85, rx: r * 1.9, ry: r * 1.12, fill: row.c }));
+          grp.append(el('ellipse', { cx: x, cy: y + r * .06, rx: r * .8, ry: r * .97, fill: row.c }));
+        }
+        g.append(grp);
+      }
+    })();
+
+    // ---- 背面：A2 克隆一份放进翻起来的纸角（透印层里那份是镜像的，这份是正的） ----
+    const flapwrap = desk.querySelector('.flapwrap'), flap = flapwrap.querySelector('.flap'), shade = flap.querySelector('.flap-shade');
+    const back = document.getElementById('a2').cloneNode(true);
+    back.removeAttribute('id');
+    back.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    flap.prepend(back);
+
+    // ---- 报头和大屏上的名字：太长就缩字号（高度在 CSS 里定死，缩字不影响版面） ----
+    const fitMast = () => {
+      mast.style.fontSize = '';
+      mast.dataset.cjk = /^[　-鿿＀-￯\s·]+$/.test(mast.textContent) ? '1' : '';
+      const room = mast.clientWidth, need = mast.scrollWidth;
+      if (need > room) mast.style.fontSize = `${parseFloat(getComputedStyle(mast).fontSize) * room / need * .97}px`;
+    };
+    const NS = 'http://www.w3.org/2000/svg';
+    const fitScreen = () => {
+      // 大屏上的字：一行放得下就一行；放不下、名字里有空格，就在最靠中间的空格处折成两行；还放不下再整体缩小（不压扁字形）。
+      // 都对着屏幕中线。屏幕宽 444，字最多占 400 宽
+      document.querySelectorAll('.pic text.scr').forEach(t => {
+        // 改名时 .bn 的文字整个被换掉，折行用的 tspan 也就没了；没有 tspan 的时候记下这次的名字
+        const name = t.querySelector('tspan') ? t.dataset.name : (t.dataset.name = t.textContent);
+        t.textContent = name;
+        t.style.fontSize = '112px';
+        const len = t.getComputedTextLength();
+        if (len <= 400) return;
+        const gaps = [...name.matchAll(/ /g)].map(m => m.index);
+        if (!gaps.length) { t.style.fontSize = `${112 * 400 / len}px`; return; }
+        const mid = name.length / 2, at = gaps.reduce((a, b) => Math.abs(b - mid) < Math.abs(a - mid) ? b : a);
+        t.textContent = '';
+        const lines = [name.slice(0, at), name.slice(at + 1)].map((s, i) => {
+          const ts = document.createElementNS(NS, 'tspan');
+          ts.setAttribute('x', 450);
+          ts.setAttribute('dy', i ? '1.04em' : '-.52em');
+          ts.textContent = s;
+          t.append(ts);
+          return ts;
+        });
+        // 两行合起来也不能高过屏幕（屏高 220）
+        t.style.fontSize = `${Math.min(84, 112 * 400 / Math.max(...lines.map(l => l.getComputedTextLength())))}px`;
+      });
+    };
+    // 头版大标题里带着名字：名字长了先缩字号保持一行（最多缩到六成），再长才折行，免得把照片和正文往下挤出版面
+    const heds = [...document.querySelectorAll('.a1 .hed-main')].filter(h => h.querySelector('.bn'));
+    const fitHed = () => heds.forEach(h => {
+      h.style.fontSize = '';
+      h.style.whiteSpace = 'nowrap';
+      const room = h.clientWidth, need = h.scrollWidth, fs = parseFloat(getComputedStyle(h).fontSize);
+      if (need > room) h.style.fontSize = `${Math.max(fs * .62, fs * room / need * .98)}px`;
+      h.style.whiteSpace = '';
+    });
+    const fit = () => { fitMast(); fitScreen(); fitHed(); };
+    addEventListener('resize', () => { fitMast(); fitHed(); });
+
+    // ---- 网点疏密跟着照片大小走：照片缩小了网点还是 6px 的话，大屏上的字和人全糊成一片 ----
+    // 按照片宽度每 88px 一个网点算，取整（非整数的网格铺起来会一道疏一道密），4～6px 之间
+    const dot = document.querySelector('#halftone feImage'), heroPic = document.querySelector('.lead .ht-pic');
+    new ResizeObserver(() => {
+      const s = String(Math.min(6, Math.max(4, Math.round(heroPic.clientWidth / 88))));
+      if (dot.getAttribute('width') !== s) { dot.setAttribute('width', s); dot.setAttribute('height', s); }
+    }).observe(heroPic);
+
+    // ---- 改报头：点报头直接打字，标题、正文、照片、广告里的名字一起换，网址也跟着改 ----
+    let urlTm;
+    mast.addEventListener('input', () => {
+      const n = mast.textContent.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Lumen';
+      document.querySelectorAll('.bn').forEach(el => { el.textContent = n; });
+      fit();
+      more();
+      clearTimeout(urlTm);
+      urlTm = setTimeout(() => {
+        const u = new URL(location.href);
+        n === 'Lumen' ? u.searchParams.delete('name') : u.searchParams.set('name', n);
+        history.replaceState(null, '', u);
+      }, 400);
+    });
+    mast.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); mast.blur(); } });
+    // 打完以后报头也换成最后用的名字：空了回到 Lumen，超过 24 个字截掉，和别处保持一致
+    mast.addEventListener('blur', () => {
+      const n = mast.textContent.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Lumen';
+      if (mast.textContent !== n) { mast.textContent = n; mast.dispatchEvent(new Event('input')); }
+    });
+    // 不支持 plaintext-only 的浏览器：粘贴时只要纯文字
+    mast.addEventListener('paste', e => {
+      e.preventDefault();
+      document.execCommand('insertText', false, (e.clipboardData?.getData('text/plain') || '').replace(/\s+/g, ' '));
+    });
+
+    // ---- 字体：只要页面上真用到的字，最多等 2 秒 ----
+    // 中文网络字体整套切成一百多片、好几 MB，慢的网络上要半分钟才到齐，每到一片整版重排一次，元素库的格子也跟着变高。
+    // 所以先把页面上每种字体、每个字重实际用到的字收集起来，向 Google Fonts 只要这些字（text= 参数），加起来四十来万字节。
+    // 排正文的几种（中文、Newsreader）2 秒内到齐的装上，再把字显出来；没到齐的，这一次就一直用系统字体，不中途换字。
+    // 没赶上的照样在后台下完、进缓存，下次打开就是现成的。
+    // 只用在报头上的几种（late）什么时候到什么时候换：报头的高度在 CSS 里定死了，换字只换字形，不挪版面
+    const WEB = {   // cjk：中文字体，什么字都有；其余只有西文。q：向 Google Fonts 要这种字重 / 字形时的写法
+      // 宋体只要 400、600、900，黑体只要 400、500、700、900；页面上别的字重按 CSS 的就近规则本来就落在这几个上
+      'Noto Serif SC': { cjk: 1, q: w => `Noto+Serif+SC:wght@${w <= 500 ? 400 : w <= 600 ? 600 : 900}` },
+      'Noto Sans SC': { cjk: 1, q: w => `Noto+Sans+SC:wght@${w <= 400 ? 400 : w <= 500 ? 500 : w <= 700 ? 700 : 900}` },
+      'Newsreader': { q: (w, it) => it ? `Newsreader:ital,wght@1,${w <= 400 ? 400 : 500}` : 'Newsreader:opsz,wght@6..72,400..800' },
+      'Ma Shan Zheng': { cjk: 1, late: 1, q: () => 'Ma+Shan+Zheng' },
+      'Playfair Display': { late: 1, q: () => 'Playfair+Display:wght@900' },
+      'UnifrakturMaguntia': { late: 1, q: () => 'UnifrakturMaguntia' },
+    };
+    // 伪元素里写的字（——、“、■、▲▼）不在文字节点里，补上；西文字体整套 ASCII 都要：有的地方转了大写，名字也可能改成别的拼写
+    // 正文里的空格不单独收（上面按字收的时候跳过了空白），这里每家都捎上：子集里没有空格的话，空格会落到系统宋体上，宽成半个字
+    const EXTRA = ' \u3000—“”■▲▼', ASCII = String.fromCharCode(...Array.from({ length: 95 }, (_, i) => 32 + i)) + '‘’“”–—…·';
+    const need = new Map();   // q → { fam, chars }
+    const styleOf = new Map();
+    const take = (el, text, pseudo) => {
+      let st = !pseudo && styleOf.get(el);
+      if (!st) {
+        const cs = getComputedStyle(el, pseudo);
+        st = { fams: cs.fontFamily.split(',').map(f => f.trim().replace(/^["']|["']$/g, '')), w: parseInt(cs.fontWeight), it: cs.fontStyle !== 'normal' };
+        if (!pseudo) styleOf.set(el, st);
+      }
+      for (const ch of text) {
+        const c = ch.codePointAt(0);
+        if (/\s/.test(ch)) continue;
+        const latin = c < 0x250 || (c >= 0x2000 && c < 0x2070);
+        // 按 font-family 的顺序找这个字落在哪种网络字体上：西文字体里没有中文；西文字体管得了西文，别的符号再往后找一家
+        for (const f of st.fams) {
+          const d = WEB[f];
+          if (!d || (!d.cjk && c >= 0x2e80)) continue;
+          const q = d.q(st.w, st.it);
+          (need.get(q) || need.set(q, { fam: f, chars: new Set() }).get(q)).chars.add(ch);
+          if (d.cjk || latin) break;
+        }
+      }
+    };
+    const gather = roots => roots.forEach(root => {
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n; (n = walk.nextNode());) if (!n.parentElement.closest('script, style')) take(n.parentElement, n.data);
+    });
+    const asked = new Map();   // q → 已经要过的字
+    const fetchFaces = (q, chars) => {
+      const done = asked.get(q) || asked.set(q, new Set()).get(q);
+      const list = [...chars].filter(ch => !done.has(ch));
+      list.forEach(ch => done.add(ch));
+      const jobs = [];
+      // 一次要的字太多（九百个上下）Google 会退回整套分片，所以四百个一批
+      for (let i = 0; i < list.length; i += 400) {
+        const url = `https://fonts.googleapis.com/css2?family=${q}&text=${encodeURIComponent(list.slice(i, i + 400).join(''))}`;
+        jobs.push(fetch(url).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(css =>
+          Promise.all([...css.matchAll(/@font-face\s*{([^}]*)}/g)].map(([, b]) => {
+            const v = k => b.match(new RegExp(`${k}:\\s*([^;]+);`))?.[1];
+            return new FontFace(v('font-family').replace(/['"]/g, ''), v('src'), { style: v('font-style'), weight: v('font-weight'), unicodeRange: v('unicode-range') }).load();
+          }))));
+      }
+      return Promise.all(jobs).then(a => a.flat());
+    };
+    // 中文字体几家一起算，要么都用上要么都不用，免得一段里一半系统宋体一半 Noto；报头字体各算各的
+    const groupOf = fam => WEB[fam].cjk && !WEB[fam].late ? 'cjk' : fam;
+    const applied = new Set();
+    const install = fs => {
+      fs.forEach(f => document.fonts.add(f));
+      fit();
+      // 字体是脚本装上的，不会触发 loadingdone；手动通知一声，分栏正文和刊名按新字重新量
+      document.fonts.dispatchEvent(new Event('loadingdone'));
+    };
+    gather([document.body]);
+    // 首字下沉的那个字是另一个字重
+    document.querySelectorAll('.cols.drop p:first-child, .wh-body p:first-child').forEach(p => take(p, [...p.textContent.trim()][0] || '', '::first-letter'));
+    const groups = new Map();
+    for (const [q, b] of need) {
+      for (const ch of WEB[b.fam].cjk ? EXTRA : ASCII) b.chars.add(ch);
+      const g = groupOf(b.fam);
+      (groups.get(g) || groups.set(g, []).get(g)).push(fetchFaces(q, b.chars));
+    }
+    const ready = new Map();   // 排正文的组里已经到齐的 → 它的字体
+    const gates = [];
+    for (const [g, ps] of groups) {
+      const all = Promise.all(ps).then(fs => fs.flat());
+      if (WEB[g]?.late) all.then(fs => { if (fs.length) install(fs); }, () => {});   // 报头字体：到了就换
+      else gates.push(all.then(fs => { ready.set(g, fs); }, () => {}));
+    }
+    let hint = () => {};
+    Promise.race([Promise.all(gates), new Promise(r => setTimeout(r, Math.max(0, 2000 - performance.now())))]).then(() => {
+      // 到这一刻为止到齐的才用；之后再到的不换，免得字显出来以后整版重排
+      const fs = [];
+      for (const [g, f] of ready) { fs.push(...f); applied.add(g); }
+      if (fs.length) install(fs);
+      // 等分栏正文按新字排好（它在下一帧里排），再把字显出来；字显出来以后再让纸角翘一下
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.classList.remove('fwait');
+        setTimeout(() => hint(), 900);
+      }));
+    });
+    // 改了名字以后新出现的字：只补这几个字，到了就装上（当初没赶上、整组用着系统字体的就不补了）
+    let moreTm;
+    const more = () => {
+      clearTimeout(moreTm);
+      moreTm = setTimeout(() => {
+        need.clear();
+        gather([...document.querySelectorAll('.bn'), mast]);
+        for (const [q, b] of need) if (WEB[b.fam].late || applied.has(groupOf(b.fam))) fetchFaces(q, b.chars).then(fs => { if (fs.length) install(fs); }, () => {});
+      }, 300);
+    };
+
+    // ---- 纸角：按住一个角拖，这一角沿折线翻过来，背面朝上压在纸上；松手落回去 ----
+    // 折线是「原来的角」和「手的位置」连线的中垂线；纸面被它切成两块：留下的一块照常显示，翻过来的一块换成背面
+    const under = desk.querySelector('.under'), top = document.querySelector('.top');
+    let W = 0, H = 0, offX = 0, offY = 0;
+    const measure = () => {
+      W = sheet.offsetWidth; H = sheet.offsetHeight;
+      const tr = top.getBoundingClientRect(), dr = desk.getBoundingClientRect();
+      offX = dr.left - tr.left; offY = dr.top - tr.top;
+      under.style.backgroundSize = `${tr.width}px ${tr.height}px`;
+    };
+    measure();
+    new ResizeObserver(() => { measure(); if (C) draw(); }).observe(sheet);
+    const CORNER = { tl: [0, 0], tr: [1, 0], bl: [0, 1], br: [1, 1] };
+    let C = null, key = null, P = null, T = null, V = [0, 0], dragging = false, raf = 0, last = 0;
+
+    // 凸多边形被直线切开，留下 f(q) >= 0 的一侧
+    const cut = (poly, f) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+        if (fa >= 0) out.push(a);
+        if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+      }
+      return out;
+    };
+    const poly = pts => `polygon(${pts.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+    // 收起时连变换一起清掉：看不见的纸角如果还翻在纸外面，照样会被算进页面的滚动范围
+    const hide = () => {
+      under.classList.add('off'); flapwrap.classList.add('off');
+      flap.style.transform = flap.style.clipPath = '';
+    };
+
+    function draw() {
+      if (!C || !P) return hide();
+      // 弹簧落回时可能冲过头一点点，冲到纸外那一帧会整张翻面：画的时候也把纸角按在纸面以内
+      const px = Math.min(W, Math.max(0, P[0])), py = Math.min(H, Math.max(0, P[1]));
+      let nx = C[0] - px, ny = C[1] - py;
+      const len = Math.hypot(nx, ny);
+      if (len < .6) return hide();
+      nx /= len; ny /= len;
+      const mx = (C[0] + px) / 2, my = (C[1] + py) / 2, k = mx * nx + my * ny;
+      const d = q => q[0] * nx + q[1] * ny - k;   // 到折线的距离，原来的角那边为正
+      const rect = [[0, 0], [W, 0], [W, H], [0, H]];
+      const fold = cut(rect, d);
+      if (fold.length < 3) return hide();
+      // 露出的桌面：折走的那块，沿纸边往外多盖 28px，把纸原来投在那里的影子也盖掉
+      const M = 28, gap = cut([[-M, -M], [W + M, -M], [W + M, H + M], [-M, H + M]], q => d(q) - .5);
+      const xs = gap.map(q => q[0]), ys = gap.map(q => q[1]);
+      const x0 = Math.floor(Math.min(...xs)), y0 = Math.floor(Math.min(...ys));
+      Object.assign(under.style, { left: `${x0}px`, top: `${y0}px`, width: `${Math.ceil(Math.max(...xs)) - x0}px`, height: `${Math.ceil(Math.max(...ys)) - y0}px`,
+        clipPath: poly(gap.map(([x, y]) => [x - x0, y - y0])), backgroundPosition: `${-offX - x0}px ${-offY - y0}px` });
+      under.classList.remove('off');
+      // 背面那份 A2 的坐标 b：先左右翻成纸面坐标 (W - x, y)，再沿折线做一次镜像；两次镜像合起来是一次旋转加平移
+      const a = -(1 - 2 * nx * nx), b = 2 * nx * ny, c = -2 * nx * ny, dd = 1 - 2 * ny * ny;
+      const e = (1 - 2 * nx * nx) * W + 2 * k * nx, f = -2 * nx * ny * W + 2 * k * ny;
+      flap.style.transform = `matrix(${a},${b},${c},${dd},${e},${f})`;
+      flap.style.clipPath = poly(fold.map(([x, y]) => [W - x, y]));
+      // 折过来的地方纸是弯的：贴着折线一道暗，往外一点一道亮，再往外恢复平
+      const gx = -nx, gy = ny, ang = Math.atan2(gx, -gy) * 180 / Math.PI;
+      const L = Math.abs(W * gx) + Math.abs(H * gy);
+      const s0 = (-(W - mx) * nx + my * ny) - (-W / 2 * nx + H / 2 * ny) + L / 2;
+      const span = Math.min(90, len * .45);
+      shade.style.background = `linear-gradient(${ang}deg, transparent ${s0 - 2}px, rgb(40 30 15 / .3) ${s0}px, rgb(40 30 15 / .08) ${s0 + span * .12}px, rgb(255 252 240 / .22) ${s0 + span * .35}px, rgb(255 252 240 / 0) ${s0 + span}px, rgb(60 45 20 / .06) ${s0 + len * .5}px)`;
+      flapwrap.classList.remove('off');
+    }
+
+    // 拖着的时候紧跟手，只滤掉一点抖动；松手以后像弹簧一样带着当时的速度落回去（临界阻尼，不回弹）
+    function tick(now) {
+      const dt = Math.min(34, now - (last || now)) / 1000; last = now;
+      if (!T) { raf = 0; return; }
+      if (!P) P = T.slice();
+      if (dragging) {
+        const m = 1 - Math.exp(-dt / .028), nx = P[0] + (T[0] - P[0]) * m, ny = P[1] + (T[1] - P[1]) * m;
+        if (dt) V = [(nx - P[0]) / dt, (ny - P[1]) / dt];
+        P = [nx, ny];
+      } else {
+        const w = 15;
+        for (let i = 0; i < 2; i++) { V[i] += (-w * w * (P[i] - T[i]) - 2 * w * V[i]) * dt; P[i] += V[i] * dt; }
+      }
+      draw();
+      if (Math.hypot(T[0] - P[0], T[1] - P[1]) < .3 && (dragging || Math.hypot(V[0], V[1]) < 5)) {
+        P = T.slice(); V = [0, 0];
+        draw();
+        if (!dragging && T[0] === C[0] && T[1] === C[1]) { C = key = T = P = null; hide(); }
+        raf = 0; last = 0;
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    const go = () => {
+      if (reduce.matches && !dragging) { P = T && T.slice(); if (C && T && T[0] === C[0] && T[1] === C[1]) { C = key = T = P = null; } draw(); return; }
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const local = e => { const r = desk.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    // 手能把纸角带到哪：纸摊在桌上，掀起的角只能往纸面上折，手拖到纸外面，纸角就停在纸边上
+    // （不然折线会跑到纸外，等于整张纸翻个面）；离原来的角也不超过纸短边的 0.85，纸只有这么大
+    const reach = p => {
+      p = [Math.min(W, Math.max(0, p[0])), Math.min(H, Math.max(0, p[1]))];
+      const vx = p[0] - C[0], vy = p[1] - C[1], l = Math.hypot(vx, vy), max = Math.min(W, H) * .85;
+      return l > max ? [C[0] + vx / l * max, C[1] + vy / l * max] : p;
+    };
+    const cornerOf = k => [CORNER[k][0] * W, CORNER[k][1] * H];
+    // 悬停：纸角翘起一点点，告诉人这里能抓
+    const lift = k => { const cc = cornerOf(k), sx = CORNER[k][0] ? -1 : 1, sy = CORNER[k][1] ? -1 : 1, l = Math.min(26, W * .05); return [cc[0] + sx * l, cc[1] + sy * l * .8]; };
+    let hovered = null;
+    desk.querySelectorAll('.hot').forEach(h => {
+      const k = h.dataset.c;
+      h.addEventListener('pointerenter', e => { if (dragging || e.pointerType === 'touch') return; hovered = k; if (key !== k) { C = cornerOf(k); key = k; P = C.slice(); } T = lift(k); go(); });
+      h.addEventListener('pointerleave', () => { hovered = null; if (dragging || key !== k) return; T = C.slice(); go(); });
+      h.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        h.setPointerCapture(e.pointerId);
+        dragging = true;
+        if (key !== k) { C = cornerOf(k); key = k; P = C.slice(); }
+        T = reach(local(e)); go();
+      });
+      h.addEventListener('pointermove', e => { if (dragging) { T = reach(local(e)); go(); } });
+      const end = () => { if (!dragging) return; dragging = false; T = C.slice(); go(); };
+      h.addEventListener('pointerup', end);
+      h.addEventListener('pointercancel', end);
+      h.addEventListener('lostpointercapture', end);
+    });
+    // 触屏没有悬停，看不出纸角能抓：开场字显出来以后，右上角自己翘起一下、露出背面，再落回去。只这一次；减少动效时不做
+    hint = () => {
+      if (reduce.matches || key || scrollY > H * .3) return;
+      C = cornerOf('tr'); key = 'tr'; P = C.slice();
+      const l = Math.min(46, W * .1);
+      T = [C[0] - l, C[1] + l * .85]; go();
+      setTimeout(() => { if (key === 'tr' && !dragging && hovered !== 'tr') { T = C.slice(); go(); } }, 650);
+    };
+  })();
+</script>
+</body>
+</html>

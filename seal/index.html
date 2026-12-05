@@ -1,0 +1,1508 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>印章 · 一千零一页</title>
+<meta name="description" content="一张宣纸，落款处钤着以品牌名为印文的印，指针就是一方印石，点一下就在纸上盖一方；下面拆出姓名印头像、骑缝票根、落款、署名、收讫章、印章标签、引首章、压角收藏、集章签到、印泥色板和边款拓片。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：纸和版面先出来，字到了再显（最多等两秒）。
+     这里只有宋体；两款书法字由页尾的脚本按页面上用到的字取子集，见 font-hand -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap" media="print" onload="this.media='all'">
+
+<style data-part="core">
+  /* 印章的底子：一方印就是一个 .seal，里面直接写印文；脚本按字数排成字格、把每个字拉满一格，再用 SVG 滤镜“盖”上印泥。
+     --size 是边长（长方、椭圆用 --seal-w / --seal-h），--ink 是印泥色，默认朱砂。
+     变量写在印上或者外面任何一层容器上都行，里面的印都跟着变 */
+  .seal {
+    display: inline-block; flex: none; vertical-align: middle;
+    width: var(--seal-w, var(--size, 96px)); height: var(--seal-h, var(--size, 96px));
+    font-size: 0; line-height: 0; color: transparent;   /* 排好之前不露原字，位置先占好 */
+    mix-blend-mode: multiply;   /* 印泥是渗进纸里的：纸纹从红里透出来 */
+  }
+  .seal > svg { display: block; width: 100%; height: 100%; overflow: visible; color: var(--ink, #b3301f); writing-mode: horizontal-tb; }   /* 放进竖排文字里也不跟着躺倒 */
+  .seal text { font: 900 100px "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; }
+  /* 不靠排字的章（收讫章、日期章）：自己画好放在 svg.stamp > g.ink 里，脚本只给它上印泥 */
+  .stamp { display: block; overflow: visible; color: var(--ink, #b3301f); mix-blend-mode: multiply; }
+  /* 盖下去：从高处落下，落纸那一下最清楚。
+     不写 fill-mode：最后一帧就是印本来的样子；要是 forwards/both，动画放完还一直钉着 opacity: 1，之后想让印褪掉就褪不掉 */
+  .thump { animation: seal-thump .34s cubic-bezier(.3, .55, .35, 1); }
+  /* 印本身要歪一点就写 --r 加 rotate: var(--r)：落章从多转 6° 的地方转回 --r，放完正好停在原来的角度 */
+  @keyframes seal-thump {
+    0% { opacity: 0; scale: 1.5; rotate: calc(var(--r, 0deg) + 6deg); }
+    62% { opacity: 1; scale: .96; rotate: var(--r, 0deg); }
+    100% { opacity: 1; scale: 1; rotate: var(--r, 0deg); }
+  }
+  @media (prefers-reduced-motion: reduce) { .thump { animation: none; } }
+</style>
+
+<style>
+  /* 页面的底子：一块深色书画毡，主图是铺在上面的一张宣纸，元素库的每一格是一小张纸 */
+  @property --lift { syntax: '<length>'; inherits: true; initial-value: 36px; }
+  :root {
+    --felt: #302d29;
+    --felt-ink: #e9e1d0;
+    --felt-dim: #9d9483;
+    --paper: #f4efe3;
+    --mo: #1f1c18;      /* 墨 */
+    --mo-2: #5f574b;
+    --mo-3: #93897a;
+    --zhu: #b3301f;
+    --song: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
+    --brush: "Ma Shan Zheng", "Zhi Mang Xing", "KaiTi", "STKaiti", "Kaiti SC", serif;
+    --xing: "Zhi Mang Xing", "Ma Shan Zheng", "KaiTi", "STKaiti", "Kaiti SC", serif;
+    /* 毡子的绒：一层浅色细点 */
+    --felt-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .92 0 0 0 0 .88 0 0 0 0 .8 0 0 0 .32 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    /* 纸的筋：很淡的深色纤维点 */
+    --paper-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .22 -.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--felt) var(--felt-tex); color: var(--felt-ink); font: 15px/1.7 var(--song); }
+  .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：宣纸上的一幅字 ---------- */
+  .hero-head { height: 56px; padding: 21px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--song); letter-spacing: .16em; opacity: 0; transition: opacity .5s; }
+  .hero-head.ready h1 { opacity: 1; }
+  /* 高度只看窗口，样式一到就占好，不等脚本和字体 */
+  /* 印石不出纸（脚本把它夹在纸里），这里横向裁掉只是保险，免得出横向滚动条 */
+  .stage { height: clamp(480px, calc(100svh - 56px), 1100px); padding: 0 clamp(10px, 2.4vw, 36px) clamp(10px, 2.4vw, 36px); overflow-x: clip; }
+  .sheet {
+    position: relative; height: 100%; container: sheet / size;
+    /* 相机在纸的下半边上方，像人坐在案前往下看：印石多半露出朝向自己的那一面。
+       脚本让相机跟着印石挪一半，到了纸角侧面也只多露一点，不会被透视甩出去 */
+    perspective: 2000px; perspective-origin: 50% 75%;
+    outline: none; cursor: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  /* 大字的字号，别的尺寸都按它算。容器查询改不了容器自己，所以写在纸和印石上 */
+  .paper, .stone { --em: min(15.5cqw, 30cqh); }
+  @container sheet (aspect-ratio < 1.05) { .paper, .stone { --em: min(27cqw, 19cqh); } }
+  .paper {
+    position: absolute; inset: 0; overflow: hidden; background: #f2ecdf;
+    box-shadow: 0 1px 1px rgb(0 0 0 / .35), 0 18px 40px -22px rgb(0 0 0 / .7);
+  }
+  .sheet:focus-visible .paper { outline: 2px solid #cfc5b1; outline-offset: 5px; }
+  .paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* 一幅横披：右边起首是引首章，四个大字从右往左，左边落款、名章；右下角压角章 */
+  .work {
+    --bh: 1.1em;   /* 大字那一排有多高：横排一行，竖着的窗口是两行 */
+    position: absolute; left: 50%; top: 41%; translate: -50% calc(var(--bh) * -.5); font-size: var(--em);
+    display: flex; flex-direction: row-reverse; align-items: flex-start;
+    opacity: 0; transition: opacity .7s;
+  }
+  .ya { position: absolute; right: 6cqw; bottom: 8cqh; --size: calc(var(--em) * .48); rotate: -1.5deg; opacity: 0; transition: opacity .7s; }
+  .sheet.ready .work, .sheet.ready .ya { opacity: 1; }
+  .big {
+    margin: 0; display: grid; grid-auto-flow: column; direction: rtl;
+    font: var(--em)/1 var(--brush); color: var(--mo);
+    filter: url(#mo); mix-blend-mode: multiply;
+  }
+  .big span { display: block; width: 1.08em; height: 1.1em; text-align: center; }
+  /* 手写的字大小、高低不会一样齐 */
+  .big span:nth-child(1) { font-size: 1.03em; translate: 0 -.03em; }
+  .big span:nth-child(2) { font-size: .96em; translate: 0 .05em; }
+  .big span:nth-child(3) { font-size: 1.05em; translate: 0 -.01em; }
+  .big span:nth-child(4) { font-size: .98em; translate: 0 .06em; }
+  @container sheet (aspect-ratio < 1.05) { .big { grid-template-rows: auto auto; } .work { --bh: 2.2em; top: 42%; } }
+  .yin { --seal-w: calc(var(--em) * .25); --seal-h: calc(var(--em) * .38); margin: calc(var(--em) * .04) 0 0 calc(var(--em) * .16); rotate: 1.2deg; }
+  .kuan { display: flex; flex-direction: column; align-items: center; gap: calc(var(--em) * .11); margin: calc(var(--em) * .16) calc(var(--em) * .12) 0 0; }
+  .kuan p {
+    margin: 0; writing-mode: vertical-rl; white-space: nowrap;
+    font: calc(var(--em) * var(--kf, .18))/1 var(--xing); letter-spacing: .03em; color: #25211c;
+    filter: url(#mo-s); mix-blend-mode: multiply;
+  }
+  /* 书法字两秒没到、锁在系统楷体上时，楷体里的西文是无衬线的，竖排落款里很出戏：西文名单独换成斜体衬线 */
+  .kuan p.sys [data-brand] { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .kuan .seal { --size: calc(var(--em) * .54); rotate: -.8deg; }
+  .prints { position: absolute; inset: 0; pointer-events: none; }
+  .prints .seal { position: absolute; --size: calc(var(--em) * .54); translate: -50% -50%; rotate: var(--r, 0deg); }
+
+  /* 印石：一方寿山高山冻，平顶。3D 盒子，底面就是印面；--lift 是离纸多高。
+     石头的样子全在纹理里（脚本画）：蜜黄、赭红的冻地一团团透着，细密的萝卜纹，一两道红筋、白筋，零星砂丁。
+     面上只做蜡质的柔光，不打亮边、不画分界：打磨过的石头是温润的，不是亮面漆 */
+  .stone {
+    --fs: calc(var(--em) * .54 + 8px); --h: calc(var(--fs) * 1.45);
+    --stone: #c08350;
+    position: absolute; left: 0; top: 0; width: var(--fs); height: var(--fs); margin: calc(var(--fs) / -2) 0 0 calc(var(--fs) / -2);
+    transform-style: preserve-3d; pointer-events: none; visibility: hidden;
+    transition: --lift .13s cubic-bezier(.3, .7, .4, 1);
+  }
+  .stone.on { visibility: visible; }
+  .stone.up { --lift: 150px; transition: --lift .32s cubic-bezier(.2, .7, .3, 1); }
+  .stone.press { --lift: 0px; }
+  .stone .body { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(var(--lift)); }
+  /* 按住时印石前后左右轻轻晃——钤印的手法，让印泥吃匀；按得越久盖得越重 */
+  .stone.press .body { animation: stone-rock .62s ease-in-out .14s infinite alternate; }
+  @keyframes stone-rock {
+    from { transform: translateZ(var(--lift)) rotateX(1.3deg) rotateY(-.9deg); }
+    to { transform: translateZ(var(--lift)) rotateX(-.9deg) rotateY(1.3deg); }
+  }
+  .stone i { position: absolute; display: block; backface-visibility: hidden; transition: opacity .2s; }
+  .stone.up i, .stone.off i { opacity: 0; }
+  .stone.up i { transition-delay: .06s; }
+  /* 预热：开场后让印石以 1% 的不透明度画几帧，纹理解码、3D 合成提前做掉，第一次移进纸面不卡 */
+  .stone.warm i { opacity: .01; transition: none; }
+  /* 顶面：光从左上来，整面只有很缓的明暗；冻地透光，四边往里一圈微微发亮；倒了角的棱只留一根细线 */
+  .stone .top {
+    inset: 0; transform: translateZ(var(--h)); border-radius: 4px;
+    background:
+      radial-gradient(130% 100% at 26% 18%, rgb(255 238 214 / .16), transparent 62%),
+      linear-gradient(140deg, transparent 35%, rgb(60 22 6 / .14)),
+      var(--tex, none) 30% 40% / 320px auto, var(--stone);
+    box-shadow: inset 1px 1px 0 rgb(255 232 200 / .3), inset -1px -1px 0 rgb(70 28 8 / .3), inset 0 0 10px 1px rgb(255 214 165 / .22);
+  }
+  /* 四个侧面：贴纸的一圈沾着印泥；越靠近纸越暗；竖棱倒了角，留一道亮线 */
+  .stone .n, .stone .s { left: 0; width: 100%; height: var(--h); }
+  .stone .w, .stone .e { top: 0; height: 100%; width: var(--h); }
+  .stone .n { top: 0; transform-origin: top; transform: rotateX(90deg); box-shadow: inset 1px 0 rgb(255 240 205 / .35), inset -1px 0 rgb(255 240 205 / .2);
+    background: linear-gradient(to bottom, rgb(150 38 24 / .9) 0 1.5px, rgb(60 30 5 / .3) 2px, transparent 40%), var(--tex, none) 10% 0 / 320px auto, var(--stone); }
+  .stone .s { bottom: 0; transform-origin: bottom; transform: rotateX(-90deg); box-shadow: inset 1px 0 rgb(255 240 205 / .3), inset -1px 0 rgb(60 30 5 / .2);
+    background: linear-gradient(to top, rgb(150 38 24 / .9) 0 1.5px, rgb(60 30 5 / .45) 2px, transparent 45%), linear-gradient(rgb(60 30 5 / .3), rgb(60 30 5 / .3)), var(--tex, none) 70% 100% / 320px auto, var(--stone); }
+  .stone .w { left: 0; transform-origin: left; transform: rotateY(-90deg); box-shadow: inset 0 1px rgb(255 240 205 / .35), inset 0 -1px rgb(255 240 205 / .2);
+    background: linear-gradient(to right, rgb(150 38 24 / .9) 0 1.5px, rgb(60 30 5 / .3) 2px, transparent 40%), linear-gradient(rgb(255 240 205 / .08), rgb(255 240 205 / .08)), var(--tex, none) 0 30% / 320px auto, var(--stone); }
+  .stone .e { right: 0; transform-origin: right; transform: rotateY(90deg); box-shadow: inset 0 1px rgb(255 240 205 / .25), inset 0 -1px rgb(60 30 5 / .2);
+    background: linear-gradient(to left, rgb(150 38 24 / .9) 0 1.5px, rgb(60 30 5 / .45) 2px, transparent 45%), linear-gradient(rgb(60 30 5 / .24), rgb(60 30 5 / .24)), var(--tex, none) 100% 60% / 320px auto, var(--stone); }
+  /* 影子：抬得越高越虚、越偏 */
+  .stone .sh {
+    inset: 3px; border-radius: 3px; background: rgb(48 34 20 / .5);
+    transform: translate(calc(var(--lift) * .3 + 1px), calc(var(--lift) * .42 + 1px));
+    filter: blur(calc(var(--lift) * .22 + 1.5px));
+  }
+  .stone.press .sh { background: rgb(48 34 20 / .62); }
+  @media (prefers-reduced-motion: reduce) { .stone, .stone.up { transition: none; } .stone i { transition: none; } .stone.press .body { animation: none; } }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1880px; margin: 0 auto; padding: 68px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 20px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--song); letter-spacing: .08em; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。
+     高的（头像、落款、收据、作品卡、拓片）排一排，矮的（票根、标签、引首、署名）凑一排或者叠两层去配高的，格子里不空出大块 */
+  .grid {
+    display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "avatar  avatar  sign    paid    collect rubbing"
+      "stub    stub    tags    tags    heading heading"
+      "checkin checkin signoff signoff inks    inks";
+  }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "avatar  avatar  sign    paid"
+        "stub    stub    collect rubbing"
+        "heading heading collect rubbing"
+        "tags    tags    signoff signoff"
+        "checkin checkin inks    inks";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "avatar  avatar  sign"
+        "stub    stub    paid"
+        "tags    tags    paid"
+        "heading heading collect"
+        "signoff signoff collect"
+        "checkin checkin rubbing"
+        "inks    inks    rubbing";
+    }
+  }
+  /* 三列时右边一列的收据、作品卡、拓片各配左边两格，比它们自己高出一截：只在这一页把这三样放大一点撑满格子（不进复制的代码） */
+  @media (min-width: 820px) and (max-width: 1079px) {
+    .spec[data-part="collect"] .cang { width: min(100%, 248px); }
+    .spec[data-part="rubbing"] .bk-rub p { min-height: 196px; }
+    .spec[data-part="paid"] .shouju { gap: 20px; }
+    .spec[data-part="paid"] .sj-paper { padding: 26px 20px 22px; }
+    .spec[data-part="paid"] .sj-paper h4 { margin-bottom: 14px; }
+    .spec[data-part="paid"] .sj-paper :is(dt, dd) { padding: 11px 0 8px; }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "avatar avatar" "stub stub" "sign paid" "signoff signoff" "tags tags" "heading heading"
+        "collect rubbing" "inks inks" "checkin checkin";
+    }
+  }
+  .spec {
+    display: flex; flex-direction: column; min-width: 0; color: var(--mo);
+    background: var(--paper-tex), var(--paper); border-radius: 2px;
+    box-shadow: 0 1px 1px rgb(0 0 0 / .3), 0 12px 26px -16px rgb(0 0 0 / .75);
+    scroll-margin-top: 16px; transition: box-shadow .4s;
+  }
+  .spec:target { box-shadow: 0 0 0 2px #c9a15a, 0 12px 26px -16px rgb(0 0 0 / .75); }
+  .spec[data-part="avatar"] { grid-area: avatar; }
+  .spec[data-part="tags"] { grid-area: tags; }
+  .spec[data-part="sign"] { grid-area: sign; }
+  .spec[data-part="signoff"] { grid-area: signoff; }
+  .spec[data-part="heading"] { grid-area: heading; }
+  .spec[data-part="paid"] { grid-area: paid; }
+  .spec[data-part="stub"] { grid-area: stub; }
+  .spec[data-part="collect"] { grid-area: collect; }
+  .spec[data-part="checkin"] { grid-area: checkin; }
+  .spec[data-part="inks"] { grid-area: inks; }
+  .spec[data-part="rubbing"] { grid-area: rubbing; }
+  /* 标题一行：中文名、英文小字；两个复制按钮钉在右上角。格子窄、英文放不下就整个折到第二行，不截成省略号 */
+  .spec > header { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; padding: 13px 70px 0 14px; }
+  .spec > header h3 { flex: none; margin: 0; font: 700 14px/1.3 var(--song); letter-spacing: .04em; white-space: nowrap; }
+  .spec > header > span:not(.acts) { white-space: nowrap; font: 600 10px/1.2 var(--song); letter-spacing: .16em; color: var(--mo-3); text-transform: uppercase; }
+  .spec > header .acts { position: absolute; top: 7px; right: 8px; display: flex; gap: 2px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 150px; padding: 22px 18px 24px; container-type: inline-size; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+    background: none; color: var(--mo-3); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--mo); background: rgb(60 45 25 / .08); }
+  .cp:focus-visible { outline: 2px solid var(--mo); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: var(--zhu); }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1880px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--song); letter-spacing: .12em; color: var(--felt-dim); }
+  .end a { color: var(--felt-dim); text-decoration: none; }
+  .end a:hover { color: var(--felt-ink); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 20px 14px 22px; }
+  }
+</style>
+
+<style data-part="avatar">
+  /* 姓名印头像：没有照片时，用名字刻一方印当头像。输入框改名字，四种印式和列表里的头像一起重排 */
+  .namechop { --text: #1f1c18; --muted: #93897a; container-type: inline-size; width: 100%; display: grid; justify-items: center; gap: 20px; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .namechop input {
+    width: min(10em, 100%); padding: 2px 0 6px; border: 0; border-bottom: 1px solid rgb(31 28 24 / .25); border-radius: 0;
+    background: none; outline: none; text-align: center; color: inherit; font: inherit; font-size: 19px; font-weight: 600; line-height: 1.2; letter-spacing: .06em; transition: border-color .2s;
+  }
+  .namechop input:focus { border-bottom-color: var(--text); }
+  .nc-big { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 22px; }
+  .nc-big .seal { --size: 78px; }
+  .nc-big .seal[data-shape="oval"] { --seal-w: 62px; --seal-h: 86px; }
+  /* 地方宽，大印放大一号 */
+  @container (min-width: 440px) {
+    .nc-big { gap: 18px 26px; }
+    .nc-big .seal { --size: 92px; }
+    .nc-big .seal[data-shape="oval"] { --seal-w: 72px; --seal-h: 100px; }
+  }
+  @container (min-width: 450px) {
+    .namechop { gap: 28px; }
+    .nc-big { gap: 20px 24px; }
+    .nc-big .seal { --size: 96px; }
+    .nc-big .seal[data-shape="oval"] { --seal-w: 74px; --seal-h: 104px; }
+    .nc-list { gap: 14px; }
+  }
+  @container (max-width: 400px) {
+    .nc-big { gap: 14px; }
+    .nc-big .seal { --size: 64px; }
+    .nc-big .seal[data-shape="oval"] { --seal-w: 52px; --seal-h: 72px; }
+  }
+  .nc-list { list-style: none; margin: 0; padding: 0; width: min(100%, 320px); display: grid; gap: 10px; }
+  .nc-list li { display: flex; align-items: center; gap: 11px; font-size: 14px; line-height: 1.3; }
+  .nc-list .seal { --size: 34px; }
+  .nc-list .seal[data-shape="round"] { --size: 36px; }
+  .nc-list b { font-weight: 600; }
+  .nc-list small { margin-left: auto; font-size: 12px; color: var(--muted); }
+</style>
+
+<style data-part="tags">
+  /* 印章标签：文章列表的类型标，两个字横排从左往右读，朱文、白文都行，换 --ink 就换色 */
+  .sealtags { --text: #1f1c18; --muted: #93897a; list-style: none; margin: 0; padding: 0; width: 100%; color: var(--text); font: 15px/1.4 "Noto Serif SC", "Songti SC", serif; }
+  .sealtags li { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid rgb(31 28 24 / .1); }
+  .sealtags li:last-child { border-bottom: 0; }
+  .sealtags .seal { --seal-w: 40px; --seal-h: 21px; }
+  .sealtags .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sealtags time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+
+<style data-part="sign">
+  /* 落款：信笺的最后几行和署名。竖排从右往左，--col 是一列宽，笺上的朱丝栏按它画。
+     日期在上、署名压在这一列的下端，名章跟在署名下面；名字长、一列放不下，署名连同名章整个换到下一列，章不会和名字分家 */
+  .jian {
+    --col: 30px; --bg: #f7f0dc; --text: #221e19; --rule: color-mix(in srgb, var(--ink, #b3301f) 42%, transparent);
+    writing-mode: vertical-rl; padding: 16px 12px; inline-size: 320px; block-size: calc(var(--col) * 5 + 24px);
+    color: var(--text); font: 21px/var(--col) "Zhi Mang Xing", "KaiTi", "STKaiti", "Kaiti SC", serif;
+    background:
+      repeating-linear-gradient(to left, transparent 0 calc(var(--col) - 1px), var(--rule) calc(var(--col) - 1px) var(--col)) 12px 16px / calc(100% - 24px) calc(100% - 32px) no-repeat,
+      var(--bg);
+    box-shadow: inset 0 0 0 7px var(--bg), inset 0 0 0 8px var(--rule), 0 1px 2px rgb(60 40 20 / .18);
+  }
+  .jian p { margin: 0; }
+  .jian .kuan-line { display: flex; flex-wrap: wrap; align-items: center; padding-inline-start: 1.6em; }
+  .jian .kuan-sign { display: inline-flex; align-items: center; min-inline-size: 0; max-inline-size: 100%; margin-inline-start: auto; padding-inline-start: 1em; white-space: nowrap; }
+  .jian .kuan-sign > span:first-child { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }   /* 长得离谱的名字收成省略号 */
+  .jian .seal { --size: 28px; margin-inline-start: 6px; }
+</style>
+
+<style data-part="signoff">
+  /* 署名：横排的信、通知、文章末尾。「此致」空两格、「敬礼」顶格，照书信的格式；署名靠右，名章紧跟在名字后面，日期在下 */
+  .shuming { --text: #1f1c18; --muted: #8a8172; width: min(100%, 440px); color: var(--text); font: 15px/1.9 "Noto Serif SC", "Songti SC", serif; }
+  .shuming p { margin: 0; }
+  .shuming .sm-body, .shuming .sm-close { text-indent: 2em; }
+  .shuming .sm-close { margin-top: .3em; }
+  .sm-sign { display: flex; justify-content: flex-end; align-items: center; margin-top: 12px; }
+  .sm-sign b { font: 400 27px/1 "Zhi Mang Xing", "KaiTi", "STKaiti", serif; }
+  .sm-sign .seal { --size: 34px; margin-left: 3px; rotate: -3deg; }
+  .sm-date { text-align: right; font-size: 13px; color: var(--muted); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+</style>
+
+<style data-part="heading">
+  /* 引首章：放在标题开头，像一幅字起首的那方闲章。椭圆朱文、长方白文两种 */
+  .yinshou { --text: #1f1c18; --muted: #5f574b; width: 100%; max-width: 560px; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .yinshou h4, .yinshou h5 { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 8px; font-weight: 700; letter-spacing: .06em; }
+  .yinshou h4 { font-size: 20px; line-height: 1.4; }
+  .yinshou h5 { margin-top: 20px; font-size: 16px; line-height: 1.4; }
+  .yinshou h4 .seal { --seal-w: 19px; --seal-h: 30px; margin-top: -1px; }
+  .yinshou h5 .seal { --seal-w: 15px; --seal-h: 26px; margin-top: -2px; }
+  .yinshou p { margin: 0; font-size: 14px; line-height: 1.85; color: var(--muted); }
+</style>
+
+<style data-part="paid">
+  /* 收讫章：收据上点「确认收款」，章从上面落下来盖住；换一张从头再来。章的颜色跟 --ink，纸色是 --bg */
+  .shouju { --text: #1f1c18; --muted: #8a8172; --line: rgb(31 28 24 / .16); --bg: #fbf8f1; display: grid; justify-items: center; gap: 14px; width: 100%; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .sj-paper { position: relative; width: min(100%, 236px); padding: 18px 16px 16px; background: var(--bg); box-shadow: 0 1px 2px rgb(60 40 20 / .2), 0 6px 14px -8px rgb(60 40 20 / .35); }
+  .sj-paper h4 { margin: 0 0 10px; text-align: center; font: inherit; font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: .5em; text-indent: .5em; }
+  .sj-no { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sj-paper dl { margin: 0; display: grid; grid-template-columns: auto 1fr; border-top: 1px solid var(--text); }
+  .sj-paper dt, .sj-paper dd { padding: 7px 0 5px; border-bottom: 1px solid var(--line); }
+  .sj-paper dt { padding-right: 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .sj-paper dd { margin: 0; font: 17px/1.15 "Zhi Mang Xing", "KaiTi", "STKaiti", serif; }
+  .sj-by { display: flex; gap: 10px; align-items: baseline; margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+  .sj-by b { font: 400 17px/1 "Zhi Mang Xing", "KaiTi", "STKaiti", serif; color: var(--text); }
+  .sj-stamp { position: absolute; right: 10px; bottom: 6px; width: 112px; height: auto; transform: rotate(-9deg); visibility: hidden; }
+  .shouju.paid .sj-stamp { visibility: visible; }
+  .sj-stamp .big { font: 900 34px/1 "Noto Serif SC", "Songti SC", serif; letter-spacing: 10px; }
+  .sj-stamp .sm { font: 700 11px/1 "Noto Serif SC", "Songti SC", serif; letter-spacing: 1px; }
+  .sj-btn {
+    min-width: 128px; height: 38px; padding: 0 20px; border: 0; border-radius: 3px; cursor: pointer;
+    background: var(--text); color: var(--bg); font: inherit; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: .2em; transition: background-color .2s;
+  }
+  .sj-btn:hover { background: color-mix(in srgb, var(--text), #fff 14%); }
+  .sj-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .shouju.paid .sj-btn { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .shouju.paid .sj-btn:hover { box-shadow: inset 0 0 0 1px var(--text); }
+</style>
+
+<style data-part="stub">
+  /* 骑缝章：入场券和副券之间是一排齿孔，一方圆印骑在缝上。往右拖副券（或点一下）撕下来，两边各留半个印 */
+  .ticket { --bg: #f8f2e2; --text: #1f1c18; --muted: #8a8172; --hole: 2.6px; container-type: inline-size; display: flex; width: min(100%, 500px); color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; filter: drop-shadow(0 1px 1px rgb(60 40 20 / .25)) drop-shadow(0 6px 10px rgb(60 40 20 / .18)); }
+  .tk-main, .tk-stub { position: relative; background: var(--bg); padding: 16px 18px; }
+  .tk-main { flex: 1; min-width: 0; padding-right: 26px; border-radius: 4px 0 0 4px;
+    /* 齿孔：缝上一排半圆缺口，上下两头各一个大缺口；三层遮罩取交集 */
+    -webkit-mask: radial-gradient(circle 9px at 100% 0, #0000 98%, #000), radial-gradient(circle 9px at 100% 100%, #0000 98%, #000), radial-gradient(circle var(--hole) at 100% 50%, #0000 96%, #000) 0 0 / 100% 10px;
+    -webkit-mask-composite: source-in, source-in; mask-composite: intersect; }
+  .tk-stub { flex: none; width: 128px; padding-left: 40px; border-radius: 0 4px 4px 0; display: flex; flex-direction: column; justify-content: space-between; cursor: grab; touch-action: pan-y;
+    -webkit-mask: radial-gradient(circle 9px at 0 0, #0000 98%, #000), radial-gradient(circle 9px at 0 100%, #0000 98%, #000), radial-gradient(circle var(--hole) at 0 50%, #0000 96%, #000) 0 0 / 100% 10px;
+    -webkit-mask-composite: source-in, source-in; mask-composite: intersect;
+    transform-origin: 0 100%; transform: translateX(var(--pull, 0px)) rotate(calc(var(--pull, 0px) / 1px * .12deg)); transition: transform .3s cubic-bezier(.3, .7, .3, 1); }
+  .ticket.pulling .tk-stub { transition: none; cursor: grabbing; }
+  .ticket.torn .tk-stub { transform: translate(26px, 12px) rotate(6deg); }
+  .tk-stub:focus-visible { outline: 2px solid var(--text); outline-offset: -4px; }
+  .tk-k { margin: 0; font-size: 11px; letter-spacing: .4em; color: var(--muted); }
+  .tk-main h4 { margin: 6px 0 12px; font: inherit; font-size: 19px; font-weight: 700; line-height: 1.25; letter-spacing: .04em; }
+  .tk-main dl { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+  .tk-main dl div { display: grid; }
+  .tk-main dt { font-size: 10.5px; color: var(--muted); letter-spacing: .2em; }
+  .tk-main dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tk-stub b { font: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .tk-stub span { font-size: 13px; color: var(--muted); }
+  /* 两半各放一方同样的印（同一个种子，印泥一模一样），各自只露出自己那一半 */
+  .tk-seal { --size: 64px; position: absolute; top: 50%; margin-top: -32px; transform: rotate(-12deg); }
+  .tk-main .tk-seal { right: -32px; }
+  .tk-stub .tk-seal { left: -32px; }
+  /* 票面宽（四百四十像素以上）就排得松一点、标题大一号 */
+  @container (min-width: 440px) {
+    .tk-main, .tk-stub { padding-block: 20px; }
+    .tk-main h4 { margin: 8px 0 15px; font-size: 21px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tk-stub { transition: none; } }
+</style>
+
+<style data-part="collect">
+  /* 压角收藏：作品卡片点「收藏」，封面左下角钤一方「珍藏」；再点取消，印慢慢褪掉。img 换成自己的封面图就行 */
+  .cang { --text: #1f1c18; --muted: #8a8172; --line: rgb(31 28 24 / .22); width: min(100%, 216px); display: grid; gap: 12px; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .cang-cover { position: relative; }
+  .cang-cover img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; box-shadow: 0 1px 2px rgb(60 40 20 / .25), 0 8px 16px -10px rgb(60 40 20 / .5); }
+  /* 印是正片叠底压在图上的，图上的墨色会从印泥里透出来。没收藏时透明；取消收藏时 .6 秒褪掉 */
+  .cang-seal { --size: 42px; --r: -4deg; position: absolute; left: 9px; bottom: 9px; rotate: var(--r); opacity: 0; transition: opacity .6s; }
+  .cang.kept .cang-seal { opacity: 1; transition: none; }
+  .cang-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+  .cang-meta b { font-size: 15px; letter-spacing: .06em; }
+  .cang-meta span { grid-row: 2; font-size: 12px; color: var(--muted); }
+  .cang-meta button {
+    grid-area: 1 / 2 / 3; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border: 0; border-radius: 3px;
+    background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1; letter-spacing: .1em; cursor: pointer; transition: box-shadow .2s;
+  }
+  .cang-meta button:hover { box-shadow: inset 0 0 0 1px var(--text); }
+  .cang-meta button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .cang-meta button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .cang-meta button[aria-pressed="true"] svg { fill: var(--ink, #b3301f); stroke: var(--ink, #b3301f); }
+</style>
+
+<style data-part="checkin">
+  /* 集章签到：一周七格，签过的日子各盖一方（每次盖得都不一样），今天那格点一下盖上。按钮、天数和印都跟 --ink */
+  .jizhang { --text: #1f1c18; --muted: #8a8172; --line: rgb(31 28 24 / .14); --zhu: var(--ink, #b3301f); width: 100%; max-width: 980px; container-type: inline-size; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .jizhang header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .jizhang header b { font-size: 15px; letter-spacing: .1em; }
+  .jizhang header span { font-size: 13px; color: var(--muted); }
+  .jizhang header em { font-style: normal; font-weight: 700; color: var(--zhu); font-variant-numeric: tabular-nums; }
+  .jizhang ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .jizhang li {
+    position: relative; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; aspect-ratio: 3 / 4; min-height: 84px; max-height: 150px; padding: 6px 2px;
+    border: 1px solid var(--line); border-radius: 2px; font-size: 12px;
+  }
+  .jizhang li > span { color: var(--muted); letter-spacing: .1em; }
+  .jizhang li time { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* 还没盖的格子：一圈虚线等着印 */
+  .jizhang li::before { content: ""; position: absolute; left: 50%; top: 50%; width: 62%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 1px dashed rgb(31 28 24 / .2); }
+  .jizhang li.done::before { display: none; }
+  .jizhang li.today { border-color: color-mix(in srgb, var(--zhu) 50%, transparent); }
+  .jizhang .seal { --size: min(54px, 9cqi); align-self: center; rotate: var(--r, 0deg); visibility: hidden; }
+  .jizhang li.done .seal { visibility: visible; }
+  /* 窄的时候格子不再按 3:4，字也收小，七格挤得下 */
+  @container (max-width: 480px) {
+    .jizhang ol { gap: 4px; }
+    .jizhang li { aspect-ratio: auto; min-height: 0; gap: 4px; padding: 5px 0; }
+    .jizhang li > span { font-size: 11px; letter-spacing: 0; }
+    .jizhang li time { font-size: 9.5px; }
+    .jizhang .seal { --size: 11cqi; }
+  }
+  .jizhang button {
+    display: block; margin: 14px auto 0; min-width: 128px; height: 36px; padding: 0 18px; border: 0; border-radius: 3px; cursor: pointer;
+    background: var(--zhu); color: #fbf3e6; font: inherit; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: .2em; transition: background-color .2s, opacity .2s;
+  }
+  .jizhang button:hover { background: color-mix(in srgb, var(--zhu), #000 13%); }
+  .jizhang button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .jizhang button:disabled { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+</style>
+
+<style data-part="inks">
+  /* 印泥色板：五盒印泥，点哪盒，右边一白一朱两方印就换成哪种颜色重新盖。--c 是印泥色，选中的那盒写进 --ink。
+     盒里的印泥是哑光的：用印箸翻过的一圈圈纹路做成漫反射的明暗（SVG 光照滤镜），乘在印泥色上，没有高光 */
+  .yinni { --text: #1f1c18; --muted: #8a8172; --dish: #f1ede4; container-type: inline-size; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 22px 30px; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .yn-pots { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 10px; }
+  .yn-pots button { display: grid; justify-items: center; gap: 9px; width: 64px; padding: 6px 0 4px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; letter-spacing: .12em; cursor: pointer; transition: color .2s; }
+  .yn-pots button:hover, .yn-pots button[aria-checked="true"] { color: var(--text); }
+  .yn-pots button[aria-checked="true"] b { font-weight: 700; }
+  .yn-pots button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .yn-pots b { font-weight: 400; }
+  .yn-pots i {
+    display: block; width: 46px; height: 46px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 46%, transparent 58%, rgb(40 20 10 / .28) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.11' numOctaves='4' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='n'/%3E%3CfeGaussianBlur in='SourceGraphic' stdDeviation='2.2'/%3E%3CfeComposite in2='n' operator='arithmetic' k2='.4' k3='1'/%3E%3CfeDiffuseLighting surfaceScale='2.4' diffuseConstant='1.2' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='225' elevation='56'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Cg filter='url(%23f)' fill='none' stroke='%23000' stroke-width='2.4'%3E%3Crect width='100' height='100' stroke='none'/%3E%3Cpath d='M53 46m-5 0a6 6 0 1 1 11 3a13 12 0 1 1-23-6a21 20 0 1 1 38 10a30 29 0 1 1-55-14'/%3E%3C/g%3E%3C/svg%3E") center / cover,
+      var(--c);
+    background-blend-mode: normal, multiply, normal;
+    /* 一圈白瓷盒沿，印泥比盒沿低一点，贴着盒沿有一道阴影 */
+    box-shadow: inset 0 1px 3px rgb(30 15 5 / .45), 0 0 0 5px var(--dish), 0 0 0 6px rgb(60 40 20 / .18), 0 3px 7px 4px rgb(60 40 20 / .12);
+    transition: box-shadow .2s;
+  }
+  .yn-pots button[aria-checked="true"] i { box-shadow: inset 0 1px 3px rgb(30 15 5 / .45), 0 0 0 5px var(--dish), 0 0 0 6px rgb(60 40 20 / .18), 0 0 0 9px var(--paper, #f4efe3), 0 0 0 10px var(--c), 0 3px 7px 4px rgb(60 40 20 / .12); }
+  .yn-proof { display: flex; align-items: center; gap: 14px; }
+  .yn-proof .seal { --size: 84px; }
+  .yn-proof .seal[data-shape="oval"] { --seal-w: 46px; --seal-h: 70px; }
+  @container (max-width: 400px) {
+    .yn-pots { gap: 12px 4px; }
+    .yn-pots button { width: 56px; }
+    .yn-pots i { width: 40px; height: 40px; }
+  }
+  /* 地方宽就把印泥盒和样印放大 */
+  @container (min-width: 620px) {
+    .yn-pots { gap: 16px 14px; }
+    .yn-pots button { width: 78px; font-size: 14px; }
+    .yn-pots i { width: 58px; height: 58px; }
+    .yn-proof .seal { --size: 110px; }
+    .yn-proof .seal[data-shape="oval"] { --seal-w: 60px; --seal-h: 92px; }
+  }
+</style>
+
+<style data-part="rubbing">
+  /* 边款拓片：印石侧面刻的字，用墨拓下来是黑底、字是纸的本色；旁边是这方印的印蜕和释文。做作品说明、关于页、页脚题记 */
+  .biankuan { --text: #1f1c18; --muted: #8a8172; --mo: #1e1c1a; --zhi: #eee7d6; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 26px; margin: 0; color: var(--text); font-family: "Noto Serif SC", "Songti SC", serif; }
+  .bk-rub { position: relative; padding: 20px 18px; color: var(--zhi); }
+  /* 墨：SVG 滤镜按这块拓片的实际大小铺一层，不平铺、没有接缝。
+     大面拍得匀，只有很淡的轻重；纸纹高的地方没沾墨，留下细白点；四边拓包拍得少，墨色发虚、碎成颗粒 */
+  .bk-ink { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--mo); }
+  /* 一行刻一列，不折行：名字长了拓片跟着变长，不会把一个字挤到单独一列 */
+  .bk-rub p { position: relative; margin: 0; writing-mode: vertical-rl; white-space: nowrap; min-height: 156px; font: 600 17px/30px "Noto Serif SC", "Songti SC", serif; letter-spacing: .22em; filter: url(#bk-cut); }
+  .bk-rub p [data-brand] { letter-spacing: .06em; }
+  /* 释文一栏固定 140 宽，和拓片挨着居中；放不下就整栏折到拓片下面，不挤在旁边，也不在宽屏里被拉开 */
+  .bk-side { flex: none; width: 140px; display: grid; justify-items: center; gap: 10px; }
+  .bk-side .seal { --size: 68px; }
+  .bk-side p { margin: 0; text-align: center; font-size: 12px; line-height: 1.7; color: var(--muted); }
+  .bk-side p b { display: block; font-size: 14px; color: var(--text); letter-spacing: .08em; }
+</style>
+</head>
+<body>
+
+<svg class="defs" aria-hidden="true">
+  <!-- 墨：边缘被纸纤维推得不齐，外面一圈淡淡的洇，墨色有一点浓淡 -->
+  <filter id="mo" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feGaussianBlur in="d" stdDeviation="2.2" result="b"/>
+    <feColorMatrix in="b" values="0 0 0 0 .2 0 0 0 0 .18 0 0 0 0 .15 0 0 0 .15 0" result="halo"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".008" numOctaves="2" seed="11" result="lo"/>
+    <feColorMatrix in="lo" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0 0 0 .5" result="lo2"/>
+    <feComposite in="d" in2="lo2" operator="in" result="ink"/>
+    <feMerge><feMergeNode in="halo"/><feMergeNode in="ink"/></feMerge>
+  </filter>
+  <filter id="mo-s" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".12" numOctaves="2" seed="7" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feGaussianBlur in="d" stdDeviation="1" result="b"/>
+    <feColorMatrix in="b" values="0 0 0 0 .2 0 0 0 0 .18 0 0 0 0 .15 0 0 0 .18 0" result="halo"/>
+    <feMerge><feMergeNode in="halo"/><feMergeNode in="d"/></feMerge>
+  </filter>
+</svg>
+
+<a class="folio" href="../index.html" title="回到目录">一千零一页 · 021</a>
+
+<header class="hero-head">
+  <h1>印章</h1>
+</header>
+<div class="stage">
+  <div class="sheet" id="sheet" tabindex="0" role="button" aria-label="一张宣纸，写着坐看云起，落款处钤着名章；点一下在纸上盖一方印">
+    <div class="paper">
+      <canvas aria-hidden="true"></canvas>
+      <div class="work">
+        <span class="seal yin" data-shape="oval" data-cut="zhu" data-cols="1" data-seed="5" data-press=".62">长乐</span>
+        <p class="big"><span>坐</span><span>看</span><span>云</span><span>起</span></p>
+        <div class="kuan">
+          <p>丙午孟冬　<span data-brand>Lumen</span>书</p>
+          <span class="seal" data-cut="bai" data-seed="2618" data-press=".5" data-brand>Lumen</span>
+        </div>
+      </div>
+      <span class="seal ya" data-cut="zhu" data-grid data-seed="41" data-press=".45">知白守黑</span>
+      <div class="prints" aria-hidden="true"></div>
+    </div>
+    <div class="stone" aria-hidden="true">
+      <i class="sh"></i>
+      <div class="body"><i class="n"></i><i class="s"></i><i class="w"></i><i class="e"></i><i class="top"></i></div>
+    </div>
+  </div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="avatar" data-part="avatar">
+      <header><h3>姓名印头像</h3><span>Name Seal</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="namechop">
+          <input value="Lumen" maxlength="24" spellcheck="false" autocomplete="off" aria-label="印文" data-brand>
+          <div class="nc-big">
+            <span class="seal" data-cut="bai" data-brand>Lumen</span>
+            <span class="seal" data-cut="zhu" data-brand>Lumen</span>
+            <span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span>
+            <span class="seal" data-shape="oval" data-cut="bai" data-brand>Lumen</span>
+          </div>
+          <ul class="nc-list">
+            <li><span class="seal" data-cut="bai" data-brand>Lumen</span><b data-brand>Lumen</b><small>刚刚</small></li>
+            <li><span class="seal" data-cut="zhu">林泉</span><b>林泉</b><small>12 分钟前</small></li>
+            <li><span class="seal" data-shape="round" data-cut="bai">周</span><b>周亦安</b><small>昨天</small></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="stub" data-part="stub">
+      <header><h3>骑缝票根</h3><span>Ticket Stub</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="ticket">
+          <div class="tk-main">
+            <p class="tk-k">入场券</p>
+            <h4><span data-brand>Lumen</span> 篆刻小展</h4>
+            <dl>
+              <div><dt>日期</dt><dd>12.06 周日</dd></div>
+              <div><dt>场次</dt><dd>14:00</dd></div>
+              <div><dt>座位</dt><dd>B 排 07 号</dd></div>
+            </dl>
+            <span class="seal tk-seal" data-shape="round" data-cut="zhu" data-seed="318" data-press=".78" data-brand>Lumen</span>
+          </div>
+          <div class="tk-stub" role="button" tabindex="0" aria-label="撕下副券">
+            <p class="tk-k">副券</p>
+            <b>No. 0318</b>
+            <span>B 07</span>
+            <span class="seal tk-seal" data-shape="round" data-cut="zhu" data-seed="318" data-press=".78" data-brand>Lumen</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="sign" data-part="sign">
+      <header><h3>落款</h3><span>Colophon</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="jian">
+          <p>来信所托印稿已刻成两方</p>
+          <p>一朱一白随信寄上</p>
+          <p>纸短情长馀容再叙</p>
+          <p class="kuan-line">丙午孟冬<span class="kuan-sign"><span data-brand>Lumen</span>顿首<span class="seal" data-cut="bai" data-brand>Lumen</span></span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="signoff" data-part="signoff">
+      <header><h3>署名</h3><span>Sign-off</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="shuming">
+          <p class="sm-body">印泥要常翻，三五天用印箸拌一回，油和朱砂才不分层。下回来店里，带上您那方田黄，我们替您换一盒新泥。</p>
+          <p class="sm-close">此致</p>
+          <p>敬礼</p>
+          <p class="sm-sign"><b data-brand>Lumen</b><span class="seal" data-cut="bai" data-brand>Lumen</span></p>
+          <p class="sm-date">二〇二六年十二月四日</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="paid" data-part="paid">
+      <header><h3>收讫章</h3><span>Paid Stamp</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="shouju">
+          <div class="sj-paper">
+            <h4>收款收据</h4>
+            <p class="sj-no"><span>No. <span class="sj-n">0318</span></span><span class="sj-d">2026 年 12 月 4 日</span></p>
+            <dl>
+              <dt>今收到</dt><dd>林泉</dd>
+              <dt>交来</dt><dd>四尺单宣五十张</dd>
+              <dt>金额</dt><dd>¥ 380.00</dd>
+              <dt>大写</dt><dd>叁佰捌拾元整</dd>
+            </dl>
+            <p class="sj-by">收款单位<b data-brand>Lumen</b></p>
+            <svg class="stamp sj-stamp" viewBox="0 0 150 86" aria-hidden="true">
+              <g class="ink">
+                <rect x="3" y="3" width="144" height="80" rx="7" fill="none" stroke="currentColor" stroke-width="5"/>
+                <rect x="11" y="11" width="128" height="64" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                <text class="big" x="80" y="49" text-anchor="middle" fill="currentColor">收讫</text>
+                <text class="sm" x="75" y="67" text-anchor="middle" fill="currentColor">2026.12.04</text>
+              </g>
+            </svg>
+          </div>
+          <button type="button" class="sj-btn">确认收款</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="tags" data-part="tags">
+      <header><h3>印章标签</h3><span>Seal Tags</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <ul class="sealtags">
+          <li><span class="seal" data-cut="zhu" data-flow="row">置顶</span><span class="t">宣纸为什么会洇墨</span><time>12-04</time></li>
+          <li><span class="seal" data-cut="bai" data-flow="row">原创</span><span class="t">一盒印泥要养多久才好用</span><time>11-28</time></li>
+          <li><span class="seal" data-cut="zhu" data-flow="row">连载</span><span class="t">从汉印到明清流派（三）</span><time>11-21</time></li>
+          <li><span class="seal" data-cut="bai" data-flow="row" style="--ink: #2b4a7c">转载</span><span class="t">刻刀怎么磨</span><time>10-30</time></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="spec" id="checkin" data-part="checkin">
+      <header><h3>集章签到</h3><span>Stamp Card</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="jizhang">
+          <header><b>本周签到</b><span>已连签 <em>4</em> 天</span></header>
+          <ol>
+            <li><span>周一</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>11.30</time></li>
+            <li><span>周二</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>12.01</time></li>
+            <li><span>周三</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>12.02</time></li>
+            <li><span>周四</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>12.03</time></li>
+            <li><span>周五</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>12.04</time></li>
+            <li><span>周六</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>12.05</time></li>
+            <li><span>周日</span><span class="seal" data-shape="round" data-cut="zhu" data-brand>Lumen</span><time>12.06</time></li>
+          </ol>
+          <button type="button">今日签到</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="heading" data-part="heading">
+      <header><h3>引首章</h3><span>Heading Seal</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <article class="yinshou">
+          <h4><span class="seal" data-shape="oval" data-cut="zhu" data-cols="1">长乐</span>卷一　生宣与熟宣</h4>
+          <p>生宣吸水快，墨一落纸就洇开，宜写意；熟宣刷过胶矾水，墨停在纸面上，宜工笔。</p>
+          <h5><span class="seal" data-cut="bai" data-cols="1">如意</span>卷二　印泥</h5>
+          <p>朱砂研细，和上蓖麻油与艾绒。油要晒过几年，印出来才不走油。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="spec" id="collect" data-part="collect">
+      <header><h3>压角收藏</h3><span>Corner Seal</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <article class="cang">
+          <div class="cang-cover">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400'%3E%3ClinearGradient id='a' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232a2622' stop-opacity='.8'/%3E%3Cstop offset='.45' stop-color='%232a2622' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%232a2622' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .015' numOctaves='3' seed='9'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='10'/%3E%3C/filter%3E%3Crect width='300' height='400' fill='%23e9e0cb'/%3E%3Cg filter='url(%23b)' fill='url(%23a)'%3E%3Cpath d='M-10 210C40 170 60 120 95 70C115 45 130 60 140 90S165 100 180 85C200 65 215 95 228 130S280 160 310 190V400H-10Z' opacity='.45'/%3E%3Cpath d='M-10 290C30 260 55 215 85 190C105 175 120 200 140 215S190 200 215 185C240 172 262 205 310 230V400H-10Z' opacity='.75'/%3E%3Cpath d='M-10 365C40 340 70 322 110 330S175 315 210 318C250 322 280 345 310 340V400H-10Z'/%3E%3C/g%3E%3C/svg%3E" alt="远山图，纸本水墨" width="300" height="400">
+            <span class="seal cang-seal" data-cut="bai">珍藏</span>
+          </div>
+          <div class="cang-meta">
+            <b>溪山烟霭</b>
+            <span>册页之三 · 纸本水墨</span>
+            <button type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg><span>收藏</span></button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="spec" id="inks" data-part="inks">
+      <header><h3>印泥色板</h3><span>Seal Paste</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="yinni">
+          <div class="yn-pots" role="radiogroup" aria-label="印泥">
+            <button type="button" role="radio" aria-checked="true" style="--c: #b3301f"><i></i><b>朱砂</b></button>
+            <button type="button" role="radio" aria-checked="false" style="--c: #c9482a"><i></i><b>朱磦</b></button>
+            <button type="button" role="radio" aria-checked="false" style="--c: #981d27"><i></i><b>八宝</b></button>
+            <button type="button" role="radio" aria-checked="false" style="--c: #2b4a7c"><i></i><b>蓝印</b></button>
+            <button type="button" role="radio" aria-checked="false" style="--c: #2b2825"><i></i><b>墨印</b></button>
+          </div>
+          <div class="yn-proof">
+            <span class="seal" data-cut="bai" data-brand>Lumen</span>
+            <span class="seal" data-shape="oval" data-cut="zhu" data-cols="1">长乐</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="rubbing" data-part="rubbing">
+      <header><h3>边款拓片</h3><span>Side Rubbing</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <figure class="biankuan">
+          <div class="bk-rub">
+            <svg class="bk-ink" aria-hidden="true">
+              <filter id="bk-ink" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                <!-- 边：方块的透明度糊开，四边往里渐淡 -->
+                <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="edge"/>
+                <!-- 拓包拍出来的轻重：大团、很淡 -->
+                <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="8"/>
+                <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="dab"/>
+                <!-- 纸纹：粗细几层的颗粒，横向略长 -->
+                <feTurbulence type="fractalNoise" baseFrequency=".2 .28" numOctaves="4" seed="3"/>
+                <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0" result="grain"/>
+                <!-- 边的渐淡加上轻重，再减去纸纹：中间几乎全黑、只漏出零星白点，四边碎成颗粒 -->
+                <feComposite in="edge" in2="dab" operator="arithmetic" k2="1" k3=".3" k4="-.15" result="p"/>
+                <feComposite in="p" in2="grain" operator="arithmetic" k2="4" k3="-3.2" k4="-.75" result="a"/>
+                <!-- 墨色浓淡：轻重大的地方深一点 -->
+                <feComposite in="a" in2="dab" operator="arithmetic" k1=".22" k2=".8" result="d"/>
+                <feFlood flood-color="currentColor"/>
+                <feComposite in2="d" operator="in"/>
+              </filter>
+              <rect width="100%" height="100%" filter="url(#bk-ink)"/>
+            </svg>
+            <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+              <!-- 刀口：字边被石头的崩口推得不齐 -->
+              <filter id="bk-cut"><feTurbulence type="fractalNoise" baseFrequency=".18" numOctaves="2" seed="2"/><feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+            </svg>
+            <p>丙午孟冬<br>为 <span data-brand>Lumen</span> 作<br>石出青田</p>
+          </div>
+          <figcaption class="bk-side">
+            <span class="seal" data-cut="bai" data-brand>Lumen</span>
+            <p><b data-brand>Lumen</b>白文印 · 青田石<br>2.4 × 2.4 厘米</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>021 · 印章</span></footer>
+
+<script>
+  // ?name= 换品牌名：页面上凡是标了 data-brand 的地方都换掉。要在复制代码取 HTML 之前跑，复制出去的就是换过的名字
+  (() => {
+    const name = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 24);
+    if (!name) return;
+    document.querySelectorAll('[data-brand]').forEach(el => { if (el.matches('input')) { el.value = name; el.setAttribute('value', name); } else el.textContent = name; });
+  })();
+</script>
+
+<script>
+  // 两款书法字（马善政、志莽行）整套要按字分几十片下载，第一次打开常常两秒内到不齐，主图就只能锁在系统楷体上。
+  // 页面上用到它们的字其实就一两百个：换完 ?name= 之后扫一遍，用 Google Fonts 的 text= 只取这些字，一个小文件就到。
+  // 哪个元素用了这两款字、写了什么，这里都不用跟着改
+  (() => {
+    const hand = /Ma Shan Zheng|Zhi Mang Xing/;
+    let text = '';
+    document.querySelectorAll('body *').forEach(el => { if (hand.test(getComputedStyle(el).fontFamily)) text += el.textContent; });
+    const chars = [...new Set(text.replace(/\s+/g, ''))].join('');
+    const link = Object.assign(document.createElement('link'), {
+      id: 'font-hand', rel: 'stylesheet', media: 'print',
+      href: 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap&text=' + encodeURIComponent(chars),
+    });
+    link.setAttribute('onload', "this.media='all'");   // 和宋体那张表同一个写法，等字体的地方靠这个认出「还在换 media」
+    document.head.append(link);
+  })();
+</script>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、印章引擎和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样：印还没排、还是一行字
+  (() => {
+    const FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Zhi+Mang+Xing&display=swap">';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, n) => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)].map(s => dedent(s.textContent)).join('\n\n');
+    // 这一格自己的东西放前面；印章引擎每一格共用，单独标出来，同一页用好几格时只留一份
+    const code = (part, raw) => `<!-- HTML -->\n${FONTS}\n${dedent(raw)}\n\n<style>\n${pick('style', part)}\n\n/* ---- 印章引擎的样式：每一格共用，一页里放一次 ---- */\n${pick('style', 'core')}\n</style>\n\n`
+      + `<script>\n// ---- 印章引擎：每一格共用，一页里放一次，放在各格的脚本前面 ----\n${pick('script', 'core')}\n</` + `script>\n\n<script>\n${pick('script', part)}\n</` + `script>\n`;
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了版面会变一点，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="core">
+  // 印章引擎：把 .seal 里的字排成一方印，再用 SVG 滤镜“盖”出来。
+  //   <span class="seal" data-shape="square|round|oval" data-cut="bai|zhu">印文</span>
+  //   bai 白文（红底白字）/ zhu 朱文（红字红边）；data-cols="1" 中文排一列；data-flow="row" 横排左起（做标签）；data-grid 朱文加田字格；
+  //   data-seed / data-press 固定印泥（骑缝章两半一模一样靠它）。西文一词两行（LU/MEN），几个词一词一行，印小放不下就刻首字母（LS）。
+  //   Seal.mount(el, { text }) 换字重排；Seal.press(el) 换一次印泥再盖（el 也可以是自己画好的 svg.stamp，图形放在 g.ink 里）
+  const Seal = (() => {
+    // 字体两秒没到先用系统字排。西文退到 Georgia：系统宋体没有真粗体，900 是描粗出来的，量的比画的窄，字会冲出印边
+    const NS = 'http://www.w3.org/2000/svg', FACE = '"Noto Serif SC", "Songti SC", "STSong", "SimSun", serif', FALL = 'Georgia, "Times New Roman", "Songti SC", "STSong", "SimSun", serif';
+    const f2 = (v, d = 2) => +v.toFixed(d), han = ch => /[⺀-鿿豈-﫿]/.test(ch);
+    const make = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+    // 每方印新开一块画布量字：同一块画布设同样的 font，浏览器沿用旧的解析结果，后到的字体分片不算数
+    const measurer = font => { const c = document.createElement('canvas').getContext('2d'); c.font = `900 100px ${font}`; return c; };
+    // 按印文算的随机数：残破长在石头上，同一方印每次盖，缺口都在同一处
+    const rng = seed => { let s = seed % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
+    const hash = str => [...str].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 2147483647, 17);
+    let uid = 0;
+
+    // 等字体：表要先到（media="print" 再 onload 换 all 的写法，换之前里面的字体还不算数），再等这几个字最多两秒
+    const pending = l => !l.sheet || (l.media === 'print' && l.hasAttribute('onload'));
+    const sheets = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(l => pending(l) && new Promise(r => { l.addEventListener('load', r); l.addEventListener('error', r); })));
+    const fontReady = t => Promise.race([sheets.then(() => document.fonts.load(`900 100px ${FACE}`, t)), new Promise(r => setTimeout(r, 2000))]).catch(() => {});
+    // 这几个字所在的 Noto 分片下好了没有。document.fonts.check 在分片还在下载时也说 true（实测），只能按 unicode-range 自己查
+    const inRange = (f, cp) => f.unicodeRange.split(',').some(r => { const [a, b = a] = r.trim().slice(2).split('-'); return cp >= parseInt(a.replace(/\?/g, '0'), 16) && cp <= parseInt(b.replace(/\?/g, 'f'), 16); });
+    const has = t => {
+      const faces = [...document.fonts].filter(f => f.family.replace(/"/g, '') === 'Noto Serif SC' && f.weight === '900');
+      return faces.length > 0 && [...t].every(ch => faces.filter(f => inRange(f, ch.codePointAt(0))).every(f => f.status === 'loaded'));
+    };
+    // 按 Noto 排的印，画出来的字宽和量的对不上：排完字体才换。系统字不会再换，不查
+    const stale = host => host._face === FACE && [...host.querySelectorAll('text')].some(t => t._w && Math.abs(t.getComputedTextLength() - t._w) > t._w * .02);
+    const units = host => (host.dataset.text || '').replace(/\s+/g, '').toUpperCase();
+
+    // 分行分列。中文竖排、从右往左读，除不尽时多的字放左边几列；西文横排，一行的字母至少 5 像素宽、不窄过行高的 0.28
+    function plan(host, box, gap, px) {
+      const text = host.dataset.text || '印', row = host.dataset.flow === 'row';
+      if (row || [...text].some(han)) {
+        const list = [...text.replace(/\s+/g, '')].map(c => han(c) ? c : c.toUpperCase()).slice(0, 16), n = list.length;
+        if (row) return { row, list, lines: [n] };
+        const c = +host.dataset.cols || (n === 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4);
+        return { row, list, lines: Array.from({ length: c }, (_, i) => Math.floor(n / c) + (i >= c - n % c ? 1 : 0)) };
+      }
+      const words = text.replace(/(\p{Ll})(?=\p{Lu})/gu, '$1 ').toUpperCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => [...w]);
+      if (!words.length) words.push(['印']);
+      const fits = rows => rows.every(r => r.length <= Math.max(1, Math.floor(box.w * px / Math.max(5, (box.h - gap * (rows.length - 1)) / rows.length * px * .28))));
+      const w = words.length === 1 && words[0], n = w.length, t = Math.ceil(n / 3);
+      const tries = w ? [n <= 3 ? [w] : [w.slice(0, split(w)), w.slice(split(w))], [w.slice(0, t), w.slice(t, 2 * t), w.slice(2 * t)]] : words.length <= 3 ? [words] : [];
+      let rows = tries.find(r => r.every(x => x.length) && fits(r));
+      if (!rows) { const ini = words.map(w => w[0]).slice(0, 4); rows = ini.length < 4 ? [ini] : [ini.slice(0, 2), ini.slice(2)]; }   // 首字母
+      return { row: true, list: rows.flat(), lines: rows.map(r => r.length) };
+    }
+    // 一个西文词拆两行在哪断：两个辅音之间最好（NORTH|WIND），不拆 TH、CH 这类连写，第二行别以元音打头，两行尽量一样长
+    function split(s) {
+      const n = s.length, V = /[AEIOUY]/;
+      let best = 1, min = Infinity;
+      for (let i = 1; i < n; i++) {
+        let v = Math.abs(n - 2 * i);
+        if (/^(TH|CH|SH|PH|WH|CK|NG|QU)$/.test(s[i - 1] + s[i])) v += 3;
+        else if (V.test(s[i])) v += 1.5;
+        else if (!V.test(s[i - 1])) v -= V.test(s[i + 1] || '') ? 2 : 1.5;
+        if (v < min) { min = v; best = i; }
+      }
+      return best;
+    }
+    function layout({ row, list, lines }, box, gap, ctx) {
+      const out = [], L = lines.length, a = ((row ? box.h : box.w) - gap * (L - 1)) / L;   // 一行多高（一列多宽）
+      let k = 0;
+      lines.forEach((m, i) => {
+        const cells = list.slice(k, k += m);
+        if (row) {
+          // 横排按字自己的宽窄分格（W 宽、I 窄），西文字母挨得紧一点
+          const gx = han(cells[0]) ? gap : gap / 2, ws = cells.map(ch => Math.max(28, ctx.measureText(ch).width)), sum = ws.reduce((s, w) => s + w);
+          let x = box.x;
+          cells.forEach((ch, j) => { const w = (box.w - gx * (m - 1)) * ws[j] / sum; out.push({ ch, x, y: box.y + i * (a + gap), w, h: a }); x += w + gx; });
+        } else {
+          const b = (box.h - gap * (m - 1)) / m;
+          cells.forEach((ch, j) => out.push({ ch, x: box.x + box.w - (i + 1) * a - i * gap, y: box.y + j * (b + gap), w: a, h: b }));
+        }
+      });
+      return out;
+    }
+
+    // 一个字填满一格：量字墨的真实外框（不是字身框），按格子拉伸——字随格子变形，是印味的来源
+    function glyph(c, face, thick, ctx) {
+      const m = ctx.measureText(c.ch), l = m.actualBoundingBoxLeft, a = m.actualBoundingBoxAscent;
+      const iw = Math.max(1, l + m.actualBoundingBoxRight), ih = Math.max(1, a + m.actualBoundingBoxDescent);
+      const sx = Math.min(c.w / iw, c.h / ih * 1.7), sy = Math.min(c.h / ih, sx * 2.4);   // 拉得太狠就成色块了（比如 I），收住、居中
+      const t = make('text', { transform: `translate(${f2(c.x + (c.w - iw * sx) / 2)} ${f2(c.y + (c.h - ih * sy) / 2)}) scale(${f2(sx, 4)} ${f2(sy, 4)}) translate(${f2(l)} ${f2(a)})` });
+      if (face !== FACE) t.style.fontFamily = face;
+      if (thick) t.setAttribute('stroke-width', f2(thick / Math.sqrt(sx * sy), 3));   // 描边按拉伸倍数折回去
+      t.textContent = c.ch;
+      t._w = m.width;
+      return t;
+    }
+
+    // 残破：一个大坑带几个小坑，像石头边上崩开的；角上最容易磕。白色画在印面上，印泥滤镜当它没刻到
+    function chips(W, H, round, rand) {
+      const g = make('g', { fill: '#fff' });
+      for (let i = 0, n = 2 + Math.floor(rand() * 3); i < n; i++) {
+        let x, y;
+        if (round) { const a = rand() * 6.283; x = W / 2 + Math.cos(a) * W / 2; y = H / 2 + Math.sin(a) * H / 2; }
+        else if (rand() < .4) { x = rand() < .5 ? 0 : W; y = rand() < .5 ? 0 : H; }
+        else { const t = rand() * 2 * (W + H); [x, y] = t < W ? [t, 0] : t < W + H ? [W, t - W] : t < 2 * W + H ? [t - W - H, H] : [0, t - 2 * W - H]; }
+        const r = 2 + rand() * 4;
+        g.append(make('circle', { cx: f2(x), cy: f2(y), r: f2(r) }));
+        for (let j = 0; j < 3; j++) { const a = rand() * 6.283, d = r * (.5 + rand() * .7); g.append(make('circle', { cx: f2(x + Math.cos(a) * d), cy: f2(y + Math.sin(a) * d), r: f2(r * (.3 + rand() * .45)) })); }
+      }
+      return g;
+    }
+
+    // 印泥滤镜：深色算有印泥，浅色（白文的字、残破）算没有。「压力」（片状轻重）加「纸面颗粒」（纸纹高处先沾上）过线才着色，
+    // 所以轻的一边飞白多；压力大处印泥厚、颜色深。颗粒按屏幕像素算（大印小印一样细），压力按印面算
+    function ink(svg, seed, press) {
+      const H = svg.viewBox.baseVal.height || 100, px = Math.max(.1, (svg.getBoundingClientRect().height || H) / H);   // 一个单位多少像素
+      const lo = 100 / H, amp = Math.min(1.4, Math.max(.45, H * px / 100));   // 毛边：大印推得多一点
+      press = Math.min(1, press + Math.max(0, 1 - H * px / 80) * .6);   // 小印笔画只有两三个像素，颗粒一吃就认不出字：越小盖得越实
+      const A = '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0', id = 'seal-ink-' + (++uid);
+      const noise = (fq, oct, s, out) => `<feTurbulence type="fractalNoise" baseFrequency="${f2(fq, 4)}" numOctaves="${oct}" seed="${s}"/><feColorMatrix values="${A}" result="${out}"/>`;
+      const fl = make('filter', { id, x: '-8%', y: '-8%', width: '116%', height: '116%', 'color-interpolation-filters': 'sRGB' });
+      fl.innerHTML = `<feTurbulence type="fractalNoise" baseFrequency="${f2(.034 * px, 4)}" numOctaves="3" seed="${seed}" result="wob"/>
+        <feDisplacementMap in="SourceGraphic" in2="wob" scale="${f2(2 * amp / px)}" xChannelSelector="R" yChannelSelector="G" result="src"/>
+        <feColorMatrix in="src" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -.6 -1.2 -.2 2 0" result="cov"/>
+        ${noise(.009 * lo, 1, seed + 1, 'a0')}${noise(.05 * lo, 2, seed + 2, 'a1')}${noise(.086 * px, 1, seed + 4, 'a3')}${noise(.25 * px, 1, seed + 5, 'a4')}
+        <feComposite in="a0" in2="a1" operator="arithmetic" k2=".5" k3=".3" k4="${f2(.22 * press + .22, 3)}" result="P"/>
+        <feComposite in="a3" in2="a4" operator="arithmetic" k2=".3" k3=".55" k4=".075" result="G"/>
+        <feComposite in="P" in2="G" operator="arithmetic" k2="8" k3="8" k4="-8.16" result="m"/>
+        <feComposite in="P" in2="a4" operator="arithmetic" k2=".5" k3=".4" k4=".3" result="dens"/>
+        <feComposite in="cov" in2="m" operator="arithmetic" k1="1" result="i0"/>
+        <feComposite in="i0" in2="dens" operator="arithmetic" k1="1" result="ink"/>
+        <feComposite in="src" in2="ink" operator="in" result="lay"/>
+        <feComposite in="P" in2="a3" operator="arithmetic" k2="3" k3="1.2" k4="-2.95" result="m2"/>
+        <feComposite in="ink" in2="m2" operator="arithmetic" k1=".75" result="heavy"/>
+        <feComponentTransfer in="src" result="dark"><feFuncR type="linear" slope=".8"/><feFuncG type="linear" slope=".62"/><feFuncB type="linear" slope=".7"/></feComponentTransfer>
+        <feComposite in="dark" in2="heavy" operator="in" result="dk"/>
+        <feMerge><feMergeNode in="lay"/><feMergeNode in="dk"/></feMerge>`;
+      const defs = svg.querySelector('defs') || svg.insertBefore(make('defs'), svg.firstChild);
+      defs.querySelector('filter[id^="seal-ink-"]')?.remove();
+      defs.append(fl);
+      svg.querySelector('.ink').setAttribute('filter', `url(#${id})`);
+    }
+
+    async function build(host) {
+      host.dataset.text ??= host.textContent.trim();
+      const text = host.dataset.text, chars = units(host) || '印', token = host._token = (host._token || 0) + 1;
+      await fontReady(chars);
+      const pw = host.clientWidth, ph = host.clientHeight;
+      if (token !== host._token || !pw || !ph) return;   // 等字体时又改了字：以后一次为准
+      const shape = host.dataset.shape || 'square', zhu = host.dataset.cut === 'zhu', round = shape !== 'square';
+      const W = 100 * pw / ph, H = 100, bw = zhu ? 6 : 0, gap = zhu ? 5 : 6, font = host._face = has(chars) ? FACE : FALL, ctx = measurer(font);
+      // 印面：白文是整块红底，朱文是一圈边栏
+      const face = round ? make('ellipse', { cx: f2(W / 2), cy: 50, rx: f2(W / 2 - bw / 2), ry: 50 - bw / 2 }) : make('rect', { x: bw / 2, y: bw / 2, width: f2(W - bw), height: H - bw, rx: 3 });
+      if (zhu) { face.setAttribute('fill', 'none'); face.setAttribute('stroke', 'currentColor'); face.setAttribute('stroke-width', bw); } else face.setAttribute('fill', 'currentColor');
+      const pad = zhu ? 12 : 10, box = round ? { x: W * .18, y: 18, w: W * .64, h: 64 } : { x: pad, y: pad, w: W - 2 * pad, h: H - 2 * pad };
+      // 小朱文印给字加一道同色描边（最多半像素）：宋体横画细，印小了就断（「白」变「门」）。白文红底衬白字，细反而清楚
+      const thick = zhu ? Math.max(0, Math.min(.5, (1 - ph / 90) * 1.1)) * 100 / ph : 0, c = zhu ? 'currentColor' : '#fff';
+      const tg = make('g', thick ? { fill: c, stroke: c, 'stroke-linejoin': 'round' } : { fill: c }), g = make('g'), inkG = make('g', { class: 'ink' });
+      layout(plan(host, box, gap, ph / H), box, gap, ctx).forEach(cell => tg.append(glyph(cell, font, thick, ctx)));
+      g.append(face, tg);
+      if (zhu && host.dataset.grid != null) g.append(make('path', { d: `M${f2(W / 2)} ${bw} V${H - bw} M${bw} 50 H${f2(W - bw)}`, stroke: 'currentColor', 'stroke-width': 3.6 }));
+      g.append(chips(W, H, round, rng(hash(text + shape + (zhu ? 'z' : 'b')))));
+      inkG.append(g);
+      const svg = make('svg', { viewBox: `0 0 ${f2(W)} ${H}`, 'aria-hidden': 'true' });
+      svg.append(make('defs'), inkG);
+      host.replaceChildren(svg);
+      host.setAttribute('role', 'img');
+      host.setAttribute('aria-label', text);
+      host._seed ??= +host.dataset.seed || Math.floor(Math.random() * 1e5);
+      host._press ??= host.dataset.press != null ? +host.dataset.press : .62 + Math.random() * .33;
+      ink(svg, host._seed, host._press);
+      if (stale(host) && !host._again) { host._again = true; await new Promise(requestAnimationFrame); try { await build(host); } finally { host._again = false; } }   // 量字那一刻字体正好在换：下一帧再排
+    }
+    const mount = (host, { text } = {}) => { if (text != null) host.dataset.text = text; return (host._ready = build(host)); };
+    async function press(el, o = {}) {
+      const seed = o.seed ?? Math.floor(Math.random() * 1e5), p = o.press ?? .62 + Math.random() * .33;
+      if (!el.classList.contains('seal')) return ink(el, seed, p);
+      await (el._ready || mount(el));
+      const svg = el.querySelector('svg');
+      if (svg) { el._seed = seed; el._press = p; ink(svg, seed, p); }
+    }
+    const auto = () => {
+      document.querySelectorAll('.seal').forEach(h => h._ready || mount(h));
+      document.querySelectorAll('svg.stamp').forEach(s => press(s));
+    };
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', auto) : auto();
+    // 字体分片后到，排好的印里的字会自己换成新字体：字宽变了的就地重排（印泥不变）
+    let tm;
+    document.fonts.addEventListener('loadingdone', () => { clearTimeout(tm); tm = setTimeout(() => document.querySelectorAll('.seal').forEach(h => { if (h._ready && !h._again && stale(h)) h._ready = build(h); }), 60); });
+    return { mount, press, build, has, units, FACE };
+  })();
+</script>
+
+<script>
+  // 只在这一页：字体两秒没到、先用系统字排的印，等它自己那几个字的分片到了，换成正式字体重排（印泥不变）。
+  // 正在屏幕上的先不动，等它滚出屏幕再换，不让字在眼前变。主图的几方印由主图自己淡出、换字、淡入。
+  // 不等 loadingdone：那要整页一百多个分片都下完才发，网慢时一直等不到
+  addEventListener('DOMContentLoaded', () => {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { io.unobserve(e.target); Seal.build(e.target); } }));
+    document.querySelectorAll('.lib .seal').forEach(h => h._ready?.then(() => {
+      const t = Seal.units(h) || '印';
+      if (h._face && h._face !== Seal.FACE) document.fonts.load(`900 100px ${Seal.FACE}`, t).then(() => Seal.has(t) && io.observe(h), () => {});
+    }));
+  });
+</script>
+
+<script>
+  // 主图：宣纸用 Canvas2D 生成，大字和落款是 DOM 文字加墨的滤镜；指针是一方寿山石，按下去盖印
+  (() => {
+    const sheet = document.getElementById('sheet');
+    const cv = sheet.querySelector('canvas'), prints = sheet.querySelector('.prints'), stone = sheet.querySelector('.stone');
+    const name = sheet.querySelector('.kuan .seal');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const rng = seed => { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; };
+
+    // ---------- 宣纸 ----------
+    // 生宣的样子：米白底，纸浆有一团团的厚薄（云絮），满纸细短的纤维，偶尔一粒杂质；光从左上来
+    function paper() {
+      const w = sheet.clientWidth, h = sheet.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+      const W = Math.round(w * dpr), H = Math.round(h * dpr);
+      if (!w || (cv.width === W && cv.height === H)) return;
+      cv.width = W; cv.height = H;
+      const c = cv.getContext('2d', { willReadFrequently: true }), rand = rng(20261204);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = '#f1ebdd'; c.fillRect(0, 0, w, h);
+      // 云絮：小图放大，靠插值自然变糊；三层不同尺度
+      for (const [n, a] of [[10, .07], [36, .05], [130, .045]]) {
+        const s = document.createElement('canvas'); s.width = n; s.height = Math.max(2, Math.round(n * h / w));
+        const sc = s.getContext('2d'), img = sc.createImageData(s.width, s.height);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const dark = rand() < .5;
+          img.data.set(dark ? [150, 128, 96, rand() * 255 * a] : [255, 253, 246, rand() * 255 * a * 1.4], i);
+        }
+        sc.putImageData(img, 0, 0);
+        c.imageSmoothingEnabled = true; c.drawImage(s, 0, 0, w, h);
+      }
+      // 纤维：细短、微弯，深的浅的都有
+      c.lineCap = 'round';
+      for (let i = 0, n = Math.round(w * h / 260); i < n; i++) {
+        const x = rand() * w, y = rand() * h, len = 3 + rand() ** 2.4 * 46, a = rand() * Math.PI, bend = (rand() - .5) * len * .6;
+        const dx = Math.cos(a) * len, dy = Math.sin(a) * len;
+        const light = rand() < .45;
+        c.strokeStyle = light ? `rgba(255,254,249,${.35 + rand() * .4})` : `rgba(128,106,74,${.05 + rand() * .11})`;
+        c.lineWidth = .3 + rand() * .7;
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + dx / 2 - Math.sin(a) * bend, y + dy / 2 + Math.cos(a) * bend, x + dx, y + dy); c.stroke();
+      }
+      // 杂质：极少的小黑点和草屑
+      for (let i = 0, n = Math.round(w * h / 60000); i < n; i++) {
+        c.fillStyle = `rgba(70,55,35,${.25 + rand() * .35})`;
+        c.beginPath(); c.ellipse(rand() * w, rand() * h, .4 + rand() * 1.1, .3 + rand() * .6, rand() * 3, 0, 7); c.fill();
+      }
+      // 纸面的细颗粒：逐像素一点点明暗
+      const img = c.getImageData(0, 0, W, H), d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const v = (rand() - .5) * 9; d[i] += v; d[i + 1] += v; d[i + 2] += v * .9; }
+      c.putImageData(img, 0, 0);
+      // 光：左上亮，右下稍暗
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const g = c.createRadialGradient(w * .28, h * .1, 0, w * .4, h * .3, Math.hypot(w, h) * .85);
+      g.addColorStop(0, 'rgba(255,253,245,.22)'); g.addColorStop(.55, 'rgba(255,253,245,0)'); g.addColorStop(1, 'rgba(90,70,40,.12)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+    }
+    let rt;
+    new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { paper(); fitKuan(); }, 120); }).observe(sheet);
+    paper();
+
+    // 落款太长（名字长，比如西文名）就把落款的字缩小，名章不能压到纸边上
+    function fitKuan() {
+      kuan.style.removeProperty('--kf');
+      const s = sheet.getBoundingClientRect(), w = sheet.querySelector('.work').getBoundingClientRect(), h = kuan.offsetHeight;
+      const over = w.bottom - (s.bottom - s.height * .07);
+      if (over > 0 && h) kuan.style.setProperty('--kf', Math.max(.1, .18 * (h - over) / h).toFixed(3));
+    }
+
+    // ---------- 印石的纹理：寿山高山冻 ----------
+    // 高山石是红、黄、白几种颜色的石料长在一起：一块一块的，边界被冻地化开；半透明，光从里面透出来。
+    // 做法：先铺几块分明的色区（深红、蜜黄、乳白），糊开边界；再叠细密的萝卜纹（顺一个方向、短而软的丝），
+    // 几道红筋、白筋，零星砂丁。纹理按顶面的像素画（不放大），细节才不糊
+    (() => {
+      const S = 320, c = document.createElement('canvas'); c.width = c.height = S;
+      const g = c.getContext('2d'), rand = rng(77);
+      g.fillStyle = '#c08350'; g.fillRect(0, 0, S, S); g.lineCap = 'round';
+      // 每一层先画在一张透明画布上、整层糊一次再叠上去：一笔一糊的话一千多笔要卡两秒
+      const layer = (blur, draw) => {
+        const t = document.createElement('canvas'); t.width = t.height = S;
+        const tg = t.getContext('2d'); tg.lineCap = 'round'; draw(tg);
+        g.filter = `blur(${blur}px)`; g.drawImage(t, 0, 0); g.filter = 'none';
+      };
+      const blob = (col, n, r0, r1, a0, a1, blur) => layer(blur, tg => {
+        for (let i = 0; i < n; i++) {
+          const r = r0 + rand() * r1;
+          tg.fillStyle = `rgba(${col},${a0 + rand() * a1})`;
+          tg.beginPath(); tg.ellipse(rand() * S, rand() * S, r, r * (.4 + rand() * .5), -.5 + (rand() - .5) * .8, 0, 7); tg.fill();
+        }
+      });
+      blob('146,52,26', 6, 46, 70, .6, .3, 26);     // 深红的一大片
+      blob('226,168,92', 5, 34, 56, .55, .3, 20);   // 蜜黄
+      blob('246,226,196', 5, 22, 44, .55, .3, 16);  // 乳白的冻
+      blob('118,38,16', 12, 6, 18, .3, .35, 7);     // 色区里深一点的小团
+      blob('252,240,220', 12, 4, 12, .25, .35, 5);  // 透亮的小团
+      // 萝卜纹：顺着 -28° 的细丝，亮暗相间；单根很淡，叠起来是一层丝绢一样的肌理
+      layer(.4, tg => {
+        for (let i = 0; i < 1800; i++) {
+          const x = rand() * S, y = rand() * S, len = 4 + rand() * 14, a = -.49 + (rand() - .5) * .35, bend = (rand() - .5) * 3;
+          tg.strokeStyle = rand() < .5 ? `rgba(255,238,210,${.04 + rand() * .08})` : `rgba(100,34,12,${.03 + rand() * .07})`;
+          tg.lineWidth = .3 + rand() * .8;
+          tg.beginPath(); tg.moveTo(x, y);
+          tg.quadraticCurveTo(x + Math.cos(a) * len / 2 - Math.sin(a) * bend, y + Math.sin(a) * len / 2 + Math.cos(a) * bend, x + Math.cos(a) * len, y + Math.sin(a) * len);
+          tg.stroke();
+        }
+      });
+      // 筋：顺着石层走，时粗时细；外面一圈淡淡的晕，像渗在石头里
+      const vein = (color, w, halo) => {
+        let x = -10, y = rand() * S, a = -.45 + (rand() - .5) * .4;
+        const pts = [[x, y]];
+        while (x < S + 10 && pts.length < 80) { a += (rand() - .5) * .45; a = Math.max(-1.2, Math.min(.3, a)); x += Math.cos(a) * 8; y += Math.sin(a) * 8; pts.push([x, y]); }
+        for (const [blur, lw, al] of [[4, w * 5, halo], [.5, w, .85]]) {
+          g.filter = `blur(${blur}px)`; g.strokeStyle = `rgba(${color},${al})`; g.lineWidth = lw;
+          g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke();
+        }
+      };
+      vein('132,30,14', 1.1, .3);
+      vein('252,236,212', .9, .35);
+      vein('252,236,212', .5, .25);
+      vein('110,36,16', .35, .1);
+      // 砂丁：零星的深色小点，个别带一点白
+      g.filter = 'none';
+      for (let i = 0; i < 46; i++) { g.fillStyle = rand() < .8 ? `rgba(60,22,8,${.3 + rand() * .45})` : `rgba(255,244,226,${.45 + rand() * .3})`; g.beginPath(); g.arc(rand() * S, rand() * S, .35 + rand() * .8, 0, 7); g.fill(); }
+      stone.style.setProperty('--tex', `url(${c.toDataURL()})`);
+    })();
+
+    // ---------- 开场：等标题、大字和落款的字体（最多两秒），到了再显，不让字在眼前换体 ----------
+    const head = document.querySelector('.hero-head'), big = sheet.querySelector('.big'), kuan = sheet.querySelector('.kuan p'), work = sheet.querySelector('.work');
+    // 表从缓存来时 sheet 先有、media 还没从 print 换成 all，这时 load 字体会扑空：要等 onload 换完
+    const sheetOf = id => new Promise(r => { const l = document.getElementById(id); if (!l || (l.sheet && l.media !== 'print')) r(); else { l.addEventListener('load', r); l.addEventListener('error', r); } });
+    // 每款字只等自己那张表：书法字的子集表只有 1K，不必陪着宋体的大表一起等
+    const brush = sheetOf('font-hand').then(() => Promise.all([document.fonts.load('100px "Ma Shan Zheng"', big.textContent), document.fonts.load('40px "Zhi Mang Xing"', kuan.textContent)])).catch(() => {});
+    const song = sheetOf('font-css').then(() => document.fonts.load('900 19px "Noto Serif SC"', head.textContent));
+    // 书法字是按页面用字取的子集，一款字只有一个文件，check 靠得住；宋体按字分了上百片，check 在分片下载中也说 true，用印章引擎按片查的那个
+    const got = (fam, el, w = 400) => fam === 'Noto Serif SC' ? Seal.has(el.textContent.trim()) : [...document.fonts].some(f => f.family.replace(/"/g, '') === fam && f.status === 'loaded') && document.fonts.check(`${w} 40px "${fam}"`, el.textContent.trim());
+    // 两秒还没到的字体先锁在眼下能用的那一款上（系统楷体、宋体）
+    const lock = (el, fams, sys, w = 400) => { const ok = fams.find(f => got(f, el, w)); if (ok !== fams[0]) el.style.fontFamily = ok ? `"${ok}", ${sys}` : sys; if (!ok) el.classList.add('sys'); };
+    const kai = '"KaiTi", "STKaiti", "Kaiti SC", serif';
+    Promise.race([Promise.all([brush, song, name._ready]), new Promise(r => setTimeout(r, 2000))]).catch(() => {}).then(() => {
+      lock(big, ['Ma Shan Zheng', 'Zhi Mang Xing'], kai);
+      lock(kuan, ['Zhi Mang Xing', 'Ma Shan Zheng'], kai);
+      lock(head.querySelector('h1'), ['Noto Serif SC'], '"Songti SC", "STSong", "SimSun", serif', 900);
+      fitKuan();
+      sheet.classList.add('ready'); head.classList.add('ready');
+      warm();
+      late();
+    });
+    // 过了两秒才到的字体（第一次来、网慢时常见）：等它们到齐（最多再等二十五秒），整幅字淡出、换字、重排印、再淡入。
+    // 不在眼前跳，也不让第一次来的人一直看着系统字
+    async function late() {
+      const h1 = head.querySelector('h1'), mine = [...sheet.querySelectorAll('.work .seal, .ya')];
+      await Promise.all(mine.map(h => h._ready));
+      const seals = mine.filter(h => h._face && h._face !== Seal.FACE);
+      if (!big.style.fontFamily && !kuan.style.fontFamily && !h1.style.fontFamily && !seals.length) return;
+      const text = seals.map(Seal.units).join('') + h1.textContent;
+      const song9 = sheetOf('font-css').then(() => document.fonts.load(`900 100px ${Seal.FACE}`, text));
+      Promise.race([Promise.all([brush, song9]), new Promise(r => setTimeout(r, 25000))]).catch(() => {}).then(() => {
+        const swap = [];
+        if ((big.style.fontFamily || kuan.style.fontFamily) && got('Ma Shan Zheng', big) && got('Zhi Mang Xing', kuan)) swap.push(() => { for (const el of [big, kuan]) { el.style.fontFamily = ''; el.classList.remove('sys'); } fitKuan(); });
+        if (h1.style.fontFamily && got('Noto Serif SC', h1, 900)) swap.push(() => { h1.style.fontFamily = ''; });
+        const ok = seals.filter(h => Seal.has(Seal.units(h)));
+        if (ok.length) swap.push(() => ok.forEach(h => Seal.build(h)));
+        if (!swap.length) return;
+        const fade = [work, sheet.querySelector('.ya'), h1];
+        fade.forEach(el => { el.style.opacity = 0; });
+        setTimeout(() => { swap.forEach(f => f()); fade.forEach(el => { el.style.opacity = ''; }); }, reduce.matches ? 0 : 700);
+      });
+    }
+
+    // ---------- 指针就是印石 ----------
+    // 悬停：石头离纸一点，影子虚；按下：落到纸上，影子收紧；按得越久盖得越重；按着挪动会把印盖滑；松开：石头抬走，露出印
+    let x = 0, y = 0, angle = (Math.random() - .5) * 7, down = null, back = 0, inside = false;
+    // 印石整块留在纸里：指针到了纸边，石头贴着纸边停住。
+    // 悬停时顶面离纸 1.45 个边长再加 36px，透视（2000px，原点跟着石头挪 65%）会把它往外放大，所以按投影算：
+    // 顶面投到纸上的四边 = 原点 + (边 − 原点) × k，要落在纸里；影子往右下偏、还糊开一圈，也别出纸
+    const clamp = () => {
+      const w = sheet.clientWidth, h = sheet.clientHeight, fs = stone.offsetWidth;
+      const s = fs / 2 * 1.07 + 4, k = 2000 / (2000 - fs * 1.45 - 36), f = .65 + .35 * k;   // 半边（转了几度要宽一点）、放大倍数
+      const lo = c => (s * k + c * (k - 1)) / f, hi = (L, c) => (L - s * k + c * (k - 1)) / f;
+      x = Math.min(Math.max(x, lo(.175 * w)), hi(w, .175 * w), w - fs / 2 - 28);
+      y = Math.min(Math.max(y, lo(.2625 * h)), hi(h, .2625 * h), h - fs / 2 - 32);
+    };
+    const place = () => {
+      const w = sheet.clientWidth, h = sheet.clientHeight;
+      // 相机从「纸的中下方」朝印石挪三分之二：到了纸角，侧面只多露一点，不会被透视甩出纸外
+      sheet.style.perspectiveOrigin = `${(w * .5 + (x - w * .5) * .65).toFixed(1)}px ${(h * .75 + (y - h * .75) * .65).toFixed(1)}px`;
+      stone.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${angle}deg)`;
+    };
+    const local = e => { const r = sheet.getBoundingClientRect(); x = e.clientX - r.left; y = e.clientY - r.top; clamp(); };
+    const show = () => { stone.classList.add('on'); stone.classList.remove('off', 'up', 'warm'); };
+    // 预热：开场后让印石以 1% 的不透明度在纸中间画两帧，纹理和 3D 层提前合成好；鼠标第一次移进来就不卡
+    function warm() {
+      if (inside || !matchMedia('(hover: hover)').matches) return;
+      x = sheet.clientWidth / 2; y = sheet.clientHeight / 2; place();
+      stone.classList.add('on', 'warm');
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!stone.classList.contains('warm')) return;
+        stone.classList.remove('warm');
+        if (!inside) stone.classList.remove('on');
+      })));
+    }
+
+    function stamp(px, py, press, slip) {
+      const s = document.createElement('span');
+      s.className = 'seal';
+      s.dataset.cut = 'bai';
+      s.dataset.text = name.dataset.text || name.textContent.trim();
+      s.dataset.press = press.toFixed(2);
+      // 位置记成百分比，窗口缩放时跟着纸走；角度是石头当时的角度
+      s.style.cssText = `left:${(px / sheet.clientWidth * 100).toFixed(3)}%;top:${(py / sheet.clientHeight * 100).toFixed(3)}%;--r:${angle.toFixed(2)}deg`;
+      prints.append(s);
+      // 印面就是落款那方名章：排好了就直接拿它的字形，只换一次印泥，松手当帧就有印，不用再等字体、重新排字
+      const face = name.querySelector('svg');
+      if (face) { s.append(face.cloneNode(true)); s._ready = Promise.resolve(); }
+      Seal.press(s, { press }).then(() => slip && smear(s, slip));
+      while (prints.children.length > 60) prints.firstChild.remove();
+    }
+    // 盖的时候手滑了：终点那方盖实（略淡一点），身后叠几道渐淡、往回错开的印，像印面在纸上拖过，字里糊进一点红
+    function smear(s, [dx, dy]) {
+      const inkG = s.querySelector('.ink'), g = inkG?.firstElementChild, k = 100 / s.clientHeight;
+      if (!g) return;
+      g.id = 'slip-' + Math.random().toString(36).slice(2);
+      g.setAttribute('opacity', .84);
+      [1, .66, .33].forEach((f, i) => {
+        const u = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        u.setAttribute('href', '#' + g.id);
+        u.setAttribute('transform', `translate(${(-dx * f * k).toFixed(2)} ${(-dy * f * k).toFixed(2)})`);
+        u.setAttribute('opacity', (.3 + i * .12).toFixed(2));
+        inkG.insertBefore(u, g);
+      });
+    }
+    function lift() {
+      stone.classList.remove('press');
+      stone.classList.add('up');
+      angle = (Math.random() - .5) * 7;   // 下一次落下的角度
+      back = performance.now() + (reduce.matches ? 0 : 380);
+    }
+
+    sheet.addEventListener('pointermove', e => {
+      local(e);
+      inside = true;
+      if (down) {
+        // 按着挪：石头跟着走，记下滑了多远（最多 14 像素，再多就是拖着走了）
+        const dx = x - down.x, dy = y - down.y, d = Math.hypot(dx, dy);
+        down.slip = d > 2.5 ? [dx / d * Math.min(d, 14), dy / d * Math.min(d, 14)] : null;
+      } else if (e.pointerType === 'mouse' && performance.now() > back) show();
+      place();
+    });
+    sheet.addEventListener('pointerleave', e => { inside = false; if (!down && e.pointerType === 'mouse') stone.classList.add('off'); });
+    sheet.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      local(e);
+      show();
+      place();
+      down = { x, y, t: performance.now(), id: e.pointerId, slip: null };
+      sheet.setPointerCapture(e.pointerId);
+      requestAnimationFrame(() => stone.classList.add('press'));
+    });
+    sheet.addEventListener('pointerup', e => {
+      if (!down || e.pointerId !== down.id) return;
+      // 轻重：随手一点是正常的一方（字都清楚，略有飞白），按住越久越实，半秒左右压到最重；再随手抖一点
+      const held = performance.now() - down.t;
+      const p = Math.min(1, Math.max(.46, .52 + held / 900 + (Math.random() - .5) * .14));
+      stamp(x, y, p, down.slip);
+      down = null;
+      lift();
+    });
+    sheet.addEventListener('pointercancel', () => { down = null; stone.classList.remove('press'); stone.classList.add('off'); });
+    // 键盘：回车或空格在纸上随便一处盖一方
+    sheet.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      const w = sheet.clientWidth, h = sheet.clientHeight;
+      x = w * (.1 + Math.random() * .8); y = h * (.15 + Math.random() * .7);
+      clamp(); show(); place();
+      stone.classList.add('press');
+      setTimeout(() => { stamp(x, y, .5 + Math.random() * .4, null); lift(); }, reduce.matches ? 0 : 160);
+    });
+  })();
+</script>
+
+<script data-part="avatar">
+  // 输入框改名字：上面四方和列表第一行跟着重排（停手 120 毫秒再排，打字时不闪）
+  document.querySelectorAll('.namechop').forEach(box => {
+    const input = box.querySelector('input'), label = box.querySelector('.nc-list li:first-child b');
+    const mine = box.querySelectorAll('.nc-big .seal, .nc-list li:first-child .seal');
+    let t;
+    input.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const v = input.value.trim();
+        label.textContent = v || '未署名';
+        mine.forEach(s => Seal.mount(s, { text: v || '印' }));
+      }, 120);
+    });
+  });
+</script>
+
+<script data-part="stub">
+  // 往右拖副券：拖不到 48 像素是在使劲，副券绕左下角翘起来；过了就撕开。点一下也能撕开，撕开后再点一下贴回去。
+  // 拖和点分开管：拖动只看 pointer 事件；点按只认 click，拖过的那一下松手后浏览器补发的 click 不算
+  document.querySelectorAll('.ticket').forEach(tk => {
+    const stub = tk.querySelector('.tk-stub');
+    let x0 = null, dragged = false;
+    const toggle = () => { tk.classList.toggle('torn'); stub.setAttribute('aria-label', tk.classList.contains('torn') ? '贴回副券' : '撕下副券'); };
+    const release = () => { x0 = null; tk.classList.remove('pulling'); stub.style.removeProperty('--pull'); };
+    stub.addEventListener('pointerdown', e => {
+      dragged = false;
+      if (tk.classList.contains('torn') || e.button !== 0) return;
+      x0 = e.clientX;
+      stub.setPointerCapture(e.pointerId);
+      tk.classList.add('pulling');
+    });
+    stub.addEventListener('pointermove', e => {
+      if (x0 == null) return;
+      const dx = Math.max(0, e.clientX - x0);
+      if (dx > 4) dragged = true;
+      stub.style.setProperty('--pull', `${Math.min(dx, 48) * .3}px`);
+      if (dx > 48) { release(); toggle(); }
+    });
+    stub.addEventListener('pointerup', release);
+    stub.addEventListener('pointercancel', () => { release(); dragged = true; });
+    stub.addEventListener('click', () => { if (dragged) dragged = false; else toggle(); });
+    stub.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+</script>
+
+<script data-part="paid">
+  // 确认收款：换一次印泥、日期写成今天，章落下来；再点「下一张」换一张新收据
+  document.querySelectorAll('.shouju').forEach(box => {
+    const btn = box.querySelector('.sj-btn'), stamp = box.querySelector('.sj-stamp'), no = box.querySelector('.sj-n');
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    box.querySelector('.sj-d').textContent = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+    stamp.querySelector('.sm').textContent = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    btn.addEventListener('click', () => {
+      if (box.classList.toggle('paid')) {
+        Seal.press(stamp);
+        stamp.classList.remove('thump'); void stamp.getBoundingClientRect(); stamp.classList.add('thump');
+        btn.textContent = '下一张';
+      } else {
+        no.textContent = String(+no.textContent + 1).padStart(4, '0');
+        btn.textContent = '确认收款';
+      }
+    });
+  });
+</script>
+
+<script data-part="collect">
+  // 收藏：封面左下角盖一方（每次印泥不一样，从上面落下来）；取消：印慢慢褪掉
+  document.querySelectorAll('.cang').forEach(card => {
+    const btn = card.querySelector('button'), seal = card.querySelector('.cang-seal'), label = btn.querySelector('span');
+    btn.addEventListener('click', () => {
+      const on = btn.getAttribute('aria-pressed') !== 'true', now = getComputedStyle(seal).opacity;
+      btn.setAttribute('aria-pressed', on);
+      label.textContent = on ? '已收藏' : '收藏';
+      seal.classList.remove('thump');
+      card.classList.toggle('kept', on);
+      if (on) { Seal.press(seal); void seal.offsetWidth; seal.classList.add('thump'); }
+      else { seal.style.opacity = now; void seal.offsetWidth; seal.style.opacity = ''; }   // 落章还没放完就取消：从眼下的透明度接着褪
+    });
+  });
+</script>
+
+<script data-part="checkin">
+  // 按今天排出这一周：今天以前的格子已经盖过，今天等着点，以后的空着。每一格的角度、印泥都不一样
+  document.querySelectorAll('.jizhang').forEach(card => {
+    const items = [...card.querySelectorAll('li')], btn = card.querySelector('button'), count = card.querySelector('em');
+    const today = new Date(), dow = (today.getDay() + 6) % 7;   // 周一是 0
+    items.forEach((li, i) => {
+      const d = new Date(today); d.setDate(today.getDate() - dow + i);
+      li.querySelector('time').textContent = `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')}`;
+      li.classList.toggle('done', i < dow);
+      li.classList.toggle('today', i === dow);
+      li.querySelector('.seal').style.setProperty('--r', `${((Math.random() - .5) * 26).toFixed(1)}deg`);
+    });
+    count.textContent = dow;
+    btn.addEventListener('click', () => {
+      const li = items[dow], seal = li.querySelector('.seal');
+      li.classList.add('done');
+      Seal.press(seal);
+      seal.classList.remove('thump'); void seal.offsetWidth; seal.classList.add('thump');
+      count.textContent = dow + 1;
+      btn.disabled = true;
+      btn.textContent = '今日已签';
+    });
+  });
+</script>
+
+<script data-part="inks">
+  // 选一盒印泥：右边两方样印换这个颜色，重新盖一次
+  document.querySelectorAll('.yinni').forEach(box => {
+    const proofs = box.querySelectorAll('.yn-proof .seal'), pots = box.querySelectorAll('.yn-pots button');
+    pots.forEach(b => b.addEventListener('click', () => {
+      pots.forEach(o => o.setAttribute('aria-checked', o === b));
+      proofs.forEach(p => {
+        p.style.setProperty('--ink', b.style.getPropertyValue('--c'));
+        Seal.press(p);
+        p.classList.remove('thump'); void p.offsetWidth; p.classList.add('thump');
+      });
+    }));
+  });
+</script>
+</body>
+</html>

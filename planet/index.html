@@ -1,0 +1,2674 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星球 · 一千零一页</title>
+<meta name="description" content="从轨道上看一颗行星，品牌名是一块大陆，指针就是太阳；下面把行星渲染和行星制图拆成一套能单独用的元素。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡脚本：挡住的话，网慢时主图要等它下载完才开始编着色器 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@500;900&family=Unbounded:wght@600;800&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #07080b;
+    --space: #05070b;   /* 主图的太空，和第一帧没画出来之前的画布同色 */
+    --panel: #0d0f14;
+    --line: #1c2029;
+    --text: #e8eaf0;
+    --muted: #979eac;
+    --faint: #5e6574;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --display: Unbounded, "Noto Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主角：轨道上看见的那颗星球 ---------- */
+  .hero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 800 19px/1 var(--display); letter-spacing: .06em; }
+  /* 高度只按窗口宽度算，样式一到就占好位置，不等字体和脚本。
+     星球的尺寸也写在这里：半径 --R，球心在画面顶上往下 --top + --R；脚本里的 geom() 用同一组数 */
+  .stage {
+    --R: 63.27cqw; --top: 17cqh;
+    position: relative; overflow: hidden; container-type: size; height: clamp(440px, 48vw, 880px); margin-top: 14px;
+    background: var(--space); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  @media (max-width: 679px) { .stage { --R: 87.76cqw; --top: 13cqh; height: min(134vw, 640px); } }
+  /* 第一帧出来之前（和没有 WebGL 时）先垫一张 CSS 画的星球，照着第一帧的样子画：太阳在左上方的地平线外，
+     左上那一片是亮的海和云，往右下暗成夜面；边上一道很细的大气，只在亮的那一侧，不往外发光。
+     ::after 是球面（用圆形遮罩剪出来），::before 是那道大气 */
+  .stage::before, .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+  .stage::before {
+    background: radial-gradient(circle at 50% calc(var(--top) + var(--R)), transparent calc(var(--R) - 2.5px), rgb(175 200 230 / .75) calc(var(--R) - .5px), rgb(90 130 190 / .2) calc(var(--R) + 2.5px), transparent calc(var(--R) + 6px));
+    -webkit-mask: linear-gradient(118deg, #000 12%, rgb(0 0 0 / .4) 55%, rgb(0 0 0 / .15) 85%); mask: linear-gradient(118deg, #000 12%, rgb(0 0 0 / .4) 55%, rgb(0 0 0 / .15) 85%);
+  }
+  .stage::after {
+    background: radial-gradient(ellipse 20% 28% at 15% 58%, rgb(185 185 175 / .45), transparent), linear-gradient(126deg, #6a84a3 5%, #3f5a79 18%, #1d3352 34%, #0a1322 52%, #030509 68%);
+    -webkit-mask: radial-gradient(circle at 50% calc(var(--top) + var(--R)), #000 calc(var(--R) - .5px), transparent calc(var(--R) + .5px));
+    mask: radial-gradient(circle at 50% calc(var(--top) + var(--R)), #000 calc(var(--R) - .5px), transparent calc(var(--R) + .5px));
+  }
+  .stage canvas { position: absolute; z-index: 1; inset: 0; display: block; width: 100%; height: 100%; outline: none; background: var(--space); opacity: 0; transition: opacity .6s ease-out; }
+  .stage canvas.on { opacity: 1; }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #5f7fae; }
+  /* 没有 WebGL2：品牌名直接写在 CSS 星球上，颜色取大陆的土色 */
+  .stage .flat-name { display: none; }
+  .stage.nogl .flat-name {
+    display: block; position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--top) + var(--R) * .3); transform: translateY(-50%);
+    text-align: center; font: 800 calc(var(--R) * .2 * var(--fit, 1)) / 1 var(--display); letter-spacing: .04em;
+    color: transparent; background: linear-gradient(172deg, #4f6a37 18%, #6f7a45 42%, #8d7b52 64%, #5d6a3c 86%); -webkit-background-clip: text; background-clip: text;
+    filter: drop-shadow(0 2px 0 rgb(4 12 24 / .55));   /* 和元素库的 CSS 球同一组土色，下沿一道细影当海岸 */
+  }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 800 clamp(30px, 3.4vw, 44px)/1 var(--display); letter-spacing: .02em; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: #12151b; box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button {
+    height: 30px; padding: 0 15px; border: 0; border-radius: 999px; background: none; color: var(--muted);
+    font: 500 12px/1 var(--mono); letter-spacing: .06em; cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button:focus-visible { outline: 2px solid #c9d3e6; outline-offset: 2px; }
+  .seg button[aria-checked="true"] { color: #0b0d11; background: #d9dee8; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面；CSS 平替少了几格，另排一套 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "planets planets planets planets rings rings"
+      "daynight daynight daynight relief relief relief"
+      "limb limb limb moon orbit orbit"
+      "deck deck layers layers icy lava"
+      "deck deck spin spin spin spin";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #3d4658; }
+  .spec[data-part="planets"] { grid-area: planets; }
+  .spec[data-part="rings"] { grid-area: rings; }
+  .spec[data-part="daynight"] { grid-area: daynight; }
+  .spec[data-part="relief"] { grid-area: relief; }
+  .spec[data-part="limb"] { grid-area: limb; }
+  .spec[data-part="moon"] { grid-area: moon; }
+  .spec[data-part="orbit"] { grid-area: orbit; }
+  .spec[data-part="deck"] { grid-area: deck; }
+  .spec[data-part="layers"] { grid-area: layers; }
+  .spec[data-part="icy"] { grid-area: icy; }
+  .spec[data-part="lava"] { grid-area: lava; }
+  .spec[data-part="spin"] { grid-area: spin; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "planets planets planets planets"
+        "daynight daynight relief relief"
+        "limb limb limb moon"
+        "rings rings orbit orbit"
+        "deck deck layers layers"
+        "deck deck icy lava"
+        "spin spin spin spin";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "planets planets planets"
+        "daynight daynight daynight"
+        "relief relief relief"
+        "limb limb moon"
+        "rings rings icy"
+        "orbit orbit lava"
+        "layers layers layers"
+        "deck deck deck"
+        "spin spin spin";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "planets planets" "daynight daynight" "relief relief" "limb limb" "rings moon"
+        "orbit deck" "layers layers" "icy lava" "spin spin";
+    }
+  }
+  /* CSS 平替：只逐像素才做得出来的那几格藏起来，剩下的另排 */
+  html[data-render="css"] .spec[data-gl-only] { display: none; }
+  html[data-render="css"] .grid {
+    grid-template-areas:
+      "planets planets planets planets orbit orbit"
+      "moon layers layers layers icy lava"
+      "spin spin spin spin spin spin";
+  }
+  @media (max-width: 1499px) {
+    html[data-render="css"] .grid { grid-template-areas: "planets planets planets planets" "moon moon orbit orbit" "layers layers icy lava" "spin spin spin spin"; }
+  }
+  @media (max-width: 1079px) {
+    html[data-render="css"] .grid { grid-template-areas: "planets planets planets" "icy lava moon" "layers layers layers" "orbit spin spin"; }
+  }
+  @media (max-width: 819px) {
+    html[data-render="css"] .grid { grid-template-areas: "planets planets" "moon orbit" "layers layers" "icy lava" "spin spin"; }
+  }
+  .spec header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 13.5px/1.3 var(--sans); }
+  .spec header span { font: 10px/1 var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  .spec header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 16px 14px 18px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #1a1e27; }
+  .cp:focus-visible { outline: 2px solid #c9d3e6; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #a9d8b8; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid, html[data-render="css"] .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+</style>
+
+<style data-part="orb">
+  /* 一颗球。CSS 平替画在 .orb 自己身上：底色 + 一层“夜”（太阳那一侧半个圆亮、对面半个圆暗，中间一个椭圆，宽是太阳和视线夹角的余弦；
+     凸的时候椭圆里亮、亏的时候椭圆里暗，和真的晨昏线投到画面上的形状一样）。
+     WebGL 版是盖在上面的画布，四边各大出 12% 留给大气；画出第一帧以后 .orb 加上 drawn，底下的 CSS 球就不画了 */
+  .orb { --d: 96px; --night: rgb(3 5 9); --night-a: .94; position: relative; display: block; flex: none; width: var(--d); height: var(--d); border-radius: 50%; }
+  .orb .land { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
+  /* 夜色用不透明的颜色拼成硬边的形状（::before），模糊、透明度和剪成圆都放在外面这一层：滤镜先做、剪裁后做，
+     晨昏线是软的。要是先模糊再用半边的遮罩切，切的那一刀是硬的，凸月时晨昏线成了一道带锯齿的直线、满月时中间一道缝。
+     形状四边各大出 15%（转起来四个角不会露出圆外的空白，模糊不会从边上漏光），所以椭圆的尺寸都除以 1.3 */
+  .orb .sh { position: absolute; inset: 0; pointer-events: none; opacity: var(--night-a); filter: blur(max(.8px, calc(var(--d) * .012))); -webkit-clip-path: circle(calc(50% + 1px)); clip-path: circle(calc(50% + 1px)); }
+  .orb .sh::before { content: ""; position: absolute; inset: -15%; transform: rotate(var(--az, 0rad)); }
+  .orb[data-ph="g"] .sh::before {
+    background: radial-gradient(ellipse calc(var(--k) / 1.3) 38.462% at 50% 50%, transparent 100%, var(--night) 100%);
+    -webkit-mask: linear-gradient(90deg, #000 50%, transparent 50%); mask: linear-gradient(90deg, #000 50%, transparent 50%);
+  }
+  .orb[data-ph="c"] .sh::before { background: linear-gradient(90deg, var(--night) 50%, transparent 50%), radial-gradient(ellipse calc(var(--k) / 1.3) 38.462% at 50% 50%, var(--night) 100%, transparent 100%); }
+  .orb canvas.pg { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; pointer-events: none; }
+  html[data-render="gl"] .orb.drawn { background: none !important; }
+  html[data-render="gl"] .orb.drawn .sh, html[data-render="gl"] .orb.drawn .land { visibility: hidden; }
+  html[data-render="css"] .orb canvas.pg { display: none; }
+  /* 品牌名就是那块大陆：字里填一层从林地到荒漠的土色（和 WebGL 版的地表同一组颜色），下沿压一道细影当海岸的落差；
+     转动经度（--lon）时左右挪，转到背面就看不见 */
+  .orb .land b {
+    position: absolute; left: 0; right: 0; top: 30%; text-align: center; white-space: nowrap;
+    font: 800 calc(var(--d) * .19 * var(--fit, 1))/1 Unbounded, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .02em;
+    margin-top: calc(var(--d) * .095 * (1 - var(--fit, 1)));
+    color: transparent; background: linear-gradient(172deg, #4f6a37 18%, #6f7a45 42%, #8d7b52 64%, #5d6a3c 86%); -webkit-background-clip: text; background-clip: text;
+    filter: drop-shadow(0 max(.5px, calc(var(--d) * .006)) 0 rgb(4 12 24 / .55));
+    transform: translateX(calc(sin(var(--lon, 0) * 1deg) * var(--d) * .5)) scaleX(max(.02, cos(var(--lon, 0) * 1deg)));
+    opacity: clamp(0, calc(cos(var(--lon, 0) * 1deg) * 4), 1);
+  }
+  .orb[data-type="terran"] { background: radial-gradient(circle, transparent 52%, rgb(0 0 0 / .4)), radial-gradient(circle at 44% 40%, #2c5a83, #17365a 55%, #0d2240); }
+  .orb[data-type="desert"] {
+    background:
+      radial-gradient(circle, transparent 52%, rgb(0 0 0 / .35)),
+      radial-gradient(ellipse 34% 9% at 50% 4%, #e4e0da 70%, transparent 74%),
+      radial-gradient(ellipse 30% 18% at 36% 56%, #6a3216, transparent 70%),
+      radial-gradient(ellipse 22% 12% at 66% 40%, #74391b, transparent 70%),
+      radial-gradient(circle at 44% 40%, #b8693a, #8c4523 60%, #5c2b14);
+  }
+  .orb[data-type="gas"] {
+    background:
+      radial-gradient(circle, transparent 50%, rgb(0 0 0 / .38)),
+      radial-gradient(ellipse 13% 7% at 64% 67%, #9c4b2c 55%, transparent 70%),
+      linear-gradient(176deg, #d8c7a6 16%, #9a7150 21% 24%, #e5d6b8 29% 35%, #8e6345 40% 44%, #dbcaaf 49% 55%, #a57956 60% 63%, #e2d2b5 68% 77%, #997457 81% 84%, #cbb797 88%);
+  }
+  .orb[data-type="ice"] { background: radial-gradient(circle, transparent 50%, rgb(0 0 0 / .35)), radial-gradient(ellipse 12% 7% at 34% 64%, #10225a 50%, transparent 70%), linear-gradient(172deg, #2f5297, #22407f 42%, #2c4d8f 58%, #1c356f); }
+  .orb[data-type="moon"] {
+    --night: rgb(7 9 13); --night-a: .9;
+    background:
+      radial-gradient(circle, transparent 60%, rgb(0 0 0 / .18)),
+      radial-gradient(circle at 30% 34%, #615c55 0 9%, transparent 10%),
+      radial-gradient(circle at 62% 28%, #57524b 0 7%, transparent 8%),
+      radial-gradient(ellipse 26% 20% at 40% 60%, #4d4944, transparent 72%),
+      radial-gradient(circle at 70% 64%, #625d56 0 6%, transparent 7%),
+      radial-gradient(circle at 44% 40%, #8f8981, #77726b 60%, #5e5a54);
+    background-position: center, calc(var(--roll, 0) * var(--d) * .5) 0, calc(var(--roll, 0) * var(--d) * .5) 0, calc(var(--roll, 0) * var(--d) * .5) 0, calc(var(--roll, 0) * var(--d) * .5) 0, center;
+    background-repeat: no-repeat, repeat-x, repeat-x, repeat-x, repeat-x, no-repeat;
+  }
+  /* 冰卫星：白的冰壳，几道弯着穿过去的褐色裂纹带（球面上的大圆投影出来是弧，所以用圆和椭圆的一段边来画），一片红褐色的混沌地形 */
+  .orb[data-type="icy"] {
+    --night: rgb(6 7 10); --night-a: .92;
+    background:
+      radial-gradient(circle, transparent 58%, rgb(0 0 0 / .16)),
+      radial-gradient(ellipse 150% 95% at -25% 115%, transparent 79%, rgb(110 70 42 / .6) 79.6%, rgb(170 135 105 / .35) 80.3%, rgb(110 70 42 / .6) 81%, transparent 81.6%),
+      radial-gradient(ellipse 120% 160% at 135% 20%, transparent 74.5%, rgb(110 70 42 / .5) 75.1%, rgb(110 70 42 / .5) 75.9%, transparent 76.5%),
+      radial-gradient(ellipse 90% 140% at 20% -40%, transparent 79%, rgb(110 70 42 / .45) 79.5%, transparent 80.2%),
+      radial-gradient(ellipse 170% 80% at 60% 150%, transparent 76%, rgb(110 70 42 / .4) 76.4%, transparent 77%),
+      radial-gradient(ellipse 30% 22% at 62% 66%, rgb(140 100 68 / .45), transparent 70%),
+      radial-gradient(ellipse 18% 14% at 30% 30%, rgb(140 100 68 / .3), transparent 70%),
+      radial-gradient(circle at 44% 40%, #ece6dc, #d3c8b8 60%, #b3a693);
+  }
+  /* 熔岩行星：黑的壳，几道弯弯的裂缝（一段段圆弧），只有一片活跃区里的是亮橙色，别处是暗红；一小片熔岩湖边是硬的。
+     夜那一层压得浅一点，背光那面也看得见熔岩 */
+  .orb[data-type="lava"] {
+    --night: rgb(6 4 3); --night-a: .55;
+    background:
+      radial-gradient(circle, transparent 56%, rgb(0 0 0 / .4)),
+      radial-gradient(ellipse 12% 8% at 36% 62%, #ffb458 0 30%, #e0561a 62%, #5a1806 86%, transparent 92%),
+      radial-gradient(ellipse 70% 55% at 10% 95%, transparent 79%, #f07a22 79.6%, #b8360c 80.6%, transparent 81.4%),
+      radial-gradient(ellipse 60% 80% at 85% 85%, transparent 77%, #c8460e 77.6%, transparent 78.6%),
+      radial-gradient(ellipse 90% 60% at 30% 10%, transparent 78%, rgb(150 40 10 / .8) 78.5%, transparent 79.3%),
+      radial-gradient(ellipse 50% 70% at 100% 20%, transparent 80%, rgb(150 40 10 / .7) 80.5%, transparent 81.3%),
+      radial-gradient(ellipse 80% 50% at 60% 50%, transparent 85%, rgb(130 35 8 / .6) 85.4%, transparent 86%),
+      radial-gradient(circle at 44% 40%, #2b2522, #1a1614 60%, #0e0c0b);
+  }
+</style>
+
+<style data-part="planets">
+  /* 一排标本：大小按真实的比例关系拉开一点，下面印名字 */
+  .pls { container-type: inline-size; width: 100%; display: flex; align-items: center; justify-content: center; gap: calc(26 * min(1.6px, 100cqw / 560)); }
+  .pls figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .pls .orb { --d: calc(var(--s) * min(1.6px, 100cqw / 560)); }   /* 格子宽的时候放大，不在一大格里缩成一小排 */
+  .pls figcaption { font: 10.5px/1.2 var(--mono, ui-monospace, Consolas, monospace); letter-spacing: .08em; color: #8b93a2; white-space: nowrap; }
+</style>
+
+<style data-part="rings">
+  .rg { position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 360px; }
+  .rg canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+
+<style data-part="limb">
+  /* 舷窗外的地平线：画布不透明，就是太空的颜色 */
+  .lb { position: relative; width: 100%; aspect-ratio: 21 / 8; border-radius: 8px; overflow: hidden; background: #05070b; }
+  .lb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+
+<style data-part="moon">
+  .mn { container-type: inline-size; width: 100%; display: grid; place-items: center; }
+  .mn .orb { --d: min(190px, 70cqw); }
+</style>
+
+<style data-part="daynight">
+  /* 等距圆柱投影的世界地图：经纬度每 30° 一条线，下面印经度 */
+  .dn { width: 100%; }
+  .dn-map { position: relative; width: 100%; aspect-ratio: 2 / 1; border-radius: 4px; overflow: hidden; background: #0c1a2a; box-shadow: 0 0 0 1px #262c37; }
+  .dn-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dn-lon { display: flex; justify-content: space-between; margin-top: 7px; font: 9.5px/1 var(--mono, ui-monospace, Consolas, monospace); letter-spacing: .04em; color: #6f7786; }
+  .dn-lon span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+</style>
+
+<style data-part="relief">
+  /* 晕渲地形图：品牌名那块大陆的近景；下面是分层设色的图例和比例尺 */
+  .rf { width: 100%; }
+  .rf-map { position: relative; width: 100%; aspect-ratio: 19 / 10; border-radius: 4px; overflow: hidden; background: #9fbfd0; box-shadow: 0 0 0 1px #262c37; }
+  .rf-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .rf-key { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 24px; margin-top: 10px; font: 9.5px/1 var(--mono, ui-monospace, Consolas, monospace); color: #7d8594; }
+  .rf-leg { flex: 1 1 220px; max-width: 360px; }
+  .rf-ramp { height: 8px; border-radius: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
+  .rf-ticks { position: relative; height: 14px; margin-top: 5px; }
+  .rf-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+  .rf-ticks i { position: absolute; left: 100%; font-style: normal; }   /* 单位挂在数字后面，数字本身对准分界 */
+  .rf-scale { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .rf-scale i { display: block; height: 5px; border: 1px solid #aeb5c1; border-top: 0; background: linear-gradient(90deg, #aeb5c1 25%, transparent 25% 50%, #aeb5c1 50% 75%, transparent 75%) bottom / 100% 2px no-repeat; }
+</style>
+
+<style data-part="deck">
+  /* 从轨道上往下看的一片云和海：太阳低时影子长、偏暖，太阳正对着时海面反光就在云缝里 */
+  .dk { position: relative; align-self: stretch; width: 100%; min-height: 260px; border-radius: 8px; overflow: hidden; background: #071422; }
+  .dk canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+
+<style data-part="orbit">
+  /* 轨道图：轨道在行星后面的那一半画在下层、前面的一半画在上层；行星的影子里那一段画成虚线。
+     底下一层是太阳光：一道道平行的细线从太阳那边照过来，行星背后的影子里没有光。
+     行星的大小按格子的宽和高取小的；轨道投影出来偏右下，行星往左上挪，整张图在格子里居中 */
+  .ob { container-type: size; position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 300px; }
+  .ob svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ob .orb { --d: min(31cqw, 76cqh); position: absolute; left: calc(50% - .34 * var(--d)); top: calc(50% - .105 * var(--d)); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); }
+  .ob path { fill: none; stroke-linecap: round; }
+  .ob .ray { stroke: #2a303c; stroke-width: .8; }
+  .ob .aps { stroke: #4a5262; stroke-width: .8; stroke-dasharray: 5 4; }
+  .ob .lit { stroke: #b9c3d3; stroke-width: 1.1; }
+  .ob .dark { stroke: #5a6374; stroke-width: 1.1; stroke-dasharray: 2 3.2; }
+  .ob .sat { fill: #e8e3d6; stroke: #0d0f14; stroke-width: 1; }
+  .ob .sat.in { fill: #2b313d; stroke: #8c95a5; }
+  .ob text { font: 9.5px/1 var(--mono, ui-monospace, Consolas, monospace); letter-spacing: .06em; fill: #7d8696; }
+  .ob .tick { stroke: #7d8696; stroke-width: 1; }
+</style>
+
+<style data-part="layers">
+  /* 图层按钮：三颗小球各是一种图层，嵌在金属圈里；选中的那颗圈上一道浅色的边，按下去球往里沉 */
+  .ly { container-type: inline-size; width: 100%; display: flex; gap: 18px; justify-content: center; }
+  .ly-b { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: #8b93a2; font: 11px/1 var(--sans, system-ui, sans-serif); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ly-o {
+    display: block; padding: 5px; border-radius: 50%;
+    background: linear-gradient(160deg, #3a404c, #171a21 55%, #262b35);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 3px rgb(0 0 0 / .55), 0 0 0 1px #0a0b0e;
+    transition: box-shadow .2s;
+  }
+  .ly-o .orb { --d: min(112px, (100cqw - 66px) / 3); transition: transform .12s ease-out; }   /* 球要大到看得出云、地形和灯 */
+  .ly-b[aria-checked="true"] { color: #e2e6ee; }
+  .ly-b[aria-checked="true"] .ly-o { box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 3px rgb(0 0 0 / .55), 0 0 0 2px #c8d0dc; }
+  .ly-b:active .ly-o .orb { transform: scale(.93); }
+  .ly-b:active .ly-o { box-shadow: inset 0 2px 5px rgb(0 0 0 / .8), 0 1px 1px rgb(0 0 0 / .5), 0 0 0 1px #0a0b0e; }
+  .ly-b:focus-visible { outline: none; }
+  .ly-b:focus-visible .ly-o { outline: 2px solid #c9d3e6; outline-offset: 3px; }
+  /* CSS 平替的另外两种图层：地形是分层设色的绿和土黄，夜景只剩暗的底子 */
+  .ly .orb[data-layer="1"] { background: radial-gradient(circle, transparent 52%, rgb(0 0 0 / .35)), radial-gradient(circle at 44% 40%, #9ec3d6, #6f9cba 55%, #4d7898); }
+  .ly .orb[data-layer="1"] .land b { background: linear-gradient(172deg, #7f9a5a, #c9b77a 55%, #a98a5e); -webkit-background-clip: text; background-clip: text; }
+  .ly .orb[data-layer="2"] { background: radial-gradient(circle at 44% 40%, #0c1524, #070c16 60%, #04070d); }
+  .ly .orb[data-layer="2"] .land b { background: none; color: #c99a56; opacity: .8; filter: none; }
+</style>
+
+<style data-part="icy">
+  /* 冰卫星：一颗大一点的球，裂纹带看得清 */
+  .ic { container-type: inline-size; width: 100%; display: grid; place-items: center; }
+  .ic .orb { --d: min(168px, 74cqw); }
+</style>
+
+<style data-part="lava">
+  /* 熔岩行星：一颗大一点的球；夜面也看得见裂缝里的熔岩 */
+  .lv { container-type: inline-size; width: 100%; display: grid; place-items: center; }
+  .lv .orb { --d: min(168px, 74cqw); }
+</style>
+
+<style data-part="spin">
+  /* 自转滑杆：拖动转的是星球，太阳不动；刻度是经度 */
+  .sp { container-type: inline-size; width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px 34px; }
+  .sp .orb { --d: min(150px, 46cqw); }
+  .sp-r { flex: 1 1 220px; max-width: 420px; display: block; }
+  .sp-r input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: 0; background: none; cursor: pointer; }
+  .sp-r input:focus-visible { outline: 2px solid #c9d3e6; outline-offset: 4px; border-radius: 4px; }
+  .sp-r input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #090b0f; box-shadow: inset 0 1px 3px rgb(0 0 0 / .8), inset 0 0 0 1px #242a35; }
+  .sp-r input::-moz-range-track { height: 6px; border-radius: 3px; background: #090b0f; box-shadow: inset 0 1px 3px rgb(0 0 0 / .8), inset 0 0 0 1px #242a35; }
+  /* 滚花的金属旋钮：一圈细齿，按住时往下沉一点 */
+  .sp-r input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; border: 0;
+    background: repeating-conic-gradient(rgb(0 0 0 / .16) 0 5deg, transparent 5deg 10deg), radial-gradient(circle at 40% 34%, #e6e9ef, #a2abba 58%, #636c7c);
+    box-shadow: 0 2px 3px rgb(0 0 0 / .6), inset 0 0 0 1px rgb(0 0 0 / .35); transition: transform .12s, box-shadow .12s;
+  }
+  .sp-r input::-moz-range-thumb {
+    width: 24px; height: 24px; border-radius: 50%; border: 0;
+    background: repeating-conic-gradient(rgb(0 0 0 / .16) 0 5deg, transparent 5deg 10deg), radial-gradient(circle at 40% 34%, #e6e9ef, #a2abba 58%, #636c7c);
+    box-shadow: 0 2px 3px rgb(0 0 0 / .6), inset 0 0 0 1px rgb(0 0 0 / .35);
+  }
+  .sp-r input:active::-webkit-slider-thumb { transform: scale(.93); box-shadow: 0 1px 1px rgb(0 0 0 / .6), inset 0 0 0 1px rgb(0 0 0 / .35); }
+  .sp-ticks { display: flex; justify-content: space-between; margin: 8px 12px 0; font: 9.5px/1 var(--mono, ui-monospace, Consolas, monospace); color: #6f7786; }
+  .sp-ticks i { position: relative; width: 0; display: flex; justify-content: center; font-style: normal; white-space: nowrap; padding-top: 7px; }
+  .sp-ticks i::before { content: ""; position: absolute; top: 0; left: 0; width: 1px; height: 4px; background: #4b5363; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../index.html" title="回到目录">一千零一页 · 005</a>
+
+<header class="hero-head">
+  <h1>星球</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="gl" data-wait="1" tabindex="0" role="img" aria-label="从轨道上看一颗行星，品牌名是一块大陆；指针就是太阳，方向键也能挪动太阳"></canvas>
+  <span class="flat-name bn" aria-hidden="true">Lumen</span>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+    <div class="seg" role="radiogroup" aria-label="渲染方式">
+      <button type="button" role="radio" aria-checked="true" data-mode="gl">WebGL</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="css">CSS 平替</button>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="spec" id="planets" data-part="planets" data-needs="brand">
+      <header><h3>行星</h3><span>Planets</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="pls">
+          <figure><span class="orb" data-type="terran" style="--s: 84"><span class="land"><b class="bn">Lumen</b></span><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="terran"></canvas></span><figcaption>类地行星</figcaption></figure>
+          <figure><span class="orb" data-type="desert" style="--s: 64"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="desert"></canvas></span><figcaption>沙漠行星</figcaption></figure>
+          <figure><span class="orb" data-type="gas" style="--s: 136"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="gas"></canvas></span><figcaption>气态巨行星</figcaption></figure>
+          <figure><span class="orb" data-type="ice" style="--s: 104"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="ice"></canvas></span><figcaption>冰巨星</figcaption></figure>
+          <figure><span class="orb" data-type="moon" style="--s: 44"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="moon"></canvas></span><figcaption>卫星</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="rings" data-part="rings" data-gl-only>
+      <header><h3>带环行星</h3><span>Rings</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="rg"><canvas class="pg" data-kind="ring" role="img" aria-label="一颗带环的气态巨行星，环和行星互相投下影子"></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="daynight" data-part="daynight" data-needs="brand" data-gl-only>
+      <header><h3>昼夜地图</h3><span>Day · Night</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="dn">
+          <div class="dn-map"><canvas class="pg" data-kind="map" role="img" aria-label="世界地图上的昼夜分界和三道晨昏带，夜里是城市灯光"></canvas></div>
+          <div class="dn-lon"><span>180°</span><span>120°W</span><span>60°W</span><span>0°</span><span>60°E</span><span>120°E</span><span>180°</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="relief" data-part="relief" data-needs="brand" data-gl-only>
+      <header><h3>地形晕渲</h3><span>Shaded Relief</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="rf">
+          <div class="rf-map"><canvas class="pg" data-kind="relief" role="img" aria-label="品牌名那块大陆的晕渲地形图，按海拔分层设色"></canvas></div>
+          <div class="rf-key">
+            <div class="rf-leg"><div class="rf-ramp"></div><div class="rf-ticks"></div></div>
+            <div class="rf-scale"><i></i><span>1000 km</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="limb" data-part="limb" data-gl-only>
+      <header><h3>大气边缘</h3><span>Limb</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="lb"><canvas class="pg" data-kind="limb" role="img" aria-label="从轨道上平视地平线，大气是一道薄薄的光带"></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="moon" data-part="moon">
+      <header><h3>月相</h3><span>Moon Phase</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="mn"><span class="orb" data-type="moon"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="moon"></canvas></span></div>
+      </div>
+    </section>
+
+    <section class="spec" id="orbit" data-part="orbit" data-needs="brand">
+      <header><h3>轨道图</h3><span>Orbit</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="ob">
+          <svg class="ob-back" aria-hidden="true"></svg>
+          <span class="orb" data-type="terran"><span class="land"><b class="bn">Lumen</b></span><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="terran"></canvas></span>
+          <svg class="ob-front" aria-hidden="true"></svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="deck" data-part="deck" data-gl-only>
+      <header><h3>云层</h3><span>Cloud Deck</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="dk"><canvas class="pg" data-kind="deck" role="img" aria-label="从轨道上往下看的一片积云和海面，云影随太阳的方向和高度变化"></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="layers" data-part="layers" data-needs="brand">
+      <header><h3>图层按钮</h3><span>Layers</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="ly" role="radiogroup" aria-label="地图图层">
+          <button type="button" class="ly-b" role="radio" aria-checked="true"><span class="ly-o"><span class="orb" data-type="terran"><span class="land"><b class="bn">Lumen</b></span><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="terran" data-layer="0"></canvas></span></span>卫星</button>
+          <button type="button" class="ly-b" role="radio" aria-checked="false"><span class="ly-o"><span class="orb" data-type="terran" data-layer="1"><span class="land"><b class="bn">Lumen</b></span><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="terran" data-layer="1"></canvas></span></span>地形</button>
+          <button type="button" class="ly-b" role="radio" aria-checked="false"><span class="ly-o"><span class="orb" data-type="terran" data-layer="2"><span class="land"><b class="bn">Lumen</b></span><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="terran" data-layer="2"></canvas></span></span>夜景</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="icy" data-part="icy">
+      <header><h3>冰卫星</h3><span>Icy Moon</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="ic"><span class="orb" data-type="icy"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="icy"></canvas></span></div>
+      </div>
+    </section>
+
+    <section class="spec" id="lava" data-part="lava">
+      <header><h3>熔岩行星</h3><span>Lava World</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="lv"><span class="orb" data-type="lava"><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="lava"></canvas></span></div>
+      </div>
+    </section>
+
+    <section class="spec" id="spin" data-part="spin" data-needs="brand">
+      <header><h3>自转滑杆</h3><span>Rotation</span><span class="acts"></span></header>
+      <div class="demo">
+        <div class="sp">
+          <span class="orb" data-type="terran"><span class="land"><b class="bn">Lumen</b></span><i class="sh"></i><canvas class="pg" data-kind="sphere" data-type="terran"></canvas></span>
+          <label class="sp-r"><input type="range" min="-180" max="180" step="1" value="0" aria-label="中央经线"><span class="sp-ticks"><i>180°W</i><i>90°W</i><i>0°</i><i>90°E</i><i>180°E</i></span></label>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>005 · 星球</span></footer>
+
+<script>
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换；先写进页面，复制出去的代码里也是这个名字
+  const BRAND_NAME = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+  // CSS 平替的球上，名字的字号按长短缩：五个西文字母正好占满，再长就按比例缩小（汉字按 1.7 个字母宽算）。写在元素上，复制出去的 HTML 里也带着
+  const BRAND_FIT = Math.min(1, 5.4 / [...BRAND_NAME].reduce((n, c) => n + (c.codePointAt(0) > 0x2e80 ? 1.7 : 1), 0)).toFixed(3);
+  document.querySelectorAll('.bn').forEach(b => { b.textContent = BRAND_NAME; b.style.setProperty('--fit', BRAND_FIT); });
+
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格当前渲染方式下的 HTML、CSS 和脚本，贴到空白页就能跑）。
+  // HTML 取页面刚加载时的原样，不带运行时写进去的状态
+  (() => {
+    const ICON = {
+      link: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>',
+      code: '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>',
+    };
+    const OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    // WebGL 版：太阳 + 共用的着色器片段 + 品牌大陆（用得到时）+ 元素库的 WebGL；CSS 平替：太阳 + 球的平替，HTML 里去掉画布
+    const code = (sp, raw) => {
+      const part = sp.dataset.part, gl = document.documentElement.dataset.render === 'gl', orb = raw.includes('class="orb');
+      const own = document.querySelector(`script[data-part="${part}"]`) ? [part] : [];
+      const html = gl ? raw : raw.replace(/\s*<canvas class="pg"[^>]*><\/canvas>/g, '');
+      const css = pick('style', [...(orb ? ['orb'] : []), part]);
+      let js = gl ? pick('script', ['core', 'gl', ...(sp.dataset.needs === 'brand' ? ['brand'] : []), 'planet-gl', ...own])
+        : pick('script', ['core', ...(orb ? ['planet-css'] : []), ...own]);
+      js = js.replace("|| 'Lumen';", `|| ${JSON.stringify(BRAND_NAME)};`);
+      // 品牌名和刻度用的字体也带上，不然贴出去的页面里大陆的形状、球上的字会退回系统字体
+      const font = `<link rel="stylesheet" href="${document.getElementById('font-css').href}">\n`;
+      return `<!-- HTML -->\n${font}${dedent(html)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML;
+      sp.querySelector('.acts').innerHTML = ['link', 'code'].map(k => `<button class="cp" type="button" data-copy="${k}" aria-label="${k === 'link' ? '复制这一格的链接' : '复制这一格的代码'}" title="${k === 'link' ? '复制链接' : '复制代码'}">${ICON[k]}${OK}</button>`).join('');
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(sp, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：上面主图的高度要等样式和字体定下来，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="core">
+  /* 太阳：指针就是太阳。4 秒没动、指针离开窗口或者是触屏，就自己在窗口里慢慢绕；
+     各个零件的画法（WebGL 或 CSS 平替）往 draws 里登记一个函数，每帧太阳挪完以后调用 */
+  const Sun = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const S = { x: innerWidth * 0.3, y: innerHeight * 0.2, px: 0, py: 0, at: -1e9, live: false, reduced: REDUCED, draws: [] };
+    const seen = e => { S.px = e.clientX; S.py = e.clientY; S.at = performance.now(); };
+    addEventListener('pointermove', seen, { passive: true });
+    addEventListener('pointerdown', seen, { passive: true });
+    document.addEventListener('pointerout', e => { if (!e.relatedTarget && e.pointerType === 'mouse') S.at = -1e9; });
+    let last = performance.now(), autoAt = -1e9;
+    requestAnimationFrame(function tick(now) {
+      requestAnimationFrame(tick);
+      const dt = Math.max(0, Math.min(now - last, 50)) / 1000;   // rAF 的时间戳可能比上一帧记的还早，夹到不小于 0
+      last = now;
+      const live = now - S.at < 4000;
+      if (S.live && !live) autoAt = now;
+      S.live = live;
+      let tx, ty, a;
+      if (S.live) { tx = S.px; ty = S.py; }
+      else if (REDUCED) { tx = innerWidth * 0.3; ty = innerHeight * 0.2; }
+      else { const t = now / 1000; tx = innerWidth * (0.5 + 0.44 * Math.sin(t * 0.13)); ty = innerHeight * (0.42 + 0.34 * Math.sin(t * 0.21 + 1.1)); }
+      if (S.live) a = 1 - Math.exp(-dt * 14);   // 跟指针跟得紧
+      else {
+        // 自己绕的时候慢慢滑过去；刚停手的一秒半里，跟随的速度和最快速度都从零慢慢升上来，不会一下子甩过去
+        const r = Math.min(1, (now - autoAt) / 1500), k = Math.max(r * r * (3 - 2 * r), 0.02), dist = Math.hypot(tx - S.x, ty - S.y);
+        a = 1 - Math.exp(-dt * 2 * k);
+        if (dist > 1e-3) a = Math.min(a, 0.45 * Math.max(innerWidth, innerHeight) * k * dt / dist);
+      }
+      S.x += (tx - S.x) * a;
+      S.y += (ty - S.y) * a;
+      for (const d of S.draws) d(now);
+    });
+    // 一颗中心在 (cx, cy)（屏幕像素）的星球，太阳照来的方向（x 右、y 上、z 朝着看的人）。
+    // 指针正对着它时太阳在看的人身后，是满月；离开 D 像素是上下弦；再远，太阳就转到星球背后，只剩一道月牙（球极投影，越远越接近正背后）。
+    // D 默认按窗口大小取（大约对角线的四成）：太小了，离指针一个格子以上的球就都是月牙和黑球，看不到材质
+    S.span = () => Math.max(460, Math.hypot(innerWidth, innerHeight) * 0.42);
+    S.dir = (cx, cy, D = S.span()) => {
+      const dx = S.x - cx, dy = cy - S.y, d = Math.hypot(dx, dy) || 1e-6, th = 2 * Math.atan(d / D), s = Math.sin(th);
+      return [dx / d * s, dy / d * s, Math.cos(th)];
+    };
+    // 画面里看得到大半个球面的时候（主图、大气边缘）换一种算法：指针在球面上，太阳就正当头照着指针底下那一点；
+    // 过了 0.9 个半径，太阳绕得更快，到 1.2 个半径（地平线上方一点）已经转到背后 165°。qx、qy 是指针在行星半径单位里的位置
+    const A9 = Math.asin(0.9), M9 = 0.3 / Math.sqrt(1 - 0.81), BACK = 165 * Math.PI / 180;
+    S.over = (qx, qy) => {
+      const d = Math.hypot(qx, qy) || 1e-6;
+      let th = Math.asin(Math.min(d, 0.9));
+      if (d > 0.9) {
+        const t = Math.min((d - 0.9) / 0.3, 1), t2 = t * t, t3 = t2 * t;
+        th = (2 * t3 - 3 * t2 + 1) * A9 + (t3 - 2 * t2 + t) * M9 + (-2 * t3 + 3 * t2) * BACK;   // 三次 Hermite：接上 asin 的斜率
+      }
+      const s = Math.sin(th);
+      return [qx / d * s, qy / d * s, Math.cos(th)];
+    };
+    return S;
+  })();
+</script>
+
+<script data-part="gl">
+  /* 行星着色器共用的一段 GLSL：哈希、单纯形噪声、分形噪声（按像素足迹淡掉太细的那几层，免得闪）、色调映射，
+     还有大气：瑞利 + 米氏单次散射，太阳方向的光学厚度用 Chapman 函数的近似（Schüler 2012）。
+     行星半径是 1，相机是正交的，看的方向是 -z（光从球面射向 +z 进到相机） */
+  const GLSL_COMMON = `
+#define PI 3.14159265
+#define TAU 6.28318531
+// 永远是 0（没人设它）：循环从它开始数，ANGLE 翻成 D3D 时编译器就不会把循环整个展开，几秒的编译能降到几百毫秒
+uniform int uZero;
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float h13(vec3 p3) { p3 = fract(p3 * .1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
+vec2 h22(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+vec3 h33(vec3 p3) { p3 = fract(p3 * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yxx) * p3.zyx); }
+vec3 m289(vec3 x) { return x - floor(x * (1. / 289.)) * 289.; }
+vec4 m289(vec4 x) { return x - floor(x * (1. / 289.)) * 289.; }
+vec4 perm(vec4 x) { return m289((x * 34. + 10.) * x); }
+// 三维单纯形噪声（Ashima / Stefan Gustavson），值域约 -1..1
+float snoise(vec3 v) {
+  const vec2 C = vec2(1. / 6., 1. / 3.);
+  vec3 i = floor(v + dot(v, C.yyy)), x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz), l = 1. - g, i1 = min(g.xyz, l.zxy), i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx, x2 = x0 - i2 + C.yyy, x3 = x0 - .5;
+  i = m289(i);
+  vec4 p = perm(perm(perm(i.z + vec4(0., i1.z, i2.z, 1.)) + i.y + vec4(0., i1.y, i2.y, 1.)) + i.x + vec4(0., i1.x, i2.x, 1.));
+  vec4 j = p - 49. * floor(p * (1. / 49.));
+  vec4 x_ = floor(j * (1. / 7.)), y_ = floor(j - 7. * x_);
+  vec4 x = x_ * (2. / 7.) + .5 / 7. - 1., y = y_ * (2. / 7.) + .5 / 7. - 1., h = 1. - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy), b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2. + 1., s1 = floor(b1) * 2. + 1., sh = -step(h, vec4(0.));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy, a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x), p1 = vec3(a0.zw, h.y), p2 = vec3(a1.xy, h.z), p3 = vec3(a1.zw, h.w);
+  vec4 nm = 1.79284291 - .85373472 * vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3));
+  p0 *= nm.x; p1 *= nm.y; p2 *= nm.z; p3 *= nm.w;
+  vec4 m = max(.5 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.);
+  m *= m;
+  return 105. * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+// 分形噪声：fp 是一个像素在 p 坐标里有多大；一层的波长短过两三个像素就淡掉，不然远处（比如星球边上）会闪成一片碎点
+float fbm(vec3 p, int oct, float fp) {
+  float s = 0., a = .5, f = 1.;
+  for (int i = uZero; i < oct; i++) {
+    float k = clamp(1.6 - 2.4 * f * fp, 0., 1.);
+    if (k <= 0.) break;
+    s += a * k * snoise(p * f + float(i) * 7.31);
+    f *= 2.03; a *= .5;
+  }
+  return s;
+}
+// 山脊噪声：1 - |n| 再平方，峰是尖的；上一层的值压着下一层的权重，山脊上细节多、谷里平
+float ridged(vec3 p, int oct, float fp) {
+  float s = 0., a = .5, f = 1., w = 1.;
+  for (int i = uZero; i < oct; i++) {
+    float k = clamp(1.6 - 2.4 * f * fp, 0., 1.);
+    if (k <= 0.) break;
+    float n = 1. - abs(snoise(p * f + float(i) * 3.7));
+    n *= n * w;
+    w = clamp(n * 1.6, 0., 1.);
+    s += a * k * n;
+    f *= 2.07; a *= .5;
+  }
+  return s;
+}
+vec3 rotv(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1. - c); }
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 srgb(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+// B 样条双三次采样（四次双线性拼出来）：低分辨率的模糊遮罩放大好几倍，坡度也是连续的，打光不出方格
+vec4 bicubic(sampler2D t, vec2 uv) {
+  vec2 ts = vec2(textureSize(t, 0));
+  uv = uv * ts - .5;
+  vec2 f = fract(uv);
+  uv -= f;
+  vec4 n = vec4(1., 2., 3., 4.) - f.x, s = n * n * n;
+  vec4 xc = vec4(s.x, s.y - 4. * s.x, s.z - 4. * s.y + 6. * s.x, 0.); xc.w = 6. - xc.x - xc.y - xc.z; xc /= 6.;
+  n = vec4(1., 2., 3., 4.) - f.y; s = n * n * n;
+  vec4 yc = vec4(s.x, s.y - 4. * s.x, s.z - 4. * s.y + 6. * s.x, 0.); yc.w = 6. - yc.x - yc.y - yc.z; yc /= 6.;
+  vec4 c = uv.xxyy + vec2(-.5, 1.5).xyxy, sm = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
+  vec4 off = (c + vec4(xc.yw, yc.yw) / sm) / ts.xxyy;
+  vec4 a = texture(t, off.xz), b = texture(t, off.yz), d = texture(t, off.xw), e = texture(t, off.yw);
+  float sx = sm.x / (sm.x + sm.y), sy = sm.z / (sm.z + sm.w);
+  return mix(mix(e, d, sx), mix(b, a, sx), sy);
+}`;
+  // 大气：高度按行星半径算，比真实地球厚了六倍多（不然在屏幕上只有一两个像素），竖直方向的光学厚度保持和地球一样
+  const GLSL_ATMO = `
+#ifndef ATM_HR
+#define ATM_HR .008
+#define ATM_HM .0016
+#define ATM_TOP 1.05
+#define ATM_BR vec3(5.8, 13.5, 33.1)
+#define ATM_BM vec3(9.)
+#endif
+#define RA (ATM_TOP)
+#define HR (ATM_HR)
+#define HM (ATM_HM)
+#define BR (ATM_BR)
+#define BM (ATM_BM)
+const vec3 ESUN = vec3(1., .965, .92) * 3.2;
+// Chapman 函数（乘了 exp(-h)）：X 是行星半径、h 是高度，都以标高为单位；mu 是方向和天顶夹角的余弦。往下穿过行星的方向值很大，透过率就是 0
+float chap(float X, float h, float mu) {
+  float c = sqrt(X + h);
+  if (mu >= 0.) return c / (c * mu + 1.) * exp(-h);
+  float x0 = sqrt(max(1. - mu * mu, 0.)) * (X + h), c0 = sqrt(x0);
+  return 2. * c0 * exp(min(X - x0, 80.)) - c / (1. - c * mu) * exp(-h);
+}
+// 从高度 h 朝余弦为 mu 的方向一直到大气外面，三种颜色各自的光学厚度
+vec3 tauTo(float h, float mu) { return BR * HR * chap(1. / HR, h / HR, mu) + BM * 1.11 * HM * chap(1. / HM, h / HM, mu); }
+// 沿视线（x, y 固定，z 从 zN 走到 zF）积分单次散射。chord 为真时视线擦过球外，空气最密的地方在 z = 0；否则终点是地面，越靠近地面取样越密
+vec3 atmo(vec2 q, float zN, float zF, vec3 S, out vec3 Tv, int n, bool chord) {
+  float ct = -S.z, g = .76;
+  float pr = .0596831 * (1. + ct * ct), pm = .0795775 * (1. - g * g) / pow(1. + g * g - 2. * g * ct, 1.5);
+  vec3 acc = vec3(0.), tau = vec3(0.);
+  for (int i = uZero; i < n; i++) {
+    float t = (float(i) + .5) / float(n), z, dz;
+    if (chord) { float u = 2. * t - 1.; z = -zN * u * abs(u); dz = 4. * zN * abs(u) / float(n); }
+    else { float s = 1. - (1. - t) * (1. - t); z = mix(zN, zF, s); dz = abs(zF - zN) * 2. * (1. - t) / float(n); }
+    vec3 X = vec3(q, z);
+    float r = length(X), h = max(r - 1., 0.);
+    float dR = exp(-h / HR), dM = exp(-h / HM);
+    vec3 ext = BR * dR + BM * 1.11 * dM;
+    vec3 Ts = exp(-tauTo(h, dot(X, S) / r));
+    acc += (BR * dR * pr + BM * dM * pm) * Ts * exp(-(tau + ext * dz * .5)) * dz;
+    tau += ext * dz;
+  }
+  Tv = exp(-tau);
+  return acc * ESUN;
+}`;
+  // 地表底色：海拔 e、湿度 m 定颜色（线性 RGB）
+  const GLSL_LAND = `
+// 线性 RGB。从轨道上看，陆地亮不亮主要看干不干：荒漠的反照率有海面的十倍，森林只比海亮一点。
+// 品牌名要在正午也读得出来，所以大陆以干的为主（内陆是沙海和砾漠），海边、河谷是绿的，山脊是岩石，最高处有雪。
+// 干湿的分界都用分形噪声，不用 |噪声| 的零线（那会围成一圈一圈的格子）
+// t 是地形（海拔、陆地、湿度、离海多远），见 brandTerrain
+vec3 landAlb(vec4 t, float lat, vec3 P, float fp) {
+  // 噪声都在一个循环里按编号算，理由同 brandTerrain
+  float n[11];
+  for (int i = uZero; i < 11; i++) {
+    float sc = 1.;
+    int oc = 3;
+    vec3 p;
+    if (i == 0) { sc = 160.; p = P * sc; }                                          // 干湿的细碎变化
+    else if (i < 4) { sc = 3.; oc = 1; p = P * sc + (i == 1 ? 1. : i == 2 ? 4. : 8.); }   // 荒漠分区的扭曲
+    else if (i == 4) { sc = 7.; oc = 5; p = P * sc + .5 * vec3(n[1], n[2], n[3]) + 3.; }  // 沙海和砾漠
+    else if (i == 5) { sc = 26.; oc = 4; p = P * sc + 9.; }                         // 山带的边
+    else if (i == 6) { sc = 5.; oc = 2; p = P * sc + 4.; }                          // 山的高低（和地形同一个）
+    else if (i == 7) { sc = 140.; p = P * sc + 3.; }                                // 山里的细明暗
+    else if (i == 8) { sc = 320.; oc = 1; p = P * sc; }                             // 雪线的碎边
+    else if (i == 9) { sc = 520.; p = P * sc; }
+    else { sc = 60.; p = P * sc + 7.; }
+    float v = fbm(p, oc, oc == 1 ? 0. : fp * sc);
+    n[i] = oc == 1 ? 2. * v : v;
+  }
+  float e = max(t.x, 0.), m = t.z + .07 * n[0];
+  // 荒漠：浅色的沙海和偏红、偏暗的砾漠交错（坐标先扭一扭，边界是不规则的，不成团）
+  vec3 c = mix(vec3(.27, .15, .075), vec3(.46, .34, .2), smoothstep(-.2, .5, n[4]));
+  c = mix(c, vec3(.2, .155, .09), smoothstep(.26, .42, m));          // 干草原
+  c = mix(c, vec3(.085, .088, .042), smoothstep(.42, .58, m));        // 稀树草原、草地
+  c = mix(c, vec3(.03, .048, .022), smoothstep(.6, .8, m));           // 森林
+  // 山：暖色的深褐（中性灰叠上大气是发蓝的），湿的地方树长得高一些。
+  // 颜色只跟着山带的范围走（笔画中线、沿笔画起伏的高低，和地形同一套），不跟着一道道山脊走：
+  // 山脊噪声的脊线连起来是一张网，按它上色正午时是一片鹅卵石；山脊留给斜光下的明暗。边界用噪声推一推，是参差的
+  float mt = smoothstep(.4, .97, t.w + .3 * n[5]) * clamp(.5 + .7 * n[6], .12, 1.);
+  mt = smoothstep(.12, .7, mt) * (.8 - .25 * smoothstep(.5, .8, m));
+  c = mix(c, vec3(.1, .075, .053) * (.7 + .6 * smoothstep(-.5, .5, n[7])), mt);
+  float sl = .44 - .15 * smoothstep(.5, 1.1, abs(lat));
+  c = mix(c, vec3(.72, .75, .8), smoothstep(sl, sl + .05, e + .04 * n[8]));   // 雪线，高纬度低一些
+  // 两个尺度的肌理：几公里的田块、岩性，几十公里的明暗
+  c *= (.78 + .44 * (n[9] * .5 + .5)) * (.86 + .28 * smoothstep(-.4, .4, n[10]));
+  return c;
+}`;
+  // 星空（要 uDpr）
+  const GLSL_STARS = `
+// 星空：每 3×3 个 CSS 像素一格，k 是一格里有星的概率；亮度大多很暗、少数亮；按色温在橙白和蓝白之间；一个亚像素大小的高斯点，不发光晕、太空里也不闪
+vec3 stars(vec2 px, float k) {
+  vec2 p = px / uDpr, cell = floor(p / 3.), f = p - cell * 3.;
+  float h = h12(cell);
+  if (h > k) return vec3(0.);
+  vec2 pos = .6 + h22(cell + 17.3) * 1.8, dd = f - pos;
+  float m = h12(cell + 5.1); m = m * m * m * m;
+  float s = .38 + .45 * m;
+  float psf = exp(-dot(dd, dd) / (2. * s * s));
+  vec3 tint = mix(vec3(1., .78, .56), vec3(.76, .85, 1.), smoothstep(.2, .8, h12(cell + 9.7)));
+  return mix(vec3(1.), tint, .6) * psf * (.05 + 2.4 * m);
+}`;
+  // 云的原始场：在球面上用三维噪声算，几个气旋把坐标拧成旋涡；赤道一条云带，副热带少云。
+  // 值不在 0..1，用的时候按分位数（主图）或者固定的两个阈值（元素库）压成云量
+  const GLSL_CLOUD = `
+// 气旋：中心方向、半径，各自拧的圈数不同（一样的话每个都是同一个逗号）。主图里看得见的是第二个（右上，靠着地平线）和第三个（右下）
+const vec4 CYC[6] = vec4[6](vec4(-.55, .72, .42, .2), vec4(.62, .66, .42, .17), vec4(.637, .168, .753, .12), vec4(-.2, .82, -.55, .25), vec4(-.85, -.5, .2, .13), vec4(.3, -.68, .67, .19));
+const float CYS[6] = float[6](2.2, 2.6, 1.5, 3.1, 1.1, 1.8);
+float cloudRaw(vec3 P, float fp) {
+  float lat = asin(clamp(P.y, -1., 1.)), al = abs(lat);
+  // q 是大尺度用的坐标，整个拧进气旋；qs 给小尺度，只拧三分之一：拧得太狠的地方小尺度被剪切拉长，云边成了一缕缕的毛
+  vec3 q = P, qs = P;
+  float core = 0.;
+  for (int i = uZero; i < 6; i++) {
+    vec3 c = normalize(CYC[i].xyz);
+    float d = acos(clamp(dot(q, c), -1., 1.)), r = CYC[i].w, tw = CYS[i] * exp(-d * d / (r * r)) * sign(c.y);
+    core += exp(-d * d / (r * r * .35));   // 气旋中心是一团满的云（锢囚的云头），不是空心的眼：不然拧出来是一个“O”
+    q = rotv(q, c, tw);
+    qs = rotv(qs, c, tw * .33);
+  }
+  vec3 z = vec3(q.x, q.y * 1.2, q.z) * 2.6;
+  vec3 w;
+  for (int i = uZero; i < 3; i++) w[i] = snoise(z * .8 + (i == 0 ? 0. : i == 1 ? 7.3 : 13.7));   // 一个循环，snoise 只内联一份
+  // 扭曲也只给大尺度：这层扭曲在有的方向上会把坐标压扁到三分之一，小尺度跟着扭，整片的细节就被拉成同一个方向的细丝（像毛刷刷过）
+  vec3 zs = vec3(qs.x, qs.y * 1.2, qs.z) * 2.6 + w * .06;
+  z += w * .3;
+  // 大尺度：哪里有云（云团、锋面）
+  float big = 0., a = .5, f = 1.;
+  for (int i = uZero; i < 4; i++) { big += a * snoise(z * f + float(i) * 1.7); f *= 2.1; a *= .5; }
+  // 小尺度：一团一团鼓起来的积云，用 |n|：圆的云团，团和团之间一道细的暗缝。
+  // 反过来的 1 - |n| 是连成网的细脊，云边会变成一缕缕的毛
+  float sm = 0.;
+  a = .5; f = 9.;
+  for (int i = uZero; i < 5; i++) {
+    float k = clamp(1.6 - 6.2 * f * fp, 0., 1.);   // fp 是一个像素在球面上多大；太细的那几层换成它的平均值，远处不闪
+    sm += a * (k > 0. ? mix(.38, abs(snoise(zs * f + float(i) * 4.1)), k) : .38);
+    f *= 2.1; a *= .55;
+  }
+  return big + .5 * (sm - .38) + .42 * core + .22 * exp(-pow((lat - .08) / .07, 2.)) - .26 * exp(-pow((al - .42) / .14, 2.)) + .1 * exp(-pow((al - .95) / .25, 2.));
+}`;
+</script>
+
+<script data-part="brand">
+  /* 品牌名大陆：先把品牌名按“主图相机”看过去的样子画进一张遮罩（单位是行星半径），再在 GPU 上模糊成几档：
+     最细那档定海岸线，粗的几档是“离海多远”，用来抬高内陆、铺大陆架。模糊是高斯的、存半精度浮点：
+     用距离场的话中轴线上有折痕；存 8 位的话坡度一格一格地跳，打光以后是一道道横纹。
+     其他零件（地球仪、地图）要用这块大陆时，把星球本地坐标转回主图相机的坐标再查遮罩 */
+  const Brand = (() => {
+    const NAME = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+    const BOX = [-0.62, 1.0, 1.24, 0.70];    // 遮罩覆盖的范围：x0、y1、宽、高（主图相机坐标，x 右 y 上）
+    const TEXT = [0, 0.705, 0.98, 0.27];     // 字框：中心 x、y，最大宽、高
+    const CW = 2048, CH = Math.round(CW * BOX[3] / BOX[2]);
+    const FONT = px => `800 ${px}px Unbounded, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`;
+    // 本地坐标 → 主图相机：星球的北极往后仰 20°，极点藏在边缘后面，品牌名落在北纬二十几度
+    const TILT = -20 * Math.PI / 180, ct = Math.cos(TILT), st = Math.sin(TILT);
+    const M0 = [1, 0, 0, 0, ct, st, 0, -st, ct];   // 按列存的 Rx(TILT)
+    const cjk = /[^\u0000-ɏ]/.test(NAME);
+    // 等字体（从打开页面算最多两秒）；到了以后（或者超时）再画遮罩。
+    // 先等字体表本身到：字体表还没到的时候 document.fonts.load 找不到这个字体，会马上返回，遮罩就用系统字体画了
+    const sheet = document.querySelector('link[href*="fonts.googleapis.com/css"]');
+    const sheetIn = new Promise(r => {
+      if (!sheet || (sheet.sheet && sheet.media !== 'print')) { r(); return; }   // 本页的字体表先按 print 载入、载完才切成 all
+      sheet.addEventListener('load', () => r(), { once: true });
+      sheet.addEventListener('error', () => r(), { once: true });
+    });
+    let fontsIn = false;
+    const loaded = sheetIn.then(() => Promise.all([document.fonts.load(FONT(100), NAME), cjk ? document.fonts.load('900 100px "Noto Sans SC"', NAME) : null]))
+      .catch(() => {}).then(() => { fontsIn = true; });
+    const ready = Promise.race([loaded, new Promise(r => setTimeout(r, Math.max(0, 2000 - performance.now())))]);
+    // 网慢、两秒还没到：先用系统字体画；用到遮罩的地方记下 early，字体到了（loaded）再重做一遍——先画再换字
+    const early = () => !fontsIn;
+    // 一个字一个字排，字距放宽一点：海岸线被噪声咬过以后，字和字之间还留得住海峡
+    function draw() {
+      const c = document.createElement('canvas');
+      c.width = CW; c.height = CH;
+      const g = c.getContext('2d');
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, CW, CH);
+      const k = CW / BOX[2], chars = [...NAME];
+      g.font = FONT(200);
+      const track = 200 * (cjk ? 0.04 : 0.07), adv = chars.map(ch => g.measureText(ch).width);
+      const total = adv.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
+      const m = g.measureText(NAME), asc = m.actualBoundingBoxAscent || 140, desc = m.actualBoundingBoxDescent || 10;
+      const s = Math.min(TEXT[2] * k / total, TEXT[3] * k / (asc + desc));
+      g.font = FONT(200 * s);
+      g.fillStyle = '#fff';
+      let x = (TEXT[0] - BOX[0]) * k - total * s / 2;
+      const yb = (BOX[1] - TEXT[1]) * k + (asc - desc) * s / 2;
+      chars.forEach((ch, i) => { g.fillText(ch, x, yb); x += (adv[i] + track) * s; });
+      // 字实际占的框（行星半径）：中心、半宽、半高，给“云少的那一片”用
+      EXT = [TEXT[0], TEXT[1], total * s / 2 / k, (asc + desc) * s / 2 / k];
+      // 字号（行星半径）：名字长了字就小，海岸线的侵蚀跟着按比例缩小，不然笔画被咬成一团一团的。
+      // 0.13（九个字母上下）以上不缩，Lumen、Northwind 这样的名字保持原样
+      FIT = Math.max(0.45, Math.min(1, 200 * s / k / 0.13));
+      return c;
+    }
+    let EXT = [TEXT[0], TEXT[1], TEXT[2] / 2, TEXT[3] / 2], FIT = 1;
+
+    // 地形：P 是星球本地坐标的单位向量，fp 是一个像素在球面上多大（行星半径）。
+    // 返回 x 海拔（海面是 0，-1..1），y 陆地（0..1，海岸是软的），z 湿度，w 离海多远（0 海边，1 内陆深处）
+    const GLSL = `
+uniform sampler2D uMaskS, uMaskB;
+uniform vec4 uBox, uTB;
+uniform mat3 uM0;
+uniform float uFit;   // 字号的比例（见 Brand.draw），长名字的海岸线侵蚀跟着缩小
+vec2 boxUV(vec3 C) { return vec2((C.x - uBox.x) / uBox.z, (uBox.y - C.y) / uBox.w); }
+float inBox(vec2 uv) { return step(0., uv.x) * step(uv.x, 1.) * step(0., uv.y) * step(uv.y, 1.); }
+vec4 brandTerrain(vec3 P, float fp) {
+  vec3 C = uM0 * P;
+  float face = smoothstep(.05, .2, C.z);   // 遮罩只投在朝着主图相机的那一面
+  vec2 uv = boxUV(C);
+  // 用到的噪声放进一个循环按编号算，fbm 只内联一份（单层的 fbm 就是半个 snoise）。
+  // 每多一个调用点，ANGLE 翻成 HLSL 时就多一整份展开，主图开场要多等几百毫秒编译
+  float n[14];
+  for (int i = uZero; i < 14; i++) {
+    float sc = 1.;
+    int oc = 1;
+    vec3 p;
+    if (i < 4) { sc = (i < 2 ? 13. : 46.) / uFit; p = P * sc + (i == 0 ? 0. : i == 1 ? 19.1 : i == 2 ? 3. : 24.1); }   // 海岸线的两层推移
+    else if (i == 4) { sc = 110. / uFit; oc = 5; p = P * sc; }          // 海岸线的碎边
+    else if (i == 5) { sc = 5.; oc = 2; p = P * sc + 4.; }              // 山的高低沿笔画起伏
+    else if (i < 9) { sc = 9.; p = P * sc + (i == 6 ? 0. : i == 7 ? 5. : 9.); }   // 山脊噪声的扭曲
+    else if (i == 9) { sc = 40.; oc = 3; p = P * sc; }                  // 丘陵
+    else if (i == 10) { sc = 7.; oc = 3; p = P * sc + 21.; }            // 大陆架宽窄
+    else if (i == 11) { sc = 30.; oc = 3; p = P * sc + 2.; }            // 架外缘的弯曲
+    else if (i == 12) { sc = 12.; p = P * sc; }                         // 深海起伏
+    else { sc = 3.2; oc = 3; p = P * sc + 11.; }                        // 干湿区
+    float v = fbm(p, oc, oc == 1 ? 0. : fp * sc);
+    n[i] = oc == 1 ? 2. * v : v;
+  }
+  // 海岸线：取样位置先被两层噪声推一推（大的海湾、小的半岛），再加一层分形噪声去比阈值
+  vec2 warp = (vec2(n[0], n[1]) * .011 + vec2(n[2], n[3]) * .0035) * uFit;
+  vec2 uw = uv + warp / uBox.zw * vec2(1., -1.);
+  float s = texture(uMaskS, uw).r * inBox(uw) * face;
+  vec3 b = bicubic(uMaskB, uv).rgb * inBox(uv) * face;
+  float v = s + n[4] * .2 + (b.x - .5) * .08 * uFit * uFit;   // 细的笔画在宽模糊里本来就淡，这一项对小字会一路往下削
+  float aw = clamp(fp * 70., .015, .12);
+  float land = smoothstep(.5 - aw, .5 + aw, v);
+  // 内陆：越深越高。山脉沿着每一笔的中线走（像智利、意大利那样一条脊梁），山脊和沟谷从中线往两边分出去；
+  // 字形在山上也读得出来。山的高低沿着笔画起伏：有的一段是雪山，有的是低一些的丘陵
+  // 海岸分两种：宽大陆架配宽的沿海平原（被动大陆边缘），窄大陆架配贴着海的山（主动边缘）。宽窄沿海岸变，
+  // 等高线和等深线就不会一圈圈地平行于海岸，像描了几道边
+  float shw = smoothstep(-.15, .5, n[10]);
+  float inl = smoothstep(.5, .96, b.x), spine = smoothstep(mix(.56, .78, shw), .97, b.x);
+  float range = clamp(.5 + .7 * n[5], .12, 1.);
+  // 山脊的尺度要对：一笔宽三百来公里，大的山脊和沟谷几十公里一道，上面再叠十几公里的小山脊。
+  // 只用一个尺度：太低一笔里只有两三个格子，看着是鳞片；太高满地是均匀的小鼓包
+  float rid = ridged(P * 30. + .9 * vec3(n[6], n[7], n[8]), 6, fp * 30.);
+  float e = .008 + mix(.1, .025, shw) * inl + spine * range * (.1 + .48 * rid) + inl * (.03 + .04 * n[9]) * (.4 + rid);
+  // 海：大陆架的宽窄沿着海岸变（有的地方是宽浅滩，有的地方岸边就是陡坡），架外缘的坡很陡，再往外是深海
+  float edge = mix(.44, .06, shw * shw);
+  float onShelf = smoothstep(edge - .04, edge + .05, b.x + .05 * n[11]);
+  float deep = -.45 - .3 * (1. - smoothstep(.0, .15, b.z)) + .05 * n[12];
+  float sea = mix(deep, -.006 - .016 * (1. - smoothstep(edge, .5, b.x)), onShelf);
+  float lat = asin(clamp(P.y, -1., 1.));
+  // 湿度：大片的干湿区（一整个字母可能是荒漠），海边湿、内陆干，山里多一点雨
+  float moist = .33 + .6 * n[13] + .14 * (1. - inl) + .12 * spine * range - .1 * smoothstep(.2, .5, abs(lat));
+  return vec4(mix(sea, e, land), land, clamp(moist, 0., 1.), inl);
+}
+// 副热带高压：品牌名那一大片地方云少。只按字的外框画一个边缘不规则的椭圆，和海岸线无关，云不会顺着字形断开
+float brandClear(vec3 P) {
+  vec3 C = uM0 * P;
+  vec2 e = (C.xy - uTB.xy) / (uTB.zw + vec2(.16, .13));
+  float r = length(e) + .2 * snoise(P * 4. + 2.) + .07 * snoise(P * 11. + 5.);
+  return (1. - smoothstep(.55, 1.2, r)) * smoothstep(0., .25, C.z);
+}
+// 城市灯光：沿海、平地密，内陆成团，中间几条公路；grain 按像素大小取，夜里是一粒一粒的光
+float brandLights(vec3 P, vec4 t, float grainF) {
+  float e = max(t.x, 0.), flat_ = 1. - smoothstep(.1, .3, e);
+  // 大城市只有几团，核心亮、往外越来越稀；小镇散在海边和平原上
+  float n[3];
+  for (int i = uZero; i < 3; i++) n[i] = snoise(P * (i == 0 ? 22. : i == 1 ? 75. : 30.) + (i == 0 ? 5. : i == 1 ? 2. : 9.));   // 一个循环，snoise 只内联一份
+  float metro = smoothstep(.4, 1., n[0] * .5 + .5);
+  metro *= metro;
+  float town = smoothstep(.55, .95, n[1] * .5 + .5);
+  float coast = 1. - t.w;
+  float dens = t.y * flat_ * (.12 + .88 * coast * coast) * (metro * 1.4 + town * .5 + .07);   // 城市多半在海边，夜里字的轮廓是一串灯
+  // 公路：细线，只在有人的地方
+  float road = (1. - smoothstep(.0, .03, abs(n[2]))) * t.y * flat_ * smoothstep(.02, .2, dens) * .35;
+  // 一格一格地决定亮不亮：人越多，亮的格子越多；亮的再随机一个亮度
+  vec3 cell = floor(P * grainF);
+  float on = step(1. - clamp(dens * 1.3 + road, 0., .92), h13(cell));
+  return on * (.2 + .8 * h13(cell + 7.)) * (.45 + dens) + metro * metro * t.y * flat_ * coast * .2;
+}`;
+
+    // 在给定的 WebGL2 上下文里做两张遮罩：uMaskS 轻模糊（定海岸）；uMaskB 三档宽模糊（内陆深度、大陆架、深海）
+    function build(gl) {
+      const half = !!gl.getExtension('EXT_color_buffer_float');
+      const IF = half ? gl.RGBA16F : gl.RGBA8, TY = half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0., 1.); }'));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uOut, uDir;
+uniform vec3 uSig;
+uniform float uLod, uPer;
+uniform int uZ;
+out vec4 o;
+// 一维高斯，三个通道三种宽度；uPer 为 0 时三个通道都取输入的红色。
+// 循环从 uZ（永远是 0）数起：上限写死的循环，ANGLE 翻成 D3D 时会整个展开一千多遍，光编译就要一秒多
+void main() {
+  vec2 uv = gl_FragCoord.xy / uOut;
+  float sm = max(uSig.x, max(uSig.y, uSig.z));
+  int n = int(ceil(sm * 3.));
+  vec3 acc = vec3(0.), ws = vec3(0.);
+  for (int i = uZ; i < 1200; i++) {
+    if (i > 2 * n) break;
+    float x = float(i - n);
+    vec3 w = exp(-x * x / (2. * uSig * uSig));
+    vec4 c = textureLod(uSrc, uv + uDir * x, uLod);
+    acc += (uPer > .5 ? c.rgb : c.rrr) * w;
+    ws += w;
+  }
+  o = vec4(acc / ws, 1.);
+}`));
+      gl.bindAttribLocation(prog, 0, 'a');
+      gl.linkProgram(prog);
+      const U = n => gl.getUniformLocation(prog, n);
+      const tex = (w, h, data) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        if (data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, IF, w, h, 0, gl.RGBA, TY, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return t;
+      };
+      const src = tex(0, 0, draw());
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      // 细的那张用半分辨率、宽的三档用八分之一：模糊本身就比一个格子宽，分辨率再高也看不出来，GPU 上却要多算十几倍
+      const sw = CW >> 1, shh = CH >> 1, lw = CW >> 3, lh = CH >> 3;
+      const tA = tex(sw, shh), S = tex(sw, shh), tB = tex(lw, lh), B = tex(lw, lh);
+      const fb = gl.createFramebuffer(), buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(U('uSrc'), 0);
+      const k = CW / BOX[2];   // 每个行星半径多少个遮罩像素
+      const pass = (from, to, w, h, dir, sig, lod, per) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, to, 0);
+        gl.viewport(0, 0, w, h);
+        gl.bindTexture(gl.TEXTURE_2D, from);
+        gl.uniform2f(U('uOut'), w, h);
+        gl.uniform2f(U('uDir'), dir[0], dir[1]);
+        gl.uniform3f(U('uSig'), sig[0], sig[1], sig[2]);
+        gl.uniform1f(U('uLod'), lod);
+        gl.uniform1f(U('uPer'), per);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      };
+      const s0 = 0.0045 * FIT * k / 2;   // 海岸线那张的模糊宽度也跟着字号缩
+      pass(src, tA, sw, shh, [1 / sw, 0], [s0, s0, s0], 1, 0);
+      pass(tA, S, sw, shh, [0, 1 / shh], [s0, s0, s0], 0, 1);
+      const sl = [0.014, 0.04, 0.1].map(v => v * k / 8);
+      pass(src, tB, lw, lh, [1 / lw, 0], sl, 3, 0);
+      pass(tB, B, lw, lh, [0, 1 / lh], sl, 0, 1);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      [src, tA, tB].forEach(t => gl.deleteTexture(t));
+      gl.deleteFramebuffer(fb);
+      gl.deleteBuffer(buf);
+      gl.deleteProgram(prog);
+      return { S, B };
+    }
+    // 把两张遮罩挂到某个程序上：遮罩占 unit、unit + 1 两个纹理单元
+    function bind(gl, prog, t, unit) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t.S);
+      gl.activeTexture(gl.TEXTURE0 + unit + 1);
+      gl.bindTexture(gl.TEXTURE_2D, t.B);
+      gl.useProgram(prog);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uMaskS'), unit);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uMaskB'), unit + 1);
+      gl.uniform4f(gl.getUniformLocation(prog, 'uBox'), BOX[0], BOX[1], BOX[2], BOX[3]);
+      gl.uniform4f(gl.getUniformLocation(prog, 'uTB'), EXT[0], EXT[1], EXT[2], EXT[3]);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uFit'), FIT);
+      gl.uniformMatrix3fv(gl.getUniformLocation(prog, 'uM0'), false, M0);
+    }
+    return { NAME, BOX, TEXT, M0, ready, loaded, early, draw, build, bind, GLSL };
+  })();
+</script>
+
+<script>
+  /* ---------- 主图：从轨道上看那颗星球 ----------
+     画面是一张正交相机拍的照片：球心在画面下面很远，上沿是一道弧。每一帧逐像素算：
+     地面（预先算好的法线、海拔、陆地、湿度、灯光）、海面的太阳反光、云和云影、晨昏线、夜面灯光，
+     最后沿视线积分大气的散射；球外是擦过大气的那一段和后面的星空。
+     指针就是太阳：太阳正当头照着指针底下那一点；指针往地平线外面走，太阳就绕到星球背后，夜从下面漫上来 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('gl');
+    const REDUCED = Sun.reduced;
+    const fail = () => { stage.classList.add('nogl'); cv.hidden = true; delete cv.dataset.wait; };
+    if (/[?&]nogl\b/.test(location.search)) { fail(); return; }
+    const gl = cv.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+    if (!gl) { fail(); return; }
+    const HALF = !!gl.getExtension('EXT_color_buffer_float');
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    const IF = HALF ? gl.RGBA16F : gl.RGBA8, TY = HALF ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+
+    /* ---------- 着色器 ---------- */
+    const VS = '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0., 1.); }';
+    // 地面预计算（星球不转，开场和窗口变了才算）分两遍，几个小程序能并行编译：
+    // 第一遍：每个像素在球面上的法线（带地形起伏）和海拔（OUT 0）；陆地、湿度、离海多远（OUT 1）。
+    // 两张图分两个程序各写一张，不用一个程序同时写两张（MRT）：那样 ANGLE 在 D3D11 上第一次画的时候要当场再编一遍，整页卡一秒多
+    const FS_SURF = out => `#version 300 es
+#define OUT ${out}
+precision highp float;
+uniform vec2 uC;
+uniform float uR;
+out vec4 o;
+${GLSL_COMMON}
+${Brand.GLSL}
+void main() {
+  vec2 q = (gl_FragCoord.xy - uC) / uR;
+  float d2 = dot(q, q);
+  if (d2 > 1. + 6. / uR) { o = OUT == 0 ? vec4(0., 0., 1., -1.) : vec4(0.); return; }
+  if (d2 > .99999) q *= .99999 / sqrt(d2);   // 边缘外面那一两个像素按边上的算，抗锯齿时用得到
+  vec3 N = vec3(q, sqrt(max(1. - dot(q, q), 0.)));
+  float fp = 1. / (uR * max(N.z, .04));
+  vec3 P = transpose(uM0) * N;
+#if OUT == 0
+  // 起伏：中心、往东、往北各算一次海拔（同一个循环，地形函数只内联一份），按坡度把法线掰过去；只有陆地，海面是平的
+  vec3 T1 = normalize(cross(vec3(0., 1., 0.), P)), T2 = cross(P, T1);
+  float h = fp, K = .007;
+  vec4 t = vec4(0.);
+  float ev[3];
+  for (int k = uZero; k < 3; k++) {
+    vec4 tk = brandTerrain(normalize(P + (k == 1 ? T1 : k == 2 ? T2 : vec3(0.)) * h), fp);
+    if (k == 0) t = tk;
+    ev[k] = max(tk.x, 0.);
+  }
+  vec2 g = vec2(ev[1] - ev[0], ev[2] - ev[0]) / h * K;
+  vec3 n = normalize(P - g.x * T1 - g.y * T2);
+  o = vec4(uM0 * n, t.x);
+#else
+  vec4 t = brandTerrain(normalize(P), fp);
+  o = vec4(t.yzw, brandClear(normalize(P)));
+#endif
+}`;
+    // 第二遍：读第一遍的结果，算地表底色（存平方根，8 位也够细）和城市灯光（alpha 里，生成 mipmap 给云下面糊开的光用）
+    const FS_SURF2 = `#version 300 es
+precision highp float;
+uniform vec2 uC;
+uniform float uR;
+uniform sampler2D uA, uB;
+out vec4 o;
+${GLSL_COMMON}
+${Brand.GLSL}
+${GLSL_LAND}
+void main() {
+  vec2 q = (gl_FragCoord.xy - uC) / uR;
+  float d2 = dot(q, q);
+  if (d2 > 1. + 6. / uR) { o = vec4(0.); return; }
+  if (d2 > .99999) q *= .99999 / sqrt(d2);
+  vec3 N = vec3(q, sqrt(max(1. - dot(q, q), 0.)));
+  float fp = 1. / (uR * max(N.z, .04));
+  vec3 P = transpose(uM0) * N;
+  vec4 a = texelFetch(uA, ivec2(gl_FragCoord.xy), 0), b = texelFetch(uB, ivec2(gl_FragCoord.xy), 0);
+  vec4 t = vec4(a.w, b.x, b.y, b.z);
+  float lat = asin(clamp(P.y, -1., 1.));
+  o = vec4(sqrt(landAlb(t, lat, P, fp)), brandLights(P, t, .7 / fp) * .5);
+}`;
+    // 云：整颗星球一张经纬度贴图（4096×2048），在球面上算，接缝和两极都不裂
+    const FS_CLOUD = `#version 300 es
+precision highp float;
+uniform vec2 uOut, uRemap;
+out vec4 o;
+${GLSL_COMMON}
+${GLSL_CLOUD}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uOut;
+  float lon = (uv.x - .5) * TAU, lat = (uv.y - .5) * PI;
+  float c = cloudRaw(vec3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon)), 0.);
+  o = vec4(smoothstep(uRemap.x, uRemap.y, c));
+}`;
+    // 每一帧：地面 + 云 + 大气 + 星空
+    const FS_MAIN = `#version 300 es
+precision highp float;
+uniform vec2 uC;
+uniform float uR, uDpr, uTime, uCloudT, uExpo, uStarK;
+uniform vec3 uSun;
+uniform mat3 uM0;
+uniform sampler2D uS0, uS1, uS2, uCloud;
+out vec4 o;
+${GLSL_COMMON}
+${GLSL_ATMO}
+${GLSL_STARS}
+// 云贴图的足迹（gx、gy：屏幕上挪一个像素，贴图坐标变多少）由球面几何算好传进来，用 textureGrad 加各向异性过滤。
+// 不让硬件自己求导：地平线附近它给的足迹偏小，云边会变成一级一级的台阶
+vec2 gX, gY;
+float cloudAt(vec2 uv) { return textureGrad(uCloud, uv, gX, gY).r; }
+void main() {
+  vec2 px = gl_FragCoord.xy, q = (px - uC) / uR;
+  float d = length(q), aa = 1. / uR;
+  vec3 S = normalize(uSun), V = vec3(0., 0., 1.);
+  float cov = clamp((1. - d) / aa + .5, 0., 1.);
+  vec3 sky = vec3(0.), ground = vec3(0.);
+  vec2 qc = d > .99999 ? q * .99999 / d : q;
+  vec3 N = vec3(qc, sqrt(max(1. - dot(qc, qc), 1e-6)));
+  if (cov < 1.) sky = stars(px, .05) * uStarK;   // 球外：星空（擦过大气的那一段在最后和地面的大气一起算）
+  if (cov > 0.) {
+    vec4 s0 = texelFetch(uS0, ivec2(px), 0), s1 = texelFetch(uS1, ivec2(px), 0), s2 = texelFetch(uS2, ivec2(px), 0);
+    vec3 n = normalize(s0.xyz);
+    float elev = s0.w, land = s1.x, lights = s2.a * 2.;
+    vec3 L = transpose(uM0) * N, Sl = transpose(uM0) * S;
+    float lat = asin(clamp(L.y, -1., 1.)), lon = atan(L.x, L.z);
+    float mu = dot(N, S);
+    vec3 Tg = exp(-tauTo(0., mu));                       // 照到地面的阳光，太阳低时穿过的空气厚、偏红
+    vec3 Th = exp(-tauTo(HR * 2., mu));                  // 照到云顶的阳光
+    // 天光：白天的蓝天，日落后天边还亮着的那一阵（太阳在地平线下十几度以内）
+    vec3 skyE = vec3(.05, .085, .16) * smoothstep(-.22, .4, mu) + vec3(.05, .03, .02) * exp(-pow((mu + .03) / .1, 2.));
+    // ---- 地面 ----
+    vec3 alb = s2.rgb * s2.rgb;
+    float fpx = 1. / (uR * max(N.z, .05));
+    // 这一帧要的几层噪声放进一个循环，fbm 只内联一份（理由见 brandTerrain）：浅滩两层、云边的碎、海面的风两层
+    float nn[5];
+    for (int i = uZero; i < 5; i++) {
+      float sc = i == 0 ? 26. : i == 1 ? 90. : i == 2 ? 260. : i == 3 ? 14. : 48.;
+      int oc = i == 0 ? 3 : i == 2 ? 4 : i == 4 ? 2 : 1;
+      vec3 p = L * sc + (i == 0 ? vec3(3.) : i == 3 ? vec3(0., uTime * .012, 0.) : i == 4 ? vec3(4.) : vec3(0.));
+      float v = fbm(p, oc, oc == 1 ? 0. : (i == 0 ? 1. / uR : fpx) * sc);
+      nn[i] = oc == 1 ? 2. * v : v;
+    }
+    // 浅海：只在大陆架上（水深一两百米以内），而且一片一片的，是浅滩不是一圈描边
+    float shallow = smoothstep(-.05, -.012, elev) * (1. - land) * smoothstep(-.2, .5, nn[0]) * (.55 + .45 * smoothstep(-.3, .5, nn[1]));
+    vec3 sea = mix(vec3(.004, .014, .036), vec3(.006, .023, .039), shallow);
+    vec3 base = mix(sea, alb, land);
+    // 云：经纬度贴图，经度方向慢慢漂；加几层逐像素的细噪声，放大以后云边还是碎的
+    vec2 cuv = vec2(fract(lon / TAU + .5 + uCloudT), .5 + lat / PI);
+    float nz = max(N.z, .015), cl2 = max(dot(L.xz, L.xz), 1e-5), clat = sqrt(cl2);
+    vec3 dLx = transpose(uM0) * vec3(1., 0., -qc.x / nz) / uR, dLy = transpose(uM0) * vec3(0., 1., -qc.y / nz) / uR;
+    gX = vec2((L.z * dLx.x - L.x * dLx.z) / cl2 / TAU, dLx.y / clat / PI);
+    gY = vec2((L.z * dLy.x - L.x * dLy.z) / cl2 / TAU, dLy.y / clat / PI);
+    vec3 Ee = normalize(vec3(L.z, 0., -L.x)), Nn = cross(L, Ee);
+    vec2 sd = vec2(dot(Sl, Ee), dot(Sl, Nn));
+    vec2 toUV = vec2(1. / (TAU * max(cos(lat), .05)), 1. / PI);
+    float c0 = cloudAt(cuv), det = nn[2];
+    // 品牌名那一大片是副热带高压，云少（s1.w，边缘不规则的椭圆，和海岸线无关）。
+    // 云是缩小不是变薄：剩下的云还是不透明的，只是少了、碎了
+    float hi = s1.w * .55;
+    float c = clamp((clamp(c0 + det * .75 * c0 * (1. - c0), 0., 1.) - hi) / (1. - .6 * hi), 0., 1.);
+    // 云影：云在大约 hC 高处，沿太阳方向往回找那片云
+    float sdl = length(sd) + 1e-5;
+    float off = .0035 * sqrt(max(1. - mu * mu, 0.)) / max(mu, .1);
+    float cs = clamp((cloudAt(cuv - sd / sdl * off * toUV) - hi) / (1. - .6 * hi), 0., 1.);
+    // 地面受光：直射（带地形法线）+ 天光；云影挡掉一大半直射
+    float ndl = max(dot(n, S), 0.);
+    vec3 E = ESUN * Tg * ndl * (1. - .75 * smoothstep(.05, .7, cs)) + skyE;
+    vec3 col = base * E / PI;
+    // 海面：GGX 微表面，粗糙度随风变：大片的风区，里面再分小片（平静的海面在反光里更亮）。
+    // 不用拉长的噪声做“顺风条纹”：在整个海面上会读成一道道横线
+    float wind = .5 + .35 * nn[3] + .18 * nn[4];
+    float rough = mix(.06, .22, clamp(wind, 0., 1.));
+    vec3 Hh = normalize(S + V);
+    float nh = max(dot(N, Hh), 0.), nv = max(N.z, 1e-3), nl = max(mu, 0.), a2 = rough * rough;
+    float dd = nh * nh * (a2 - 1.) + 1., D = a2 / (PI * dd * dd);
+    float F = .02 + .98 * pow(1. - max(dot(Hh, V), 0.), 5.);
+    float Gs = (2. * nl / (nl + sqrt(a2 + (1. - a2) * nl * nl))) * (2. * nv / (nv + sqrt(a2 + (1. - a2) * nv * nv)));
+    float Fv = .02 + .98 * pow(1. - nv, 5.);
+    vec3 seaSpec = ESUN * Tg * D * F * Gs / (4. * nv) + vec3(.05, .09, .17) * Fv * smoothstep(-.1, .3, mu);
+    col += seaSpec * (1. - land) * (1. - .85 * smoothstep(.05, .6, cs));
+    // 夜面灯光：太阳落到地平线下才亮；云把灯光糊开、挡掉一部分
+    float night = smoothstep(.05, -.1, mu);
+    float glow = textureLod(uS2, px / vec2(textureSize(uS2, 0)), 3.).a * 2.;
+    vec3 lc = mix(vec3(1., .52, .2), vec3(1., .8, .58), smoothstep(.5, 1.3, lights));
+    float ca = smoothstep(.0, .8, c);
+    col += lc * (lights * (1. - .85 * ca) + glow * ca * .5) * night * .6;
+    // 云本身：按云的厚薄起伏算一个法线，太阳低的时候云顶一侧亮一侧暗；颜色是穿过长长空气的阳光
+    float cE = cloudAt(cuv + vec2(toUV.x * .002, 0.)), cN = cloudAt(cuv + vec2(0., toUV.y * .002));
+    vec3 cnl = normalize(L - (Ee * (cE - c0) + Nn * (cN - c0)) * 2.4);
+    float lam = max(dot(cnl, Sl) * .65 + mu * .35 + .03, 0.);
+    // 云团之间的凹处：比周围（糊开几级的贴图）薄的地方暗一点，厚云的内部也有一团一团的起伏，不是一整片平的白
+    float cav = c0 - textureLod(uCloud, cuv, log2(max(length(gX * vec2(textureSize(uCloud, 0))), 1.)) + 2.5).r;
+    // 反照率随厚度升：薄云透出下面的海，是灰蓝的；厚的云团才白
+    float R = .9 * (1. - exp(-3.6 * c)) * clamp(1. + 1.1 * cav, .55, 1.12);
+    vec3 cc = (ESUN * Th * lam + skyE * 1.6) / PI;
+    ground = mix(col, cc, min(R, .97));
+  }
+  // 大气：球外是擦过去的一段，球面上是从大气顶积到地面；两次积分放进一个循环，只内联一份
+  for (int k = uZero; k < 2; k++) {
+    if (k == 0 ? (cov >= 1. || d >= RA) : cov <= 0.) continue;
+    vec3 Tv;
+    float zt = sqrt(max(RA * RA - (k == 0 ? d * d : dot(qc, qc)), 0.));
+    vec3 ins = atmo(k == 0 ? q : qc, zt, k == 0 ? -zt : N.z, S, Tv, k == 0 ? 18 : 12, k == 0);
+    if (k == 0) sky = sky * Tv + ins; else ground = ground * Tv + ins;
+  }
+  vec3 col = mix(sky, ground, cov) * uExpo;
+  o = vec4(srgb(aces(col)), 1.);
+}`;
+
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const vs = sh(gl.VERTEX_SHADER, VS);
+    const progs = {};
+    for (const [k, fs] of Object.entries({ surf: FS_SURF(0), surf1: FS_SURF(1), surf2: FS_SURF2, cloud: FS_CLOUD, main: FS_MAIN })) {
+      const p = gl.createProgram(), f = sh(gl.FRAGMENT_SHADER, fs);
+      gl.attachShader(p, vs);
+      gl.attachShader(p, f);
+      gl.bindAttribLocation(p, 0, 'a');
+      gl.linkProgram(p);   // 有 KHR_parallel_shader_compile 时编译在后台，等字体的时候顺便编好
+      progs[k] = { p, f };
+    }
+    const linked = () => Object.values(progs).every(({ p }) => !PAR || gl.getProgramParameter(p, PAR.COMPLETION_STATUS_KHR));
+    const check = () => {
+      for (const { p, f } of Object.values(progs)) {
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p));
+      }
+    };
+    const loc = (k, n) => gl.getUniformLocation(progs[k].p, n);
+
+    const quad = gl.createBuffer();
+    const useQuad = () => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    };
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const tex = (w, h, ifmt, fmt, type, filter) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+
+    /* ---------- 构图：和 CSS 里的 --R、--top 一样 ---------- */
+    let G = null;
+    const geom = () => {
+      const W = stage.clientWidth, H = stage.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), mobile = W < 680;
+      const R = (mobile ? 0.8776 : 0.6327) * W, top = (mobile ? 0.13 : 0.17) * H;
+      return { W, H, dpr, R, cx: W / 2, cy: top + R, mobile, w: Math.max(1, Math.round(W * dpr)), h: Math.max(1, Math.round(H * dpr)) };
+    };
+
+    /* ---------- 准备：遮罩、云、地面 ---------- */
+    let masks = null, cloud = null, surf = null, fb = gl.createFramebuffer();
+    // 云量阈值：云场是固定的，按纬度面积算，52% 的地方晴空、剩下的从薄到厚，对应原始值的这两个分位数（量过一次写死，
+    // 省得开场画一张小图读回来——读回要等 GPU 把前面的活都干完）。元素库用同一组数
+    const CLOUDQ = [-0.05, 0.473];
+    function buildCloud() {
+      const P = progs.cloud.p;
+      gl.useProgram(P);
+      useQuad();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      const CWd = 4096, CHd = 2048;
+      cloud = tex(CWd, CHd, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cloud, 0);
+      gl.viewport(0, 0, CWd, CHd);
+      gl.uniform2f(loc('cloud', 'uOut'), CWd, CHd);
+      gl.uniform2f(loc('cloud', 'uRemap'), CLOUDQ[0], CLOUDQ[1]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindTexture(gl.TEXTURE_2D, cloud);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      // 各向异性过滤：靠近地平线时一个像素在径向上跨很多格、切向上只跨一两格，只按大的那边取 mip 会把云糊掉
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    }
+    // 地面：每个像素算三次地形，整屏一次算完核显上要一秒多，这一秒里整个页面都卡着。
+    // 所以分条算：上一条在 GPU 上算完了（用 fence 看）才交下一条，GPU 上永远只压着一条，别的画面不用排在一大堆活后面。
+    // 一条先算五万来个像素，下一帧就算完了就加倍，拖了三帧以上就减半（快的显卡几帧就算完）。开场时画布还藏着；窗口变了也是在后台算新的，这期间接着画旧的（拉伸一下），算完再换上
+    let job = null;
+    function startSurf() {
+      if (job) { job.t.forEach(t => gl.deleteTexture(t)); if (job.fence) gl.deleteSync(job.fence); }
+      const g = geom();
+      job = { g, pass: 0, row: 0, px: 49152, lt: 0, fence: null, t: [tex(g.w, g.h, IF, gl.RGBA, TY, gl.NEAREST), tex(g.w, g.h, IF, gl.RGBA, TY, gl.NEAREST), tex(g.w, g.h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR)] };
+    }
+    // 算一条，整张算完、换上了返回 true
+    function stepSurf(now) {
+      if (job.fence) {
+        const took = now - job.lt;
+        if (gl.getSyncParameter(job.fence, gl.SYNC_STATUS) !== gl.SIGNALED && took < 1000) return false;
+        gl.deleteSync(job.fence);
+        job.fence = null;
+        job.px = took < 25 ? Math.min(job.px * 2, 1 << 21) : took > 45 ? Math.max(job.px / 2, 16384) : job.px;
+      }
+      job.lt = now;
+      const { g, t } = job, cx = g.cx * g.dpr, cy = (g.H - g.cy) * g.dpr, rows = Math.max(8, Math.ceil(job.px / g.w));
+      useQuad();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.viewport(0, 0, g.w, g.h);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, job.row, g.w, rows);
+      if (job.pass === 0) {
+        // 第一遍：法线和海拔一张，陆地湿度一张
+        for (const k of ['surf', 'surf1']) {
+          Brand.bind(gl, progs[k].p, masks, 4);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t[k === 'surf' ? 0 : 1], 0);
+          gl.uniform2f(loc(k, 'uC'), cx, cy);
+          gl.uniform1f(loc(k, 'uR'), g.R * g.dpr);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      } else {
+        // 第二遍：底色和灯光，读第一遍的结果
+        Brand.bind(gl, progs.surf2.p, masks, 4);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t[2], 0);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t[0]);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t[1]);
+        gl.uniform1i(loc('surf2', 'uA'), 0);
+        gl.uniform1i(loc('surf2', 'uB'), 1);
+        gl.uniform2f(loc('surf2', 'uC'), cx, cy);
+        gl.uniform1f(loc('surf2', 'uR'), g.R * g.dpr);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      job.row += rows;
+      if (job.row < g.h || job.pass === 0) {
+        if (job.row >= g.h) { job.pass = 1; job.row = 0; }
+        job.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        return false;
+      }
+      // 灯光取缩小几级的贴图来算云下面糊开的光
+      gl.bindTexture(gl.TEXTURE_2D, t[2]);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      if (surf) surf.forEach(x => gl.deleteTexture(x));
+      surf = t;
+      surfGen++;
+      G = g;
+      cv.width = g.w;
+      cv.height = g.h;
+      job = null;
+      return true;
+    }
+
+    /* ---------- 太阳 ---------- */
+    // 指针在画面上的位置换成太阳方向（相机坐标），换算见 Sun.over：指针底下那一点正午，出了地平线太阳绕到背后
+    const sunAt = Sun.over;
+    // 没人动指针时，太阳沿一圈慢慢走（点是“指针在行星半径单位里的位置”，和指针走同一套换算）：
+    // 左上方的黄昏 → 头顶 → 右上方的黄昏 → 越过地平线的夜 → 回来
+    const PATH = [[-0.66, 0.85], [-0.42, 0.72], [0.05, 0.62], [0.46, 0.74], [0.7, 0.88], [0.4, 1.12], [-0.1, 1.17], [-0.5, 1.05]];
+    const cat = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    const pathAt = u => {
+      const n = PATH.length, i = Math.floor(u) % n, t = u - Math.floor(u), p = k => PATH[(i + k + n) % n];
+      return [0, 1].map(j => cat(p(-1)[j], p(0)[j], p(1)[j], p(2)[j], t));
+    };
+    let S = sunAt(...PATH[0]), u = 0, key = null, cloudT = 0, visible = true, started = false, last = performance.now();
+    let wasLive = false, autoAt = -1e9, drawn = '', surfGen = 0;
+    const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+    // 停手回到自动路径时，从路径上离现在的太阳最近的那一点接着走，不让太阳一下子扫过半个星球
+    const nearestU = () => {
+      let best = 0, bd = -2;
+      for (let k = 0; k < PATH.length * 100; k++) {
+        const t = sunAt(...pathAt(k / 100)), d = t[0] * S[0] + t[1] * S[1] + t[2] * S[2];
+        if (d > bd) { bd = d; best = k / 100; }
+      }
+      return best;
+    };
+    // 方向键挪一个“虚拟指针”，和鼠标一样算
+    cv.addEventListener('keydown', e => {
+      const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!k || !G) return;
+      e.preventDefault();
+      const r = stage.getBoundingClientRect(), base = key || [(Sun.live ? Sun.px - r.left : G.cx), (Sun.live ? Sun.py - r.top : G.cy - G.R * 0.8)];
+      key = [base[0] + k[0] * G.W * 0.04, base[1] - k[1] * G.H * 0.05];
+      Sun.at = performance.now();
+      Sun.px = r.left + key[0];
+      Sun.py = r.top + key[1];
+    });
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; })).observe(stage);
+
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.max(0, Math.min(now - last, 50)) / 1000;
+      last = now;
+      if (!visible) return;
+      if (job) stepSurf(now);
+      let target, a;
+      if (Sun.live) {
+        const r = stage.getBoundingClientRect();
+        target = sunAt((Sun.px - r.left - G.cx) / G.R, (G.cy - (Sun.py - r.top)) / G.R);
+        a = 1 - Math.exp(-dt * 7);
+        wasLive = true;
+      } else {
+        key = null;
+        if (wasLive) { wasLive = false; autoAt = now; if (!REDUCED) u = nearestU(); }
+        if (!REDUCED) u += dt / 7.5;   // 一段七秒半，一圈一分钟
+        target = sunAt(...pathAt(u));
+        // 缓入：刚停手的一秒半里，跟随的速度和转动的角速度上限都从零慢慢升上来（上限每秒 50°）
+        const ramp = Math.min(1, (now - autoAt) / 1500), k = ramp * ramp * (3 - 2 * ramp);
+        const ang = Math.acos(Math.min(1, S[0] * target[0] + S[1] * target[1] + S[2] * target[2]));
+        a = 1 - Math.exp(-dt * 2.5 * Math.max(k, 0.02));
+        if (ang > 1e-6) a = Math.min(a, (0.87 * Math.max(k, 0.02) * dt) / ang);
+      }
+      S = norm(S.map((v, i) => v + (target[i] - v) * a));
+      if (!REDUCED) cloudT += dt * 0.00035;
+      // 参数都没变（减少动态时太阳停住了）就不重画
+      const kd = `${S.map(v => v.toFixed(5))}|${cloudT}|${cv.width}x${cv.height}|${surfGen}`;
+      if (kd === drawn) return;
+      drawn = kd;
+      draw(now);
+    }
+    // 品牌名中心朝着太阳的程度定曝光：夜里相机开大光圈，灯和星星亮起来
+    const BC = (() => { const y = Brand.TEXT[1]; return [0, y, Math.sqrt(1 - y * y)]; })();
+    function draw(now) {
+      const P = progs.main.p, mu = S[0] * BC[0] + S[1] * BC[1] + S[2] * BC[2];
+      const nightK = Math.min(1, Math.max(0, (0.05 - mu) / 0.4));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.useProgram(P);
+      useQuad();
+      [surf[0], surf[1], surf[2], cloud].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+      gl.uniform2f(loc('main', 'uC'), G.cx * G.dpr, (G.H - G.cy) * G.dpr);
+      gl.uniform1f(loc('main', 'uR'), G.R * G.dpr);
+      gl.uniform1f(loc('main', 'uDpr'), G.dpr);
+      gl.uniform1f(loc('main', 'uTime'), REDUCED ? 0 : now / 1000);
+      gl.uniform1f(loc('main', 'uCloudT'), cloudT);
+      gl.uniform1f(loc('main', 'uExpo'), 1 + 0.9 * nightK);
+      gl.uniform1f(loc('main', 'uStarK'), 0.12 + 0.88 * nightK);
+      gl.uniform3f(loc('main', 'uSun'), S[0], S[1], S[2]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    function setupMain() {
+      const P = progs.main.p;
+      gl.useProgram(P);
+      ['uS0', 'uS1', 'uS2', 'uCloud'].forEach((n, i) => gl.uniform1i(loc('main', n), i));
+      gl.uniformMatrix3fv(loc('main', 'uM0'), false, Brand.M0);
+    }
+
+    // 开场：字体到了（最多等两秒）、着色器编好，再做遮罩、云，地面一帧一条地算完，画好第一帧才把画布显出来
+    const broke = err => { console.error(err); fail(); job = null; document.dispatchEvent(new Event('hero-ready')); };
+    const waitLink = () => new Promise(res => { const t = () => (linked() ? res() : setTimeout(t, 16)); t(); });
+    Promise.all([Brand.ready, waitLink()]).then(() => {
+      try {
+        check();
+        if (Brand.early()) Brand.loaded.then(() => {   // 字体晚到：换上新遮罩，地面在后台重算，算完再换
+          if (!masks) return;
+          gl.deleteTexture(masks.S); gl.deleteTexture(masks.B);
+          masks = Brand.build(gl);
+          startSurf();
+        });
+        masks = Brand.build(gl);
+        buildCloud();
+        setupMain();
+        startSurf();
+      } catch (err) { broke(err); return; }
+      requestAnimationFrame(function open(now) {
+        try {
+          if (!stepSurf(now)) { requestAnimationFrame(open); return; }
+          draw(performance.now());
+        } catch (err) { broke(err); return; }
+        requestAnimationFrame(() => {
+          cv.classList.add('on');
+          delete cv.dataset.wait;
+          started = true;
+          document.dispatchEvent(new Event('hero-ready'));
+          last = performance.now();
+          requestAnimationFrame(frame);
+        });
+      });
+    });
+    // 窗口变了：按新尺寸重算地面（星球不动，所以只在这时候算）；开场还在算的话从头再来
+    let rt, lastW = 0, lastH = 0;
+    new ResizeObserver(() => {
+      if (stage.clientWidth === lastW && stage.clientHeight === lastH) return;
+      lastW = stage.clientWidth; lastH = stage.clientHeight;
+      if (!started) { if (job) startSurf(); return; }
+      clearTimeout(rt);
+      rt = setTimeout(startSurf, 120);
+    }).observe(stage);
+  })();
+</script>
+
+<script data-part="planet-gl">
+  /* 元素库的 WebGL：整页只开一个离屏的 WebGL2 上下文，每个零件的画布轮流借它画一下，再拷回自己的 2D 画布。
+     程序按种类分开（球、带环行星、大气边缘、地图、晕渲、云层），有 KHR_parallel_shader_compile 时在后台并行编译，编好一种画一种。
+     主图开场时（主图画布上标着 data-wait）先不编也不画：主图出第一帧那一下要编着色器、做遮罩和云，元素库跟着抢会把它往后挤。
+     主图画出来或者 6 秒以后再开始。品牌名大陆的地形先算成一张经纬度图集，所有地球仪和地图都查它 */
+  const PlanetGL = (() => {
+    const root = document.documentElement;
+    if (/[?&]nogl\b/.test(location.search) || typeof WebGL2RenderingContext === 'undefined') { if (!root.dataset.render) root.dataset.render = 'css'; return null; }
+    if (!root.dataset.render) root.dataset.render = 'gl';   // 单独拿去用的时候没有切换开关，有 WebGL2 就用它
+    // 上下文等到要画的时候才开：开场就开第二个 WebGL 上下文，会和主图抢 GPU 进程，主图晚一两秒出来
+    let cv = null, gl = null, PAR = null, IF = 0, TY = 0, quad = null, fb = null;
+    const REDUCED = Sun.reduced;
+    const CLOUDQ = [-0.05, 0.473];   // 云量的两个阈值：主图按面积分位数量出来的，云场是固定的，元素库直接用这两个数
+
+    const HEAD = `#version 300 es
+precision highp float;
+uniform vec2 uOff, uSize;
+uniform vec3 uSun;
+uniform float uTime, uDpr;
+layout(location = 0) out vec4 o;
+`;
+    // 分层设色（海拔单位：米）：一档一个颜色，档和档之间是硬的边（w 是抗锯齿的半宽，米）。
+    // 海里四档、陆上七档；颜色是 sRGB，图例（JS）用同一张表
+    const HYPS = {
+      b: [-4000, -2000, -200, 0, 200, 500, 1000, 2000, 3000, 4000],
+      c: [[0.36, 0.54, 0.72], [0.4, 0.58, 0.75], [0.46, 0.64, 0.79], [0.58, 0.74, 0.85], [0.45, 0.62, 0.42], [0.62, 0.72, 0.47], [0.82, 0.81, 0.56], [0.86, 0.72, 0.5], [0.74, 0.56, 0.42], [0.6, 0.47, 0.43], [0.94, 0.94, 0.95]],
+    };
+    const GLSL_HYPS = `
+const float HB[10] = float[10](${HYPS.b.map(v => v.toFixed(1)).join(', ')});
+const vec3 HC[11] = vec3[11](${HYPS.c.map(c => `vec3(${c.join(', ')})`).join(', ')});
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 hyps(float m, float w) {
+  vec3 c = HC[0];
+  for (int i = uZero; i < 10; i++) c = mix(c, HC[i + 1], smoothstep(HB[i] - w, HB[i] + w, m));
+  return lin(c);
+}`;
+    // 几种星球的表面：月球和沙漠行星是陨石坑叠起来的高度场，气态巨行星是按纬度的带
+    const GLSL_BODIES = `
+// 陨石坑：三维格子里每格最多一个坑，坑底凹下去、坑沿凸起一圈。球面切过这些格子，坑就是圆的。返回高度（格子单位）
+float craters(vec3 p, float dens) {
+  vec3 c = floor(p), f = p - c;
+  float h = 0.;
+  for (int k = uZero; k < 27; k++) {
+    vec3 g = vec3(float(k % 3), float((k / 3) % 3), float(k / 9)) - 1.;
+    vec3 r = h33(c + g);
+    if (r.z > dens) continue;
+    float rad = .1 + .34 * r.x * r.x;
+    float dd = length(g + .25 + .5 * h33(c + g + 7.1) - f) / rad;
+    if (dd > 1.7) continue;
+    h += rad * (dd < 1. ? .45 * (dd * dd - 1.) : 0.) + rad * .2 * exp(-(dd - 1.) * (dd - 1.) * 22.);
+  }
+  return h;
+}
+// 高度（行星半径）：kind 4 月球，1 沙漠行星。太细的那一档按像素大小淡掉
+float bodyH(vec3 P, float fp, int kind) {
+  bool mn = kind == 4;
+  float f1 = mn ? 3.5 : 5., f2 = mn ? 9. : 14., f3 = 24.;
+  float h = craters(P * f1, mn ? .45 : .3) / f1 * .5 + craters(P * f2, mn ? .55 : .35) / f2 * .4;
+  float k = clamp(1.6 - 2.4 * f3 * fp, 0., 1.);
+  if (mn && k > 0.) h += k * craters(P * f3, .6) / f3 * .3;
+  return h + (mn ? .002 : .012) * fbm(P * 6., 4, fp * 6.);
+}
+vec3 bodyN(vec3 P, float fp, int kind) {
+  vec3 T1 = normalize(cross(vec3(0., 1., 0.), P) + vec3(1e-4, 0., 0.)), T2 = cross(P, T1);
+  float e = max(fp, .003), h[3];
+  for (int k = uZero; k < 3; k++) h[k] = bodyH(normalize(P + (k == 1 ? T1 : k == 2 ? T2 : vec3(0.)) * e), fp, kind);
+  return normalize(P - ((h[1] - h[0]) * T1 + (h[2] - h[0]) * T2) / e);
+}
+// 月面：高地亮、月海暗，带一点棕
+vec3 moonAlb(vec3 P, float fp) {
+  float m = smoothstep(-.05, .3, fbm(P * 1.6 + vec3(3., 1., 7.), 4, fp * 1.6) + .12 * P.y);
+  return mix(vec3(.17, .16, .145), vec3(.08, .077, .072), m) * (.88 + .24 * (fbm(P * 26., 3, fp * 26.) * .5 + .5));
+}
+// 沙漠行星：铁锈色，几片暗色的岩石区，北边一顶极冠
+vec3 marsAlb(vec3 P, float fp) {
+  float d = fbm(P * 2.1 + 5., 5, fp * 2.1);
+  vec3 c = mix(vec3(.4, .19, .085), vec3(.19, .095, .05), smoothstep(-.05, .35, d));
+  c = mix(c, vec3(.52, .3, .16), smoothstep(.15, .6, fbm(P * 6. + 2., 3, fp * 6.)) * .35);
+  return mix(c, vec3(.74, .73, .71), smoothstep(.86, .9, P.y + .03 * snoise(P * 14.)));
+}
+// 气态巨行星：按纬度一条条的带，带边被拧出小涡旋。GAS_PAL 0 像木星（南边一个大红斑），1 像土星，2 像海王星
+#ifndef GAS_PAL
+#define GAS_PAL 0
+#endif
+vec3 gasAlb(vec3 P, float fp, float t) {
+  float tw = GAS_PAL == 1 ? .4 : 1.;
+  vec3 w = P + .035 * tw * vec3(snoise(P * 6. + vec3(0., 0., t)), snoise(P * 6. + vec3(7., 0., t)), snoise(P * 6. + vec3(13., 0., t)));
+  float y = w.y + .018 * tw * fbm(vec3(w.x * 4., w.y * 40., w.z * 4.) + vec3(0., 0., t * .3), 4, fp * 40.);
+  float b1 = snoise(vec3(y * 6., 1.5, 0.)), b2 = snoise(vec3(y * 17., 4.5, 0.));
+  float lon = atan(P.x, P.z), lat = asin(clamp(P.y, -1., 1.));
+#if GAS_PAL == 0
+  {
+    vec3 c = mix(vec3(.8, .74, .62), vec3(.48, .33, .21), smoothstep(-.15, .35, b1 * .8 + b2 * .4));
+    c *= 1. - .14 * smoothstep(.65, .95, abs(P.y));
+    float s = length(vec2((lon - .7) / .3, (lat + .38) / .085));
+    c = mix(c, vec3(.6, .29, .16), smoothstep(1., .55, s));
+    return mix(c, vec3(.86, .79, .68), smoothstep(.95, 1.05, s) * smoothstep(1.4, 1.05, s) * .6) * .85;
+  }
+#elif GAS_PAL == 1
+  return mix(vec3(.8, .72, .55), vec3(.66, .56, .39), smoothstep(-.3, .5, b1 * .6 + b2 * .5)) * (1. - .12 * smoothstep(.7, .95, abs(P.y))) * .85;
+#else
+  vec3 c = mix(vec3(.15, .28, .6), vec3(.09, .18, .47), smoothstep(-.2, .5, b1));
+  c = mix(c, vec3(.74, .79, .84), smoothstep(.5, .9, snoise(vec3(lon * 3., y * 26., 2.))) * smoothstep(.12, .02, abs(lat + .45)) * .8);
+  return mix(c, vec3(.05, .09, .28), smoothstep(1., .6, length(vec2((lon + .9) / .25, (lat + .32) / .1))));
+#endif
+}`;
+
+    /* ---------- 球：七种星球（BODY 0 类地，1 沙漠，2 气态巨行星，3 冰巨星，4 卫星，5 冰卫星，6 熔岩行星），每种编成一个程序 ---------- */
+    const FS_SPHERE = `
+uniform vec2 uCtr, uCloudQ;
+uniform float uRad, uExpo;
+uniform mat3 uRot;
+uniform int uLayer;
+uniform sampler2D uAtA, uAtB;
+#if BODY == 0
+vec3 terran(vec3 N, vec3 P, vec3 S, float fp) {
+  float mu = dot(N, S), lat = asin(clamp(P.y, -1., 1.)), lon = atan(P.x, P.z);
+  // 经纬度图集：手算 mipmap 级别（经度在 ±180° 接缝处的导数会跳，让硬件算会在那里画出一条线）
+  vec2 uv = vec2(lon / TAU + .5, .5 + lat / PI);
+  float lod = log2(max(fp * float(textureSize(uAtA, 0).x) / TAU, 1.));
+  vec4 A = textureLod(uAtA, uv, lod), B = textureLod(uAtB, uv, lod);
+  float elev = A.x * 2. - 1., land = A.y, craw = (A.z - .5) * 4.;
+  vec3 Tg = exp(-tauTo(0., mu));
+  float ndl = max(mu, 0.);
+  vec3 skyE = vec3(.05, .085, .16) * smoothstep(-.22, .4, mu);
+  if (uLayer == 1) return hyps(elev * 10000., 40.) * (ESUN * Tg * ndl + skyE + .05) / PI;   // 地形图层：分层设色，没有云
+  vec3 alb = B.rgb * B.rgb;
+  vec3 col = mix(vec3(.005, .016, .04), alb, land) * (ESUN * Tg * ndl + skyE) / PI;
+  vec3 V = vec3(0., 0., 1.), Hh = normalize(S + V);
+  float a2 = .045, nh = max(dot(N, Hh), 0.), dd = nh * nh * (a2 - 1.) + 1.;
+  col += ESUN * Tg * a2 / (PI * dd * dd) * (.02 + .98 * pow(1. - max(dot(Hh, V), 0.), 5.)) * ndl * .25 * (1. - land);
+  float c = smoothstep(uCloudQ.x, uCloudQ.y, craw);
+  vec3 cc = .86 * (ESUN * exp(-tauTo(HR * 2., mu)) * max(mu * .8 + .1, 0.) + skyE * 1.6) / PI;
+  col = mix(col, cc, c * .95);
+  float night = smoothstep(.05, -.1, mu);
+  if (uLayer == 2) { col *= .14; night = 1.; }   // 夜景图层：灯全亮，白天那面压暗
+  return col + vec3(1., .6, .28) * B.a * 2. * night * (1. - .8 * c) * .7;
+}
+#endif
+#if BODY == 5
+// 冰卫星（像木卫二）：很白的冰壳，上面一段段沿大圆走的褐色裂纹带（lineae），每条是两道暗边夹一道亮脊（双脊），
+// 底下是一层细的裂纹网和几片红褐色的混沌地形。返回 x 脊的高度（给法线），y 暗的程度
+vec2 icyLines(vec3 P, float fp) {
+  float h = 0., a = 0.;
+  for (int i = uZero; i < 20; i++) {
+    float fi = float(i);
+    vec3 ax = normalize(h33(vec3(fi, 1.7, 3.1)) - .5);
+    float w = .007 + .014 * h12(vec2(fi, 4.2));   // 大的裂纹带二三十公里宽，半径的百分之一上下
+    float d = dot(P, ax) + .015 * snoise(P * 5. + fi * 2.3);          // 离这个大圆多远，带一点弯
+    float seg = smoothstep(-.3, .2, snoise(ax * 5. + P * 1.2));        // 一段一段，断开的地方不多
+    float ww = max(w, fp * 1.5), x = d / ww;                           // 细过一个半像素就按像素宽画、按比例变淡，不闪
+    float str = seg * (w / ww) * (.35 + .65 * h12(vec2(fi, 9.)));
+    a = max(a, str * exp(-x * x) * (1. - .5 * exp(-x * x * 9.)));     // 两道褐色的边，中间一道浅的脊
+    h += seg * exp(-x * x * 9.) * w * .5;
+  }
+  float k = clamp(1.6 - 2.4 * 30. * fp, 0., 1.);   // 细裂纹网：太远就淡掉
+  a = max(a, .32 * k * (1. - smoothstep(0., .08, abs(snoise(P * 16. + 3.)))));
+  return vec2(h, a);
+}
+vec3 icyAlb(vec3 P, float fp, float a) {
+  float m = smoothstep(.15, .6, fbm(P * 2.4 + 7., 4, fp * 2.4));   // 混沌地形：冰壳碎了又冻上，带着下面上来的盐，发红褐
+  vec3 c = mix(vec3(.72, .7, .66), vec3(.55, .44, .33), m * .75) * (.93 + .07 * fbm(P * 40., 2, fp * 40.));
+  return mix(c, vec3(.4, .24, .13), a);
+}
+#endif
+#if BODY == 6
+// 熔岩行星：一块块冷下来的黑色玄武岩壳，壳和壳之间的裂缝里是熔岩。三维 Voronoi：离最近和第二近的格点差得少的地方是两块壳的交界。
+// 返回 x 最近的距离，y 第二近的距离，z 最近那个格点的编号（0..1，给每块壳一点不同的深浅）
+vec3 vor(vec3 p) {
+  vec3 c = floor(p), f = p - c;
+  float d1 = 9., d2 = 9., id = 0.;
+  for (int k = uZero; k < 27; k++) {
+    vec3 g = vec3(float(k % 3), float((k / 3) % 3), float(k / 9)) - 1.;
+    vec3 hh = h33(c + g), r = g + .05 + .9 * hh - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = hh.z; } else if (d < d2) d2 = d;
+  }
+  return vec3(sqrt(d1), sqrt(d2), id);
+}
+vec3 lavaGlow(float T) {
+  // 黑体辐射的颜色：暗红 → 橙 → 黄白，亮度随温度很快升高
+  vec3 c = mix(vec3(.55, .05, .008), vec3(1., .32, .05), smoothstep(.2, .6, T));
+  c = mix(c, vec3(1., .74, .38), smoothstep(.7, 1., T));
+  return c * T * T * 2.6;
+}
+// 只有几片活跃区的裂缝是热的，别处的裂缝已经凉了、只剩一点暗红；几片熔岩湖里壳碎成小块；壳的大小不一（输入先拧一下）。
+// glow 是这个像素发出的光；返回 x 壳被熔岩盖住的比例，y 离裂缝多远（给壳打光），z 这块壳的编号
+vec3 lavaT(vec3 P, float fp, float t, out vec3 glow) {
+  vec3 w;
+  for (int i = uZero; i < 3; i++) w[i] = snoise(P * 2.5 + float(i) * 5.1);
+  float hot = smoothstep(-.12, .4, fbm(P * 1.6 + 11., 3, fp * 1.6));
+  float lake = smoothstep(.25, .55, fbm(P * 2.2 + 5., 3, fp * 2.2)) * hot;
+  vec3 Q = P + .16 * w;
+  vec3 v1 = vec3(0.), v2 = vec3(0.);
+  for (int k = uZero; k < 2; k++) {   // 大壳、湖里的小碎块，Voronoi 只内联一份
+    vec3 v = vor(k == 0 ? Q * 5. : Q * 16. + 3.);
+    if (k == 0) v1 = v; else v2 = v;
+  }
+  float e1 = v1.y - v1.x, e2 = v2.y - v2.x;
+  // 裂缝的宽度：w0 是真的宽度（e1 的单位）；屏幕上挪一个像素，e1 大约变 13 fp。细过一个多像素的缝按像素宽画，
+  // 占的比例按宽度折算（c1），发出的光乘这个比例、温度不变（光和温度不是正比，压温度会把光压没）：
+  // 不会混叠成一串虚点，靠边缘被压扁的地方也不会挤成一圈亮边
+  float w0 = .02 + .14 * hot + .1 * lake, ww = max(w0, 18. * fp);
+  float c1 = (1. - smoothstep(0., ww, e1)) * w0 / ww;
+  // 湖里的小碎块：格子小过十来个像素就不画缝了（画出来是一层织物似的细网），换成平均的比例
+  float ww2 = max(.05, 55. * fp), k2 = smoothstep(.2, .1, 16. * fp);
+  float c2 = mix(.08, (1. - smoothstep(0., ww2, e2)) * .05 / ww2, k2) * lake;
+  float fl = .8 + .2 * snoise(P * 18. + vec3(0., 0., t * .25));   // 熔岩表面一明一暗地慢慢流
+  float Tl = lake * .35 * fl;   // 湖面的薄壳透着光
+  glow = lavaGlow((.28 + .72 * hot) * fl) * c1 + lavaGlow(.85 * fl) * c2 + lavaGlow(Tl);
+  return vec3(clamp(c1 + c2 + smoothstep(.1, .3, Tl), 0., 1.), e1, v1.z);
+}
+#endif
+void main() {
+  vec2 px = gl_FragCoord.xy - uOff, q = (px - uCtr) / uRad;
+  float d = length(q), aa = 1. / uRad;
+  vec3 S = normalize(uSun);
+  float cov = clamp((1. - d) / aa + .5, 0., 1.);
+  vec3 sky = vec3(0.), g = vec3(0.);
+  vec2 qc = d > .9999 ? q * .9999 / d : q;
+  vec3 N = vec3(qc, sqrt(max(1. - dot(qc, qc), 0.)));
+  if (cov > 0.) {
+    vec3 P = uRot * N, Sl = uRot * S;
+    float fp = 1. / (uRad * max(N.z, .08)), mu = dot(N, S), mv = N.z;
+#if BODY == 0
+    g = terran(N, P, S, fp);
+#elif BODY == 1 || BODY == 4
+    // 月球和沙漠行星：带陨石坑的法线。月面用 Lommel-Seeliger（满月是平的，边上不暗），沙漠行星用兰伯特。
+    // 视线擦着球面的那一圈（mv 很小），一个像素里挤着好几个坑，法线一个像素一个样，m0 / (m0 + mv) 就在 0 和 1 之间跳，
+    // 满月时边上是一排黑白锯齿；那一圈把坑的法线渐渐换回光滑的球面法线（坑本来也被压扁得看不见了）
+    vec3 n = normalize(mix(P, bodyN(P, fp, BODY), smoothstep(.12, .45, mv))), Vl = uRot * vec3(0., 0., 1.);
+    // 背着相机的坑壁本来被坑沿挡着看不见，只有法线没有遮挡，它会按“背光”画成一道黑月牙：法线至少稍微朝着相机
+    n = normalize(n + Vl * max(.25 - dot(n, Vl), 0.));
+    float m0 = max(dot(n, Sl), 0.);
+  #if BODY == 4
+    vec3 alb = moonAlb(P, fp);
+    g = alb * ESUN * 2. * m0 / (m0 + mv + 1e-4) * smoothstep(-.02, .06, mu) / PI + alb * vec3(.006, .008, .012) * mv;   // 后一项是地照：背阴那面也有一点点蓝灰的光
+  #else
+    g = marsAlb(P, fp) * ESUN * m0 / PI * exp(-tauTo(0., mu) * .3);
+  #endif
+#elif BODY == 5
+    // 冰卫星：双脊的起伏算进法线（太阳低时一道道脊有明暗）；冰面一半兰伯特一半 Lommel-Seeliger，满月时边上不太暗
+    vec3 T1 = normalize(cross(vec3(0., 1., 0.), P) + vec3(1e-4, 0., 0.)), T2 = cross(P, T1);
+    float e = max(fp, .002), hh[3];
+    vec2 L0 = vec2(0.);
+    for (int k = uZero; k < 3; k++) {
+      vec2 r = icyLines(normalize(P + (k == 1 ? T1 : k == 2 ? T2 : vec3(0.)) * e), fp);
+      hh[k] = r.x;
+      if (k == 0) L0 = r;
+    }
+    vec3 n = normalize(P - ((hh[1] - hh[0]) * T1 + (hh[2] - hh[0]) * T2) / e * .3);   // 脊不高，只在太阳低的地方看得出
+    n = normalize(mix(P, n, smoothstep(.12, .45, mv)));   // 边上那一圈换回光滑的法线，理由同月球
+    float m0 = max(dot(n, Sl), 0.);
+    g = icyAlb(P, fp, L0.y) * ESUN * (.5 * m0 + m0 / (m0 + mv + 1e-4)) * smoothstep(-.01, .05, mu) / PI;
+#elif BODY == 6
+    // 熔岩行星：壳被太阳照着（靠近裂缝的边沉下去一点、暗一点），熔岩自己发光，夜面也亮
+    vec3 glow, lt = lavaT(P, fp, uTime, glow);
+    vec3 crust = vec3(.055, .048, .044) * (.75 + .5 * (fbm(P * 30., 2, fp * 30.) * .5 + .5)) * (.55 + .45 * smoothstep(0., .25, lt.y)) * (.8 + .4 * lt.z);
+    g = crust * ESUN * max(mu, 0.) / PI * (1. - lt.x) + glow;
+#else
+    // 气态和冰巨星：Minnaert，边缘发暗
+    g = gasAlb(P, fp, uTime * .02) * ESUN / PI * pow(max(mu, 0.), 1.15) * pow(mv, .15);
+#endif
+  }
+#if HAS_ATM
+  // 大气：球外是擦过去的一段，球面上是从大气顶到地面；两次积分放进一个循环，只内联一份
+  for (int k = uZero; k < 2; k++) {
+    if (k == 0 ? (cov >= 1. || d >= RA) : cov <= 0.) continue;
+    vec3 Tv;
+    float zt = sqrt(max(RA * RA - (k == 0 ? d * d : dot(qc, qc)), 0.));
+    vec3 ins = atmo(k == 0 ? q : qc, zt, k == 0 ? -zt : N.z, S, Tv, k == 0 ? 12 : 8, k == 0);
+    if (k == 0) sky = ins; else g = g * Tv + ins;
+  }
+#endif
+  vec3 cs = srgb(aces(sky * uExpo)), cg = srgb(aces(g * uExpo));
+  float as = max(cs.r, max(cs.g, cs.b));
+  o = vec4(cg * cov + cs * (1. - cov), cov + as * (1. - cov));
+}`;
+
+    /* ---------- 带环行星：环和行星互相投影；环的亮度按单次散射算，逆着光看的时候薄环亮、厚环暗 ---------- */
+    const FS_RING = `
+uniform vec2 uCtr;
+uniform float uRad;
+float band(float r, float a, float b, float w) { return smoothstep(a - w, a + w, r) * (1. - smoothstep(b - w, b + w, r)); }
+// 环的光学厚度（半径以行星半径计）：C 环薄、B 环最密、卡西尼缝、A 环，A 环外沿里一道恩克缝；细的小环按像素大小淡掉
+float ringTau(float r, float w) {
+  float k1 = clamp(1.6 - 2.4 * 40. * w, 0., 1.), k2 = clamp(1.6 - 2.4 * 160. * w, 0., 1.);
+  float fine = 1. + .35 * k1 * snoise(vec3(r * 40., .5, 0.)) + .25 * k2 * snoise(vec3(r * 160., 2.5, 0.));
+  float t = .09 * band(r, 1.24, 1.53, w) * (1. + .6 * smoothstep(1.42, 1.53, r))
+          + band(r, 1.53, 1.95, w) * (.9 + 1.1 * smoothstep(1.55, 1.75, r))
+          + .05 * band(r, 1.95, 2.03, w)
+          + band(r, 2.03, 2.27, w) * (.6 - .2 * smoothstep(2.1, 2.27, r)) * (1. - .95 * band(r, 2.205, 2.222, w));
+  return t * fine;
+}
+void main() {
+  vec2 px = gl_FragCoord.xy - uOff, q = (px - uCtr) / uRad;
+  float aa = 1. / uRad;
+  vec3 S = normalize(uSun), V = vec3(0., 0., 1.);
+  const float OPEN = .42, ROLL = -.3;   // 环面张开约 24°，整套往左歪一点
+  vec3 n = normalize(vec3(-sin(ROLL) * cos(OPEN), cos(ROLL) * cos(OPEN), sin(OPEN)));
+  vec3 ax = normalize(cross(n, V)), az = cross(ax, n);   // 行星本地坐标：y 轴是自转轴，就是环面的法线
+  float sn = dot(S, n), mu0 = max(abs(sn), 1e-3), mv = abs(n.z);
+  // 行星
+  float d = length(q), cov = clamp((1. - d) / aa + .5, 0., 1.), zs = -1e9;
+  vec3 pc = vec3(0.);
+  if (cov > 0.) {
+    vec2 qc = d > .9999 ? q * .9999 / d : q;
+    vec3 N = vec3(qc, sqrt(max(1. - dot(qc, qc), 0.)));
+    zs = N.z;
+    float fp = 1. / (uRad * max(N.z, .08)), mu = dot(N, S);
+    pc = gasAlb(vec3(dot(N, ax), dot(N, n), dot(N, az)), fp, uTime * .02) * ESUN / PI * pow(max(mu, 0.), 1.1) * pow(N.z, .1);
+  }
+  // 环：视线和环面的交点。环投在行星上的影子：从行星表面朝太阳走到环面，看那里的环有多厚。两次查环的厚度放进一个循环
+  float zr = -(q.x * n.x + q.y * n.y) / n.z;
+  vec3 X = vec3(q, zr), Np = vec3(q, max(zs, 0.));
+  float tt = -dot(Np, n) / (abs(sn) > 1e-3 ? sn : 1e-3);
+  float r = length(X), tau = 0., ts = 0.;
+  for (int k = uZero; k < 2; k++) {
+    float v = ringTau(k == 0 ? r : length(Np + S * tt), k == 0 ? aa / mv * .7 : aa * 2.);
+    if (k == 0) tau = v; else ts = v;
+  }
+  if (cov > 0. && tt > 0.) pc *= exp(-ts / mu0);
+  float ra = 1. - exp(-tau / mv);
+  vec3 rc = vec3(0.);
+  if (ra > 0.) {
+    float ph = .9 + 2.6 * pow(max(-dot(S, V), 0.), 4.);   // 冰粒往前散射得多
+    float wp = .9 * ph / 4., I;
+    if (sn * n.z > 0.) I = wp * mu0 / (mu0 + mv) * (1. - exp(-tau * (1. / mu0 + 1. / mv)));            // 照亮的那一面：反射
+    else I = wp * mu0 / max(abs(mu0 - mv), 1e-3) * abs(exp(-tau / mu0) - exp(-tau / mv));              // 背光的那一面：透过来的光
+    float b = dot(X, S), sh = b < 0. ? smoothstep(1. - aa * 2., 1. + aa * 2., length(X - b * S)) : 1.;   // 行星的影子
+    vec3 tint = mix(vec3(.62, .6, .58), vec3(.86, .78, .64), smoothstep(1.45, 1.6, r));
+    rc = tint * ESUN / PI * I * sh;
+  }
+  // 前后关系：环在行星前面就盖住行星，在后面就被行星挡住（线性空间里按预乘 alpha 叠）
+  vec3 C; float A;
+  if (cov > 0. && zr < zs) { C = pc * cov + rc * (1. - cov); A = cov + ra * (1. - cov); }
+  else { C = rc + pc * cov * (1. - ra); A = ra + cov * (1. - ra); }
+  vec3 col = A > 1e-4 ? srgb(aces(C / A * 1.15)) : vec3(0.);
+  o = vec4(col * A, A);
+}`;
+
+    /* ---------- 大气边缘：平视地平线，球心在画布下面很远 ---------- */
+    const FS_LIMB = `
+uniform vec2 uCtr, uCloudQ;
+uniform float uR, uExpo, uStarK;
+void main() {
+  vec2 px = gl_FragCoord.xy - uOff, q = (px - uCtr) / uR;
+  float d = length(q), aa = 1. / uR;
+  vec3 S = normalize(uSun), V = vec3(0., 0., 1.);
+  float cov = clamp((1. - d) / aa + .5, 0., 1.);
+  vec3 sky = vec3(0.), ground = vec3(0.);
+  vec2 qc = d > .99999 ? q * .99999 / d : q;
+  vec3 N = vec3(qc, sqrt(max(1. - dot(qc, qc), 1e-6)));
+  if (cov < 1.) sky = stars(px, .018) * uStarK * .7;
+  if (cov > 0.) {
+    float mu = dot(N, S), fp = 1. / (uR * max(N.z, .02));
+    vec3 P = vec3(N.x, N.y * .45 + N.z * .89, N.z * .45 - N.y * .89);   // 转一下，地平线落在中纬度
+    vec3 Tg = exp(-tauTo(0., mu));
+    vec3 skyE = vec3(.05, .085, .16) * smoothstep(-.22, .4, mu) + vec3(.05, .03, .02) * exp(-pow((mu + .03) / .1, 2.));
+    vec3 col = vec3(.005, .016, .04) * (ESUN * Tg * max(mu, 0.) + skyE) / PI;
+    vec3 Hh = normalize(S + V);
+    float a2 = .03, nh = max(dot(N, Hh), 0.), dd = nh * nh * (a2 - 1.) + 1.;
+    col += ESUN * Tg * a2 / (PI * dd * dd) * (.02 + .98 * pow(1. - max(dot(Hh, V), 0.), 5.)) * max(mu, 0.) * .25;
+    float c = smoothstep(uCloudQ.x, uCloudQ.y, cloudRaw(P, fp));
+    vec3 cc = .86 * (ESUN * exp(-tauTo(HR * 2., mu)) * max(mu * .8 + .1, 0.) + skyE * 1.6) / PI;
+    ground = mix(col, cc, c * .95);
+  }
+  // 大气：球外擦过去的一段、球面上从大气顶到地面，放进一个循环只内联一份
+  for (int k = uZero; k < 2; k++) {
+    if (k == 0 ? (cov >= 1. || d >= RA) : cov <= 0.) continue;
+    vec3 Tv;
+    float zt = sqrt(max(RA * RA - (k == 0 ? d * d : dot(qc, qc)), 0.));
+    vec3 ins = atmo(k == 0 ? q : qc, zt, k == 0 ? -zt : N.z, S, Tv, k == 0 ? 24 : 16, k == 0);
+    if (k == 0) sky = sky * Tv + ins; else ground = ground * Tv + ins;
+  }
+  o = vec4(srgb(aces(mix(sky, ground, cov) * uExpo)), 1.);
+}`;
+
+    /* ---------- 昼夜地图：等距圆柱投影；太阳直射点跟着指针，晨昏线和三道晨昏带（民用、航海、天文）都是逐像素算的 ---------- */
+    const FS_MAP = `
+uniform vec2 uSub, uCloudQ;
+uniform sampler2D uAtA, uAtB;
+vec3 sph(float lon, float lat) { return vec3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon)); }
+// 一组等距的细线：v 落在 st 的整数倍附近时为 1，线宽 w（和 v 同单位）
+float lines(float v, float st, float w) { float f = abs(fract(v / st + .5) - .5) * st; return 1. - smoothstep(w * .5, w * 1.5, f); }
+void main() {
+  vec2 px = gl_FragCoord.xy - uOff, uv = px / uSize;
+  float lon = (uv.x - .5) * TAU, lat = (uv.y - .5) * PI;
+  vec3 P = sph(lon, lat), S = sph(uSub.x, uSub.y);
+  float mu = dot(P, S), fp = PI / uSize.y, deg = 180. / PI;
+  float lod = log2(max(fp * float(textureSize(uAtA, 0).y) / PI, 1.));
+  vec4 A = textureLod(uAtA, uv, lod), B = textureLod(uAtB, uv, lod);
+  float land = A.y, c = smoothstep(uCloudQ.x, uCloudQ.y, (A.z - .5) * 4.);
+  vec3 day = mix(mix(vec3(.012, .04, .085), B.rgb * B.rgb, land), vec3(.62, .64, .66), c * .28);   // 地图上的云只留一层薄的，大陆看得清
+  // 太阳高度（度）：0° 以上是白天，-6、-12、-18 是三道晨昏带的界线，各降一档亮度；边上软 0.4°
+  float alt = asin(clamp(mu, -1., 1.)) * deg, ew = .4;
+  float lum = .1 + .2 * smoothstep(-18. - ew, -18. + ew, alt) + .17 * smoothstep(-12. - ew, -12. + ew, alt) + .18 * smoothstep(-6. - ew, -6. + ew, alt) + .35 * smoothstep(-ew, ew, alt);
+  lum *= .75 + .25 * smoothstep(0., 40., alt);
+  vec3 col = day * lum * 2.2;
+  col += vec3(1., .6, .28) * B.a * 2. * (1. - smoothstep(-8., 0., alt)) * (1. - .7 * c) * .9;
+  // 经纬网：每 30° 一条；赤道实一点，南北回归线和极圈是虚线
+  float pxd = fp * deg;
+  float g = max(lines(lon * deg, 30., pxd * .7), lines(lat * deg, 30., pxd * .7)) * .13;
+  g = max(g, lines(lat * deg, 180., pxd * .7) * .3);
+  float dash = step(.5, fract(lon * deg / 3.));
+  g = max(g, max(lines(abs(lat * deg) - 23.44, 1000., pxd * .7), lines(abs(lat * deg) - 66.56, 1000., pxd * .7)) * dash * .2);
+  col = mix(col, vec3(.75, .8, .88), g);
+  // 太阳直射点：一个小圆圈加圆心一点
+  vec2 sp = vec2(mod(uSub.x / TAU + .5, 1.), .5 + uSub.y / PI) * uSize;
+  vec2 dv = px - sp;
+  dv.x -= uSize.x * floor(dv.x / uSize.x + .5);
+  float r = length(dv) / uDpr;
+  col = mix(col, vec3(1., .93, .78), max(1. - smoothstep(.6, 1.4, abs(r - 5.)), 1. - smoothstep(1., 2., r)));
+  o = vec4(srgb(aces(col)), 1.);
+}`;
+
+    /* ---------- 地形晕渲：先把这一块的海拔算进一张贴图（大小变了才重算），每帧只按太阳重新打光 ---------- */
+    const FS_RELIEF0 = `
+uniform vec4 uWin;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - uOff) / uSize;
+  float lon = mix(uWin.x, uWin.z, uv.x), lat = mix(uWin.y, uWin.w, uv.y);
+  vec4 t = brandTerrain(vec3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon)), (uWin.w - uWin.y) / uSize.y);
+  o = vec4(t.x * .5 + .5, t.yzw);
+}`;
+    const FS_RELIEF = `
+uniform sampler2D uT;
+uniform vec2 uPxM;   // 一个像素多少米（东西、南北）
+float elevAt(ivec2 p) { return texelFetch(uT, clamp(p, ivec2(0), ivec2(uSize) - 1), 0).x * 2. - 1.; }
+void main() {
+  vec2 px = gl_FragCoord.xy - uOff;
+  ivec2 ip = ivec2(px);
+  vec4 t = texelFetch(uT, ip, 0);
+  float e = t.x * 2. - 1., land = t.y, m = e * 10000.;
+  // 坡度：海拔一个单位是一万米；陆地夸张 14 倍，不然从这么远看几乎是平的
+  float gx = (elevAt(ip + ivec2(1, 0)) - elevAt(ip - ivec2(1, 0))) * 10000. / (2. * uPxM.x);
+  float gy = (elevAt(ip + ivec2(0, 1)) - elevAt(ip - ivec2(0, 1))) * 10000. / (2. * uPxM.y);
+  float ve = land > .5 ? 18. : 3.;
+  vec3 n = normalize(vec3(-gx * ve, -gy * ve, 1.));
+  // 太阳：方向跟着指针，高度最低压到 9°，地图不会整张黑掉；平地的亮度保持不变，只有坡面明暗
+  vec3 S = normalize(uSun), Sd = vec3(S.xy, 0.);
+  S = normalize((length(Sd) > 1e-4 ? normalize(Sd) * sqrt(1. - max(S.z, .16) * max(S.z, .16)) : vec3(0.)) + vec3(0., 0., max(S.z, .16)));
+  float sh = max(dot(n, S), 0.) / S.z;
+  // 分层设色乘上晕渲；档和档的分界就是等高线，不另画线。海岸一道深色的细线
+  float mm = mix(min(m, -1.), max(m, 1.), smoothstep(.4, .6, land));
+  vec3 col = hyps(mm, max(fwidth(mm) * .6, 1.)) * (.3 + .75 * sh);
+  float cw = fwidth(land);
+  col *= 1. - .45 * (1. - smoothstep(cw * .3, cw * 1.2, abs(land - .5)));
+  o = vec4(srgb(col), 1.);
+}`;
+
+    /* ---------- 云层：往下看的一片积云和海。海面的反光要逐像素的视线（相机在云上面一点），云影沿太阳方向挪 ---------- */
+    const FS_DECK = `
+uniform float uExpo;
+// 一层圆顶：一个格子里一朵，位置、大小随机，云顶是半个球（边上陡、顶上圆）；grow 是这一片云长得多大（0 没有云）。返回高度（画面高度）
+float domes(vec2 p, float cell, float grow, float seed) {
+  vec2 g = p / cell, c = floor(g), f = g - c;
+  float h = 0.;
+  for (int k = uZero; k < 9; k++) {
+    vec2 o = vec2(float(k % 3), float(k / 3)) - 1.;
+    vec3 r = h33(vec3(c + o, seed));
+    float rad = (.3 + .42 * r.z) * grow;
+    vec2 dv = o + .15 + .7 * r.xy - f;
+    h = max(h, rad * sqrt(max(1. - dot(dv, dv) / max(rad * rad, 1e-6), 0.)));
+  }
+  return h * cell;
+}
+// 积云的云顶：大尺度的分形定哪里是一片积云群、哪里是晴空的海；群里一朵一朵的大形是圆顶（位置大小随机，边缘被噪声推一推，不是正圆），
+// 云顶和云边再被几层鼓包噪声（|n|：圆的一团，团和团之间一道窄缝）推出菜花一样的起伏。fine 为假时少算最细的一层：算影子用不着
+float cloudH(vec2 p, float t, bool fine) {
+  vec2 w = p + vec2(t * .01, t * .002);
+  float g = fbm(vec3(w * 1.5, 3.7 + t * .003), 4, 0.);
+  float grow = smoothstep(-.2, .4, g);
+  vec2 jw = .02 * vec2(snoise(vec3(w * 8., 1.)), snoise(vec3(w * 8., 5.)));
+  float env = domes(w + jw, .1, grow, 1.) / .1;   // 一朵云的大形，0..0.7
+  float b = 0., a = .5, f = 17.;
+  for (int i = uZero; i < 3; i++) {
+    if (i == 2 && !fine) { b += .3 * a; break; }   // 最细那层换成它的平均值
+    b += a * abs(snoise(vec3(w * f, float(i) * 4.1 + t * .01)));
+    f *= 2.4; a *= .45;
+  }
+  // 鼓包在云里和云边起作用（外轮廓也是一团一团的），离云远了就不起作用，晴空的海上不冒出碎点
+  return max(env - .05 + .24 * (b - .3) * smoothstep(-.04, .12, env), 0.) * .12;
+}
+void main() {
+  vec2 px = gl_FragCoord.xy - uOff, p = (px - uSize * .5) / uSize.y;
+  vec3 S = normalize(uSun), V = normalize(vec3(-p, 1.5));
+  float t = uTime, e = 2.5 / uSize.y, up = S.z;
+  const float HT = .09;   // 最高的云顶离海面多高（画面高度）
+  vec2 sd = length(S.xy) > 1e-4 ? normalize(S.xy) : vec2(1., 0.);
+  float slope = max(up, .03) / max(length(S.xy), .03), reach = min(HT / slope, .45);   // 朝太阳走多远，光线就高过所有云顶了
+  // 一个循环：这一点、往东、往北（云顶的法线），再朝太阳走六步看光线有没有被云挡住——既是云投在海上的影子，也是云团互相挡出的影子。
+  // 每个像素的步子错开一点（抖动），不然六步的台阶会在云边排成一排梳齿
+  float jit = h12(px), h0 = 0., hx = 0., hy = 0., vis = 1.;
+  for (int k = uZero; k < 9; k++) {
+    float st = k < 3 ? 0. : (float(k - 3) + jit) / 6. * reach;
+    float h = cloudH(p + (k == 1 ? vec2(e, 0.) : k == 2 ? vec2(0., e) : vec2(0.)) + sd * st, t, k < 3);
+    if (k == 0) h0 = h; else if (k == 1) hx = h; else if (k == 2) hy = h;
+    else vis *= 1. - .9 * smoothstep(0., .008, h - (h0 + st * slope));
+  }
+  if (up < .0) vis = 0.;
+  vec3 Tg = exp(-tauTo(0., up)), Tc = exp(-tauTo(HR * 2., up));
+  vec3 skyE = vec3(.05, .085, .16) * smoothstep(-.22, .4, up) + vec3(.05, .03, .02) * exp(-pow((up + .03) / .1, 2.));
+  // 海面：大片的深浅（洋流、浮游生物），细浪的法线，GGX 反光；云影把直射光挡掉。海水本身要有一点亮度，影子才看得出来
+  float wv = fbm(vec3(p * 3., 7.), 3, 0.);
+  vec3 n = normalize(vec3(.05 * snoise(vec3(p * 24., t * .05)), .05 * snoise(vec3(p * 24. + 9., t * .05)), 1.));
+  vec3 Hh = normalize(S + V);
+  float a2 = .06 + .04 * wv, nh = max(dot(n, Hh), 0.), dd = nh * nh * (a2 - 1.) + 1.;
+  float F = .02 + .98 * pow(1. - max(dot(Hh, V), 0.), 5.);
+  vec3 col = vec3(.008, .032, .062) * (.85 + .3 * wv) * (ESUN * Tg * max(up, 0.) * vis + skyE) / PI;
+  col += ESUN * Tg * a2 / (PI * dd * dd) * F * max(dot(n, S), 0.) * .25 * vis;
+  // 云：散射体，光在里面绕几圈才出来，明暗比石头平得多：背阴面也透着光（包裹光照），被别的云团挡住的地方暗下去、偏天光的蓝；
+  // 圆顶之间的缝里光进不去，暗一些
+  vec3 cn = normalize(vec3(-(hx - h0) / e, -(hy - h0) / e, 1.));
+  float ndl = dot(cn, S), day = smoothstep(-.06, .03, up);
+  float lam = (max(ndl, 0.) * .45 + .55 * (ndl * .5 + .5)) * mix(.4, 1., vis) * day;
+  float ao = .6 + .4 * smoothstep(0., HT * .6, h0);
+  vec3 cc = (ESUN * Tc * lam * (.8 + .2 * ao) + skyE * (1.4 + 1.2 * cn.z) * ao) / PI;
+  // 云边薄，透出一点下面的海
+  col = mix(col, cc, smoothstep(.0003, .01, h0) * .97);
+  // 从轨道往下看隔着整层大气：一层很淡的蓝色散射（影子挡不住它，所以要淡，不然海上的云影看不出来）
+  col += vec3(.007, .013, .028) * ESUN * smoothstep(-.1, .4, up) / PI;
+  o = vec4(srgb(aces(col * uExpo)), 1.);
+}`;
+
+    /* ---------- 图集：整颗星球一张经纬度图（1024×512）。第一遍借晕渲的地形程序把整个球算一遍，
+       第二遍读回来算云、地表底色和灯光：存海拔、陆地、云、离海多远；底色和灯光另一张。地形函数只编一份 ---------- */
+    // 两张图分两个程序画（OUT 0 / 1），理由同主图的地面：一个程序写两张图，第一次画的时候整页卡一秒
+    const FS_ATLAS = `
+uniform sampler2D uT;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - uOff) / uSize;
+  vec4 T = texelFetch(uT, ivec2(gl_FragCoord.xy - uOff), 0), t = vec4(T.x * 2. - 1., T.yzw);
+  float lon = (uv.x - .5) * TAU, lat = (uv.y - .5) * PI, fp = PI / uSize.y;
+  vec3 P = vec3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon));
+#if OUT == 0
+  o = vec4(T.xy, (cloudRaw(P, fp) - .45 * brandClear(P)) * .25 + .5, T.w);   // 品牌名那一片云少（和主图同一个范围），直接算进云里
+#else
+  o = vec4(sqrt(landAlb(t, lat, P, fp)), brandLights(P, t, .7 / fp) * .5);
+#endif
+}`;
+
+    // 球用的大气常数换成 uniform：小星球的大气要按比例画厚一点，不然只有半个像素
+    const ATM_U = '#define ATM_HR uAtm.x\n#define ATM_HM uAtm.y\n#define ATM_TOP uAtm.z\n#define ATM_BR uBR\n#define ATM_BM uBM\nuniform vec3 uAtm, uBR, uBM;\n';
+    const SRC = {
+      ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(b => [`sphere${b}`, () => HEAD + `#define BODY ${b}\n#define GAS_PAL ${b === 3 ? 2 : 0}\n#define HAS_ATM ${b === 0 || b === 1 || b === 3 ? 1 : 0}\n` + ATM_U + GLSL_COMMON + GLSL_ATMO + GLSL_HYPS + GLSL_BODIES + FS_SPHERE])),
+      ring: () => HEAD + '#define GAS_PAL 1\n' + GLSL_COMMON + GLSL_ATMO + GLSL_BODIES + FS_RING,
+      limb: () => HEAD + GLSL_COMMON + GLSL_ATMO + GLSL_STARS + GLSL_CLOUD + FS_LIMB,
+      map: () => HEAD + GLSL_COMMON + GLSL_ATMO + FS_MAP,
+      relief0: () => HEAD + GLSL_COMMON + Brand.GLSL + FS_RELIEF0,
+      relief: () => HEAD + GLSL_COMMON + GLSL_HYPS + FS_RELIEF,
+      deck: () => HEAD + GLSL_COMMON + GLSL_ATMO + FS_DECK,
+      atlas: () => HEAD + '#define OUT 0\n' + GLSL_COMMON + Brand.GLSL + GLSL_LAND + GLSL_CLOUD + FS_ATLAS,   // 地形函数在这里不调用，编译器会丢掉
+      atlas1: () => HEAD + '#define OUT 1\n' + GLSL_COMMON + Brand.GLSL + GLSL_LAND + GLSL_CLOUD + FS_ATLAS,
+    };
+
+    /* ---------- 程序：用到哪种才编哪种 ---------- */
+    const VS = '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0., 1.); }';
+    const shader = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+    let vs = null, waited = false;
+    const progs = {};
+    const make = k => {
+      if (progs[k]) return;
+      vs = vs || shader(gl.VERTEX_SHADER, VS);
+      const fs = shader(gl.FRAGMENT_SHADER, SRC[k]()), p = gl.createProgram();
+      gl.attachShader(p, vs);
+      gl.attachShader(p, fs);
+      gl.bindAttribLocation(p, 0, 'a');
+      gl.linkProgram(p);
+      progs[k] = { p, fs, st: 0, U: new Map() };   // st：0 编译中，1 可用，-1 失败
+    };
+    // 编好了才返回程序。开编要隔开一点：着色器翻译那一步在 GPU 进程里排队，一次塞一堆，后面每一帧拷画布都得等它们，会卡上一秒多。
+    // 没有并行编译时一帧最多等一个
+    let lastMake = -1e9;
+    const canMake = () => performance.now() - lastMake > 180;
+    const ready = k => {
+      if (!progs[k]) { if (!canMake()) return null; lastMake = performance.now(); make(k); }
+      const P = progs[k];
+      if (P.st) return P.st > 0 ? P : null;
+      if (PAR ? !gl.getProgramParameter(P.p, PAR.COMPLETION_STATUS_KHR) : waited) return null;
+      waited = !PAR;
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { console.error(k, gl.getShaderInfoLog(P.fs) || gl.getProgramInfoLog(P.p)); P.st = -1; return null; }
+      P.st = 1;
+      return P;
+    };
+    let cur = null;
+    const U = n => { let l = cur.U.get(n); if (l === undefined) { l = gl.getUniformLocation(cur.p, n); cur.U.set(n, l); } return l; };
+    const u1f = (n, a) => gl.uniform1f(U(n), a), u2f = (n, a, b) => gl.uniform2f(U(n), a, b), u1i = (n, a) => gl.uniform1i(U(n), a);
+    const u3f = (n, v) => gl.uniform3f(U(n), v[0], v[1], v[2]), u4f = (n, v) => gl.uniform4f(U(n), v[0], v[1], v[2], v[3]);
+
+    // 品牌遮罩的模糊会改掉顶点状态，所以每次画之前都重新挂一次
+    const useQuad = () => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); };
+    const tex = (w, h, ifmt, type, min, wrapS) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, gl.RGBA, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, min === gl.NEAREST ? gl.NEAREST : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS || gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+
+    /* ---------- 品牌名大陆：遮罩和图集，第一次用到时才做；图集一帧算一条 ---------- */
+    let masks = null, atlas = null, brandGen = 0;
+    // 一帧算一条，GPU 一帧只多干十几毫秒，主图不掉帧；单独拿去用、页面上没有主图时一帧算四条，快一点画出来
+    const AW = 1024, AH = 512, STRIP = AH / (document.getElementById('gl') ? 16 : 4);
+    function stepAtlas() {
+      if (atlas && atlas.done) return true;
+      const P0 = ready('relief0'), P1 = ready('atlas'), P2 = ready('atlas1');
+      if (!P0 || !P1 || !P2) return false;
+      if (!masks) return false;   // 等字体、遮罩做好
+      if (!atlas) atlas = { T: tex(AW, AH, IF, TY, gl.NEAREST), A: tex(AW, AH, IF, TY, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT), B: tex(AW, AH, gl.RGBA8, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT), row: 0, frame: -1 };
+      if (atlas.frame === frameNo) return false;   // 一帧只算一条
+      atlas.frame = frameNo;
+      const pass2 = atlas.row >= AH, y = atlas.row % AH;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.viewport(0, 0, AW, AH);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, y, AW, STRIP);
+      // 第一遍算地形；第二遍读它，海拔陆地云一张、底色灯光一张
+      for (const [P, out] of pass2 ? [[P1, atlas.A], [P2, atlas.B]] : [[P0, atlas.T]]) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+        Brand.bind(gl, P.p, masks, 2);
+        cur = P;
+        useQuad();
+        u2f('uOff', 0, 0);
+        u2f('uSize', AW, AH);
+        if (pass2) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas.T); u1i('uT', 0); }
+        else u4f('uWin', [-Math.PI, -Math.PI / 2, Math.PI, Math.PI / 2]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      atlas.row += STRIP;
+      if (atlas.row >= AH * 2) {
+        for (const t of [atlas.A, atlas.B]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+        gl.deleteTexture(atlas.T);
+        atlas.done = true;
+      }
+      return false;   // 这一帧在算图集，用到它的零件下一帧再画
+    }
+    const bindAtlas = () => {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas.A);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, atlas.B);
+      u1i('uAtA', 0); u1i('uAtB', 1);
+    };
+
+    /* ---------- 每种零件的参数 ---------- */
+    // 视线坐标 → 星球本地坐标的旋转（按行存，传给 GL 时转置）
+    const rx = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+    const ry = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+    const rz = a => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+    const mul = (A, B) => { const R = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R.push(A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]); return R; };
+    const T = M => [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+    const EBR = [5.8, 13.5, 33.1];
+    // 每种星球：编号、本来的朝向、大气（标高、米氏标高、大气顶、瑞利和米氏系数；垂直方向的光学厚度和真的差不多）、曝光。
+    // 类地行星的朝向让品牌名大陆（北纬 25°）正对着看的人
+    const BODY = {
+      terran: { id: 0, rot: rx(-0.433), atm: [0.012, 0.0025, 1.065, EBR.map(v => v * 0.67), [5.8, 5.8, 5.8]], expo: 1.1 },
+      desert: { id: 1, rot: rz(0.42), atm: [0.012, 0.006, 1.06, [0.83, 1.33, 2.17], [3.47, 2.53, 1.73]], expo: 1.15 },
+      gas: { id: 2, rot: rz(-0.05), atm: null, expo: 1.05 },
+      ice: { id: 3, rot: mul(rz(0.48), rx(-0.2)), atm: [0.02, 0.004, 1.1, [2.45, 5.95, 9.1], [1.2, 1.2, 1.2]], expo: 1.15 },
+      moon: { id: 4, rot: rx(0.25), atm: null, expo: 1.7 },
+      icy: { id: 5, rot: mul(rx(0.35), rz(-0.2)), atm: null, expo: 1 },
+      lava: { id: 6, rot: rx(0.2), atm: null, expo: 1.15 },
+    };
+    const sunOf = r => Sun.dir(r.left + r.width / 2, r.top + r.height / 2);
+    const KIND = {
+      sphere(it, W, H, r) {
+        const B = BODY[it.c.dataset.type] || BODY.terran;
+        if (B.id === 0 && !stepAtlas()) return null;
+        // 自转滑杆转的是经度（c._lon）
+        const rot = mul(ry(-(it.c._lon || 0)), B.rot);
+        return {
+          key: `${it.c._lon || 0}`, S: sunOf(r), anim: B.id === 2 || B.id === 3 || B.id === 6,
+          set() {
+            u2f('uCtr', W / 2, H / 2);
+            u1f('uRad', W / 2 / 1.24);
+            gl.uniformMatrix3fv(U('uRot'), false, T(rot));
+            u1i('uLayer', +(it.c.dataset.layer || 0));
+            u1f('uExpo', B.expo);
+            u2f('uCloudQ', CLOUDQ[0], CLOUDQ[1]);
+            if (B.atm) { u3f('uAtm', B.atm); u3f('uBR', B.atm[3]); u3f('uBM', B.atm[4]); }
+            if (B.id === 0) bindAtlas();
+          },
+        };
+      },
+      ring(it, W, H, r) {
+        return { S: sunOf(r), anim: true, set() { u2f('uCtr', W / 2, H * 0.5); u1f('uRad', Math.min(W / 5.1, H / 2.6)); } };
+      },
+      limb(it, W, H, r) {
+        // 和主图同一套：画面里那颗星球的球心在格子下面很远（地平线在格子 40% 高处，半径是格子宽的 1.7 倍），
+        // 指针在球面上就是那一点正午；指针到了地平线上方的天上，太阳落到星球背后，地平线上只剩一圈逆光的大气
+        const Rc = r.width * 1.7, S = Sun.over((Sun.x - r.left - r.width / 2) / Rc, (r.top + r.height * 0.4 + Rc - Sun.y) / Rc);
+        // 地平线下面一点那块地面朝着太阳的程度定曝光：背光时相机开大光圈，星星亮起来
+        const mu = 0.95 * S[1] + 0.31 * S[2], night = Math.min(1, Math.max(0, (0.05 - mu) / 0.4));
+        const R = W * 1.7;
+        return {
+          S, set() {
+            u2f('uCtr', W / 2, H * 0.6 - R);
+            u1f('uR', R);
+            u1f('uExpo', 1 + 0.9 * night);
+            u1f('uStarK', 0.12 + 0.88 * night);
+            u2f('uCloudQ', CLOUDQ[0], CLOUDQ[1]);
+          },
+        };
+      },
+      map(it, W, H, r) {
+        if (!stepAtlas()) return null;
+        // 太阳直射点：经度跟着指针左右（出了地图就绕回来），纬度跟着上下、夹在南北回归线之间
+        const lon = (((Sun.x - r.left) / r.width) % 1 + 1) % 1 * 2 * Math.PI - Math.PI;
+        const lat = Math.max(-0.409, Math.min(0.409, (r.top + r.height / 2 - Sun.y) / r.height * Math.PI));
+        return { key: `${lon.toFixed(4)},${lat.toFixed(4)}`, S: [0, 0, 1], set() { u2f('uSub', lon, lat); u2f('uCloudQ', CLOUDQ[0], CLOUDQ[1]); bindAtlas(); } };
+      },
+      relief(it, W, H, r) {
+        // 窗口：以品牌名大陆为中心（北纬 25°、经度 0°），东西 80°，南北按画布的长宽比
+        const lat0 = 25 * Math.PI / 180, wLon = 80 * Math.PI / 180, hLat = wLon * Math.cos(lat0) * H / W;
+        const win = [-wLon / 2, lat0 - hLat / 2, wLon / 2, lat0 + hLat / 2];
+        // 海拔贴图按画布大小算，分八帧算完（一次算完 GPU 会卡住大半秒）
+        if (!it.rt || it.rt.w !== W || it.rt.h !== H || it.rt.row < H) {
+          const P0 = ready('relief0');
+          if (!P0) return null;
+          if (!masks) return null;
+          if (!it.rt || it.rt.w !== W || it.rt.h !== H) {
+            if (it.rt) gl.deleteTexture(it.rt.t);
+            it.rt = { w: W, h: H, t: tex(W, H, IF, TY, gl.NEAREST), row: 0, frame: -1 };
+            // 比例尺：1000 公里在这张图上多宽
+            const bar = it.c.closest('.rf')?.querySelector('.rf-scale i');
+            if (bar) bar.style.width = `${(1000 / (wLon * Math.cos(lat0) * 6371 / r.width)).toFixed(1)}px`;
+          }
+          if (it.rt.frame === frameNo) return null;
+          it.rt.frame = frameNo;
+          const strip = Math.ceil(H / 8);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, it.rt.t, 0);
+          gl.viewport(0, 0, W, H);
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, it.rt.row, W, strip);
+          Brand.bind(gl, P0.p, masks, 2);
+          cur = P0;
+          useQuad();
+          u2f('uOff', 0, 0);
+          u2f('uSize', W, H);
+          u4f('uWin', win);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          gl.disable(gl.SCISSOR_TEST);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          it.rt.row += strip;
+          return null;
+        }
+        const mx = wLon * Math.cos(lat0) * 6371000 / W, my = (win[3] - win[1]) * 6371000 / H;
+        return {
+          S: sunOf(r),
+          set() { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, it.rt.t); u1i('uT', 0); u2f('uPxM', mx, my); },
+        };
+      },
+      deck(it, W, H, r) {
+        // 指针定太阳的方位；指针离得越远太阳越低，再远也只低到地平线上 7°（天顶角压到 83° 以内）：这一格永远是白天，
+        // 太阳低的时候影子拉长、光偏暖。指针在格子正中，太阳当头，海面的反光就在云缝里
+        const [x, y, z] = Sun.dir(r.left + r.width / 2, r.top + r.height / 2, Math.max(r.width, r.height) * 0.5);
+        const th = Math.acos(Math.max(-1, Math.min(1, z))) * 83 / 180, l = Math.hypot(x, y) || 1;
+        const S = [x / l * Math.sin(th), y / l * Math.sin(th), Math.cos(th)];
+        return { S, anim: true, fps: 20, set() { u1f('uExpo', 1 + 0.6 * Math.min(1, Math.max(0, (0.25 - S[2]) / 0.35))); } };   // 云漂得很慢，一秒画二十次就够
+      },
+    };
+
+    /* ---------- 每帧：看得见的零件，太阳、大小、状态有变化的才重画 ---------- */
+    const items = new Map(), vis = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(items.get(e.target)) : vis.delete(items.get(e.target)))), { rootMargin: '80px' });
+    document.querySelectorAll('canvas.pg').forEach(c => {
+      if (!KIND[c.dataset.kind]) return;
+      const kind = c.dataset.kind, prog = kind === 'sphere' ? `sphere${(BODY[c.dataset.type] || BODY.terran).id}` : kind;
+      items.set(c, { c, ctx: null, kind, prog, key: '', orb: c.closest('.orb') });
+      io.observe(c);
+    });
+    let hold = !!document.querySelector('canvas[data-wait="1"]'), frameNo = 0, needMasks = false;
+    const api = {};
+    const all = [...items.values()], progsUsed = new Set(all.map(it => it.prog));
+    const deps = it => (it.kind === 'map' || it.prog === 'sphere0' ? ['relief0', 'atlas', 'atlas1', it.prog] : it.kind === 'relief' ? ['relief0', it.prog] : [it.prog]);
+    all.forEach(it => deps(it).forEach(k => progsUsed.add(k)));
+    // 快滚到的零件（上下各一屏以内）先把程序编上，滚到的时候就不用等
+    const want = new Set();
+    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) deps(items.get(e.target)).forEach(k => want.add(k)); }), { rootMargin: '100% 0px' });
+    all.forEach(it => near.observe(it.c));
+    const prep = () => {
+      cv = document.createElement('canvas');
+      gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
+      if (!gl) {   // 有 WebGL2 的接口但开不出上下文（显卡被拉黑之类）：退回 CSS 平替
+        root.dataset.render = 'css';
+        document.dispatchEvent(new Event('planet-gl-lost'));
+        return;
+      }
+      PAR = gl.getExtension('KHR_parallel_shader_compile');
+      const half = !!gl.getExtension('EXT_color_buffer_float');
+      IF = half ? gl.RGBA16F : gl.RGBA8;
+      TY = half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+      quad = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      fb = gl.createFramebuffer();
+      // 品牌名的遮罩先做：它的模糊程序是同步编的，要是排在一堆后台编译后面，会把主线程卡住好几秒
+      if (progsUsed.has('atlas') || progsUsed.has('relief0')) {
+        needMasks = true;
+        Brand.ready.then(() => {
+          if (!gl) return;
+          masks = Brand.build(gl);
+          // 字体晚到：换上新遮罩，图集和晕渲的海拔重算，用到它们的格子重画
+          if (Brand.early()) Brand.loaded.then(() => {
+            gl.deleteTexture(masks.S); gl.deleteTexture(masks.B);
+            masks = Brand.build(gl);
+            if (atlas) { [atlas.T, atlas.A, atlas.B].forEach(t => t && gl.deleteTexture(t)); atlas = null; }
+            items.forEach(it => { if (it.rt) it.rt.row = 0; });
+            brandGen++;
+          });
+        });
+      }
+    };
+    const release = () => {
+      if (!hold) return;
+      hold = false;
+      prep();
+    };
+    if (hold) {
+      document.addEventListener('hero-ready', release);
+      setTimeout(release, 6000);
+    } else prep();
+    Sun.draws.push(now => {
+      frameNo++;
+      if (hold || !gl || root.dataset.render !== 'gl') return;
+      if (needMasks && !masks) return;   // 遮罩还没做（等字体）：先什么都不编，免得后台编译排在遮罩的同步编译前面，把主线程卡住
+      // 看得见的画的时候按需编；画完再补编一个快滚到的
+      const prefetch = () => { if (canMake()) for (const k of want) if (!progs[k]) { lastMake = performance.now(); make(k); break; } };
+      if (!vis.size) { prefetch(); return; }
+      const dpr = Math.min(devicePixelRatio || 1, 2), jobs = [];
+      for (const it of vis) jobs.push([it, it.c.getBoundingClientRect(), it.c.offsetWidth, it.c.offsetHeight]);   // 先量完再画，免得来回排版
+      let mw = cv.width, mh = cv.height;
+      for (const [, , w, h] of jobs) { mw = Math.max(mw, Math.ceil(w * dpr)); mh = Math.max(mh, Math.ceil(h * dpr)); }
+      if (mw > cv.width || mh > cv.height) { cv.width = mw; cv.height = mh; }
+      waited = false;
+      const t = REDUCED ? 0 : now / 1000;
+      for (const [it, r, w, h] of jobs) {
+        if (!w || !h) continue;
+        const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+        const P = ready(it.prog);
+        if (!P) continue;   // 还没编好：不记 key，下一帧再试
+        const job = KIND[it.kind](it, W, H, r);
+        if (!job) continue;
+        const key = `${job.S.map(v => v.toFixed(4))}|${W}x${H}|${job.key || ''}|${brandGen}|${job.anim && !REDUCED ? Math.floor(t * (job.fps || 30)) : ''}`;
+        if (key === it.key) continue;
+        it.key = key;
+        if (it.c.width !== W || it.c.height !== H) { it.c.width = W; it.c.height = H; }
+        cur = P;
+        gl.useProgram(P.p);
+        useQuad();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, cv.height - H, W, H);   // 画在左上角，拷的时候从 (0, 0) 取
+        u2f('uOff', 0, cv.height - H);
+        u2f('uSize', W, H);
+        u3f('uSun', job.S);
+        u1f('uTime', t);
+        u1f('uDpr', W / w);
+        job.set();
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        it.ctx = it.ctx || it.c.getContext('2d');
+        it.ctx.clearRect(0, 0, W, H);
+        it.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+        if (it.orb && !it.orb.classList.contains('drawn')) it.orb.classList.add('drawn');
+      }
+      prefetch();
+    });
+    return api;
+  })();
+</script>
+
+<script data-part="planet-css">
+  /* CSS 平替：每颗 .orb 上那一层“夜”转到太阳的方向，椭圆的宽是太阳和视线夹角余弦的绝对值；样式见 .orb */
+  const PlanetCSS = (() => {
+    const root = document.documentElement;
+    if (!root.dataset.render) root.dataset.render = 'css';
+    const api = {}, vis = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))), { rootMargin: '80px' });
+    document.querySelectorAll('.orb').forEach(o => io.observe(o));
+    Sun.draws.push(() => {
+      if (root.dataset.render !== 'css' || !vis.size) return;
+      const rs = [...vis].map(o => [o, o.getBoundingClientRect()]);   // 先量完再写
+      for (const [o, r] of rs) {
+        const [x, y, z] = Sun.dir(r.left + r.width / 2, r.top + r.height / 2);
+        o.style.setProperty('--az', `${Math.atan2(-y, x).toFixed(4)}rad`);
+        o.style.setProperty('--k', `${(Math.abs(z) * 50).toFixed(2)}%`);
+        const ph = z >= 0 ? 'g' : 'c';
+        if (o.dataset.ph !== ph) o.dataset.ph = ph;
+      }
+    });
+    return api;
+  })();
+</script>
+
+<script data-part="relief">
+  // 图例：和着色器里同一张分层设色表（HYPS，这里写成十六进制），一档一格、等宽；刻度标在几档的分界上（两头不标，字不会贴着格子边）
+  (() => {
+    const B = [-4000, -2000, -200, 0, 200, 500, 1000, 2000, 3000, 4000];
+    const C = ['#5c8ab8', '#6694bf', '#75a3c9', '#94bdd9', '#739e6b', '#9eb878', '#d1cf8f', '#dbb880', '#bd8f6b', '#99786e', '#f0f0f2'];
+    const n = C.length, at = i => (i / n * 100).toFixed(3) + '%';
+    document.querySelectorAll('.rf').forEach(rf => {
+      rf.querySelector('.rf-ramp').style.background = `linear-gradient(90deg, ${C.map((c, i) => `${c} ${at(i)} ${at(i + 1)}`).join(', ')})`;
+      rf.querySelector('.rf-ticks').innerHTML = [0, 2, 3, 6, 9].map(k => `<span style="left:${at(k + 1)}">${B[k] < 0 ? '−' + -B[k] : B[k]}${k === 9 ? '<i>&nbsp;m</i>' : ''}</span>`).join('');
+    });
+  })();
+</script>
+
+<script data-part="orbit">
+  /* 轨道图：一条椭圆轨道（近地点低、远地点高），轨道面斜着看，在画面上是个扁椭圆；一道虚线是拱线（近地点到远地点）。
+     太阳照不到的那一段——在行星背后的影子圆柱里——画成虚线，卫星走进去也变暗。太阳光画成平行的细线，从指针那边照过来，
+     太阳越接近正对着看的人（或者正背后），光线在画面上越短越淡。
+     单位是行星半径；在行星后面的那一半画在下层 svg，前面的一半画在上层 */
+  (() => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const A = 2.45, E = 0.36, TILT = 0.42, ROLL = -0.2, W0 = 2.55;   // 半长轴、偏心率、轨道面和视线的夹角、画面里歪一点、近地点方向
+    const pos = nu => {
+      const r = A * (1 - E * E) / (1 + E * Math.cos(nu)), x0 = r * Math.cos(nu + W0), y0 = r * Math.sin(nu + W0);
+      const x1 = x0, y1 = y0 * Math.sin(TILT), z = y0 * Math.cos(TILT);   // 轨道面绕 x 轴转到斜着看
+      return [x1 * Math.cos(ROLL) - y1 * Math.sin(ROLL), x1 * Math.sin(ROLL) + y1 * Math.cos(ROLL), z];
+    };
+    document.querySelectorAll('.ob').forEach(ob => {
+      const back = ob.querySelector('.ob-back'), front = ob.querySelector('.ob-front'), planet = ob.querySelector('.orb');
+      const el = (p, tag, cls) => { const e = document.createElementNS(NS, tag); if (cls) e.setAttribute('class', cls); p.append(e); return e; };
+      const rays = el(back, 'path', 'ray'), aps = el(back, 'path', 'aps');
+      const L = [back, front].map(s => ({ lit: el(s, 'path', 'lit'), dark: el(s, 'path', 'dark') }));
+      const marks = [[0, '近地点'], [Math.PI, '远地点']].map(([nu, t]) => ({ nu, t }));
+      marks.forEach(m => { m.tick = el(back, 'line', 'tick'); m.label = el(back, 'text'); m.label.textContent = m.t; });
+      const sats = [el(back, 'circle', 'sat'), el(front, 'circle', 'sat')];
+      // 开普勒方程：平近点角 → 偏近点角 → 真近点角，近地点走得快、远地点走得慢
+      const trueAnom = M => { let Ea = M; for (let i = 0; i < 6; i++) Ea -= (Ea - E * Math.sin(Ea) - M) / (1 - E * Math.cos(Ea)); return 2 * Math.atan2(Math.sqrt(1 + E) * Math.sin(Ea / 2), Math.sqrt(1 - E) * Math.cos(Ea / 2)); };
+      const t0 = performance.now();
+      Sun.draws.push(now => {
+        const r = ob.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
+        const pr = planet.getBoundingClientRect(), R = pr.width / 2, cx = pr.left + R - r.left, cy = pr.top + R - r.top;
+        const S = Sun.dir(pr.left + R, pr.top + R);
+        const inShadow = p => { const b = p[0] * S[0] + p[1] * S[1] + p[2] * S[2]; return b < 0 && Math.hypot(p[0] - b * S[0], p[1] - b * S[1], p[2] - b * S[2]) < 1; };
+        const XY = p => `${(cx + p[0] * R).toFixed(1)},${(cy - p[1] * R).toFixed(1)}`;
+        // 太阳光：屏幕上光走的方向 u（从太阳那边往行星），每隔 9px 一道，铺满图框（每道线按图框裁一下）；
+        // 穿过行星的那几道只画到行星为止，后面是影子
+        const sl = Math.hypot(S[0], S[1]), T = Math.hypot(r.width, r.height) * 2;
+        let rd = '';
+        if (sl > 0.04) {
+          const ux = -S[0] / sl, uy = S[1] / sl, vx = -uy, vy = ux;
+          for (let o = -Math.ceil(T / 9) * 9; o <= T; o += 9) {
+            const ox = cx + vx * o, oy = cy + vy * o;
+            let t0 = -T, t1 = Math.abs(o) < R ? 0 : T;
+            for (const [p, q] of [[-ux, ox], [ux, r.width - ox], [-uy, oy], [uy, r.height - oy]]) {   // Liang–Barsky：线段 o + u t 裁进图框
+              if (Math.abs(p) < 1e-9) { if (q < 0) t0 = t1 + 1; continue; }
+              const t = q / p;
+              if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+            }
+            if (t1 > t0) rd += `M${(ox + ux * t0).toFixed(1)},${(oy + uy * t0).toFixed(1)}L${(ox + ux * t1).toFixed(1)},${(oy + uy * t1).toFixed(1)}`;
+          }
+        }
+        rays.setAttribute('d', rd);
+        rays.style.opacity = Math.min(1, sl * 2.5).toFixed(3);
+        aps.setAttribute('d', `M${XY(pos(0))}L${XY(pos(Math.PI))}`);
+        const d = [{ lit: '', dark: '' }, { lit: '', dark: '' }];
+        let prev = null;
+        for (let i = 0; i <= 240; i++) {
+          const p = pos(i / 240 * Math.PI * 2), layer = p[2] >= 0 ? 1 : 0, kind = inShadow(p) ? 'dark' : 'lit', k = `${layer}${kind}`;
+          // 换段时从上一个点接着画，线不断
+          d[layer][kind] += (k === prev?.k ? ' L' : ` M${prev ? XY(prev.p) + ' L' : ''}`) + XY(p);
+          prev = { k, p };
+        }
+        [0, 1].forEach(l => { L[l].lit.setAttribute('d', d[l].lit); L[l].dark.setAttribute('d', d[l].dark); });
+        for (const m of marks) {
+          const p = pos(m.nu), [x, y] = XY(p).split(',').map(Number), ox = p[0] / Math.hypot(p[0], p[1]), oy = -p[1] / Math.hypot(p[0], p[1]);
+          m.tick.setAttribute('x1', x + ox * 4); m.tick.setAttribute('y1', y + oy * 4);
+          m.tick.setAttribute('x2', x + ox * 9); m.tick.setAttribute('y2', y + oy * 9);
+          m.label.setAttribute('x', x + ox * 13); m.label.setAttribute('y', y + oy * 13 + 3);
+          m.label.setAttribute('text-anchor', ox > 0.3 ? 'start' : ox < -0.3 ? 'end' : 'middle');
+        }
+        // 卫星：14 秒一圈；减少动态时停在一处
+        const nu = Sun.reduced ? 2.2 : trueAnom(((now - t0) / 14000 % 1) * Math.PI * 2);
+        const p = pos(nu), [x, y] = XY(p).split(',');
+        const on = p[2] >= 0 ? 1 : 0, dark = inShadow(p);
+        sats.forEach((s, i) => { s.style.display = i === on ? '' : 'none'; s.setAttribute('cx', x); s.setAttribute('cy', y); s.setAttribute('r', 3.4); s.classList.toggle('in', dark); });
+      });
+    });
+  })();
+</script>
+
+<script data-part="layers">
+  // 单选组：点选，或者用方向键在三颗之间挪
+  (() => {
+    document.querySelectorAll('.ly').forEach(g => {
+      const bs = [...g.querySelectorAll('[role="radio"]')];
+      const pick = b => bs.forEach(x => { const on = x === b; x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
+      bs.forEach((b, i) => {
+        b.addEventListener('click', () => pick(b));
+        b.addEventListener('keydown', e => {
+          const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!d) return;
+          e.preventDefault();
+          const n = bs[(i + d + bs.length) % bs.length];
+          pick(n);
+          n.focus();
+        });
+      });
+      pick(bs.find(b => b.getAttribute('aria-checked') === 'true') || bs[0]);
+    });
+  })();
+</script>
+
+<script data-part="spin">
+  // 自转滑杆：滑块的值是中央经线；WebGL 版转球，CSS 平替挪大陆
+  (() => {
+    document.querySelectorAll('.sp').forEach(sp => {
+      const inp = sp.querySelector('input'), c = sp.querySelector('canvas.pg');
+      const set = () => {
+        const v = +inp.value;
+        if (c) c._lon = v * Math.PI / 180;
+        sp.style.setProperty('--lon', v);
+      };
+      inp.addEventListener('input', set);
+      set();
+    });
+  })();
+</script>
+
+<script>
+  // 元素库的渲染方式：默认 WebGL；没有 WebGL2 时只能用 CSS 平替
+  (() => {
+    const seg = document.querySelector('.seg'), btns = [...seg.querySelectorAll('button')];
+    const set = m => {
+      document.documentElement.dataset.render = m;
+      btns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+    };
+    if (!PlanetGL) { seg.hidden = true; set('css'); return; }
+    btns.forEach(b => b.addEventListener('click', () => set(b.dataset.mode)));
+    document.addEventListener('planet-gl-lost', () => { seg.hidden = true; set('css'); });
+    set('gl');
+  })();
+</script>
+</body>
+</html>
