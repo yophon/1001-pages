@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>药板 · 一千零一页</title>
+<meta name="description" content="一板按星期排的药板：透明泡罩罩着药片，品牌名印在铝箔上；按一下泡罩塌下去，药片从背面顶出来。下面拆出能放进产品的每日打卡、周药盒、提醒、余量和药片外观。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡首帧：先按 print 下载，到了再挂上。所有高度都在样式里写死，换字不会跳 -->
+<link id="bl-fonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap"></noscript>
+<style data-part="core">
+  /* 配色和字体，所有元素共用。换一套颜色只改这几个变量 */
+  :root {
+    --bl-ink: #33296f;      /* 铝箔上的印字 */
+    --bl-pill: #ee9a8f;     /* 药片 */
+    --bl-text: #221e2d;
+    --bl-dim: #6c6780;
+    --bl-font: "Barlow", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+</style>
+<style data-part="blister">
+  /* 药板的料。铝箔 .bl-foil：斜着的几道亮暗带是反出来的环境，细点是热封压出来的网纹。
+     一格 .bl-cell 里是一个按钮 .bl-bubble（透明泡罩）罩着一片 .bl-pill（药片），--d 是泡罩直径。
+     按下去格子上加 .is-pressing（泡罩塌下去），按穿了是 .is-popped（铝箔破口、塑料压皱、药片没了），两个 class 都由脚本加 */
+  .bl-foil {
+    --bl-hole: #7b7590;     /* 破口里透出来的颜色：药板后面是什么就写什么 */
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cg fill-opacity='.13'%3E%3Ccircle cx='2' cy='2' r='.8'/%3E%3Ccircle cx='5' cy='5' r='.8'/%3E%3C/g%3E%3Cg fill='%23fff' fill-opacity='.6'%3E%3Ccircle cx='1.4' cy='1.4' r='.75'/%3E%3Ccircle cx='4.4' cy='4.4' r='.75'/%3E%3C/g%3E%3C/svg%3E") 0 0 / var(--bl-knurl, 5px) var(--bl-knurl, 5px),
+      linear-gradient(112deg, #a7acb8, #eceef2 17%, #b3b7c2 33%, #fbfcfd 48%, #c9ccd4 55%, #9ea4b1 69%, #e3e6eb 85%, #abb0bb);
+    color: var(--bl-ink);
+  }
+  .bl-cell { --d: 40px; position: relative; display: grid; place-items: center; }
+  .bl-bubble {
+    position: relative; display: grid; place-items: center; width: var(--d); height: var(--d); padding: 0; border: 0; margin: 0; border-radius: 50%;
+    color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    /* 壁厚：泡罩根部塑料弯过来，外缘一道暗一道亮；里面是一层很淡的冷灰 */
+    background:
+      radial-gradient(closest-side, transparent 74%, rgba(36,40,64,.2) 81%, rgba(36,40,64,.08) 86%, rgba(255,255,255,.75) 91.5%, rgba(36,40,64,.42) 97%, transparent),
+      radial-gradient(closest-side, rgba(228,236,248,.04), rgba(214,224,242,.26));
+    /* 外面两圈是泡罩压在铝箔上的那道平边和封口线，最后一层是泡罩落在铝箔上的影子 */
+    box-shadow:
+      0 0 0 calc(var(--d) * .05) rgba(240,241,245,.55),
+      0 0 0 calc(var(--d) * .05 + 1px) rgba(60,56,86,.16),
+      calc(var(--d) * .07) calc(var(--d) * .1) calc(var(--d) * .05) calc(var(--d) * -.05) rgba(255,255,255,.8),
+      calc(var(--d) * .06) calc(var(--d) * .1) calc(var(--d) * .14) rgba(30,24,52,.26);
+    transition: transform .16s cubic-bezier(.3,.7,.4,1), box-shadow .16s;
+  }
+  .bl-bubble::before, .bl-bubble::after { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: 50%; pointer-events: none; transition: opacity .16s, scale .16s; }
+  /* 左上：顺着肩膀的一道弧形窗光和一个小亮点 */
+  .bl-bubble::before {
+    background:
+      radial-gradient(circle at 31% 27%, rgba(255,255,255,.95) 0 3.4%, transparent 6%),
+      radial-gradient(26% 15% at 41% 31%, rgba(255,255,255,.5), rgba(255,255,255,0)),
+      radial-gradient(closest-side, transparent 58%, rgba(255,255,255,.75) 72%, rgba(255,255,255,.18) 82%, transparent 88%);
+    -webkit-mask: linear-gradient(135deg, #000 22%, transparent 52%); mask: linear-gradient(135deg, #000 22%, transparent 52%);
+  }
+  /* 右下：沿边的一道反光 */
+  .bl-bubble::after {
+    background: radial-gradient(closest-side, transparent 80%, rgba(255,255,255,.7) 90%, transparent 97%);
+    -webkit-mask: linear-gradient(315deg, #000 20%, transparent 45%); mask: linear-gradient(315deg, #000 20%, transparent 45%);
+  }
+  .bl-bubble:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: calc(var(--d) * .08 + 2px); }
+  .bl-pill {
+    --c: var(--bl-pill);
+    position: relative; width: 78%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--c), #fff 50%), var(--c) 46%, color-mix(in oklab, var(--c), #2a1030 24%));
+    box-shadow:
+      inset calc(var(--d) * .016) calc(var(--d) * .024) calc(var(--d) * .02) rgba(255,255,255,.55),
+      inset calc(var(--d) * -.02) calc(var(--d) * -.03) calc(var(--d) * .04) rgba(50,20,40,.16),
+      calc(var(--d) * .035) calc(var(--d) * .06) calc(var(--d) * .06) rgba(30,20,40,.3);
+    transition: transform .16s, opacity .18s, filter .18s;
+  }
+  /* 刻痕：一道压下去的线，上沿暗、下沿亮 */
+  .bl-pill::before {
+    content: ""; position: absolute; left: 8%; right: 8%; top: 50%; height: 7%; translate: 0 -50%; rotate: var(--score, 0deg); border-radius: 9px;
+    background: linear-gradient(rgba(40,14,30,.34), rgba(40,14,30,.06) 55%, rgba(255,255,255,.65));
+  }
+  /* 药片顶面和斜边交界的那一圈 */
+  .bl-pill::after {
+    content: ""; position: absolute; inset: 9%; border-radius: 50%; border: 1px solid;
+    border-color: rgba(255,255,255,.5) rgba(60,20,40,.07) rgba(60,20,40,.12) rgba(255,255,255,.4);
+  }
+  .is-pressing .bl-bubble { transform: scale(.95); box-shadow: 0 0 0 calc(var(--d) * .05) rgba(240,241,245,.55), 0 0 0 calc(var(--d) * .05 + 1px) rgba(60,56,86,.2), calc(var(--d) * .02) calc(var(--d) * .04) calc(var(--d) * .06) rgba(30,24,52,.2); }
+  /* 顶被压凹：左上的高光没了，右下那道反光往里收，看着就是凹下去的 */
+  .is-pressing .bl-bubble::before { opacity: .12; scale: .9; }
+  .is-pressing .bl-bubble::after { scale: .74; }
+  .is-pressing .bl-pill { transform: scale(.93); box-shadow: inset calc(var(--d) * .016) calc(var(--d) * .024) calc(var(--d) * .02) rgba(255,255,255,.55), inset calc(var(--d) * -.02) calc(var(--d) * -.03) calc(var(--d) * .04) rgba(50,20,40,.16), calc(var(--d) * .012) calc(var(--d) * .02) calc(var(--d) * .025) rgba(30,20,40,.35); }
+  .is-popped .bl-bubble {
+    cursor: default; transform: scale(.94);
+    background: radial-gradient(closest-side, rgba(238,242,250,.16), rgba(238,242,250,.3) 88%, transparent);
+    box-shadow: 0 0 0 calc(var(--d) * .05) rgba(240,241,245,.5), 0 0 0 calc(var(--d) * .05 + 1px) rgba(60,56,86,.2), calc(var(--d) * .02) calc(var(--d) * .03) calc(var(--d) * .05) rgba(30,24,52,.14);
+  }
+  .is-popped .bl-bubble::before, .is-popped .bl-bubble::after { opacity: 0; }
+  .is-popped .bl-pill { opacity: 0; transform: scale(.55); filter: brightness(.55); }
+  /* 破口：几瓣铝箔往后翻，边上一道亮、往里一圈暗 */
+  .bl-hole, .bl-crush { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .bl-hole { animation: bl-tear .18s cubic-bezier(.2,.8,.3,1) both; }
+  .bl-hole .f { fill: var(--bl-hole); }
+  .bl-hole .s { fill: none; stroke: rgba(36,30,58,.35); stroke-width: 4; stroke-linejoin: round; }
+  .bl-hole .g { fill: none; stroke: rgba(255,255,255,.9); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  /* 压皱的塑料：边不圆了，几道折痕发白 */
+  .bl-crush { z-index: 2; animation: bl-in .14s both; }
+  .bl-crush path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .bl-crush .h { fill: rgba(250,250,255,.16); }
+  .bl-crush .r { stroke: rgba(255,255,255,.6); stroke-width: 2.4; }
+  .bl-crush .k { stroke: rgba(30,26,52,.16); stroke-width: 3.6; }
+  .bl-crush .w { stroke: rgba(255,255,255,.5); stroke-width: 3; }
+  .bl-crush .t { stroke: rgba(255,255,255,.95); stroke-width: 2.6; }
+  .bl-hole.still, .bl-crush.still { animation: none; }
+  @keyframes bl-tear { from { scale: .3; } }
+  @keyframes bl-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .bl-bubble, .bl-pill, .bl-bubble::before, .bl-bubble::after { transition: none; }
+    .bl-hole, .bl-crush { animation: none; }
+  }
+</style>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --wall: #d7d2e0;
+    --wall-2: #c9c3d5;
+    --floor: #dcd7e4;
+    --page: #eceaf0;
+    --paper: #f8f7fa;
+    --line: rgba(34,30,45,.08);
+  }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: linear-gradient(var(--wall) 0 54px, var(--page) 0) var(--page); color: var(--bl-text); font: 15px/1.6 var(--bl-font); -webkit-font-smoothing: antialiased; }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 15px; right: 18px; z-index: 20;
+    font: 500 11px/1 var(--bl-font); letter-spacing: .14em;
+    color: var(--bl-text); opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：一板药悬在背景纸前面，按出来的药片掉在下面的台面上 ---------- */
+  .hero-head { height: 54px; padding: 0 clamp(16px, 4vw, 48px); }   /* 底色由 body 顶上那一截给，和背景纸接上 */
+  .hero-head h1 { margin: 0; font: 700 19px/54px var(--bl-font); letter-spacing: .1em; }
+  .stage {
+    --stage-h: clamp(560px, 47vw, 800px);
+    --cw: min(860px, 78vw, calc(var(--stage-h) * 1.02));   /* 药板宽 */
+    --ch: calc(var(--cw) / 1.5);
+    --ct: calc(var(--stage-h) * .07);
+    position: relative; height: var(--stage-h); overflow: hidden;
+    background:
+      radial-gradient(60% 55% at 46% 36%, rgba(255,255,255,.42), transparent 72%),
+      linear-gradient(var(--wall) 0%, var(--wall-2) 66%, var(--floor) 84%, var(--page) 100%);
+    touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  @media (max-width: 759px) { .stage { --stage-h: 480px; --cw: min(600px, 92vw); --ct: 46px; } }
+  /* 地上的影子 */
+  .stage .shadow {
+    position: absolute; left: 50%; top: calc(var(--ct) + var(--ch) + var(--stage-h) * .06); width: calc(var(--cw) * .86); height: calc(var(--stage-h) * .09);
+    translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(52,40,84,.26), rgba(52,40,84,0)); filter: blur(10px);
+  }
+  .card, .next {
+    position: absolute; left: 50%; top: var(--ct); width: var(--cw); height: var(--ch); margin-left: calc(var(--cw) / -2);
+    --rx: 9deg; --ry: -9deg; --px: 0deg; --py: 0deg;
+    transform: perspective(2200px) rotateX(calc(var(--rx) + var(--px))) rotateY(calc(var(--ry) + var(--py))) rotate(-1.2deg);
+    transition: transform .5s cubic-bezier(.3,1.5,.5,1), translate .55s cubic-bezier(.3,.8,.3,1), rotate .55s cubic-bezier(.3,.8,.3,1), opacity .4s;
+  }
+  .card { z-index: 3; container-type: inline-size; }
+  .card.down { transition-duration: .14s; }
+  /* 药板投在背景纸上的影子，和药板厚度那一线 */
+  .card::before, .next::before {
+    content: ""; position: absolute; inset: 4% -2% -6% 4%; z-index: -1; border-radius: 4%;
+    background: rgba(48,36,82,.3); filter: blur(22px); translate: 3% 7%;
+  }
+  .card-face {
+    --bl-knurl: .62cqw;
+    --bl-hole: #625b78;
+    position: absolute; inset: 0; overflow: hidden; border-radius: 2.4cqw;
+    display: grid; grid-template-rows: 12cqw 4.4cqw minmax(0, 1fr) 5cqw; padding: 2.4cqw 4cqw 0;
+    box-shadow: inset 0 .14cqw 0 rgba(255,255,255,.85), inset 0 0 0 .12cqw rgba(255,255,255,.55), inset 0 -.16cqw 0 rgba(60,56,96,.25), 0 .28cqw 0 #8a8e9c, 0 .45cqw .5cqw rgba(30,24,52,.28);
+  }
+  /* 拿过的痕迹：盒子里蹭出的细划痕、板子被弯过一下留下的折痕，都在铝箔上、泡罩底下 */
+  .card-face .wear { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .wear path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .wear .a { stroke: rgba(255,255,255,.5); stroke-width: .7px; }
+  .wear .b { stroke: rgba(36,32,66,.13); stroke-width: .7px; }
+  .wear .c { stroke: rgba(255,255,255,.45); stroke-width: 1.2px; }
+  .wear .e { stroke: rgba(36,32,66,.1); stroke-width: 2.2px; }
+  /* 整板盖着一层透明 PVC：一道很宽的斜光 */
+  .card-face::after {
+    content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(118deg, transparent 30%, rgba(255,255,255,.2) 40%, rgba(255,255,255,.05) 47%, transparent 56%, transparent 74%, rgba(255,255,255,.1) 80%, transparent 86%);
+  }
+  /* 印字：油墨压在铝箔上，正片叠底让底下的反光和网纹透上来 */
+  .card-top, .card-days, .card-foot { mix-blend-mode: multiply; }
+  .card-top { display: flex; align-items: center; gap: 3cqw; min-width: 0; border-bottom: .16cqw solid; padding-bottom: .4cqw; }
+  .card-brand { flex: 1; display: flex; align-items: center; gap: 1.5cqw; min-width: 0; margin: 0; font: 700 5.6cqw/1 var(--bl-font); letter-spacing: -.01em; }
+  .card-brand svg { flex: none; width: 4.6cqw; height: 4.6cqw; fill: none; stroke: currentColor; stroke-width: 2.4; }
+  .card-brand span { min-width: 0; overflow: hidden; white-space: nowrap; padding: .6cqw 0; }
+  .card-meta { flex: none; margin: 0; text-align: right; font: 600 1.3cqw/1.35 "Barlow Condensed", var(--bl-font); letter-spacing: .16em; }
+  .card-meta b { display: block; font: 600 3.9cqw/1 var(--bl-font); letter-spacing: 0; }
+  .card-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; margin: 0; padding: 0; list-style: none; text-align: center; font: 700 1.75cqw/1 var(--bl-font); }
+  .card-grid { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+  .card-grid .bl-cell { --d: 7.5cqw; }
+  /* 格子之间印一个小箭头标出顺序，行尾是实心的，第一格前面一个圆点 */
+  .card-grid .bl-cell::after {
+    content: ""; position: absolute; left: 100%; top: 50%; width: .9cqw; height: .9cqw; translate: -60% -50%; rotate: 45deg;
+    border: solid var(--bl-ink); border-width: .2cqw .2cqw 0 0; opacity: .55;
+  }
+  .card-grid .bl-cell:nth-child(7n)::after { width: 0; height: 0; rotate: none; translate: -30% -50%; border-width: .65cqw 0 .65cqw 1.05cqw; border-color: transparent transparent transparent var(--bl-ink); }
+  .card-grid .bl-cell:first-child::before {
+    content: ""; position: absolute; right: 100%; top: 50%; width: 1.1cqw; height: 1.1cqw; translate: 40% -50%; border-radius: 50%; background: var(--bl-ink); opacity: .7;
+  }
+  .card-grid .bl-cell:nth-child(n+22) .bl-pill { --c: #f3efe7; }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; margin: 0; font: 600 1.25cqw/1 "Barlow Condensed", var(--bl-font); letter-spacing: .2em; opacity: .85; }
+  /* 指针就是手指：手指悬在板上方，影子往右下落在板上，指尖底下那一块被手指自己挡住；按下去指尖贴住泡罩，影子收紧 */
+  .finger {
+    --fx: 2.6cqw; --fy: 3.4cqw; --fs: 11cqw;
+    position: absolute; left: 0; top: 0; z-index: 3; width: var(--fs); height: var(--fs); border-radius: 50%;
+    margin: calc(var(--fy) - var(--fs) / 2) 0 0 calc(var(--fx) - var(--fs) / 2);
+    background: radial-gradient(closest-side, rgba(38,26,66,.36), rgba(38,26,66,0));
+    -webkit-mask: radial-gradient(circle 3.1cqw at calc(50% - var(--fx)) calc(50% - var(--fy)), transparent 78%, #000);
+    mask: radial-gradient(circle 3.1cqw at calc(50% - var(--fx)) calc(50% - var(--fy)), transparent 78%, #000);
+    filter: blur(.6cqw); opacity: 0; pointer-events: none; transition: opacity .25s, margin .14s, width .14s, height .14s;
+  }
+  .card-face.near .finger { opacity: 1; }
+  .card.down .finger { --fx: 1.1cqw; --fy: 1.5cqw; --fs: 8.4cqw; opacity: 1; background: radial-gradient(closest-side, rgba(38,26,66,.36), rgba(38,26,66,0)); }
+  /* 后面一板：这板用过了它就露出一角，点它换一板 */
+  .next { z-index: 1; container-type: inline-size; }
+  .next .card-face { box-shadow: inset 0 0 0 .12cqw rgba(255,255,255,.7), 0 .25cqw 0 #8f93a0; }
+  .next .finger { display: none; }
+  .next-hit { position: absolute; inset: 0; z-index: 5; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 2.4cqw; }
+  .next-hit:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: 4px; }
+  .stage:not(.used) .next-hit { visibility: hidden; }   /* 新的一板没动过，后面那板藏着，按钮也不让点 */
+  .stage.swapping .card { pointer-events: none; }
+  .stage.used .next { translate: 2.2% -6.5%; rotate: 2.6deg; }
+  .stage.used .next:hover { translate: 2.8% -8%; }
+  /* 用完的那板从上面抽走，丢到左下角外面去，露出下面这板 */
+  .stage.swapping .card { translate: -88% 62%; rotate: -22deg; transition: translate .58s cubic-bezier(.5,0,.75,.35), rotate .58s cubic-bezier(.5,0,.75,.35); }
+  .stage.swapping .next { translate: 0 0; rotate: 0deg; }
+  .stage.still .card, .stage.still .next { transition: none; }
+  /* 按出来的药片：先在板后面往下掉，从板下沿露出来，落到台面上弹两下躺平 */
+  .drops { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  /* 每帧只改 transform，不动尺寸，掉的时候单独成一层，免得每帧重画整个台面 */
+  .fp { position: absolute; left: 0; top: 0; width: var(--pd); height: var(--pd); margin: calc(var(--pd) / -2) 0 0 calc(var(--pd) / -2); --d: calc(var(--pd) / .78); --sy: 1; --h: 0px; --off: 0px; transition: opacity .4s; }
+  .fp.live { will-change: transform; }
+  .fp.gone { opacity: 0; }
+  .fp-sh { position: absolute; left: -6%; width: 112%; height: 50%; top: 48%; border-radius: 50%; background: radial-gradient(closest-side, rgba(44,32,74,.42), rgba(44,32,74,0)); opacity: var(--sho, 0); transform: translateY(var(--h)); }
+  .fp-b { position: absolute; inset: 0; transform: scaleY(var(--sy)); }
+  /* 侧面：两片和药片一样大的圆往下错开，叠出药片的厚度 */
+  .fp-side, .fp-side::before { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(color-mix(in oklab, var(--c), #2a1030 22%), color-mix(in oklab, var(--c), #2a1030 38%)); }
+  .fp-side { transform: translateY(var(--off)); }
+  .fp-side::before { content: ""; transform: translateY(calc(var(--off) / -2)); }
+  .fp .bl-pill { position: absolute; inset: 0; width: 100%; box-shadow: inset calc(var(--d) * .016) calc(var(--d) * .024) calc(var(--d) * .02) rgba(255,255,255,.55), inset calc(var(--d) * -.02) calc(var(--d) * -.03) calc(var(--d) * .04) rgba(50,20,40,.16); }
+  /* 另一面压着品牌的头一个字 */
+  .fp .bl-pill[data-mark]::before {
+    content: attr(data-mark); left: 0; right: 0; height: auto; background: none; text-align: center;
+    font: 700 calc(var(--pd) * .38)/1 var(--bl-font); color: rgba(60,20,40,.2); text-shadow: 0 1px 0 rgba(255,255,255,.55);
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1880px; margin: 0 auto; padding: 72px clamp(14px, 2.6vw, 40px) 16px; }
+  .lib-head h2 { margin: 0 0 28px; font: 700 clamp(24px, 2.6vw, 34px)/1.2 var(--bl-font); letter-spacing: .08em; }
+  .grid {
+    display: grid; gap: 16px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "week week box box pill pill"
+      "remind remind left left pill pill";
+  }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "week week box box"
+        "remind remind pill pill"
+        "left left pill pill";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "week week week"
+        "box box box"
+        "remind remind pill"
+        "left left pill";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "week week"
+        "box box"
+        "remind remind"
+        "left left"
+        "pill pill";
+    }
+  }
+  .spec[data-part="week"] { grid-area: week; }
+  .spec[data-part="box"] { grid-area: box; }
+  .spec[data-part="remind"] { grid-area: remind; }
+  .spec[data-part="left"] { grid-area: left; }
+  .spec[data-part="pill"] { grid-area: pill; }
+  .spec {
+    position: relative; display: flex; flex-direction: column; min-width: 0; scroll-margin-top: 24px;
+    background: var(--paper); border-radius: 18px;
+    box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--line), 0 14px 30px -22px rgba(34,30,45,.45);
+  }
+  .spec header { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 8px 0 20px; border-bottom: 1px solid var(--line); }
+  .spec h3 { margin: 0; font: 700 14px/1 var(--bl-font); letter-spacing: .06em; white-space: nowrap; }
+  .spec header > span:not(.acts) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 11px/1 "Barlow Condensed", var(--bl-font); letter-spacing: .16em; text-transform: uppercase; color: var(--bl-dim); }
+  .spec header .acts { margin-left: auto; display: flex; gap: 2px; }
+  .demo { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-width: 0; padding: 30px clamp(16px, 2vw, 28px) 32px; }
+  .cp { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--bl-dim); cursor: pointer; transition: color .2s, background .2s; }
+  .cp:hover { color: var(--bl-text); background: rgba(34,30,45,.05); }
+  .cp:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: -2px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #2f8a5b; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1880px; margin: 0 auto; padding: 30px clamp(14px, 2.6vw, 40px) 40px; font: 500 12px/1 var(--bl-font); letter-spacing: .1em; color: var(--bl-dim); }
+  .end a { color: var(--bl-dim); text-decoration: none; }
+  .end a:hover { color: var(--bl-text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 52px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 26px 14px 28px; }
+  }
+</style>
+
+<style data-part="week">
+  /* 每日打卡：一周七格，今天那格的字反白；今天以后的格子按不动（按钮 disabled）。按出一格在格子上派发 bl-pop */
+  .bl-week { container-type: inline-size; width: 100%; max-width: 540px; font-family: var(--bl-font); color: var(--bl-text); }
+  .bl-week-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 12px; font-size: 14px; line-height: 20px; }
+  .bl-week-head b { font-weight: 700; letter-spacing: .06em; }
+  .bl-week-head span { color: var(--bl-dim); font-variant-numeric: tabular-nums; }
+  .bl-week-head output { color: var(--bl-text); font-weight: 700; }
+  .bl-week-row {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 4cqw 1.6cqw 2.4cqw; list-style: none; border-radius: 3cqw;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.7), 0 1px 0 #8f93a0, 0 10px 18px -10px rgba(30,24,52,.45);
+  }
+  .bl-week-row .bl-cell { --d: min(46px, 9.4cqw); gap: 2.4cqw; }
+  .bl-week-row .bl-cell span { min-width: 3.4em; padding: .2em .5em; border-radius: 99px; font: 700 min(13px, 3cqw)/1.2 var(--bl-font); text-align: center; }
+  .bl-week-row [aria-current] span { background: var(--bl-ink); color: #fff; }
+  .bl-week-row .bl-bubble:disabled { cursor: default; }
+</style>
+<style data-part="box">
+  /* 周药盒：七格翻盖，盖子是半透明的，合着也看得见里面还有没有。点盖子开合，开着时点格子取出；取出后在 .pb 上派发 take，detail 是星期几 */
+  .pb { --pb-lid: #9bbde3; --pb-today: #ee9a8f; container-type: inline-size; width: 100%; max-width: 540px; font-family: var(--bl-font); }
+  .pb-box {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1.6cqw; margin-top: 15cqw; padding: 2cqw; border-radius: 3.4cqw;
+    background: linear-gradient(#fdfdfe, #e4e2ea);
+    box-shadow: inset 0 1px 0 #fff, inset 0 -.6cqw 0 rgba(40,30,70,.06), 0 1px 1px rgba(30,20,50,.18), 0 14px 22px -14px rgba(30,20,50,.5);
+  }
+  .pb-slot { position: relative; aspect-ratio: .78; perspective: 60cqw; }
+  .pb-in {
+    position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1cqw; padding: 1.2cqw; border: 0; border-radius: 2cqw;
+    background: linear-gradient(#e7e5ee, #f7f6fa); box-shadow: inset 0 1.2cqw 1.6cqw rgba(40,30,70,.22), inset 0 -1px 0 #fff; cursor: pointer;
+  }
+  .pb-in:focus-visible, .pb-lid:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: 2px; }
+  .pb-in i { --c: var(--bl-pill); flex: none; width: 4.4cqw; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--c), #fff 50%), var(--c) 50%, color-mix(in oklab, var(--c), #2a1030 22%)); box-shadow: .2cqw .4cqw .5cqw rgba(30,20,40,.3); transition: translate .3s, opacity .3s, scale .3s; }
+  .pb-in i.cap { width: 8cqw; aspect-ratio: 2.4; border-radius: 9cqw; background: linear-gradient(rgba(255,255,255,.55), transparent 45%, rgba(40,20,40,.18)), linear-gradient(90deg, var(--c) 50%, #f4f1ea 50%); }
+  .pb-in.taking i { translate: 0 -6cqw; scale: .7; opacity: 0; }
+  /* 盖子：半透明的塑料，上沿一道高光，下沿是盖子的厚度，正中一个拿指甲抠的小舌头；铰链在上边 */
+  .pb-lid {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 2cqw; transform-origin: 50% 0; cursor: pointer;
+    background:
+      linear-gradient(105deg, transparent 18%, rgba(255,255,255,.55) 26%, rgba(255,255,255,.08) 34%, transparent 42%),
+      linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,0) 22%, rgba(255,255,255,0) 80%, rgba(20,30,70,.12)),
+      color-mix(in srgb, var(--pb-lid) 52%, transparent);
+    -webkit-backdrop-filter: blur(.45cqw) saturate(1.5); backdrop-filter: blur(.45cqw) saturate(1.5);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), inset 0 -.8cqw 0 color-mix(in srgb, var(--pb-lid) 60%, rgba(20,30,70,.35)), 0 .5cqw .7cqw rgba(30,20,50,.24);
+    transition: transform .55s cubic-bezier(.3,1.25,.5,1);
+  }
+  .pb-lid::after { content: ""; position: absolute; left: 32%; right: 32%; bottom: -.9cqw; height: 1.4cqw; border-radius: 0 0 1cqw 1cqw; background: color-mix(in srgb, var(--pb-lid) 75%, rgba(20,30,70,.2)); box-shadow: 0 .3cqw .4cqw rgba(30,20,50,.2); }
+  .pb-lid b { font: 700 4.2cqw/1 var(--bl-font); color: color-mix(in srgb, var(--pb-lid) 35%, #1b2140); opacity: .6; text-shadow: 0 1px 0 rgba(255,255,255,.75), 0 -1px 0 rgba(20,30,70,.15); }
+  .pb-slot[aria-current] .pb-lid { --pb-lid: var(--pb-today); }
+  .pb-slot.open .pb-lid { transform: rotateX(156deg); }
+  @media (prefers-reduced-motion: reduce) { .pb-lid, .pb-in i { transition: none; } }
+</style>
+<style data-part="remind">
+  /* 到点提醒：一截单格的药板，左边就是今天那一格，按穿就算按出；右边隔着一排齿孔是“稍后”的票根，点一下往后推 10 分钟，按出以后票根撕掉。
+     字都印在铝箔上。按出时在 .rm 里派发 bl-pop */
+  .rm { --bl-hole: #7b7590; position: relative; display: flex; align-items: stretch; width: 100%; max-width: 440px; min-height: 108px; color: var(--bl-ink); font-family: var(--bl-font); }
+  /* 铝箔这张片子单独一层：票根撕掉以后它缩到齿孔那里 */
+  .rm-sheet {
+    position: absolute; inset: 0; border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 0 0 1px rgba(255,255,255,.45), inset 0 -1px 0 rgba(60,56,96,.2), 0 1px 0 #8a8e9c, 0 16px 24px -16px rgba(30,24,52,.6);
+  }
+  .rm.done .rm-sheet { right: 78px; border-radius: 14px 2px 2px 14px; }
+  .rm .bl-cell { --d: 58px; flex: none; width: 100px; }
+  .rm-tx { flex: 1; min-width: 0; padding: 15px 14px 14px 0; mix-blend-mode: multiply; }
+  .rm-tx p { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .rm-hd { font: 600 11px/14px "Barlow Condensed", var(--bl-font); letter-spacing: .2em; text-transform: uppercase; }
+  .rm-time { margin-top: 3px !important; font: 600 32px/34px var(--bl-font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .rm-msg { margin-top: 4px !important; font: 500 13px/18px var(--bl-font); opacity: .85; }
+  .rm-later {
+    position: relative; flex: none; display: grid; place-content: center; gap: 3px; width: 78px; padding: 0; border: 0; border-radius: 0 14px 14px 0;
+    background: none; color: inherit; font: 600 14px/1 var(--bl-font); cursor: pointer; transform-origin: 0 50%; transition: transform .25s cubic-bezier(.3,1.5,.5,1);
+  }
+  .rm-later small { font: 600 10px/1 "Barlow Condensed", var(--bl-font); letter-spacing: .16em; opacity: .7; }
+  /* 齿孔：一排冲穿的小孔，孔边下沿一点亮 */
+  .rm-later::before {
+    content: ""; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 4px;
+    background: radial-gradient(circle at 50% 45%, rgba(40,34,72,.5) 0 1.1px, rgba(255,255,255,.8) 1.3px, transparent 1.9px) 0 0 / 4px 7px repeat-y;
+  }
+  .rm-later:hover { transform: perspective(300px) rotateY(-9deg); }
+  .rm-later:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: -4px; }
+  .rm.done .rm-later { pointer-events: none; background: linear-gradient(112deg, #b3b8c2, #eef0f3 45%, #c4c8d0); box-shadow: 0 6px 12px -6px rgba(30,24,52,.5); animation: rm-tear .5s cubic-bezier(.4,0,.7,.4) forwards; }
+  .rm.done .rm-tx { opacity: .62; }
+  @keyframes rm-tear { 30% { transform: perspective(300px) rotateY(-24deg); opacity: 1; } to { transform: translate(36px, 18px) rotate(14deg); opacity: 0; visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .rm-later { transition: none; } .rm.done .rm-later { animation: none; visibility: hidden; } }
+</style>
+<style data-part="left">
+  /* 余量：一板缩小成一格一格的余量表，按掉的是空格；剩下的不多于 data-low 时数字变色 */
+  .bl-left { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px 30px; font-family: var(--bl-font); color: var(--bl-text); }
+  .bl-left-grid {
+    display: grid; grid-template-columns: repeat(7, 28px); grid-auto-rows: 28px; margin: 0; padding: 9px; list-style: none; border-radius: 10px;
+    --bl-knurl: 4px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.7), 0 1px 0 #8f93a0, 0 8px 14px -8px rgba(30,24,52,.45);
+  }
+  .bl-left-grid .bl-cell { --d: 20px; }
+  .bl-left-n { display: grid; margin: 0; line-height: 1; }
+  .bl-left-n span { font-size: 13px; line-height: 18px; color: var(--bl-dim); }
+  .bl-left-n output { font: 600 64px/66px var(--bl-font); font-variant-numeric: tabular-nums; letter-spacing: -.02em; transition: color .3s; }
+  .bl-left-n output::after { content: " 格"; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+  .bl-left.low output { color: #c2412f; }
+</style>
+<style data-part="pill">
+  /* 药片外观：选形状、颜色、要不要刻痕，上面是这片药的样子。选择都是原生单选框和复选框，change 事件照常冒上来 */
+  .pl { display: grid; gap: 18px; width: 100%; max-width: 420px; font-family: var(--bl-font); color: var(--bl-text); }
+  .pl-view { display: grid; place-items: center; height: 150px; border-radius: 16px; background: radial-gradient(80% 90% at 40% 30%, #fff, #e9e7ef); box-shadow: inset 0 0 0 1px rgba(34,30,45,.05); }
+  .pl-pill {
+    --c: var(--bl-pill); --c2: color-mix(in oklab, var(--c), #2a1030 26%);
+    position: relative; width: 96px; height: 96px; border-radius: 48px; overflow: hidden;
+    background:
+      radial-gradient(70% 70% at 36% 28%, rgba(255,255,255,.55), rgba(255,255,255,0) 60%),
+      linear-gradient(transparent 55%, rgba(42,16,48,.16)),
+      var(--c);
+    box-shadow: inset 2px 3px 2px rgba(255,255,255,.55), inset -3px -4px 6px rgba(50,20,40,.16), 0 10px 14px -6px rgba(30,20,40,.42), 0 2px 3px rgba(30,20,40,.2);
+    transition: width .4s cubic-bezier(.3,1.3,.5,1), height .4s cubic-bezier(.3,1.3,.5,1), border-radius .4s, background-color .25s;
+  }
+  .pl-pill[data-shape="oval"] { width: 126px; height: 84px; border-radius: 63px / 42px; }
+  .pl-pill[data-shape="oblong"] { width: 144px; height: 62px; border-radius: 31px; }
+  .pl-pill[data-shape="capsule"] { width: 156px; height: 56px; border-radius: 28px; }
+  /* 刻痕横穿短的那一边 */
+  .pl-pill::before { content: ""; position: absolute; left: 50%; top: 8%; bottom: 8%; width: 4px; translate: -50% 0; border-radius: 2px; background: linear-gradient(90deg, rgba(40,14,30,.32), rgba(40,14,30,.05) 55%, rgba(255,255,255,.7)); opacity: 0; transition: opacity .2s; }
+  .pl-pill.scored::before { opacity: 1; }
+  /* 胶囊的另一半帽子，颜色深一档，接缝压一道线 */
+  .pl-pill::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 0; background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,0) 40%, rgba(42,16,48,.16)), var(--c2); box-shadow: -1px 0 0 rgba(40,14,30,.25), -2px 0 0 rgba(255,255,255,.4); transition: width .4s; }
+  .pl-pill[data-shape="capsule"]::after { width: 52%; }
+  .pl-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+  .pl-row legend { float: left; width: 100%; margin-bottom: 8px; font-size: 12px; line-height: 16px; letter-spacing: .1em; color: var(--bl-dim); }
+  .pl label { position: relative; cursor: pointer; }
+  .pl input { position: absolute; opacity: 0; pointer-events: none; }
+  /* 形状和刻痕都是小片：前面一个小图样，选中填深 */
+  .pl-shape span, .pl-score span { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 11px; border-radius: 99px; font-size: 13px; line-height: 1; box-shadow: inset 0 0 0 1px rgba(34,30,45,.14); transition: box-shadow .15s, background .15s, color .15s; }
+  .pl-shape span::before, .pl-score span::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: currentColor; opacity: .5; }
+  .pl-shape [value="oval"] + span::before { width: 15px; height: 10px; }
+  .pl-shape [value="oblong"] + span::before { width: 17px; height: 8px; border-radius: 4px; }
+  .pl-shape [value="capsule"] + span::before { width: 18px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, currentColor 50%, transparent 50%); box-shadow: inset 0 0 0 1.2px currentColor; }
+  .pl-score span::before { width: 13px; height: 13px; background: linear-gradient(90deg, transparent 5.5px, var(--paper, #fff) 5.5px 7.5px, transparent 7.5px), currentColor; }
+  .pl-shape input:checked + span, .pl-score input:checked + span { background: var(--bl-text); color: #fff; box-shadow: none; }
+  .pl-score input:checked + span::before { background: linear-gradient(90deg, transparent 5.5px, var(--bl-text) 5.5px 7.5px, transparent 7.5px), #fff; opacity: .9; }
+  .pl-swatch span { display: block; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--c), #fff 45%), var(--c) 55%, color-mix(in oklab, var(--c), #2a1030 20%)); box-shadow: 0 0 0 1px rgba(34,30,45,.12), 0 2px 3px rgba(30,20,40,.2); transition: box-shadow .15s; }
+  .pl-swatch input:checked + span { box-shadow: 0 0 0 2px var(--paper, #fff), 0 0 0 4px var(--bl-text); }
+  .pl input:focus-visible + span { outline: 2px solid var(--bl-ink); outline-offset: 3px; }
+  .pl-score { width: fit-content; }
+  .pl-score input:disabled + span { opacity: .35; cursor: default; }
+  @media (prefers-reduced-motion: reduce) { .pl-pill, .pl-pill::after { transition: none; } }
+</style>
+<script>
+  // 品牌名：网址里的 ?name= 换掉页面上标了 data-brand 的字。太长的名字在词边界截到 24 个字以内
+  function clipBrand(s, max = 24) {
+    const t = s.trim().replace(/\s+/g, ' '), cs = Array.from(t);
+    if (cs.length <= max) return t;
+    const head = cs.slice(0, max).join(''), cut = head.lastIndexOf(' ');
+    return (cut > 0 ? head.slice(0, cut) : head).replace(/[\s,.;:，、。·\-–—]+$/, '') + '…';
+  }
+  window.BRAND = (q => (q && clipBrand(q)) || 'Lumen')(new URLSearchParams(location.search).get('name'));
+  function applyBrand(root) { if (BRAND !== 'Lumen') root.querySelectorAll('[data-brand]').forEach(el => { el.textContent = BRAND; }); }
+</script>
+</head>
+<body>
+<a class="folio" href="../index.html" aria-label="回目录">一千零一页 · 034</a>
+
+<header class="hero-head"><h1>药板</h1></header>
+
+<section class="stage" id="stage" aria-label="主图：一板按星期排的药板">
+  <div class="shadow" aria-hidden="true"></div>
+  <div class="next"><button class="next-hit" type="button" aria-label="换一板"></button></div>
+  <div class="drops" aria-hidden="true"></div>
+  <div class="card" id="card">
+    <div class="card-face bl-foil">
+      <div class="card-top">
+        <p class="card-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.6"/><path d="M4.4 12h15.2"/></svg><span data-brand>Lumen</span></p>
+        <p class="card-meta"><b>28</b>LOT 24A12</p>
+      </div>
+      <ol class="card-days" aria-hidden="true"><li>一</li><li>二</li><li>三</li><li>四</li><li>五</li><li>六</li><li>日</li></ol>
+      <ol class="card-grid">
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周一"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周二"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周三"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周四"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周五"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周六"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 1 周 周日"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周一"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周二"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周三"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周四"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周五"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周六"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 2 周 周日"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周一"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周二"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周三"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周四"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周五"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周六"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 3 周 周日"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周一"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周二"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周三"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周四"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周五"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周六"><i class="bl-pill"></i></button></li>
+        <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="第 4 周 周日"><i class="bl-pill"></i></button></li>
+      </ol>
+      <p class="card-foot"><span>LOT 24A12 · EXP 2028.11</span><span>4 × 7</span></p>
+      <i class="finger" aria-hidden="true"></i>
+    </div>
+  </div>
+</section>
+
+<script data-part="blister">
+  // 按出一格：按下去泡罩塌下去，松手（或者一直按着）铝箔破开、药片掉出去，在格子上派发 bl-pop（会冒泡）。
+  // 不想让哪格能按，就给它的按钮加 disabled。写在 HTML 里已经是 .is-popped 的格子，加载时补上破口和折痕
+  function blTear(cell, still) {
+    const R = (a, b) => a + Math.random() * (b - a), P = (r, a) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
+    const TAU = Math.PI * 2, Q = (r, a) => [r * Math.cos(a), r * Math.sin(a)], S = p => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    const jag = (p, q, j) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, o = R(-j, j), t = R(.4, .6); return [p[0] + dx * t - dy / l * o, p[1] + dy * t + dx / l * o]; };
+    // 破口是药片顶出去的一个圆洞，边参差；铝箔沿三四道裂缝撕成几瓣往后翻，翻得越多，瓣尖离洞边越近
+    const edge = [];
+    for (let i = 0; i < 20; i++) edge.push(P(R(34.5, 38.5), i / 20 * TAU));
+    const hole = `M${edge.join('L')}Z`, k = Math.random() < .5 ? 3 : 4, a0 = R(0, TAU), cuts = [];
+    for (let i = 0; i < k; i++) cuts.push(a0 + (i + R(-.14, .14)) / k * TAU);
+    cuts.push(cuts[0] + TAU);
+    let flaps = '', tears = '';
+    for (let i = 0; i < k; i++) {
+      const a = cuts[i] + R(.04, .1), b = cuts[i + 1] - R(.04, .1), m = (a + b) / 2;
+      const A = Q(R(35, 37.5), a), B = Q(R(35, 37.5), b), tip = Q(36 * Math.cos((b - a) / 2) * R(.55, .88), m + R(-.15, .15));
+      const ja = jag(A, tip, 2.2), jb = jag(tip, B, 2.2), arc = [];
+      for (let t = 1; t < 4; t++) arc.push(S(Q(37.5, b - (b - a) * t / 4)));
+      const L = (R(68, 82) + 8 * Math.cos(m - 3.93)).toFixed(0);   // 朝不同方向翻的箔片亮暗不一样
+      flaps += `<path d="M${S(A)}L${S(ja)}L${S(tip)}L${S(jb)}L${S(B)}L${arc.join('L')}Z" fill="hsl(250 6% ${L}%)"/>`;
+      tears += `M${S(A)}L${S(ja)}L${S(tip)}L${S(jb)}L${S(B)}`;
+    }
+    // 压扁的泡罩：边不圆了，整片发一点白，几道软的折痕，折痕朝光的地方亮一下
+    const rim = [], haze = [], folds = [], glints = [];
+    for (let i = 0; i < 22; i++) rim.push(P(R(42.5, 47.5), i / 22 * TAU));
+    for (let i = 0; i < 12; i++) haze.push(P(R(28, 44), i / 12 * TAU));
+    for (let i = 0, n = Math.round(R(3, 5)); i < n; i++) {
+      const a = R(0, TAU), b1 = a + R(-.6, .6);
+      folds.push(`M${P(R(3, 14), a)}Q${P(R(18, 27), a + R(-.5, .5))} ${P(R(38, 46), b1)}`);
+    }
+    for (let i = 0; i < 3; i++) { const a = R(3.5, 4.7), r = R(14, 36); glints.push(`M${P(r, a)}Q${P(r + R(1, 3), a + .1)} ${P(r + R(-2, 2), a + R(.15, .3))}`); }
+    const s = still ? ' still' : '', b = cell.querySelector('.bl-bubble');
+    cell.querySelectorAll('.bl-hole, .bl-crush').forEach(e => e.remove());
+    b.insertAdjacentHTML('afterbegin', `<svg class="bl-hole${s}" viewBox="-50 -50 100 100" aria-hidden="true"><path class="f" d="${hole}"/><path class="s" d="${hole}"/>${flaps}<path class="g" d="${tears}"/></svg>`);
+    b.insertAdjacentHTML('beforeend', `<svg class="bl-crush${s}" viewBox="-50 -50 100 100" aria-hidden="true"><path class="h" d="M${haze.join('L')}Z"/><path class="r" d="M${rim.join('L')}Z"/><path class="k" d="${folds.join('')}" transform="translate(1.5 1.9)"/><path class="w" d="${folds.join('')}"/><path class="t" d="${glints.join('')}"/></svg>`);
+  }
+  function blPop(cell, quiet) {
+    if (cell.classList.contains('is-popped')) return;
+    blTear(cell, quiet);
+    cell.classList.remove('is-pressing');
+    cell.classList.add('is-popped');
+    cell.querySelector('.bl-bubble').setAttribute('aria-pressed', 'true');
+    cell.dispatchEvent(new CustomEvent('bl-pop', { bubbles: true, detail: { quiet: !!quiet } }));
+  }
+  {
+    let cur = null;
+    const end = pop => {
+      if (!cur) return;
+      const { cell, t0, hold } = cur;
+      clearTimeout(hold); cur = null;
+      if (pop) setTimeout(() => blPop(cell), Math.max(0, 120 - (performance.now() - t0)));   // 先让泡罩塌下去，再破
+      else cell.classList.remove('is-pressing');
+    };
+    addEventListener('pointerdown', e => {
+      const b = e.button === 0 && e.target.closest && e.target.closest('.bl-bubble');
+      if (!b || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
+      end(false);
+      const cell = b.closest('.bl-cell');
+      cell.classList.add('is-pressing');
+      cur = { cell, b, t0: performance.now(), hold: setTimeout(() => end(true), 480) };
+    });
+    addEventListener('pointerup', () => end(true));
+    addEventListener('pointercancel', () => end(false));
+    addEventListener('pointerout', e => { if (cur && cur.b.contains(e.target) && !cur.b.contains(e.relatedTarget)) end(false); });   // 按着滑出去就不算
+    addEventListener('click', e => {   // 键盘的回车、空格
+      const b = !e.detail && e.target.closest && e.target.closest('.bl-bubble');
+      if (b && !b.disabled) blPop(b.closest('.bl-cell'));
+    });
+    const init = () => document.querySelectorAll('.bl-cell.is-popped').forEach(c => c.querySelector('.bl-hole') || blTear(c, true));
+    document.readyState === 'loading' ? addEventListener('DOMContentLoaded', init) : init();
+  }
+</script>
+
+<script>
+  // ---------- 主图 ----------
+  // 指针就是按药片的手指：手指在板上方时影子落在板上，按下去影子收紧、板往那边让一点；按穿了药片从板后面掉下去，从下沿露出来，落到台面上弹两下躺平。
+  // 一开始这板已经吃到第二周的今天之前。用过的板后面露出下一板的一角，点它换一板；28 格全按完也会自己换
+  (() => {
+    const stage = document.getElementById('stage'), card = document.getElementById('card'), face = card.querySelector('.card-face');
+    const drops = stage.querySelector('.drops'), next = stage.querySelector('.next'), finger = face.querySelector('.finger');
+    const cells = [...face.querySelectorAll('.bl-cell')];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const R = (a, b) => a + Math.random() * (b - a);
+    applyBrand(stage);
+    const MARK = Array.from(BRAND)[0].toUpperCase();
+
+    // 品牌名放不下就缩字（字体到了再量一次）
+    const brand = face.querySelector('.card-brand span');
+    const fit = () => { brand.style.fontSize = ''; const k = brand.clientWidth / brand.scrollWidth; if (k < 1) brand.style.fontSize = `${(5.6 * k).toFixed(2)}cqw`; };
+    fit();
+    document.fonts && document.fonts.ready.then(fit);
+
+    // 划痕和折痕：每次打开随机一套
+    {
+      const W = 1000, H = 667, sc = [], cr = [], ce = [];
+      for (let i = 0; i < 46; i++) {
+        const x = R(20, W - 20), y = R(20, H - 20), a = (Math.random() < .7 ? R(-.25, .25) : R(-1.4, 1.4)), l = R(8, 70);
+        sc.push(`M${x.toFixed(0)} ${y.toFixed(0)}l${(Math.cos(a) * l).toFixed(1)} ${(Math.sin(a) * l).toFixed(1)}`);
+      }
+      for (let i = 0; i < 1; i++) {   // 一道折痕，从一条边斜着走到另一条边，中间微微拐一下
+        const x0 = R(80, W - 80), x1 = x0 + R(-260, 260), xm = (x0 + x1) / 2 + R(-40, 40);
+        cr.push(`M${x0.toFixed(0)} -5Q${xm.toFixed(0)} ${(H / 2).toFixed(0)} ${x1.toFixed(0)} ${H + 5}`);
+        ce.push(`M${(x0 + 2).toFixed(0)} -5Q${(xm + 3).toFixed(0)} ${(H / 2).toFixed(0)} ${(x1 + 2).toFixed(0)} ${H + 5}`);
+      }
+      face.insertAdjacentHTML('afterbegin', `<svg class="wear" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="e" d="${ce.join('')}"/><path class="c" d="${cr.join('')}"/><path class="b" d="${sc.join('')}" transform="translate(.8 1)"/><path class="a" d="${sc.join('')}"/></svg>`);
+    }
+
+    // 后面那一板：照这板没动过的样子复制一份，只看不按
+    const ghost = face.cloneNode(true);
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.querySelector('.finger').remove();
+    ghost.querySelectorAll('button').forEach(b => { const s = document.createElement('span'); s.className = b.className; s.append(...b.childNodes); b.replaceWith(s); });
+    next.prepend(ghost);
+    next.querySelector('.next-hit').addEventListener('click', swap);
+
+    // 第一周吃完了，第二周吃到今天之前
+    const wd = (new Date().getDay() + 6) % 7;
+    cells.slice(0, 7 + wd).forEach(c => blPop(c, true));
+    stage.classList.add('used');
+
+    // ---- 手指的影子，和按下去时板的让位 ----
+    const place = e => {
+      const r = face.getBoundingClientRect();
+      finger.style.translate = `${(e.clientX - r.left) * face.offsetWidth / r.width}px ${(e.clientY - r.top) * face.offsetHeight / r.height}px`;
+    };
+    face.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') face.classList.add('near'); place(e); });
+    face.addEventListener('pointerleave', () => face.classList.remove('near'));
+    face.addEventListener('pointermove', place);
+    face.addEventListener('pointerdown', e => {
+      place(e);
+      card.classList.add('down');
+      const b = e.target.closest('.bl-bubble');
+      if (!b || b.getAttribute('aria-pressed') === 'true') return;
+      const r = face.getBoundingClientRect(), q = b.getBoundingClientRect();
+      const nx = (q.left + q.width / 2 - r.left - r.width / 2) / (r.width / 2), ny = (q.top + q.height / 2 - r.top - r.height / 2) / (r.height / 2);
+      card.style.setProperty('--px', `${(-ny * 1.6).toFixed(2)}deg`);
+      card.style.setProperty('--py', `${(nx * 2).toFixed(2)}deg`);
+    });
+    const release = () => { card.classList.remove('down'); card.style.setProperty('--px', '0deg'); card.style.setProperty('--py', '0deg'); };
+    addEventListener('pointerup', release);
+    addEventListener('pointercancel', release);
+
+    // ---- 按出来的药片往下掉 ----
+    const landed = [], falling = [];
+    let raf = 0, last = 0;
+    face.addEventListener('bl-pop', e => {
+      if (e.detail.quiet) return;
+      stage.classList.add('used');
+      drop(e.target);
+      if (cells.every(c => c.classList.contains('is-popped'))) setTimeout(swap, reduce ? 500 : 1600);
+    });
+    function spot(x, top, bot, pd) {   // 在台面上找一块空地，离已经躺着的药片远一点
+      const W = stage.clientWidth;
+      let best = { x, y: (top + bot) / 2 }, bd = -1;
+      for (let i = 0; i < 40; i++) {
+        const c = { x: Math.min(W - pd, Math.max(pd, x + R(-2.4, 2.4) * pd)), y: R(top, bot) };
+        let d = 1e9;
+        for (const q of landed) d = Math.min(d, Math.hypot(q.x - c.x, (q.y - c.y) * 2.2));
+        if (d > bd) { bd = d; best = c; }
+        if (d > pd * 1.7) break;
+      }
+      return best;
+    }
+    function drop(cell) {
+      const sr = stage.getBoundingClientRect(), q = cell.querySelector('.bl-bubble').getBoundingClientRect(), cr = card.getBoundingClientRect();
+      const pd = q.width / .94 * .78, x = q.left + q.width / 2 - sr.left, y = q.top + q.height / 2 - sr.top;
+      const top = cr.bottom - sr.top + pd * .75, bot = Math.max(top, stage.clientHeight - pd * .9);
+      const t = spot(x, top, bot, pd);
+      landed.push(t);
+      const el = document.createElement('div');
+      el.className = 'fp';
+      el.style.setProperty('--pd', `${pd.toFixed(1)}px`);
+      const c = getComputedStyle(cell.querySelector('.bl-pill')).getPropertyValue('--c').trim();
+      el.style.setProperty('--c', c);
+      el.innerHTML = `<i class="fp-sh"></i><i class="fp-b"><i class="fp-side"></i><i class="bl-pill" style="--c:${c};--score:${R(-70, 70).toFixed(0)}deg"></i></i>`;
+      if (Math.random() < .5) el.querySelector('.bl-pill').dataset.mark = MARK;   // 一半药片翻过来，露出压着的字
+      drops.append(el);
+      const p = { el, pd, x, y, y0: y, vx: R(-25, 25), vy: 0, tx: t.x, ty: t.y, s: .88 + .3 * (t.y - top) / Math.max(1, bot - top), phi: 0, w: R(9, 15) * (Math.random() < .5 ? -1 : 1), hits: 0, lie: 0, rest: 0 };
+      if (reduce) { p.x = p.tx; p.y = p.ty; p.lie = 1; p.hits = 3; paint(p); return; }
+      el.classList.add('live');
+      falling.push(p);
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+    }
+    function step(now) {
+      const dt = Math.min(.033, (now - last) / 1000);
+      last = now;
+      for (const p of falling) {
+        if (p.hits < 3) { p.vy += 2600 * dt; p.y += p.vy * dt; p.x += p.vx * dt; p.phi += p.w * dt; }
+        if (p.y >= p.ty && p.hits < 3) {   // 落地：弹两下，一下比一下低，顺势滑向那块空地
+          p.y = p.ty;
+          if (p.hits < 2 && p.vy > 180) { p.vy *= -.27; p.hits++; p.vx = (p.tx - p.x) * 2.6; }
+          else { p.vy = 0; p.hits = 3; }
+        }
+        if (p.hits) p.lie = Math.min(1, p.lie + dt * 4.5);
+        if (p.hits >= 3) { p.x += (p.tx - p.x) * (1 - Math.exp(-7 * dt)); p.rest += dt; }
+        paint(p);
+      }
+      for (let i = falling.length - 1; i >= 0; i--) if (falling[i].rest > 1) { falling[i].el.classList.remove('live'); falling.splice(i, 1); }
+      raf = falling.length ? requestAnimationFrame(step) : 0;
+    }
+    function paint(p) {
+      const k = Math.min(1, Math.max(0, (p.y - p.y0) / Math.max(1, p.ty - p.y0)));
+      const sc = 1 + (p.s - 1) * k, flip = Math.max(.1, Math.abs(Math.cos(p.phi)));
+      const h = Math.max(0, p.ty - p.y);
+      p.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+      const sy = flip + (.42 - flip) * p.lie;
+      p.el.style.setProperty('--sy', sy.toFixed(3));
+      p.el.style.setProperty('--off', `${(p.pd * .34 * (1 - sy) / sy).toFixed(1)}px`);
+      p.el.style.setProperty('--h', `${(h / sc).toFixed(1)}px`);
+      p.el.style.setProperty('--sho', Math.max(0, 1 - h / 260).toFixed(2));
+      p.el.style.zIndex = Math.round(p.ty);
+    }
+
+    // ---- 换一板 ----
+    function swap() {
+      if (stage.classList.contains('swapping')) return;
+      stage.classList.add('swapping');
+      drops.querySelectorAll('.fp').forEach(f => f.classList.add('gone'));
+      setTimeout(() => {
+        stage.classList.add('still');
+        cells.forEach(c => {
+          c.classList.remove('is-popped', 'is-pressing');
+          c.querySelectorAll('.bl-hole, .bl-crush').forEach(s => s.remove());
+          c.querySelector('.bl-bubble').setAttribute('aria-pressed', 'false');
+        });
+        falling.length = 0; landed.length = 0; drops.textContent = '';
+        stage.classList.remove('swapping', 'used');
+        requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('still')));
+      }, reduce ? 0 : 640);
+    }
+
+    // 窗口变宽变窄，台面上的药片就收起来，免得压到板上
+    let lastW = stage.clientWidth;
+    new ResizeObserver(() => { if (stage.clientWidth !== lastW) { lastW = stage.clientWidth; landed.length = 0; falling.length = 0; drops.textContent = ''; } }).observe(stage);
+  })();
+</script>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="week" data-part="week">
+      <header><h3>每日打卡</h3><span>Daily Check-in</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bl-week">
+          <p class="bl-week-head"><b>本周</b><span><output>2</output> / 7</span></p>
+          <ol class="bl-week-row bl-foil">
+            <li class="bl-cell is-popped"><button class="bl-bubble" type="button" aria-pressed="true" aria-label="周一"><i class="bl-pill"></i></button><span>一</span></li>
+            <li class="bl-cell is-popped"><button class="bl-bubble" type="button" aria-pressed="true" aria-label="周二"><i class="bl-pill"></i></button><span>二</span></li>
+            <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="周三"><i class="bl-pill"></i></button><span>三</span></li>
+            <li class="bl-cell" aria-current="date"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="周四，今天"><i class="bl-pill"></i></button><span>四</span></li>
+            <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="周五"><i class="bl-pill"></i></button><span>五</span></li>
+            <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="周六"><i class="bl-pill"></i></button><span>六</span></li>
+            <li class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="周日"><i class="bl-pill"></i></button><span>日</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="box" data-part="box">
+      <header><h3>周药盒</h3><span>Weekly Organizer</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pb">
+          <div class="pb-box">
+            <div class="pb-slot" data-day="周一"><button class="pb-in" type="button" tabindex="-1" aria-label="取出周一的"></button><button class="pb-lid" type="button" aria-expanded="false" aria-label="周一"><b>一</b></button></div>
+            <div class="pb-slot" data-day="周二"><button class="pb-in" type="button" tabindex="-1" aria-label="取出周二的"></button><button class="pb-lid" type="button" aria-expanded="false" aria-label="周二"><b>二</b></button></div>
+            <div class="pb-slot" data-day="周三"><button class="pb-in" type="button" tabindex="-1" aria-label="取出周三的"></button><button class="pb-lid" type="button" aria-expanded="false" aria-label="周三"><b>三</b></button></div>
+            <div class="pb-slot open" data-day="周四" aria-current="date"><button class="pb-in" type="button" aria-label="取出周四的"><i></i><i class="cap" style="--c:#8fb2df"></i><i style="--c:#f2cf6b"></i></button><button class="pb-lid" type="button" aria-expanded="true" aria-label="周四，今天"><b>四</b></button></div>
+            <div class="pb-slot" data-day="周五"><button class="pb-in" type="button" tabindex="-1" aria-label="取出周五的"><i></i><i class="cap" style="--c:#8fb2df"></i><i style="--c:#f2cf6b"></i></button><button class="pb-lid" type="button" aria-expanded="false" aria-label="周五"><b>五</b></button></div>
+            <div class="pb-slot" data-day="周六"><button class="pb-in" type="button" tabindex="-1" aria-label="取出周六的"><i></i><i class="cap" style="--c:#8fb2df"></i></button><button class="pb-lid" type="button" aria-expanded="false" aria-label="周六"><b>六</b></button></div>
+            <div class="pb-slot" data-day="周日"><button class="pb-in" type="button" tabindex="-1" aria-label="取出周日的"><i></i><i class="cap" style="--c:#8fb2df"></i></button><button class="pb-lid" type="button" aria-expanded="false" aria-label="周日"><b>日</b></button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="remind" data-part="remind">
+      <header><h3>到点提醒</h3><span>Reminder</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="rm" role="group" aria-label="提醒">
+          <i class="rm-sheet bl-foil"></i>
+          <div class="bl-cell"><button class="bl-bubble" type="button" aria-pressed="false" aria-label="按出今天这一格"><i class="bl-pill"></i></button></div>
+          <div class="rm-tx">
+            <p class="rm-hd" data-brand>Lumen</p>
+            <p class="rm-time"><time>21:00</time></p>
+            <p class="rm-msg" aria-live="polite">该按今天这一格了</p>
+          </div>
+          <button class="rm-later" type="button"><span>稍后</span><small>10 MIN</small></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="left" data-part="left">
+      <header><h3>余量</h3><span>Supply Left</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bl-left" data-total="28" data-left="9" data-low="7">
+          <ol class="bl-left-grid bl-foil" aria-label="这一板"></ol>
+          <p class="bl-left-n"><span>还剩</span><output>9</output></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="pill" data-part="pill">
+      <header><h3>药片外观</h3><span>Pill Look</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pl">
+          <div class="pl-view"><i class="pl-pill scored" role="img" aria-label="药片的样子"></i></div>
+          <fieldset class="pl-row">
+            <legend>形状</legend>
+            <label class="pl-shape"><input type="radio" name="pl-shape" value="round" checked><span>圆片</span></label>
+            <label class="pl-shape"><input type="radio" name="pl-shape" value="oval"><span>椭圆</span></label>
+            <label class="pl-shape"><input type="radio" name="pl-shape" value="oblong"><span>长片</span></label>
+            <label class="pl-shape"><input type="radio" name="pl-shape" value="capsule"><span>胶囊</span></label>
+          </fieldset>
+          <fieldset class="pl-row">
+            <legend>颜色</legend>
+            <label class="pl-swatch" style="--c:#f4f1ea"><input type="radio" name="pl-color" value="#f4f1ea" aria-label="白"><span></span></label>
+            <label class="pl-swatch" style="--c:#efe0b9"><input type="radio" name="pl-color" value="#efe0b9" aria-label="米"><span></span></label>
+            <label class="pl-swatch" style="--c:#f2cf6b"><input type="radio" name="pl-color" value="#f2cf6b" aria-label="黄"><span></span></label>
+            <label class="pl-swatch" style="--c:#ee9a8f"><input type="radio" name="pl-color" value="#ee9a8f" aria-label="粉" checked><span></span></label>
+            <label class="pl-swatch" style="--c:#e98a5d"><input type="radio" name="pl-color" value="#e98a5d" aria-label="橙"><span></span></label>
+            <label class="pl-swatch" style="--c:#8fb2df"><input type="radio" name="pl-color" value="#8fb2df" aria-label="蓝"><span></span></label>
+            <label class="pl-swatch" style="--c:#9dcb9b"><input type="radio" name="pl-color" value="#9dcb9b" aria-label="绿"><span></span></label>
+            <label class="pl-swatch" style="--c:#a87a5f"><input type="radio" name="pl-color" value="#a87a5f" aria-label="棕"><span></span></label>
+          </fieldset>
+          <label class="pl-score"><input type="checkbox" checked><span>刻痕</span></label>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>034 · 药板</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（字体表 + 这一格的 HTML + 用到的共用样式、脚本和它自己的）。
+  // HTML 取页面刚加载时的原样，不带脚本后来生成的东西和状态
+  applyBrand(document.querySelector('main'));
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const fonts = document.getElementById('bl-fonts').href;
+    const code = (part, raw) => {
+      const shared = /\bbl-(cell|foil)\b/.test(raw) ? ['core', 'blister'] : ['core'];   // 用到药板料的格子才带上共用的那份样式和脚本
+      const css = pick('style', [...shared, part]), js = pick('script', [...shared, part]);
+      return `<link rel="stylesheet" href="${fonts}">\n\n${dedent(raw)}\n\n<style>\n${css}\n</style>${js ? `\n\n<script>\n${js}\n</` + `script>` : ''}\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__partCode = code;
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.__raw = raw;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="week">
+  // 每日打卡：aria-current="date" 的那格是今天，今天以后的按不动；右上角的数跟着按出的格数走。
+  // 哪几天已经按过，就在 HTML 里给那几格写上 is-popped
+  document.querySelectorAll('.bl-week').forEach(w => {
+    const cells = [...w.querySelectorAll('.bl-cell')], out = w.querySelector('output');
+    const today = cells.findIndex(c => c.hasAttribute('aria-current'));
+    cells.forEach((c, i) => { if (today >= 0 && i > today) c.querySelector('.bl-bubble').disabled = true; });
+    const count = () => { out.value = cells.filter(c => c.classList.contains('is-popped')).length; };
+    count();
+    w.addEventListener('bl-pop', count);
+  });
+</script>
+
+<script data-part="box">
+  // 周药盒：点盖子开合；开着的时候点格子把里面的取出来，在 .pb 上派发 take（detail 是 data-day）。
+  // 哪天放什么就往那格的 .pb-in 里放几个 <i>（胶囊加 class="cap"，颜色写 --c）
+  document.querySelectorAll('.pb').forEach(pb => pb.querySelectorAll('.pb-slot').forEach(slot => {
+    const lid = slot.querySelector('.pb-lid'), tray = slot.querySelector('.pb-in');
+    lid.addEventListener('click', () => {
+      const open = slot.classList.toggle('open');
+      lid.setAttribute('aria-expanded', open);
+      tray.tabIndex = open ? 0 : -1;
+    });
+    tray.addEventListener('click', () => {
+      if (!slot.classList.contains('open') || !tray.children.length || tray.classList.contains('taking')) return;
+      tray.classList.add('taking');
+      setTimeout(() => { tray.textContent = ''; tray.classList.remove('taking'); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320);
+      pb.dispatchEvent(new CustomEvent('take', { detail: slot.dataset.day }));
+    });
+  }));
+</script>
+
+<script data-part="remind">
+  // 到点提醒：按穿左边那一格就是按出了，时间换成按出的时刻；稍后把提醒时间往后推 10 分钟
+  document.querySelectorAll('.rm').forEach(rm => {
+    const time = rm.querySelector('time'), msg = rm.querySelector('.rm-msg');
+    const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    rm.querySelector('.rm-later').addEventListener('click', () => {
+      const [h, m] = time.textContent.split(':').map(Number);
+      time.textContent = hm(new Date(2000, 0, 1, h, m + 10));
+      msg.textContent = '10 分钟后再提醒';
+    });
+    rm.addEventListener('bl-pop', () => {
+      rm.classList.add('done');
+      time.textContent = hm(new Date());
+      msg.textContent = '今天这一格已按出';
+    });
+  });
+</script>
+
+<script data-part="left">
+  // 余量：按 data-total 排出整板，前面按掉的数到 data-left 为止；还能接着按。剩下不多于 data-low 格时加 .low
+  document.querySelectorAll('.bl-left').forEach(el => {
+    const grid = el.querySelector('.bl-left-grid'), out = el.querySelector('output');
+    const total = +el.dataset.total || 28, left = el.dataset.left ? +el.dataset.left : total, low = +el.dataset.low || 0;
+    grid.innerHTML = Array.from({ length: total }, (_, i) => `<li class="bl-cell${i < total - left ? ' is-popped' : ''}"><button class="bl-bubble" type="button" aria-pressed="${i < total - left}" aria-label="第 ${i + 1} 格"><i class="bl-pill"></i></button></li>`).join('');
+    grid.querySelectorAll('.is-popped').forEach(c => blTear(c, true));
+    const show = () => { const n = grid.querySelectorAll('.bl-cell:not(.is-popped)').length; out.value = n; el.classList.toggle('low', n <= low); };
+    show();
+    el.addEventListener('bl-pop', show);
+  });
+</script>
+
+<script data-part="pill">
+  // 药片外观：形状、颜色、刻痕一改，上面那片就跟着变（形状之间是渐变过去的）。胶囊没有刻痕
+  document.querySelectorAll('.pl').forEach(pl => {
+    const pill = pl.querySelector('.pl-pill'), score = pl.querySelector('.pl-score input');
+    const sync = () => {
+      const shape = pl.querySelector('[name="pl-shape"]:checked').value;
+      pill.dataset.shape = shape;
+      pill.style.setProperty('--c', pl.querySelector('[name="pl-color"]:checked').value);
+      score.disabled = shape === 'capsule';
+      pill.classList.toggle('scored', score.checked && shape !== 'capsule');
+    };
+    pl.addEventListener('change', sync);
+    sync();
+  });
+</script>
+</body>
+</html>
