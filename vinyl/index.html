@@ -1,0 +1,3052 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黑胶唱片 · 一千零一页</title>
+<meta name="description" content="胡桃木唱机上转着一张 12 寸黑胶，品牌名印在中间的纸标上。纹路的反光按真实的槽壁几何逐像素算：同心细纹把灯拉成两道放射的亮带，唱片转、亮带不动；曲间带、导入纹、导出纹和锁纹都在。指针就是灯，点唱臂落针或抬起。下面拆出正在播放的唱片、章节进度、转速开关、纸标、封套和内袋、锁纹空转、压盘色。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：主图先用系统字画出来，网页字体到了再把纸标重画一遍 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500..700;1,6..96,500..700&family=Jost:wght@400;500;600&family=Noto+Serif+SC:wght@600;900&family=Reenie+Beanie&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f0c0a;
+    --panel: #171310;
+    --line: #2a231e;
+    --text: #efe7dc;
+    --muted: #a89c90;
+    --faint: #6f655c;
+    --sans: Jost, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：胡桃木唱机 ---------- */
+  /* 页名压在主图左上角（主图从页顶开始，整屏就是那张唱机）；不挡指针，灯照到哪里都行 */
+  .hero-head { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--serif); letter-spacing: .08em; color: #f2e9db; text-shadow: 0 1px 10px rgb(0 0 0 / .55); }
+  /* 高度在 CSS 里定好，不等脚本：桌面上占满首屏，手机上是竖的一块（唱臂转到唱片下面） */
+  .stage {
+    position: relative; overflow: hidden;
+    height: clamp(400px, 56vw, 900px); height: clamp(400px, min(56vw, 100svh), 900px);
+    /* 和灯还没开的木台面同色：两块画布都还没画出来时，透出来的是这个 */
+    background: #1b120c; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  @media (max-width: 599px) {
+    .stage { height: clamp(520px, 172vw, 780px); height: clamp(520px, min(172vw, calc(100svh - 24px)), 780px); }
+  }
+  .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
+  /* 先用 2D 画一张同构图、虚化的静态画面垫着；WebGL 的第一帧画好以后盖上来 */
+  .stage #gl { opacity: 0; transition: opacity .45s ease-out; }
+  .stage #gl[data-on] { opacity: 1; }
+  .stage #gl:focus-visible { box-shadow: inset 0 0 0 2px #c79a62; }
+  .stage.arm #gl { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .stage #gl { transition: none; } }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .04em; }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; container-type: inline-size; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。同一行里放天然高度差不多的格子 */
+  .grid {
+    grid-template-areas:
+      "chap chap chap chap now now"
+      "lab lab slv slv spd spd"
+      "run run col col col col";
+  }
+  .spec[data-part="now"] { grid-area: now; }
+  .spec[data-part="chapters"] { grid-area: chap; }
+  .spec[data-part="speed"] { grid-area: spd; }
+  .spec[data-part="label"] { grid-area: lab; }
+  .spec[data-part="sleeve"] { grid-area: slv; }
+  .spec[data-part="runout"] { grid-area: run; }
+  .spec[data-part="colors"] { grid-area: col; }
+  @media (max-width: 1499px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "chap chap chap chap" "now now spd spd" "lab lab slv slv" "run run col col"; }
+  }
+  @media (max-width: 1079px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "chap chap chap" "now now spd" "lab slv slv" "col col col" "run run run"; }
+  }
+  @media (max-width: 819px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "chap chap" "now now" "lab run" "spd spd" "slv slv" "col col"; }
+  }
+  .spec header { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 72px 0 14px; }
+  .spec h3 { flex: none; margin: 0; font: 600 13.5px/18px "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; white-space: nowrap; }
+  .spec header > span:not(.acts) { white-space: nowrap; font: 10px/18px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 16px; }
+  .spec { scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #6a5442; }
+  .spec header .acts { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #241d18; }
+  .cp:focus-visible { outline: 2px solid #c79a62; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #d9b27a; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+</style>
+<style data-part="vinyl">
+  /* 这一页零件共用的底子：字体，纸、油墨、烫金的颜色，纸纹（SVG 噪声平铺：一层很淡的细麻点，一层铜版纸印刷时留下的大块云斑） */
+  :root {
+    --brand-font: "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif;
+    --label-font: Jost, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --paper: #e6d8bc;
+    --ink: #1d1714;
+    --vermilion: #a2311f;
+    --foil: #a68443;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .23 0 0 0 0 .12 0 0 0 -.9 .44'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .98 0 0 0 0 .93 0 0 0 -1.4 .78'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E");
+  }
+  .bn.cjk { font-family: "Noto Serif SC", "Songti SC", SimSun, serif !important; font-style: normal !important; font-weight: 900 !important; }
+</style>
+
+<style data-part="now">
+  /* 正在播放：一台小唱机，唱臂就是播放/暂停。暂停时唱臂抬起回到托架，唱片靠惯性慢慢停下；再点一下唱臂摆回来落针。
+     唱机的大小跟着格子宽度走；格子窄时文字排到唱机下面、居中 */
+  .np { --deck: clamp(220px, 55cqw, 380px); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 24px; }
+  .np-deck { position: relative; width: var(--deck); aspect-ratio: 1.18; flex: none; }
+  @container (max-width: 520px) { .np { flex-direction: column; } .np-meta { justify-items: center; text-align: center; } }
+  .np-deck canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* 纸标在画布底下：画布在这一块是透明的，只盖上唱臂的影子和灯光 */
+  .np-lab {
+    position: absolute; left: 42.24%; top: 50%; width: 21.9%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%;
+    display: grid; place-content: center; justify-items: center; gap: 1px; overflow: hidden;
+    background: var(--grain), radial-gradient(circle, #ece1c9 0 60%, #d9c8a6 100%); background-size: 120px, auto;
+    color: var(--ink); font: 500 calc(var(--deck) * .016)/1 var(--label-font); letter-spacing: .2em; text-align: center;
+  }
+  .np-lab::before { content: ""; position: absolute; inset: 5%; border-radius: 50%; border: 1px solid var(--foil); }
+  .np-lab::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; background: #1b1a18; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); }
+  .np-lab { contain: inline-size; }
+  .np-lab b { font: italic 600 calc(var(--deck) * .04)/1 var(--brand-font); letter-spacing: 0; margin-bottom: calc(var(--deck) * .026); max-width: calc(var(--deck) * .16); white-space: nowrap; overflow: hidden; }
+  .np-lab i { font-style: normal; color: var(--vermilion); margin-top: calc(var(--deck) * .026); }
+  .np-arm { position: absolute; border: 0; padding: 0; background: none; border-radius: 10px; cursor: pointer; }
+  .np-arm:focus-visible { outline: 2px solid #c79a62; outline-offset: 2px; }
+  .np-meta { display: grid; gap: 4px; min-width: 0; max-width: 200px; }
+  .np-k { font: 500 10.5px/1.2 var(--label-font); letter-spacing: .22em; color: #b4875a; text-transform: uppercase; }
+  .np-t { font: 600 26px/1.15 "Noto Serif SC", var(--brand-font), serif; color: #f1e8dc; }
+  .np-s { font: 400 13px/1.4 var(--label-font); color: #a99b8d; }
+  .np-s .bn { font: italic 600 14px/1 var(--brand-font); color: #d8cbbb; }
+</style>
+
+<style data-part="chapters">
+  /* 章节进度：唱片上一圈圈宽一点的曲间带就是章节的分界，唱针落在哪里就放到哪里。拖唱臂换位置，点章节，唱臂抬起来摆过去再放下 */
+  .ch { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(190px, 1fr); align-items: stretch; gap: 6px 22px; width: 100%; }
+  .ch-deck { position: relative; min-height: clamp(270px, 24cqw, 360px); border-radius: 8px; overflow: hidden; touch-action: none; cursor: grab; background: #0b0908; }
+  .ch-deck.drag { cursor: grabbing; }
+  .ch-deck:focus-visible { outline: 2px solid #c79a62; outline-offset: 2px; }
+  .ch-deck canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ch-list { list-style: none; margin: 0; padding: 0; align-self: center; counter-reset: ch; }
+  .ch-list button {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: baseline; gap: 8px; width: 100%;
+    padding: 7px 8px; border: 0; border-radius: 6px; background: none; color: #a99b8d; text-align: left; cursor: pointer;
+    font: 400 13.5px/1.35 var(--label-font); transition: color .2s, background-color .2s;
+  }
+  .ch-list button::before { counter-increment: ch; content: counter(ch); font: 500 11px/1 var(--label-font); color: #6f655c; }
+  .ch-list button:hover { color: #efe5d8; background: #1f1915; }
+  .ch-list button:focus-visible { outline: 2px solid #c79a62; outline-offset: -2px; }
+  .ch-list time { font: 400 12px/1 var(--label-font); letter-spacing: .06em; color: #6f655c; font-variant-numeric: tabular-nums; }
+  .ch-list [aria-current="true"] { color: #f6ecdf; }
+  .ch-list [aria-current="true"]::before { color: #d9a56b; }
+  @container (max-width: 540px) { .ch { grid-template-columns: minmax(0, 1fr); } .ch-deck { min-height: 230px; } }
+</style>
+
+<style data-part="speed">
+  /* 转速开关：转盘的铝边上压着两圈频闪点，下面两个琴键。频闪灯跟着市电一秒亮一百次：哪一圈点的间距刚好对上现在的转速，那一圈看着就是站住的 */
+  .sp { position: relative; width: min(100%, 480px); aspect-ratio: 1.6; }
+  /* 格子窄（一列宽）时转盘边看得高一点，免得上下空 */
+  @container (max-width: 330px) { .sp { aspect-ratio: 1.2; } }
+  .sp canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .sp-keys { position: absolute; left: 22%; right: 22%; bottom: 9%; height: 26%; display: grid; grid-template-columns: 1fr 1fr; gap: 6%; }
+  .sp-keys button {
+    position: relative; display: grid; place-content: center; gap: 3px; border: 0; padding: 0; background: none; cursor: pointer;
+    color: #2b2925; font: 600 15px/1 var(--label-font); letter-spacing: .04em; text-shadow: 0 1px 0 rgb(255 255 255 / .35);
+    transition: transform .12s;
+  }
+  .sp-keys button small { font: 500 8.5px/1 var(--label-font); letter-spacing: .18em; color: #57524a; }
+  .sp-keys button[aria-checked="true"] { transform: translateY(2px); }
+  .sp-keys button:focus-visible { outline: 2px solid #c79a62; outline-offset: 3px; border-radius: 4px; }
+</style>
+
+<style data-part="label">
+  /* 纸标：SVG 画的纸、油墨和烫金，字都是 SVG 文字（能选、能改）。上面叠两层同一张“高度图”（纸纤维 + 压片压出的一圈）的打光：
+     一层漫反射乘上去，一层高光加上去，灯（指针）在哪，压痕和纸纹就朝哪边亮。点纸标翻面 */
+  .lb { display: grid; justify-items: center; gap: 12px; width: 100%; }
+  .lb-disc { position: relative; width: min(100%, 280px); aspect-ratio: 1; perspective: 900px; cursor: pointer; border-radius: 50%; }
+  .lb-disc:focus-visible { outline: 2px solid #c79a62; outline-offset: 4px; }
+  .lb-card { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .8s cubic-bezier(.4, .1, .2, 1); }
+  .lb[data-side="b"] .lb-card { transform: rotateY(180deg); }
+  .lb-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 50%; }
+  .lb-face.b { transform: rotateY(180deg); }
+  .lb-face svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .lb text { font-family: var(--label-font); fill: var(--ink); }
+  .lb .bn { font: italic 600 26px var(--brand-font); }
+  .lb .lt { font-size: 4.5px; letter-spacing: .05em; }
+  .lb .sm { font-size: 3.4px; letter-spacing: .32em; }
+  .lb .lit-d { mix-blend-mode: multiply; pointer-events: none; }
+  .lb .lit-s { mix-blend-mode: screen; pointer-events: none; }
+  .lb-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: #0d0b09; box-shadow: inset 0 0 0 1px #2a231e; }
+  .lb-tabs button { border: 0; border-radius: 999px; padding: 4px 13px; background: none; color: #8d8073; font: 500 12px/1.2 var(--label-font); letter-spacing: .14em; cursor: pointer; }
+  .lb-tabs button[aria-selected="true"] { background: #e6d8bc; color: #1d1714; }
+  .lb-tabs button:focus-visible { outline: 2px solid #c79a62; outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { .lb-card { transition: none; } }
+</style>
+
+<style data-part="sleeve">
+  /* 封套与内袋：卡纸封套（印刷的封面、唱片在里面磨出来的一圈环痕、磨白的角），白纸内袋（中间一个圆孔露出纸标），
+     唱片从内袋里滑出一半。指针进来、键盘聚焦都滑出；点一下收回去 */
+  .sl { --w: min(228px, 54cqw); position: relative; width: calc(var(--w) * 1.7); height: calc(var(--w) * 1.08); cursor: pointer; }
+  .sl:focus-visible { outline: 2px solid #c79a62; outline-offset: 6px; border-radius: 4px; }
+  .sl > * { position: absolute; top: calc(var(--w) * .04); width: var(--w); height: var(--w); transition: transform .7s cubic-bezier(.3, .1, .2, 1); }
+  .sl-rec { left: calc(var(--w) * .02); width: calc(var(--w) * .96); height: calc(var(--w) * .96); top: calc(var(--w) * .06); }
+  .sl-rec canvas { position: absolute; inset: -8%; width: 116%; height: 116%; pointer-events: none; }
+  .sl-lab { position: absolute; left: 50%; top: 50%; width: 33.2%; aspect-ratio: 1; translate: -50% -50%; rotate: -18deg; border-radius: 50%; display: grid; place-content: center; overflow: hidden; background: var(--grain), radial-gradient(circle, #e9dcc0 0 62%, #d8c6a2); background-size: 110px, auto; }
+  .sl-lab::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #120f0d; }
+  .sl-lab { contain: inline-size; }
+  .sl-lab b { font: italic 600 calc(var(--w) * .06) / 1 var(--brand-font); color: var(--ink); margin-bottom: calc(var(--w) * .07); white-space: nowrap; max-width: calc(var(--w) * .24); overflow: hidden; }
+  .sl-in { left: 0; }
+  .sl-in svg, .sl-cv svg { display: block; width: 100%; height: 100%; }
+  .sl-cv { left: 0; box-shadow: 0 1px 1px rgb(0 0 0 / .4), 0 10px 24px -8px rgb(0 0 0 / .7); }
+  .sl-cv .cv-t { position: absolute; left: 9%; right: 9%; top: 8%; display: grid; gap: 2px; color: #1b1714; pointer-events: none; contain: inline-size; }
+  .sl-cv .cv-t b { font: italic 600 calc(var(--w) * .15) / .95 var(--brand-font); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .sl-cv .cv-t span { font: 500 calc(var(--w) * .045) / 1.2 var(--label-font); letter-spacing: .28em; color: #3a3029; }
+  /* 收回去以后只剩封套：整组往右挪，封套落在格子正中 */
+  .sl { transition: translate .7s cubic-bezier(.3, .1, .2, 1); }
+  .sl[data-open="false"] { translate: calc(var(--w) * .35) 0; }
+  .sl[data-open="true"] .sl-in { transform: translateX(calc(var(--w) * .36)); }
+  .sl[data-open="true"] .sl-rec { transform: translateX(calc(var(--w) * .7)); }
+  @media (prefers-reduced-motion: reduce) { .sl, .sl > * { transition: none; } }
+</style>
+
+<style data-part="runout">
+  /* 锁纹空转：放到最后，唱针滑进导出纹的大螺旋，最后在锁纹里一圈圈空转。近看：纸标的一角、导出纹、锁纹，
+     死蜡上三处刻字（手刻的母盘编号、机器压的刻片室戳记、刻片师留的一句话），唱头搭在纹里。锁纹微微偏心，唱头跟着左右轻轻摆。
+     点唱头抬臂，唱片停下来 */
+  .ro { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; width: 100%; }
+  /* 和同一行的格子一样高：唱片这块撑满 */
+  .demo > .ro { align-self: stretch; }
+  .ro-deck { position: relative; min-height: 250px; border-radius: 8px; overflow: hidden; background: #070606; }
+  .ro-deck canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* 两层跟着唱片转的容器，原点在转轴上：底下一层是纸标（画布在纸标那块是透明的），上面一层是刻字 */
+  .ro-spin { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .ro-lab { position: absolute; border-radius: 50%; translate: -50% -50%; background: radial-gradient(circle, #ebdfc6 0 70%, #d9c8a6); }
+  /* 纸纹：只要细麻点那一层，放大的纸标上纤维层会被拉成一道道条纹 */
+  .ro-lab::before { content: ""; position: absolute; inset: 0; border-radius: 50%; opacity: .55; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .23 0 0 0 0 .12 0 0 0 -1.6 1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E"); }
+  .ro-lab svg { display: block; width: 100%; height: 100%; }
+  .ro-lab text { font: 500 1.75px var(--label-font); letter-spacing: .38px; fill: var(--ink); }
+  /* 刻字是真的文字（能选能改），本身透明；画布照着它的字形算刻痕的反光 */
+  .ro-etch { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; color: transparent; font: 400 22px/1 "Reenie Beanie", "Segoe Print", "Comic Sans MS", cursive; letter-spacing: .04em; outline: none; }
+  .ro-etch.stamp { font: 500 22px/1 var(--label-font); letter-spacing: .14em; text-transform: uppercase; }
+  .ro-etch::selection { background: rgb(217 165 107 / .35); }
+  .ro-cue { position: absolute; width: 64px; height: 64px; border: 0; padding: 0; background: none; border-radius: 12px; cursor: pointer; }
+  .ro-cue:focus-visible { outline: 2px solid #c79a62; outline-offset: -2px; }
+  .ro-cap { display: flex; justify-content: space-between; gap: 12px; font: 500 12px/1.3 var(--label-font); letter-spacing: .16em; color: #8d8073; }
+  .ro-cap b { font-weight: 500; color: #e6d8bc; }
+</style>
+
+<style data-part="colors">
+  /* 压盘色：五种压法——经典黑、半透明的酒红和烟灰、云石纹、星溅，扇形叠在一张印着网格的样卡上。
+     半透明的唱片透出底下的网格和压在下面那张的边，影子也带着颜色。选中的那张从扇子里抽出来一点 */
+  .co { display: grid; gap: 8px; width: 100%; }
+  /* 卡纸的高度跟着格子宽度走：五张唱片叠成一排，格子窄的时候唱片小，卡纸也跟着矮，上下不空 */
+  .co-deck { position: relative; height: clamp(110px, 31cqw, 300px); border-radius: 8px; overflow: hidden; background: #d9cfbd; cursor: pointer; }
+  .co-deck canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .co-opts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .co-opts button { display: grid; justify-items: center; gap: 1px; border: 0; padding: 6px 2px; border-radius: 6px; background: none; color: #8d8073; cursor: pointer; font: 500 13px/1.3 var(--label-font); }
+  .co-opts button small { font: 400 9.5px/1.2 var(--label-font); letter-spacing: .16em; text-transform: uppercase; color: #6f655c; }
+  .co-opts button:hover { color: #efe5d8; }
+  .co-opts button[aria-checked="true"] { color: #f4eadc; background: #211a15; }
+  .co-opts button:focus-visible { outline: 2px solid #c79a62; outline-offset: -2px; }
+</style>
+</head>
+<body>
+<a class="folio" href="../index.html" title="回到目录">一千零一页 · 036</a>
+
+<header class="hero-head">
+  <h1>黑胶唱片</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="pre" aria-hidden="true"></canvas>
+  <canvas id="gl" tabindex="0" role="img" aria-label="胡桃木唱机上转着一张黑胶唱片，中间的纸标印着品牌名。指针是一盏灯，灯移到哪里，唱片上那两道放射的亮带就转向哪里；按住把灯压低。点唱臂抬起或落针，回车键也行"></canvas>
+</div>
+
+<script data-part="core">
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换；class="bn" 的地方都换成它
+  const BRAND = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+  const isCJK = s => /[぀-ヿ㐀-鿿豈-﫿가-힯]/.test(s);
+  const brandAll = () => document.querySelectorAll('.bn').forEach(b => { b.textContent = BRAND; b.classList.toggle('cjk', isCJK(BRAND)); });
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', brandAll) : brandAll();
+</script>
+
+<script data-part="groove">
+  /* 黑胶纹路的反光，主图和元素库共用。单位都是毫米。
+     一条纹是 90° 的 V 形槽：两面槽壁各斜 45°，槽底是圆的，槽和槽之间是平的“岸”。纹比像素细得多，所以不一条条画，
+     而是算一个像素里有多少面积是槽壁、多少是岸，再按槽壁的朝向算反光：
+       槽壁的法线都落在“径向 + 竖直”这个平面里（沿着纹的方向不倾斜），所以只有半程向量 H 和纹的切向垂直的地方才亮——
+       一个点光源在整张唱片上照出来，就是穿过圆心、指向灯的那两道放射亮带。录音越响，纹摆得越厉害，槽壁沿切向的斜率越散，
+       亮带越宽越柔；离圆心越近纹走得越慢，同样的响度摆得更陡。
+     曲间带、导入纹、导出纹的纹距宽到能分辨，按真的螺旋一条条画；比像素还密就退成平均值，不出摩尔纹 */
+  const NOISE = `
+const float PI = 3.14159265, TAU = 6.28318531;
+float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float n1(float x) { float i = floor(x), f = fract(x); return mix(h11(i), h11(i + 1.), f * f * (3. - 2. * f)); }
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1., 0.)), u.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), u.x), u.y);
+}
+float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (PI * d * d); }
+`;
+  const GROOVE = `
+// 刻片程序。uCut：第一首开头的半径、最后一首结尾的半径、锁纹的半径、纸标的半径
+uniform vec4 uCut;
+uniform float uBand[8];   // 曲间带外沿的半径，从外往里排；没用上的填 0
+uniform float uSeed;
+uniform int uZero;        // 恒为 0（uniform 默认就是 0）：循环从它起步，编译器就不会把循环整段展开，D3D 上编译快好几倍
+#define BW 1.5            // 曲间带的宽度：刻片时把刻头快推三圈
+#define PB .5             // 曲间带的纹距
+#define PM .108           // 音乐段平均纹距
+#define RREC 150.8        // 12 寸唱片的半径
+
+// 一条细线的盒式滤波：d 到线中心的距离，hw 半宽，fp 一个像素多宽
+float lineBox(float d, float hw, float fp) { return clamp((min(d + fp * .5, hw) - max(d - fp * .5, -hw)) / fp, 0., 1.); }
+// 一组螺旋纹：n 的整数处是纹的中心，w 纹宽占纹距的比例，fpn 一个像素跨几个纹距。纹比像素还密就只剩平均值
+float spiral(float n, float w, float fpn) {
+  float d = abs(fract(n + .5) - .5);
+  return mix(lineBox(d, w * .5, max(fpn, 1e-4)), w, smoothstep(.3, .7, fpn));
+}
+// 一首歌里某一圈的响度（0..1）：前奏淡入、尾声收掉，中间按乐句起伏。比两个像素还短的起伏不画（平均掉）
+float loudness(float r, float top, float bot, float k, float fp) {
+  float u = (top - r) / max(top - bot, .01);
+  float s = (uCut.x - r) / PM, fs = fp / PM, sd = uSeed + k * 7.31;
+  float a = 0., w = .5, wl = 38., tot = 0.;
+  for (int i = uZero; i < 5; i++) {
+    float vis = smoothstep(1.2 * fs, 3. * fs, wl);
+    a += w * mix(.5, n1(s / wl + sd * (1.7 + float(i))), vis);
+    tot += w; w *= .62; wl *= .42;
+  }
+  a /= tot;
+  float env = smoothstep(0., .03, u) * mix(1., .45, smoothstep(.82, 1., u));
+  float lvl = .42 + .4 * h11(sd + 3.);
+  return clamp(env * (lvl + 1.5 * (a - .5)), 0., 1.);
+}
+
+// 这一点的纹：fw 槽壁占的面积比，loud 响度，st 槽壁沿切向的斜率散布（弧度），sp 沿径向的散布
+struct Gr { float fw, loud, st, sp; };
+Gr groove(float r, float th, float fp) {
+  Gr g = Gr(0., 0., .008, .2);
+  float R0 = uCut.x, R1 = uCut.y, RL = uCut.z, ph = th / TAU;
+  if (r > R0 + 1.7) return g;                                     // 外沿的光面
+  if (r > R0) { g.fw = spiral((R0 + 1.7 - r) / 1.1 - ph, .045 / 1.1, fp / 1.1); return g; }   // 导入纹：一圈半宽纹
+  if (r < R1) {
+    if (r > RL + .4) { float P = (R1 - RL - .4) / 2.3; g.fw = spiral((R1 - r) / P - ph, .05 / P, fp / P); }   // 导出纹：两圈多的大螺旋
+    g.fw = max(g.fw, lineBox(abs(r - RL), .028, fp));            // 锁纹：首尾相接的一圈
+    return g;
+  }
+  // 音乐段：先找这一圈在第几首，再看像素有多少落在曲间带里
+  float top = R0, bot = R1, k = 0., band = 0., bb = 0.;
+  for (int i = uZero; i < 8; i++) {
+    float b = uBand[i];
+    if (b <= 0.) break;
+    float c = clamp((min(r + fp * .5, b) - max(r - fp * .5, b - BW)) / fp, 0., 1.);
+    if (c > band) { band = c; bb = b; }
+    if (r > b) { bot = b; break; }
+    top = b - BW; k += 1.;
+  }
+  float L = loudness(r, top, bot, k, fp);
+  float P = PM * (.78 + .5 * L);                                   // 越响纹距越宽（变距刻片）
+  g.fw = clamp((.036 + .03 * L) / P, 0., .85);
+  g.loud = L;
+  g.st = .005 + .045 * L * (92. / r);
+  g.sp = .1 + .12 * L;
+  if (band > 0.) {
+    float fb = spiral((bb - r) / PB - ph, .045 / PB, fp / PB);
+    g.fw = mix(g.fw, fb, band);
+    g.st = mix(g.st, .006, band);
+    g.sp = mix(g.sp, .16, band);
+    g.loud *= 1. - band;
+  }
+  return g;
+}
+
+// 一点唱片面的亮度（线性）。q 静止坐标里的位置；th 唱片自己坐标里的角度；fp 径向一个像素多宽；
+// N 宏观法线；L、V 到灯、到眼睛；E 灯在这点的照度（距离、灯罩、阴影都已算进去）；la 灯口对这点张的半角；
+// envR 镜面方向上环境的亮度；amb 环境光；body 胶体颜色
+vec3 vinyl(vec2 q, float th, float fp, vec3 N, vec3 L, vec3 V, vec3 E, float la, vec3 envR, vec3 amb, vec3 body) {
+  float r = length(q);
+  Gr g = groove(r, th, fp);
+  vec3 T = vec3(-q.y, q.x, 0.) / max(r, 1e-3);
+  T = normalize(T - N * dot(T, N));
+  vec3 Rd = cross(T, N);
+  vec3 H = normalize(L + V);
+  float ht = dot(H, T), hr = dot(H, Rd), hz = dot(H, N);
+  float tau = ht / max(length(vec2(hr, hz)), 1e-3), phi = atan(hr, hz);
+  float st = sqrt(g.st * g.st + la * la * .12), sp = sqrt(g.sp * g.sp + la * la * .12);
+  float Dt = exp(-.5 * tau * tau / (st * st)) / (st * 2.5066);
+  // 径向：两面 45° 的槽壁是峰；槽底的圆角、槽壁和岸之间的圆边、立体声的上下调制，把 ±50° 以内都铺满
+  float Dp = .45 * exp(-.5 * pow((abs(phi) - .785) / sp, 2.)) / (sp * 2.5066) + .9 * smoothstep(.95, .72, abs(phi));
+  float NL = dot(N, L), NV = max(dot(N, V), .08);
+  float F = .045 + .955 * pow(1. - max(dot(H, L), 0.), 5.);
+  float lit = smoothstep(0., .08, NL);
+  vec3 wall = E * (F * g.fw * Dt * Dp / (4. * NV)) * lit;
+  float a = .03 + la * .32;
+  vec3 land = E * (F * (1. - g.fw) * ggx(max(hz, 0.), a) / (4. * NV)) * lit;
+  float Fe = .045 + .955 * pow(1. - NV, 5.);
+  vec3 env = envR * Fe * (1. - .6 * g.fw);
+  vec3 dif = body * (E * max(NL, 0.) / PI + amb);
+  return dif + wall + land + env;
+}
+
+// 灰尘：唱片自己坐标里散着的小颗粒（极坐标分格），转动时按快门时间拖成一小段弧。返回覆盖率
+float dust(float r, float th, float fp, float blur) {
+  float cr = 2.4, ri = floor(r / cr), acc = 0.;
+  th = mod(th, TAU);
+  for (int i = uZero - 1; i <= 1; i++) {
+    float ring = ri + float(i);
+    float nseg = max(6., floor(TAU * (ring + .5) * cr / 2.4)), ca = TAU / nseg, ai = floor(th / ca);
+    for (int j = uZero - 1; j <= 1; j++) {
+      float aj = ai + float(j);
+      vec2 cell = vec2(ring, mod(aj, nseg));
+      float hs = h21(cell + uSeed * 1.3);
+      if (hs > .16) continue;
+      vec2 o = h22(cell * 1.37 + 3.1);
+      float sz = mix(.022, .07, h21(cell + 9.1)) * (hs < .01 ? 3.2 : 1.);
+      float dr = r - (ring + .2 + .6 * o.x) * cr, dt = (th - (aj + o.y) * ca) * r;
+      float bl = blur * r, dtt = max(abs(dt) - bl * .5, 0.);
+      float d = length(vec2(dr, dtt)), e = sz + fp * .5;
+      acc += smoothstep(e, max(sz - fp * .5, 0.), d) * sz / (sz + bl + fp * .3) * min(1., 2. * sz / fp);
+    }
+  }
+  return clamp(acc, 0., 1.);
+}
+
+// 几道发丝划痕：唱片自己坐标里的直线段。每道是一条小 V 槽：切向和 H 垂直的那一刻会闪一下。
+// qr 唱片自己坐标里的位置，cs 把唱片坐标转回静止坐标的 (cos, sin)。返回 x 覆盖率、y 闪光
+vec2 scratches(vec2 qr, float fp, vec2 cs, vec3 H) {
+  vec2 acc = vec2(0.);
+  for (int i = uZero; i < 5; i++) {
+    float fi = float(i) + uSeed * 3.1;
+    vec2 a = (h22(vec2(fi, 4.7)) - .5) * vec2(230., 230.);
+    float ang = h11(fi * 3.7) * TAU, len = mix(7., 34., h11(fi * 1.9 + 4.));
+    vec2 dir = vec2(cos(ang), sin(ang)), pa = qr - a;
+    float s = clamp(dot(pa, dir), 0., len), d = length(pa - dir * s);
+    float w = .008 + .008 * h11(fi + 7.);
+    float c = lineBox(d, w, fp) * smoothstep(0., 2.5, s) * smoothstep(len, len - 2.5, s);
+    vec2 ds = vec2(dir.x * cs.x - dir.y * cs.y, dir.x * cs.y + dir.y * cs.x);
+    float gl = exp(-.5 * pow(dot(H.xy, ds) / .045, 2.));
+    acc += vec2(c, c * gl);
+  }
+  return min(acc, 1.);
+}
+`;
+</script>
+
+<script>
+  /* ---------- 主图：胡桃木唱机，一张 12 寸黑胶在转 ----------
+     整个画面在一个片元着色器里逐像素算：相机从前上方斜着看下去，光线和唱片顶面、唱片和转盘的侧面、台面求交；
+     唱臂、立柱、托架、轴心、转速旋钮用有向距离场，只在它们的包围盒里步进。灯是一盏有灯罩的台灯（点光源加一个灯口大小），
+     指针在哪里，灯就在那上方 29 厘米；按住把灯压低到 14 厘米。阴影是朝灯步进距离场算的软影，唱片在台面上的影子按灯口大小算半影。
+     尺寸都用毫米：唱片顶面在 z = 33，转盘轴心在原点，唱臂枢轴在 (176, 123) */
+  const HERO = (() => {
+    const stage = document.getElementById('stage'), glc = document.getElementById('gl'), prc = document.getElementById('pre');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ZR = 33, RREC = 150.8, PIV = [176, 123], ZP = ZR + 21, LE = 230;
+    const DPIV = Math.hypot(PIV[0], PIV[1]), APIV = Math.atan2(PIV[1], PIV[0]);
+    const HR = [189.8, 17.9], STY = [230, 0], CA = [.9135, -.4067], CB = [.4067, .9135];
+    const OMEGA = 33.333 / 60 * Math.PI * 2;   // 33⅓ 转
+
+    // ---- 刻片程序：A 面五首（秒），曲间带的位置按时长排出来 ----
+    const TRACKS = [258, 232, 306, 271, 227];
+    const R0 = 145, R1 = 61, RLOCK = 53.6, BW = 1.5, TB = 5.4, RLAB = 50;
+    const TOTAL = TRACKS.reduce((a, b) => a + b, 0), MUSIC = R0 - R1 - BW * (TRACKS.length - 1);
+    const BANDS = [];
+    { let acc = 0; for (let i = 0; i < TRACKS.length - 1; i++) { acc += TRACKS[i]; BANDS.push(R0 - acc / TOTAL * MUSIC - i * BW); } }
+    while (BANDS.length < 8) BANDS.push(0);
+    // 放到第几秒 → 唱针在哪个半径（曲间带那几秒刻头推得快）
+    const radiusAt = t => {
+      let r = R0;
+      for (let i = 0; i < TRACKS.length; i++) {
+        const d = TRACKS[i], dr = d / TOTAL * MUSIC;
+        if (t <= d) return r - t / d * dr;
+        r -= dr; t -= d;
+        if (i < TRACKS.length - 1) { if (t <= TB) return r - t / TB * BW; r -= BW; t -= TB; }
+      }
+      return R1;
+    };
+    // 唱针落在半径 r 上时唱臂的转角：枢轴到唱针 230 毫米，枢轴到轴心 215 毫米
+    const yawFor = r => APIV - Math.acos(Math.max(-1, Math.min(1, (r * r - DPIV * DPIV - LE * LE) / (2 * LE * DPIV))));
+    // 停在托架上时唱臂的转角：管子（从枢轴后 40 毫米到头壳那头，本身偏一个小角）正好压在托架的 U 形槽上
+    const REST = [195.3, -26.4], AL_UP = .075;
+    const YAW_REST = (() => {
+      const ta = Math.atan2(HR[1], HR[0] + 40), ux = Math.cos(ta), uy = Math.sin(ta), D = Math.hypot(REST[0] - PIV[0], REST[1] - PIV[1]);
+      const sl = 40 * ux + Math.sqrt(1600 * ux * ux - 1600 + D * D), px = -40 + sl * ux, py = sl * uy;
+      return Math.atan2(REST[1] - PIV[1], REST[0] - PIV[0]) - Math.atan2(py, px);
+    })();
+
+    // ---- 小工具 ----
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const norm = a => mul(a, 1 / Math.hypot(a[0], a[1], a[2]));
+    const rnd = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+    // ---- 相机：宽屏从前面看，竖屏从唱臂那一侧看（唱臂落到唱片下面）；把唱片和唱臂整个框进来 ----
+    let W = 1, H = 1, DPR = 1, cam = null;
+    function fitCamera() {
+      const portrait = W / H < .95, tilt = portrait ? .3 : .34, D = 1500;
+      const hd = portrait ? [1, 0] : [0, -1];
+      const pts = [];
+      for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; pts.push([Math.cos(a) * 153, Math.sin(a) * 153, ZR], [Math.cos(a) * 153, Math.sin(a) * 153, 6]); }
+      const cw = armWorld([-72, 0, 2.5], yawFor(130), 0);
+      pts.push([PIV[0] + 25, PIV[1] + 25, 0], [PIV[0] - 25, PIV[1] + 25, ZP], [PIV[0] + 25, PIV[1] - 25, 0], add(cw, [10, 10, 0]), [205, -40, 0]);
+      // 唱臂停回托架时，头壳和指拨片也要在画面里
+      pts.push(armWorld([236, 24, 0], YAW_REST, 0), armWorld([236, -12, -20], YAW_REST, 0));
+      let T = [portrait ? 30 : 10, 10, ZR], C, f, r, u, box;
+      for (let it = 0; it < 5; it++) {
+        C = [T[0] + hd[0] * D * Math.sin(tilt), T[1] + hd[1] * D * Math.sin(tilt), T[2] + D * Math.cos(tilt)];
+        f = norm(sub(T, C)); r = norm([f[1], -f[0], 0]); u = cross(r, f);
+        box = [1e9, -1e9, 1e9, -1e9];
+        for (const p of pts) { const v = sub(p, C), z = dot(v, f), x = dot(v, r) / z, y = dot(v, u) / z; box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], y); box[3] = Math.max(box[3], y); }
+        const uh = norm([u[0], u[1], 0]);
+        T = add(T, add(mul(r, (box[0] + box[1]) / 2 * D), mul(uh, (box[2] + box[3]) / 2 * D / Math.cos(tilt))));
+      }
+      const mx = portrait ? .05 : .07, my = portrait ? .06 : .07;
+      const focal = Math.min(W * (1 - 2 * mx) / (box[1] - box[0]), H * (1 - 2 * my) / (box[3] - box[2]));
+      cam = { C, r, u, f, focal, portrait };
+    }
+    // 屏幕上的点（CSS 像素）→ 世界里的射线；世界里的点 → 屏幕
+    const rayAt = (sx, sy) => norm(add(add(mul(cam.r, (sx - W / 2) / cam.focal), mul(cam.u, -(sy - H / 2) / cam.focal)), cam.f));
+    const toScreen = p => { const v = sub(p, cam.C), z = dot(v, cam.f); return [W / 2 + dot(v, cam.r) / z * cam.focal, H / 2 - dot(v, cam.u) / z * cam.focal]; };
+    // 唱臂本地坐标 → 世界：先绕枢轴横轴抬起 al，再绕竖轴转 yaw
+    function armWorld(p, yaw, al) {
+      const x = Math.cos(al) * p[0] - Math.sin(al) * p[2], z = Math.sin(al) * p[0] + Math.cos(al) * p[2];
+      return [PIV[0] + Math.cos(yaw) * x - Math.sin(yaw) * p[1], PIV[1] + Math.sin(yaw) * x + Math.cos(yaw) * p[1], ZP + z];
+    }
+
+    // ---- 状态：灯、唱臂、唱片转角 ----
+    const LAMP_H = 290, LAMP_LOW = 140;
+    const lamp = { p: [-175, 290, ZR + LAMP_H], tgt: null, h: LAMP_H, hT: LAMP_H, home: true };
+    const arm = { lift: 0, swing: 0, up: false, t: 258 + TB + 74 };
+    // 唱臂这一刻的转角和抬起的角度：swing 0 在纹上（位置按播放进度），1 在托架上；抬起缓入缓出
+    const ease = x => x * x * (3 - 2 * x);
+    const armYaw = () => { const y0 = yawFor(radiusAt(arm.t)); return y0 + (YAW_REST - y0) * ease(arm.swing); };
+    const armAl = () => ease(arm.lift) * AL_UP;
+    let ang = 1.2, angV = REDUCED ? 0 : OMEGA, dirty = true;
+    const lampHome = () => {
+      // 不在画面上时，灯回到左后上方：两道亮带斜着穿过唱片
+      const p = cam && cam.portrait ? [-120, 300, 0] : [-175, 290, 0];
+      return [p[0], p[1], ZR + lamp.h];
+    };
+    const lampAtScreen = (sx, sy) => { const d = rayAt(sx, sy), t = (ZR + lamp.h - cam.C[2]) / d[2]; return add(cam.C, mul(d, t)); };
+
+    // ---- 纸标：画在 2D 画布上当贴图（1024 像素 = 102 毫米），另一张是遮罩：R 烫金、G 压痕、B 油墨 ----
+    const SIDE_A = [['夜航', 'Night Crossing', '4:18'], ['灯塔', 'Lighthouse', '3:52'], ['慢船', 'Slow Boat', '5:06'], ['雾港', 'Harbor Fog', '4:31'], ['归途', 'Homeward', '3:47']];
+    const brandFont = (px, ital) => isCJK(BRAND) ? `900 ${px}px "Noto Serif SC", "Songti SC", SimSun, serif` : `${ital ? 'italic ' : ''}600 ${px}px "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif`;
+    const SANS = 'Jost, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+    function paintLabel(S) {
+      const c = document.createElement('canvas'), m = document.createElement('canvas');
+      c.width = c.height = m.width = m.height = S;
+      const g = c.getContext('2d'), h = m.getContext('2d'), k = S / 102, R = rnd(11);
+      for (const x of [g, h]) x.setTransform(k, 0, 0, k, S / 2, S / 2);
+      // 纸：米色的底，几百块淡淡的深浅斑，三千来根短纤维
+      g.fillStyle = '#e4d5b8'; g.fillRect(-51, -51, 102, 102);
+      for (let i = 0; i < 320; i++) {
+        const x = (R() - .5) * 104, y = (R() - .5) * 104, rr = 1.5 + R() * 8, a = .02 + R() * .04;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+        gr.addColorStop(0, R() < .5 ? `rgba(120,88,48,${a})` : `rgba(255,250,236,${a * 1.4})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+      }
+      g.lineCap = 'round';
+      for (let i = 0; i < 4200; i++) {
+        const x = (R() - .5) * 104, y = (R() - .5) * 104, a = R() * Math.PI * 2, l = .3 + R() * 1.6;
+        g.strokeStyle = R() < .55 ? `rgba(105,75,40,${.05 + R() * .08})` : `rgba(255,252,242,${.07 + R() * .1})`;
+        g.lineWidth = .03 + R() * .05;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .5 + (R() - .5) * .3, y + Math.sin(a) * l * .5 + (R() - .5) * .3, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+      }
+      // 纸边一圈旧一点
+      const eg = g.createRadialGradient(0, 0, 44, 0, 0, 50.5);
+      eg.addColorStop(0, 'rgba(110,80,40,0)'); eg.addColorStop(1, 'rgba(110,80,40,.22)');
+      g.fillStyle = eg; g.fillRect(-51, -51, 102, 102);
+      const INK = '#1d1714', RED = '#a2311f', GOLD = '#a68443';
+      h.fillStyle = '#000'; h.fillRect(-51, -51, 102, 102);
+      h.globalCompositeOperation = 'lighter';
+      // 烫金的两道圈
+      const ring = (x, r, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.stroke(); };
+      ring(g, 47.3, .6, GOLD); ring(g, 45.9, .22, GOLD); ring(h, 47.3, .6, '#f00'); ring(h, 45.9, .22, '#f00');
+      // 印字：同一笔在贴图上用油墨色，在遮罩上记成“有油墨”
+      const ink = (fn, col) => { g.fillStyle = col; g.strokeStyle = col; fn(g); h.fillStyle = '#00f'; h.strokeStyle = '#00f'; fn(h); };
+      const text = (x, s, px, y, font, ls = 0, align = 'center') => { x.font = font; x.letterSpacing = `${ls}px`; x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillText(s, px, y); x.letterSpacing = '0px'; };
+      // 品牌名：越长越小，最宽 62 毫米
+      const cjk = isCJK(BRAND);
+      g.font = brandFont(12, !cjk);
+      g.letterSpacing = cjk ? '1.2px' : '0px';
+      const bw = g.measureText(BRAND).width;
+      g.letterSpacing = '0px';
+      const bs = Math.min(cjk ? 11 : 13, 13 * 60 / Math.max(bw * 13 / 12, 1));
+      ink(x => text(x, BRAND, 0, -19.5, brandFont(bs, !cjk), cjk ? bs * .1 : 0), INK);
+      ink(x => { x.lineWidth = .45; x.beginPath(); x.moveTo(-14, -14.6); x.lineTo(-2, -14.6); x.moveTo(2, -14.6); x.lineTo(14, -14.6); x.stroke(); x.beginPath(); x.moveTo(0, -15.6); x.lineTo(1, -14.6); x.lineTo(0, -13.6); x.lineTo(-1, -14.6); x.fill(); }, RED);
+      ink(x => text(x, 'STEREO  ·  立体声', 0, -10.4, `500 2.2px ${SANS}`, .5), INK);
+      // 左边面别，右边转速
+      ink(x => { x.lineWidth = .3; x.beginPath(); x.arc(-25, 1.2, 6, 0, Math.PI * 2); x.stroke(); }, RED);
+      ink(x => text(x, 'A', -25, 4.2, `600 8.4px "Bodoni Moda", Georgia, serif`), RED);
+      ink(x => text(x, 'SIDE', -25, 10.6, `500 1.7px ${SANS}`, .45), INK);
+      ink(x => text(x, '33⅓', 25, 3.4, `500 5.2px ${SANS}`), INK);
+      ink(x => text(x, 'RPM', 25, 7.4, `500 1.7px ${SANS}`, .45), INK);
+      // 曲目表
+      SIDE_A.forEach(([zh, en, d], i) => {
+        const y = 16.4 + i * 3.55;
+        ink(x => { text(x, String(i + 1), -25.5, y, `500 2.1px ${SANS}`, 0, 'right'); text(x, `${zh}  ${en}`, -23.4, y, `400 2.25px ${SANS}`, .05, 'left'); text(x, d, 25.5, y, `400 2.1px ${SANS}`, 0, 'right'); }, INK);
+      });
+      // 下沿一圈小字：沿着圆弧一个个字排
+      const arcText = (x, s, rad, mid, px) => {
+        x.font = `500 ${px}px ${SANS}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const ws = [...s].map(ch => x.measureText(ch).width + px * .22), tot = ws.reduce((a, b) => a + b, 0);
+        let a = mid + tot / 2 / rad;
+        [...s].forEach((ch, i) => { a -= ws[i] / 2 / rad; x.save(); x.rotate(a - Math.PI / 2); x.translate(0, rad); x.fillText(ch, 0, 0); x.restore(); a -= ws[i] / 2 / rad; });
+      };
+      ink(x => arcText(x, 'LP 001  ·  立体声密纹唱片  ·  12 INCH', 42.6, Math.PI / 2, 1.75), INK);
+      // 压痕：压片时模具在纸上压出的一圈，和纸标外沿
+      h.strokeStyle = '#0f0'; h.filter = `blur(${.35 * k}px)`;
+      h.lineWidth = .9; h.beginPath(); h.arc(0, 0, 20.5, 0, Math.PI * 2); h.stroke();
+      h.filter = 'none';
+      return [c, m];
+    }
+
+    // ---- 着色器编好以前（以及没有 WebGL2 时）的静态画面：按同一个相机、同样的颜色画出主图的大块明暗——灯下那一片亮的木头、
+    //      黑的唱片、米色纸标、银色唱臂——再整张虚化，像对焦前的一瞬；WebGL 第一帧淡进来就是对上了焦。
+    //      不画细节：细节对不上反而像换了一张图
+    function paintPre() {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      prc.width = Math.round(W * dpr); prc.height = Math.round(H * dpr);
+      const g = prc.getContext('2d'), bl = Math.max(6, cam.focal * 14 / 1500);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const lp = toScreen([lamp.p[0], lamp.p[1], 0]);
+      const pool = g.createRadialGradient(lp[0], lp[1], 0, lp[0], lp[1], Math.max(W, H) * .95);
+      pool.addColorStop(0, '#8a5a38'); pool.addColorStop(.35, '#5a3824'); pool.addColorStop(1, '#22150d');
+      g.fillStyle = pool; g.fillRect(0, 0, W, H);
+      g.filter = `blur(${bl}px)`;
+      const poly = (rad, z, cx = 0, cy = 0) => { g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2, s2 = toScreen([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, z]); i ? g.lineTo(s2[0], s2[1]) : g.moveTo(s2[0], s2[1]); } g.closePath(); };
+      g.fillStyle = 'rgba(8,4,2,.55)'; poly(158, 0, 22, -16); g.fill();
+      g.fillStyle = '#0d0c0b'; poly(RREC, ZR); g.fill();
+      g.fillStyle = '#b8a27c'; poly(RLAB, ZR); g.fill();
+      const yaw = armYaw(), a0 = toScreen(armWorld([-60, 0, 2.5], yaw, 0)), a1 = toScreen(armWorld([HR[0], HR[1], 2.5], yaw, 0));
+      g.lineCap = 'round'; g.strokeStyle = '#8c8780'; g.lineWidth = Math.max(2, cam.focal * 7.8 / 1500);
+      g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(a1[0], a1[1]); g.stroke();
+      const hp = toScreen(armWorld([STY[0] - 18 * CA[0], STY[1] - 18 * CA[1], -2], yaw, 0)), cwp = toScreen(armWorld([-58, 0, 2.5], yaw, 0));
+      g.fillStyle = '#2a1b1a'; g.beginPath(); g.arc(hp[0], hp[1], cam.focal * 14 / 1500, 0, 7); g.fill();
+      g.fillStyle = '#151413'; g.beginPath(); g.arc(cwp[0], cwp[1], cam.focal * 16 / 1500, 0, 7); g.fill();
+      g.fillStyle = '#7d766d'; poly(25, ZR, PIV[0], PIV[1]); g.fill();
+      g.fillStyle = '#6d675f'; poly(17, 12, -236, -120); g.fill();
+      g.filter = 'none';
+    }
+
+    // ---- WebGL2 ----
+    const gl = /[?&]nogl\b/.test(location.search) ? null : glc.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    const FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes;
+uniform vec3 uCam;
+uniform mat3 uCamM;
+uniform float uFocal, uLampI, uAng, uBlur, uTime, uCue;
+uniform vec3 uLamp;
+uniform vec4 uArm;            // cos 转角, sin 转角, cos 抬起, sin 抬起
+uniform vec3 uAB0, uAB1;      // 唱臂这一帧的包围盒（世界坐标）
+uniform sampler2D uLab, uLabM, uWood0, uWood1;
+${NOISE}
+${GROOVE}
+#define ZR 33.
+#define RP 148.5
+#define ZPB 7.
+#define RLAB 50.
+const vec3 PIVOT = vec3(176., 123., 54.);
+const vec2 REST = vec2(195.3, -26.4);
+const vec2 KNOB = vec2(-236., -120.);
+const vec3 LAMPC = vec3(1., .79, .57);     // 灯的颜色：暖白
+const float LAMPR = 32.;                    // 灯罩口的半径（毫米），决定影子的半影和反光的大小
+const vec2 STY = vec2(230., 0.), CA = vec2(.9135, -.4067), CB = vec2(.4067, .9135), HR = vec2(189.8, 17.9);
+
+float sdCap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h) - r; }
+float sdBox(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.) - r; }
+// 竖直的圆柱（z 从 a 到 b），e 是倒角
+float sdCylZ(vec3 p, float r, float a, float b, float e) { vec2 d = vec2(length(p.xy) - r + e, max(a - p.z, p.z - b) + e); return min(max(d.x, d.y), 0.) + length(max(d, 0.)) - e; }
+float sdCylX(vec3 p, float r, float a, float b, float e) { return sdCylZ(p.yzx, r, a, b, e); }
+
+// 世界 → 唱臂本地（原点在枢轴，x 指向唱针，y 朝左，z 朝上）
+vec3 toArm(vec3 p) {
+  vec3 v = p - PIVOT;
+  vec2 xy = vec2(uArm.x * v.x + uArm.y * v.y, -uArm.y * v.x + uArm.x * v.y);
+  return vec3(uArm.z * xy.x + uArm.w * v.z, xy.y, -uArm.w * xy.x + uArm.z * v.z);
+}
+// 头壳的平面轮廓（毫米，头壳自己的坐标：x 指向唱针，原点在针尖）：前面宽 18.8，往后收成脖子接到管子
+float shellPlan(vec2 q) {
+  float w = mix(5.6, 9.4, smoothstep(-44., -32., q.x));
+  float d = max(abs(q.y) - w, max(q.x + 3.2, -46. - q.x));
+  vec2 c = vec2(q.x + 5.4, abs(q.y) - 7.2);
+  if (c.x > 0. && c.y > 0.) d = length(c) - 2.2;
+  return d;
+}
+float sdRB2(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+// 头壳和唱头，h 是头壳坐标（z 朝上，头壳顶面为 0）。黑色阳极氧化的头壳，边上一圈钻石切边；中间开窗露出红色唱头壳；
+// 两颗内六角螺丝带垫片；前脸铝铭牌、黑色针座、铝针杆和针尖；侧面镀铬指拨片；唱头尾巴绕出来四根引线
+vec2 headSD(vec3 h) {
+  // 离得远就只给包围盒的距离：步进、算法线都省事
+  float bb = sdBox(h - vec3(-22.5, 5., -7.5), vec3(27.5, 18.5, 14.), 0.);
+  if (bb > 1.5) return vec2(bb, 2.);
+  float pl = max(shellPlan(h.xy), -sdRB2(h.xy - vec2(-16., 0.), vec2(8., 3.4), 1.6));
+  vec2 w2 = vec2(pl + .45, abs(h.z + 1.3) - 1.3 + .45);
+  vec2 res = vec2(min(max(w2.x, w2.y), 0.) + length(max(w2, 0.)) - .45, pl > -.75 && h.z > -1.1 ? 13. : 2.);
+  float d = sdBox(h - vec3(-13.55, 0., -10.), vec3(11.95, 8.6, 7.4), 1.4);
+  if (d < res.x) res = vec2(d, 3.);
+  d = sdBox(h - vec3(-1.55, 0., -9.6), vec3(.38, 8., 6.), .2);
+  if (d < res.x) res = vec2(d, 1.);
+  d = sdBox(h - vec3(-4.2, 0., -17.8), vec3(3.3, 5., 1.6), .8);
+  if (d < res.x) res = vec2(d, 2.);
+  d = min(sdCap(h, vec3(-2.2, 0., -18.6), vec3(0., 0., -20.3), .3), sdCap(h, vec3(0., 0., -20.2), vec3(0., 0., -20.85), .17));
+  if (d < res.x) res = vec2(d, 4.);
+  // 螺丝：垫片 + 圆头，头上一个六角孔
+  vec3 sq = vec3(h.x + 15.5, abs(h.y) - 6.4, h.z);
+  vec2 hx = abs(sq.xy);
+  d = min(sdCylZ(sq, 2.1, 0., .45, .1), max(sdCylZ(sq, 1.45, .3, 1.9, .4), -max(max(hx.x * .866 + hx.y * .5, hx.y) - .7, 1.1 - sq.z)));
+  if (d < res.x) res = vec2(d, 4.);
+  // 指拨片
+  d = min(min(sdCap(h, vec3(-4.6, 8.8, -1.3), vec3(-4.2, 15.6, .7), 1.), sdCap(h, vec3(-4.2, 15.6, .7), vec3(-3.4, 20.6, 2.6), .95)), length(h - vec3(-3.2, 21., 2.9)) - 1.6);
+  if (d < res.x) res = vec2(d, 4.);
+  // 引线：红、绿在一边，白、蓝在另一边，从针脚绕个弯到头壳后面的插座
+  for (int i = uZero; i < 4; i++) {
+    float sg = i < 2 ? -1. : 1., j = float(i & 1), zp = -7. - 4.5 * j;
+    vec3 a = vec3(-26.2, sg * 2.6, zp), m = vec3(-31.5 - 1.6 * j, sg * (12.2 - .9 * j), zp * .6 - 1.5), b = vec3(-42., sg * 1.8, -3.6 - 1.2 * j);
+    d = min(sdCap(h, a, m, .42), sdCap(h, m, b, .42));
+    if (d < res.x) res = vec2(d, 9. + float(i));
+  }
+  return res;
+}
+// 唱臂：直管、偏置的头壳和唱头、配重、枢轴外壳。返回距离和材质
+// 材质：1 喷砂铝  2 黑色阳极  3 唱头外壳  4 镜面铬  5 橡胶  6 滚花铝  7 深一点的铝  8 旋钮  9–12 引线  13 钻石切边
+vec2 armSD(vec3 p) {
+  vec2 res = vec2(sdCap(p, vec3(-40., 0., 2.5), vec3(HR, 2.5), 3.9), 1.);
+  vec3 td = vec3(normalize(HR), 0.);
+  float d = sdCap(p, vec3(HR, 2.5) - td * 13., vec3(HR, 2.5) - td * 1.5, 5.2);
+  if (d < res.x) res = vec2(d, 7.);
+  vec2 dq = p.xy - STY;
+  vec2 hd = headSD(vec3(dot(dq, CA), dot(dq, CB), p.z));
+  if (hd.x < res.x) res = hd;
+  d = sdCylZ(p, 12.5, -10., 7., 1.8);
+  d = min(d, sdCylZ(p, 7.5, 6., 11.5, 1.5));
+  if (d < res.x) res = vec2(d, 1.);
+  d = sdCylX(p - vec3(0., 0., 2.5), 15.5, -74., -45., 2.);
+  if (d < res.x) res = vec2(d, 2.);
+  d = sdCylX(p - vec3(0., 0., 2.5), 16.3, -49., -43.5, .7);
+  if (d < res.x) res = vec2(d, 6.);
+  return res;
+}
+// 算影子用的简版唱臂：头壳和唱头合成一块，细件不要（影子里看不出来，编译和步进都省）
+float armSDs(vec3 p) {
+  float d = sdCap(p, vec3(-40., 0., 2.5), vec3(HR, 2.5), 3.9);
+  vec2 dq = p.xy - STY;
+  vec3 h = vec3(dot(dq, CA), dot(dq, CB), p.z);
+  d = min(d, max(sdBox(h - vec3(-22., 0., -8.6), vec3(23., 9.4, 8.6), 1.4), shellPlan(h.xy) - 1.));
+  d = min(d, sdCap(h, vec3(-4.6, 8.8, -1.3), vec3(-3.4, 20.6, 2.6), 1.1));
+  d = min(d, sdCylZ(p, 12.5, -10., 11.5, 1.8));
+  d = min(d, sdCylX(p - vec3(0., 0., 2.5), 16.3, -74., -43.5, 2.));
+  return d;
+}
+// 台面上不动的立件：唱臂立柱和套筒、托架、抬臂杆、轴心、转速旋钮
+vec2 fixedSD(vec3 p) {
+  vec3 q = p - vec3(PIVOT.xy, 0.);
+  vec2 res = vec2(sdCylZ(q, 25., -2., ZR + 4., 2.5), 1.);
+  float d = sdCylZ(q, 14.5, ZR + 3., PIVOT.z - 9., 1.);
+  if (d < res.x) res = vec2(d, 7.);
+  vec3 cq = q - vec3(15., -25., ZR + 1.);
+  vec3 tip = vec3(-12., -14., -2. + 10. * uCue);
+  d = min(sdCap(cq, vec3(0.), tip, 1.9), length(cq - tip) - 3.4);
+  if (d < res.x) res = vec2(d, 4.);
+  vec3 r = p - vec3(REST, 0.);
+  d = sdCylZ(r, 4.2, -2., PIVOT.z - 4.5, 1.);
+  if (d < res.x) res = vec2(d, 1.);
+  // 托架顶上一块橡胶垫，中间压出一道 U 形槽，停放时管子正好躺在槽里
+  d = sdBox(r - vec3(0., 0., PIVOT.z - 2.5), vec3(8.5, 3.4, 2.6), 1.2);
+  d = max(d, -(length(vec2(r.x, r.z - (PIVOT.z + 2.5))) - 4.2));
+  if (d < res.x) res = vec2(d, 5.);
+  d = sdCap(p, vec3(0., 0., ZR - 1.), vec3(0., 0., ZR + 10.5), 3.6);
+  if (d < res.x) res = vec2(d, 4.);
+  d = sdCylZ(p - vec3(KNOB, 0.), 17., -2., 12., 1.4);
+  if (d < res.x) res = vec2(d, 8.);
+  return res;
+}
+vec2 sceneSD(vec3 p) { vec2 a = armSD(toArm(p)), b = fixedSD(p); return a.x < b.x ? a : b; }
+float sceneSDs(vec3 p) { return min(armSDs(toArm(p)), fixedSD(p).x); }
+
+// 射线和几个包围盒的交：返回进出的距离
+vec2 boxHit(vec3 ro, vec3 ird, vec3 b0, vec3 b1) { vec3 t0 = (b0 - ro) * ird, t1 = (b1 - ro) * ird; vec3 mn = min(t0, t1), mx = max(t0, t1); return vec2(max(max(mn.x, mn.y), mn.z), min(min(mx.x, mx.y), mx.z)); }
+vec2 sdRange(vec3 ro, vec3 rd, float tmax) {
+  vec3 ird = 1. / rd;
+  vec2 r = vec2(1e9, -1e9), b;
+  b = boxHit(ro, ird, uAB0, uAB1); if (b.x < b.y && b.y > 0.) r = vec2(min(r.x, b.x), max(r.y, b.y));
+  b = boxHit(ro, ird, vec3(148., -38., -1.), vec3(204., 150., ZR + 23.)); if (b.x < b.y && b.y > 0.) r = vec2(min(r.x, b.x), max(r.y, b.y));
+  b = boxHit(ro, ird, vec3(-5., -5., ZR - 1.), vec3(5., 5., ZR + 14.5)); if (b.x < b.y && b.y > 0.) r = vec2(min(r.x, b.x), max(r.y, b.y));
+  b = boxHit(ro, ird, vec3(KNOB - 18., -1.), vec3(KNOB + 18., 13.)); if (b.x < b.y && b.y > 0.) r = vec2(min(r.x, b.x), max(r.y, b.y));
+  return vec2(max(r.x, 0.), min(r.y, tmax));
+}
+// 朝灯走一段，看路上离立件多近：半影宽度按灯口大小和离遮挡物的距离算
+float softShadow(vec3 p, vec3 L, float dl) {
+  vec2 rg = sdRange(p, L, dl);
+  if (rg.x >= rg.y) return 1.;
+  float k = LAMPR / dl, res = 1., t = max(rg.x, .2);
+  for (int i = uZero; i < 56; i++) {
+    if (t > rg.y) break;
+    float h = sceneSDs(p + L * t);
+    res = min(res, h / (k * t));
+    if (res < -1.) break;
+    t += clamp(h, .25, 10.);
+  }
+  return smoothstep(-1., 1., res);
+}
+// 灯：暖白，有灯罩，越往外越暗；E 是垂直于光线方向的照度
+vec3 lampE(vec3 p, vec3 L, float dl) {
+  float spot = pow(smoothstep(.1, .96, L.z), 1.1);
+  return LAMPC * uLampI * spot / (dl * dl);
+}
+// 屋子：很暗的墙和天花板，左后方高处一扇窗，光是冷的
+vec3 envC(vec3 d) {
+  float up = clamp(d.z, -1., 1.);
+  vec3 c = mix(vec3(.016, .011, .008), vec3(.022, .021, .021), smoothstep(-.2, .5, up));
+  vec3 w = normalize(vec3(-.5, .58, .64)), wu = normalize(cross(w, vec3(0., 0., 1.))), wv = cross(wu, w);
+  vec2 s = vec2(dot(d, wu), dot(d, wv)) / max(dot(d, w), .01);
+  float win = smoothstep(.36, .24, abs(s.x)) * smoothstep(.5, .36, abs(s.y)) * step(0., dot(d, w));
+  return c + vec3(.24, .27, .31) * win;
+}
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 groundRefl(vec3 p, vec3 R) {
+  if (R.z > -.02) return envC(R);
+  float t = (ZR - p.z) / R.z;
+  vec3 q = p + R * max(t, 0.);
+  float r = length(q.xy);
+  if (p.z < ZR) { q = p + R * (-p.z / R.z); r = 1e3; }
+  vec3 Ld = uLamp - q; float dl = length(Ld); vec3 L = Ld / dl;
+  vec3 E = LAMPC * uLampI * pow(smoothstep(.18, .98, L.z), 1.25) / (dl * dl) * max(L.z, 0.) / PI;
+  if (r < RLAB) return vec3(.62, .52, .36) * (E + .02);
+  if (r < RREC) return vec3(.012) * (E + .02);
+  return lin(vec3(.36, .24, .17)) * (E + .02);
+}
+
+// ---------- 胡桃木台面：顺着 x 走的纹，导管是一道道短的深色细缝，面上是缎面清漆 ----------
+vec3 plinth(vec3 P, vec3 V, float fp, float shObj) {
+  vec3 Ld = uLamp - P; float dl = length(Ld); vec3 L = Ld / dl;
+  // 唱片挡住的影子（按灯口算半影）× 立件的软影
+  float t = (ZR - P.z) / max(L.z, 1e-3);
+  vec2 q = P.xy + L.xy * t;
+  float pen = t * LAMPR / dl + 1.;
+  float sh = smoothstep(RREC - pen, RREC + pen, length(q)) * shObj;
+  vec3 E = lampE(P, L, dl) * sh;
+  // 木纹在屏幕空间里是不动的（只有光在变），换尺寸时烘一次：rgb 是颜色，a 是闪光程度；第二张是清漆橘皮的斜率
+  vec4 w0 = texelFetch(uWood0, ivec2(gl_FragCoord.xy), 0);
+  vec3 alb = lin(w0.rgb);
+  float WFIG = w0.a;
+  float rr = length(P.xy);
+  float ao = 1. - .7 * exp(-max(rr - RP, 0.) / 11.);
+  ao *= 1. - .55 * exp(-max(length(P.xy - PIVOT.xy) - 25., 0.) / 7.);
+  ao *= 1. - .4 * exp(-max(length(P.xy - KNOB) - 17., 0.) / 5.);
+  ao *= 1. - .4 * exp(-max(length(P.xy - REST) - 4., 0.) / 4.);
+  vec3 H = normalize(L + V);
+  // 清漆面不是绝对平的：橘皮的细起伏、木纹顶上来的细棱，让灯的倒影碎一点；导管那里清漆凹下去一个小坑，不反光
+  vec4 w1 = texelFetch(uWood1, ivec2(gl_FragCoord.xy), 0);
+  vec2 op = (w1.xy - .5) / 25.;
+  vec3 Nc = normalize(vec3(-op, 1.));
+  // 纤维一起一伏：缎面那层宽反光的法线顺着 x 歪一点，灯一动亮条就挪位置
+  vec3 Nf = normalize(vec3((WFIG - .5) * .9, 0., 1.));
+  float NV = max(V.z, .1), NH = max(dot(Nf, H), 0.), NHc = max(dot(Nc, H), 0.), la = 14. / dl;
+  float F = .04 + .96 * pow(1. - max(dot(H, V), 0.), 5.);
+  vec3 spec = E * F * (.42 * ggx(NH, .3 + la * .3) + .3 * ggx(NHc, .05 + la * .5) * (1. - .9 * w1.z)) / (4. * NV) * smoothstep(0., .1, L.z);
+  vec3 amb = envC(vec3(0., 0., 1.)) * 1.6 + vec3(.012, .009, .007);
+  return alb * (E * max(L.z, 0.) / PI + amb * ao) * mix(1., ao, .6) + spec * ao + envC(reflect(-V, vec3(0., 0., 1.))) * F * .6 * ao;
+}
+
+// ---------- 唱片顶面：纸标、死蜡、纹路、外沿的唇边、灰尘和划痕 ----------
+vec3 recordTop(vec3 P, vec3 V, float fp, float fpI, float sh) {
+  float r = length(P.xy);
+  float th = atan(P.y, P.x) + uAng;           // 唱片自己坐标里的角度
+  vec3 Ld = uLamp - P; float dl = length(Ld); vec3 L = Ld / dl;
+  vec3 E = lampE(P, L, dl) * sh;
+  float la = 12. / dl;
+  vec3 rh = vec3(P.xy / max(r, 1e-3), 0.), tg = vec3(-rh.y, rh.x, 0.);
+  vec3 amb = envC(vec3(0., 0., 1.)) * 1.4 + vec3(.01, .008, .006);
+  float edge = clamp((RLAB - r) / fpI + .5, 0., 1.);    // 纸标盖住这个像素的多少
+  vec3 cv = vec3(0.), cl = vec3(0.);
+  if (edge < 1.) {
+    // 宏观法线：外沿的唇边（往里先鼓起再圆下去）、纸标外的台阶、整张唱片一点翘曲（跟着唱片转，亮带的边会微微晃）
+    float dh = -.0045 * smoothstep(51.2, 51.9, r) * smoothstep(53., 52.3, r);
+    if (r > 147.4) dh = r < 148.9 ? .35 : -.9 * smoothstep(149.2, 150.8, r) - .2 * smoothstep(148.9, 149.4, r);
+    float wr = r / 150.;
+    vec2 wg = vec2(2. * wr / 150. * (.55 * cos(th - 1.3) + .22 * cos(2. * th + .4)), wr * wr * (-.55 * sin(th - 1.3) - .44 * sin(2. * th + .4)) / max(r, 1.));
+    vec3 N = normalize(vec3(0., 0., 1.) - rh * (dh + wg.x) - tg * wg.y);
+    cv = vinyl(P.xy, th, fp, N, L, V, E, la, envC(reflect(-V, N)), amb, vec3(.016));
+    // 灰尘：漫反射的浅灰颗粒
+    float du = dust(r, th, fpI, uBlur);
+    cv = mix(cv, vec3(.42, .4, .37) * (E * max(L.z, 0.) / PI + amb) + E * .02, du);
+    // 发丝划痕：本身是暗的细线，转到合适的角度时亮一下
+    vec2 sc = scratches(vec2(cos(th), sin(th)) * r, fpI, vec2(cos(-uAng), sin(-uAng)), normalize(L + V));
+    cv = cv * (1. - .5 * sc.x) + E * sc.y * .35;
+  }
+  if (edge > 0.) {
+    // 纸标：沿转动方向取四次做运动模糊（快门开半帧）
+    vec3 al = vec3(0.), mk = vec3(0.);
+    float lod = log2(max(fpI / 102. * 1024., 1.));
+    for (int i = uZero; i < 4; i++) {
+      float a = th - uBlur * (float(i) / 3. - .5);
+      vec2 uv = vec2(.5 + cos(a) * r / 102., .5 - sin(a) * r / 102.);
+      al += textureLod(uLab, uv, lod).rgb; mk += textureLod(uLabM, uv, lod).rgb;
+    }
+    al = lin(al * .25); mk *= .25;
+    // 压痕的坡度：只沿径向，取两点差
+    float g0 = textureLod(uLabM, vec2(.5 + cos(th) * (r - .35) / 102., .5 - sin(th) * (r - .35) / 102.), lod).g;
+    float g1 = textureLod(uLabM, vec2(.5 + cos(th) * (r + .35) / 102., .5 - sin(th) * (r + .35) / 102.), lod).g;
+    vec3 N = normalize(vec3(0., 0., 1.) - rh * (g1 - g0) * .35);
+    vec3 H = normalize(L + V);
+    float NL = max(dot(N, L), 0.), NV = max(dot(N, V), .1), NH = max(dot(N, H), 0.);
+    float F = .04 + .96 * pow(1. - max(dot(H, V), 0.), 5.);
+    float ao = smoothstep(3.4, 10., r) * .6 + .4;
+    vec3 paper = al * (E * NL / PI + amb * ao) + E * F * ggx(NH, .42 + la * .4) / (4. * NV) * (.5 + .9 * mk.b) * ao;
+    // 烫金：金属，反光带一点细碎的起伏
+    vec3 F0 = vec3(1., .77, .38);
+    vec3 Fm = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.);
+    vec3 foil = E * Fm * ggx(NH, .14 + la * .5) / (4. * NV) * smoothstep(0., .1, NL) + envC(reflect(-V, N)) * F0 * .9 + al * .15 * E * NL / PI;
+    cl = mix(paper, foil, smoothstep(.2, .7, mk.r));
+    // 纸标外沿薄薄一圈纸边，暗一点
+    cl *= mix(1., .82, smoothstep(RLAB - .5, RLAB, r));
+  }
+  return mix(cv, cl, edge);
+}
+
+// 唱片的竖边（2 毫米厚的一圈）和转盘侧面（铝，车床留下的一圈圈细纹：亮光是竖的一道）
+vec3 sideShade(vec3 P, vec3 V, float metal, float sh) {
+  vec3 N = vec3(normalize(P.xy), 0.);
+  vec3 Ld = uLamp - P; float dl = length(Ld); vec3 L = Ld / dl;
+  vec3 E = lampE(P, L, dl) * sh;
+  vec3 H = normalize(L + V);
+  float NL = max(dot(N, L), 0.), NV = max(dot(N, V), .08);
+  if (metal < .5) {
+    float F = .045 + .955 * pow(1. - max(dot(H, V), 0.), 5.);
+    return vec3(.016) * (E * NL / PI) + E * F * ggx(max(dot(N, H), 0.), .12) / (4. * NV) * step(0., dot(N, L)) + envC(reflect(-V, N)) * F;
+  }
+  vec3 T = vec3(-N.y, N.x, 0.);
+  float ht = dot(H, T), hz = H.z, hn = max(dot(H, N), 1e-3);
+  float at = .05, az = .32;
+  float k = (ht * ht) / (at * at) + (hz * hz) / (az * az) + hn * hn;
+  float D = 1. / (PI * at * az * k * k);
+  vec3 F0 = vec3(.86, .86, .84);
+  vec3 F = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.);
+  float lines = .92 + .08 * n1(P.z * 9.);
+  float grooveL = 1. - .55 * (smoothstep(.5, 0., abs(P.z - 20.)) + smoothstep(.5, 0., abs(P.z - 12.5)));
+  float top = smoothstep(ZR - 2.4, ZR - 9., P.z);
+  return (E * F * D / (4. * NV) * step(0., NL) * .8 + envC(reflect(-V, N)) * F * .8) * lines * grooveL * mix(.25, 1., top) * smoothstep(ZPB - .2, ZPB + 2., P.z);
+}
+
+// 立件的材质
+vec3 objShade(vec3 p, vec3 N, vec3 V, float m, float sh) {
+  vec3 Ld = uLamp - p; float dl = length(Ld); vec3 L = Ld / dl;
+  vec3 E = lampE(p, L, dl) * sh;
+  vec3 base = vec3(.8, .8, .78); float rough = .28, metal = 1.;
+  if (m > 1.5 && m < 2.5) { base = vec3(.025, .025, .028); rough = .3; metal = 0.; }
+  else if (m > 2.5 && m < 3.5) { base = lin(vec3(.47, .07, .055)); rough = .1; metal = 0.; }
+  else if (m > 3.5 && m < 4.5) { base = vec3(.93, .93, .92); rough = .07; }
+  else if (m > 4.5 && m < 5.5) { base = vec3(.02); rough = .65; metal = 0.; }
+  else if (m > 5.5 && m < 6.5) { vec3 q = toArm(p); float a = atan(q.z - 2.5, q.y); base = vec3(.62) * (.75 + .25 * step(.5, fract(a * 36. / TAU))); rough = .4; }
+  else if (m > 6.5 && m < 7.5) { base = vec3(.66, .66, .65); rough = .33; }
+  else if (m > 8.5 && m < 12.5) {
+    int w = int(m - 8.5);
+    base = w == 0 ? lin(vec3(.66, .1, .08)) : (w == 1 ? lin(vec3(.12, .45, .2)) : (w == 2 ? lin(vec3(.86, .85, .8)) : lin(vec3(.14, .26, .62))));
+    rough = .38; metal = 0.;
+  }
+  else if (m > 12.5) { base = vec3(.9, .9, .88); rough = .06; }
+  vec3 H = normalize(L + V);
+  float NL = max(dot(N, L), 0.), NV = max(dot(N, V), .06), NH = max(dot(N, H), 0.);
+  vec3 F0 = mix(vec3(.04), base, metal);
+  vec3 F = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.);
+  float la = LAMPR / dl;
+  vec3 spec = E * F * ggx(NH, rough + la * .45) / (4. * NV) * smoothstep(0., .15, NL);
+  if (m > 7.5 && m < 8.5) {
+    // 转速旋钮：顶面是车床车出来的同心细纹，和唱片一样照出两道放射的亮光；侧面滚花
+    vec2 k = p.xy - KNOB; float kr = length(k);
+    if (N.z > .9) {
+      vec3 T = vec3(-k.y, k.x, 0.) / max(kr, .01);
+      float tau = dot(H, T) / max(H.z, .1);
+      spec = E * F * exp(-.5 * tau * tau / .0036) / (.06 * 2.5066) * .55 / (4. * NV) * smoothstep(0., .1, NL);
+      float ind = smoothstep(.5, .15, abs(dot(k, vec2(-.6, .8)))) * step(0., dot(k, vec2(.8, .6))) * step(4., kr) * step(kr, 14.);
+      spec *= 1. - ind; base *= 1. - .85 * ind;
+    } else {
+      float a = atan(k.y, k.x);
+      base *= .7 + .3 * step(.5, fract(a * 60. / TAU));
+    }
+  }
+  vec3 amb = envC(N) * .9 + envC(vec3(0., 0., 1.)) * .6;
+  vec3 col = (1. - metal) * base * (E * NL / PI + amb) + spec + groundRefl(p, reflect(-V, N)) * F * (metal > .5 ? 1. : .6);
+  // 唱头外壳是半透明的塑料：背光一面透一点暖色
+  if (m > 2.5 && m < 3.5) col += base * E * .02 * max(dot(-N, L), 0.);
+  return col;
+}
+
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  vec3 rd = normalize(uCamM * vec3((fc - uRes * .5) / uFocal, 1.));
+  vec3 ro = uCam;
+  float pix = 1. / uFocal;
+  vec3 V = -rd;
+  // 唱片顶面：所有像素都先求出来，屏幕导数拿来做抗锯齿
+  float tR = (ZR - ro.z) / rd.z;
+  vec3 PR = ro + rd * tR;
+  float rr = length(PR.xy);
+  float fpR = max(fwidth(rr), 1e-4);
+  float fpI = tR * pix / max(-rd.z, .25);
+  float cov = clamp((RREC - rr) / fpR + .5, 0., 1.);
+  // 唱片竖边、转盘侧面：圆柱求交（只取进去的那一面）
+  float a = dot(rd.xy, rd.xy), b = dot(ro.xy, rd.xy);
+  float c1 = dot(ro.xy, ro.xy) - RREC * RREC, c2 = dot(ro.xy, ro.xy) - RP * RP;
+  float tE = (-b - sqrt(max(b * b - a * c1, 0.))) / a, tP = (-b - sqrt(max(b * b - a * c2, 0.))) / a;
+  float zE = ro.z + rd.z * tE, zP = ro.z + rd.z * tP;
+  float fzE = max(fwidth(zE), 1e-3), fzP = max(fwidth(zP), 1e-3);
+  float cE = clamp((zE - (ZR - 2.2)) / fzE + .5, 0., 1.) * clamp((ZR - zE) / fzE + .5, 0., 1.) * step(0., b * b - a * c1) * step(0., tE);
+  float cP = clamp((zP - ZPB) / fzP + .5, 0., 1.) * clamp((ZR - 2.2 - zP) / fzP + .5, 0., 1.) * step(0., b * b - a * c2) * step(0., tP);
+  float tB = -ro.z / rd.z;
+  vec3 Pb = ro + rd * tB;
+  float fpB = tB * pix / max(-rd.z, .25);
+
+  // 背景面里占主导的那一个：它的深度挡住立件，它的位置拿来算影子
+  float tS = cov >= .5 ? tR : (cE > .5 ? tE : (cP > .5 ? tP : tB));
+  vec3 PS = ro + rd * tS, NS = cov >= .5 ? vec3(0., 0., 1.) : (cE > .5 || cP > .5 ? vec3(normalize(PS.xy), 0.) : vec3(0., 0., 1.));
+  // 立件：只在包围盒里步进；擦边而过的像素按离得多近给一部分覆盖
+  // 步进和求法线共用一个循环：先步进，碰到了（或者擦边）就接着在碰到的点周围取四次算法线。
+  // 距离场只在循环里出现一次，D3D 上编译快一倍多
+  vec2 rg = sdRange(ro, rd, tS);
+  float cv = 0., mat = 0., tt = 0.;
+  vec3 NO = vec3(0., 0., 1.);
+  if (rg.x < rg.y) {
+    float t = rg.x, best = 1e9, tb = -1.;
+    int ph = 0, j = 0;
+    vec3 PN = vec3(0.), nn = vec3(0.);
+    for (int i = uZero; i < 100; i++) {
+      if (ph == 0 && (t > rg.y || i > 92)) {
+        cv = clamp(.5 - best * .5, 0., 1.); tt = tb;
+        if (cv <= 0.) break;
+        ph = 1; PN = ro + rd * tt;
+      }
+      vec3 e = .5773 * (2. * vec3(float(((j + 3) >> 1) & 1), float((j >> 1) & 1), float(j & 1)) - 1.);
+      vec2 h = sceneSD(ph == 0 ? ro + rd * t : PN + .04 * e);
+      if (ph == 1) { nn += e * h.x; j++; if (j == 4) break; continue; }
+      float pr = pix * t, q = h.x / pr;
+      if (q < best) { best = q; tb = t; mat = h.y; }
+      if (h.x < pr * .25) { cv = 1.; tt = t; ph = 1; PN = ro + rd * t; continue; }
+      t += max(h.x * .9, pr * .3);
+    }
+    if (cv > 0.) NO = normalize(nn);
+  }
+  vec3 PO = ro + rd * tt;
+  // 影子：朝灯的软影只算一次（立件盖住大半个像素就按立件上的点算）
+  vec3 Pq = cv > .5 ? PO + NO * .35 : PS + NS * .1;
+  vec3 Lq = uLamp - Pq;
+  float sh = softShadow(Pq, normalize(Lq), length(Lq));
+  vec3 col = vec3(0.);
+  if (cov > 0.) col += cov * recordTop(PR, V, fpR, fpI, sh);
+  if (cov < 1.) {
+    vec3 under = plinth(Pb, V, fpB, sh);
+    float cS = max(cE, cP);
+    if (cS > 0.) under = mix(under, sideShade(ro + rd * (cE > .5 ? tE : tP), V, cE > .5 ? 0. : 1., sh), cS);
+    col += (1. - cov) * under;
+  }
+  if (cv > 0.) col = mix(col, objShade(PO, NO, V, mat, sh), cv);
+  col = aces(col * 1.28);
+  col = pow(col, vec3(1. / 2.2));
+  col += (h21(fc + fract(uTime * 7.1) * 91.) - .5) / 255.;
+  o = vec4(col, 1.);
+}`;
+
+    // 烘木纹：每个像素求出台面上的点，算胡桃木的颜色和清漆橘皮的斜率，写进两张和画布一样大的贴图（主着色器少编一大段，每帧也省）
+    const FSW = `#version 300 es
+precision highp float;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+uniform vec2 uRes;
+uniform vec3 uCam;
+uniform mat3 uCamM;
+uniform float uFocal;
+float h11(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float n1(float x) { float i = floor(x), f = fract(x); return mix(h11(i), h11(i + 1.), f * f * (3. - 2. * f)); }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// 梯度噪声，五次插值：起伏和它的斜率都是平滑的，拿来扭木纹、做清漆的橘皮都不会露出格子
+float gn(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.);
+  float a = dot(h22(i) * 2. - 1., f), b = dot(h22(i + vec2(1., 0.)) * 2. - 1., f - vec2(1., 0.));
+  float c = dot(h22(i + vec2(0., 1.)) * 2. - 1., f - vec2(0., 1.)), d = dot(h22(i + 1.) * 2. - 1., f - 1.);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+// 胡桃木：一块弦切的板。原木的轴顺着 x 躺在板面底下，年轮是绕着轴的一圈圈；板面斜着切过年轮，切出来的就是山纹——
+// 离轴近的地方一圈年轮在板面上摊得很宽，拱尖一层层套着朝 +x；离轴远的两边，纹又直又密。轴不直、有锥度，年轮宽窄逐年不同，都用噪声扰一扰。
+// 早材颜色浅、导管粗，晚材深；导管是顺纹的一道道深色短缝，清漆盖不平，灯下的反光里能看见一个个小坑。
+float yOf(vec2 p) { return p.y - (60. + gn(vec2(p.x * .0016, 3.1)) * 130.) + gn(p * vec2(.004, .011)) * 16. + gn(p * vec2(.018, .06) + 4.) * 2.4; }
+float ringN(vec2 p, float dy) {
+  float zc = 30. + (p.x + 700.) * .042 + gn(vec2(p.x * .003, 7.7)) * 12.;
+  float rad = sqrt(dy * dy + zc * zc);
+  return rad / 3.4 + gn(vec2(rad * .04, 1.7)) * 2.6 + gn(vec2(rad * .13, 5.3)) * 1.1 + gn(vec2(rad * .37, 2.9)) * .3;
+}
+// 晚材：一圈里慢慢变深，到年轮边上收住；每一年深浅不一样（有的年份晚材窄、颜色淡）
+float lateOf(float n, float fpn) {
+  float f = fract(n), yr = h11(floor(n) + 4.7);
+  float l = smoothstep(mix(.2, .6, yr), .92, f) * smoothstep(1., .95 - fpn, f) * mix(.45, 1.05, h11(floor(n) * 1.37 + 9.1));
+  return mix(l, .38, smoothstep(.2, .55, fpn));
+}
+float WFIG, PORE;
+vec3 walnut(vec2 p, float fp) {
+  float dy = yOf(p), n = ringN(p, dy);
+  float fpn = fwidth(n);
+  float late = lateOf(n, fpn);
+  // 颜色：顺纹拉长的深浅色带，偶尔一道发灰的深色矿物纹，整块偏一点紫
+  float streak = gn(vec2(p.x * .0011, dy * .016)) * .8 + gn(vec2(p.x * .004, dy * .06) + 2.) * .35;
+  float mineral = smoothstep(.22, .5, gn(vec2(p.x * .0024, dy * .045) + 11.)) * smoothstep(-.2, .3, gn(vec2(p.x * .0009, 5.)));
+  vec3 early = lin(vec3(.47, .325, .225)), latec = lin(vec3(.235, .145, .105));
+  vec3 c = mix(early, latec, late * .8);
+  c *= .78 + .42 * clamp(.5 + streak, 0., 1.);
+  c = mix(c, c * vec3(.72, .7, .74), mineral * .6);
+  c = mix(c, c * vec3(1.12, 1.05, .96), smoothstep(.2, .6, gn(vec2(p.x * .0008, dy * .01) + 17.)) * .4);
+  // 导管：格子里随机放一道顺纹的短缝，早材里多、粗，晚材里少
+  float row = floor(dy / .42);
+  vec2 g = vec2(p.x / 2.4 + h11(row * .71) * 9.7, dy / .42), ci = floor(g), cf = fract(g);
+  float hs = h21(ci + 7.3);
+  vec2 o = h22(ci);
+  float len = mix(.08, .4, o.x * o.x), w = mix(.05, .13, h21(ci + 3.1)) / .42 * .5;
+  float dx = max(abs(cf.x - .5 - (o.y - .5) * .2) - len, 0.) * 2.4, dyp = (cf.y - .5 - (hs - .5) * .5) * .42;
+  float pd = length(vec2(dx, dyp)), pw = w * .42;
+  float has = step(hs, mix(.5, .16, late)) * mix(.45, 1., h21(ci + 5.5));
+  float pore = has * clamp((pw - pd) / max(fp, .02) + .5, 0., 1.) * min(1., 2. * pw / max(fp, .02));
+  pore = mix(pore, mix(.06, .02, late), smoothstep(.35, .9, fp));
+  PORE = pore;
+  // 波状闪光：纤维的走向一起一伏，灯换个角度，亮的和暗的条换个位置（存的是纤维沿 x 的倾角）
+  WFIG = .5 + .22 * sin(p.x * .32 + gn(vec2(p.x * .01, dy * .03)) * 5.) * smoothstep(-.1, .4, gn(vec2(p.x * .003, dy * .008) + 21.));
+  return c * (1. - .6 * pore);
+}
+void main() {
+  vec3 rd = normalize(uCamM * vec3((gl_FragCoord.xy - uRes * .5) / uFocal, 1.));
+  float t = -uCam.z / rd.z;
+  vec3 P = uCam + rd * t;
+  float fp = t / uFocal / max(-rd.z, .25);
+  vec3 a = walnut(P.xy, fp);
+  float pore = PORE, fig = WFIG;
+  o0 = vec4(pow(a, vec3(1. / 2.2)), clamp(fig, 0., 1.));
+  // 清漆面的斜率：橘皮（粗细两层，深浅随地方变）+ 木纹顶上来的细棱（晚材那一圈略高）
+  vec2 oq = P.xy * .42, e = vec2(.05, 0.);
+  vec2 op = vec2(gn(oq + e) - gn(oq - e), gn(oq + e.yx) - gn(oq - e.yx)) / .1 * .42;
+  op *= .0035 * (.5 + .8 * clamp(.5 + gn(P.xy * .012 + 9.), 0., 1.));
+  vec2 oq2 = P.xy * 1.6;
+  op += vec2(gn(oq2 + e) - gn(oq2 - e), gn(oq2 + e.yx) - gn(oq2 - e.yx)) / .1 * 1.6 * .0006;
+  float ee = .3, dy0 = yOf(P.xy), fpn = fwidth(ringN(P.xy, dy0));
+  float l0 = lateOf(ringN(P.xy, dy0), fpn);
+  float lx = lateOf(ringN(P.xy + vec2(ee, 0.), yOf(P.xy + vec2(ee, 0.))), fpn), ly = lateOf(ringN(P.xy + vec2(0., ee), yOf(P.xy + vec2(0., ee))), fpn);
+  op += vec2(lx - l0, ly - l0) / ee * .012 * (1. - smoothstep(.2, .6, fpn));
+  o1 = vec4(clamp(op * 25. + .5, 0., 1.), pore, 1.);
+}`;
+    let prog = null, progW = null, U = {}, UW = {}, texL = null, texM = null, ready = false, failed = !gl, par = null;
+    let woodT = null, woodFB = null, woodKey = '';
+    const mkProg = fs => {
+      const p = gl.createProgram(), sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      p.vs = sh(gl.VERTEX_SHADER, VS); p.fs = sh(gl.FRAGMENT_SHADER, fs);
+      gl.linkProgram(p);
+      return p;
+    };
+    if (gl) {
+      par = gl.getExtension('KHR_parallel_shader_compile');
+      prog = mkProg(FS); progW = mkProg(FSW);
+    }
+    const compiled = () => !par || (gl.getProgramParameter(prog, par.COMPLETION_STATUS_KHR) && gl.getProgramParameter(progW, par.COMPLETION_STATUS_KHR));
+    function finishGL() {
+      for (const p of [prog, progW]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(gl.getShaderInfoLog(p.fs) || gl.getProgramInfoLog(p)); failed = true; return; }
+      for (const n of ['uRes', 'uCam', 'uCamM', 'uFocal']) UW[n] = gl.getUniformLocation(progW, n);
+      gl.useProgram(prog);
+      for (const n of ['uWood0', 'uWood1', 'uRes', 'uCam', 'uCamM', 'uFocal', 'uLampI', 'uAng', 'uBlur', 'uTime', 'uCue', 'uLamp', 'uArm', 'uAB0', 'uAB1', 'uLab', 'uLabM', 'uCut', 'uBand', 'uSeed']) U[n] = gl.getUniformLocation(prog, n);
+      gl.uniform4f(U.uCut, R0, R1, RLOCK, RLAB);
+      gl.uniform1fv(U.uBand, BANDS);
+      gl.uniform1f(U.uSeed, 3.7);
+      gl.uniform1i(U.uLab, 0); gl.uniform1i(U.uLabM, 1); gl.uniform1i(U.uWood0, 2); gl.uniform1i(U.uWood1, 3);
+    }
+    let fontsKey = '';
+    function uploadLabel() {
+      const [c, m] = paintLabel(1024), aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      [[c, 0], [m, 1]].forEach(([cv, unit]) => {
+        const t = unit ? (texM = texM || gl.createTexture()) : (texL = texL || gl.createTexture());
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      });
+      dirty = true;
+    }
+
+    // ---- 每帧：灯、唱臂、转角 → uniform ----
+    let last = performance.now(), visible = true, armBox = [[0, 0, 0], [0, 0, 0]];
+    function step(now) {
+      const dt = Math.min((now - last) / 1000, .05);
+      last = now;
+      // 灯跟着指针（一点点阻尼，免得抖）；按住时灯往下压
+      lamp.h += (lamp.hT - lamp.h) * (1 - Math.exp(-dt / .12));
+      const tgt = lamp.tgt ? lampAtScreen(lamp.tgt[0], lamp.tgt[1]) : lampHome();
+      const kf = 1 - Math.exp(-dt / (lamp.home ? .45 : .05));
+      const before = lamp.p.join();
+      lamp.p = add(lamp.p, mul(sub(tgt, lamp.p), kf));
+      if (lamp.p.join() !== before) dirty = true;
+      // 唱臂：抬起（0.3 秒）→ 摆回托架（1.1 秒）→ 放到托架上；落针反过来：抬起 → 摆回刚才的位置 → 液压阻尼慢慢落下（1.2 秒）
+      const want = arm.up ? 1 : 0;
+      if (REDUCED) { if (arm.swing !== want || arm.lift) { arm.swing = want; arm.lift = 0; dirty = true; } }
+      else if (arm.swing !== want) {
+        if (arm.lift < 1) arm.lift = Math.min(1, arm.lift + dt / .3);
+        else arm.swing += Math.sign(want - arm.swing) * Math.min(Math.abs(want - arm.swing), dt / 1.1);
+        dirty = true;
+      } else if (arm.lift > 0) { arm.lift = Math.max(0, arm.lift - dt / (arm.up ? .5 : 1.2)); dirty = true; }
+      if (!arm.up && arm.swing === 0 && arm.lift === 0) arm.t += dt;
+      if (angV) { ang += angV * dt; dirty = true; }
+      return dt;
+    }
+    function draw(now, dt) {
+      const yaw = armYaw(), e = ease(arm.lift), al = armAl();
+      // 唱臂本地包围盒的八个角 → 世界包围盒
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (const x of [-78, 240]) for (const y of [-30, 34]) for (const z of [-24, 21]) { const w = armWorld([x, y, z], yaw, al); for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], w[i]); hi[i] = Math.max(hi[i], w[i]); } }
+      armBox = [lo, hi];
+      const dc = Math.hypot(lamp.p[0], lamp.p[1], lamp.p[2] - ZR);
+      bakeWood();
+      gl.useProgram(prog);
+      gl.viewport(0, 0, glc.width, glc.height);
+      gl.uniform2f(U.uRes, glc.width, glc.height);
+      gl.uniform3fv(U.uCam, cam.C);
+      gl.uniformMatrix3fv(U.uCamM, false, [...cam.r, ...cam.u, ...cam.f]);
+      gl.uniform1f(U.uFocal, cam.focal * DPR);
+      // 灯离唱片中心越远越亮一点，曝光大致不变
+      gl.uniform1f(U.uLampI, 3.1 * Math.pow(dc, 2) * Math.pow(LAMP_H / dc, .5));
+      gl.uniform3fv(U.uLamp, lamp.p);
+      gl.uniform1f(U.uAng, ang % (Math.PI * 2));
+      gl.uniform1f(U.uBlur, angV * Math.min(dt || 1 / 60, 1 / 30) * .5);
+      gl.uniform1f(U.uTime, (now / 1000) % 100);
+      gl.uniform1f(U.uCue, e);
+      gl.uniform4f(U.uArm, Math.cos(yaw), Math.sin(yaw), Math.cos(al), Math.sin(al));
+      gl.uniform3fv(U.uAB0, lo); gl.uniform3fv(U.uAB1, hi);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texL);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texM);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, woodT[0]);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, woodT[1]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    function bakeWood() {
+      const key = `${glc.width}x${glc.height}|${cam.C.join()}|${cam.focal}`;
+      if (key === woodKey) return;
+      woodKey = key;
+      if (!woodT) { woodT = [gl.createTexture(), gl.createTexture()]; woodFB = gl.createFramebuffer(); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, woodFB);
+      woodT.forEach((t, i) => {
+        gl.activeTexture(gl.TEXTURE2 + i);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, glc.width, glc.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+      });
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      gl.useProgram(progW);
+      gl.viewport(0, 0, glc.width, glc.height);
+      gl.uniform2f(UW.uRes, glc.width, glc.height);
+      gl.uniform3fv(UW.uCam, cam.C);
+      gl.uniformMatrix3fv(UW.uCamM, false, [...cam.r, ...cam.u, ...cam.f]);
+      gl.uniform1f(UW.uFocal, cam.focal * DPR);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    let first = true, tStart = 0;
+    const HERO_T = { compiled: 0, first: 0 };
+    const perf = { n: 0, sum: 0, scale: 1 };
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (!visible || !ready) return;
+      const dt = step(now);
+      if (!dirty) return;
+      dirty = false;
+      draw(now, dt);
+      HERO_T.frames = (HERO_T.frames || 0) + 1;
+      if (!first && now - tStart > 2500 && dt > 0) {
+        perf.sum += dt; perf.n++;
+        if (perf.n >= 45) {
+          const avg = perf.sum / perf.n;
+          perf.sum = perf.n = 0;
+          if (avg > .026 && perf.scale > .6) { perf.scale = Math.max(.6, perf.scale - .15); resize(); }
+        }
+      }
+      if (first) {
+        first = false; tStart = now; HERO_T.first = now;
+        glc.dataset.on = '';
+        setTimeout(() => { prc.hidden = true; }, 900);
+        requestAnimationFrame(() => dispatchEvent(new Event('vinyl-hero-ready')));
+      }
+    }
+
+    // ---- 尺寸 ----
+    function resize() {
+      W = stage.clientWidth; H = stage.clientHeight;
+      DPR = Math.min(devicePixelRatio || 1, 2) * perf.scale;
+      fitCamera();
+      if (gl) { glc.width = Math.round(W * DPR); glc.height = Math.round(H * DPR); }
+      paintPre();
+      dirty = true;
+    }
+
+    // ---- 指针：灯跟着走；点在唱臂上是抬起/落针；按住别处把灯压低 ----
+    const local = e => { const r = glc.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const segD = (p, a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2 || 1))); return Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t); };
+    function overArm(p) {
+      const yaw = armYaw(), al = armAl(), s = cam.focal / 1500;
+      const P = q => toScreen(armWorld(q, yaw, al));
+      const hs0 = [STY[0] - 44 * CA[0], STY[1] - 44 * CA[1], -2], hs1 = [STY[0] + 3 * CA[0], STY[1] + 3 * CA[1], -6];
+      return segD(p, P([-70, 0, 2.5]), P([HR[0], HR[1], 2.5])) < Math.max(10, 9 * s * 2) || segD(p, P(hs0), P(hs1)) < Math.max(14, 14 * s * 2);
+    }
+    function toggleArm() { arm.up = !arm.up; dirty = true; }
+    let down = null;
+    glc.addEventListener('pointermove', e => {
+      const p = local(e);
+      lamp.tgt = p; lamp.home = false;
+      stage.classList.toggle('arm', !down && overArm(p));
+    });
+    glc.addEventListener('pointerdown', e => {
+      const p = local(e);
+      lamp.tgt = p; lamp.home = false;
+      if (overArm(p)) { toggleArm(); down = 'arm'; return; }
+      down = 'lamp'; lamp.hT = LAMP_LOW;
+    });
+    const release = () => { down = null; lamp.hT = LAMP_H; };
+    glc.addEventListener('pointerup', release);
+    glc.addEventListener('pointercancel', release);
+    glc.addEventListener('pointerleave', e => { release(); if (e.pointerType === 'mouse') { lamp.tgt = null; lamp.home = true; } stage.classList.remove('arm'); });
+    glc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleArm(); } });
+
+    new IntersectionObserver(es => es.forEach(en => { visible = en.isIntersecting; if (visible) last = performance.now(); })).observe(stage);
+    resize();
+    if (REDUCED) angV = 0;
+
+    // 着色器在后台编；字体最多等 1.6 秒；两样都好了画纸标、画第一帧
+    const fontP = new Promise(res => {
+      const want = () => Promise.all([document.fonts.load(brandFont(40, !isCJK(BRAND)), BRAND), document.fonts.load(`500 20px Jost`, 'STEREO 33')]).then(res, res);
+      const link = document.getElementById('font-css');
+      if (!link || link.media === 'all') requestAnimationFrame(want);
+      else { link.addEventListener('load', () => requestAnimationFrame(want), { once: true }); link.addEventListener('error', res, { once: true }); }
+    });
+    const compiledP = new Promise(res => { const t0 = performance.now(); const poll = () => (failed || compiled() || performance.now() - t0 > 6000 ? res() : setTimeout(poll, 30)); poll(); });
+    let started = false;
+    compiledP.then(() => { HERO_T.compiled = performance.now(); });
+    Promise.all([Promise.race([fontP, new Promise(r => setTimeout(r, 1600))]), compiledP]).then(() => {
+      if (failed) return;
+      finishGL();
+      if (failed) return;
+      uploadLabel();
+      fontsKey = [...document.fonts].filter(f => f.status === 'loaded').length;
+      ready = true; started = true;
+      last = performance.now();
+      requestAnimationFrame(loop);
+    });
+    // 字体晚到：纸标重画
+    document.fonts.addEventListener('loadingdone', () => { if (started) { const k = [...document.fonts].filter(f => f.status === 'loaded').length; if (k !== fontsKey) { fontsKey = k; uploadLabel(); } } else paintPre(); });
+    let rt;
+    new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(resize, 60); }).observe(stage);
+
+    return {
+      info: () => ({ t: HERO_T, W, H, DPR, scale: perf.scale, ready, failed, lamp: lamp.p.map(v => +v.toFixed(1)), lift: +arm.lift.toFixed(3), swing: +arm.swing.toFixed(3), up: arm.up, r: +radiusAt(arm.t).toFixed(2), yaw: +armYaw().toFixed(4), ang: +ang.toFixed(3), focal: cam.focal, portrait: cam.portrait }),
+      screenOf: p => toScreen(p), armPoint: q => toScreen(armWorld(q, armYaw(), armAl())),
+    };
+  })();
+  window.__vinyl = HERO;
+</script>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="now" data-part="now">
+      <header><h3>正在播放</h3><span>Now Playing</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="np">
+          <div class="np-deck">
+            <div class="np-lab" aria-hidden="true"><b class="bn">Lumen</b><i>A · 33⅓</i></div>
+            <canvas aria-hidden="true"></canvas>
+            <button class="np-arm" type="button" aria-label="暂停"></button>
+          </div>
+          <div class="np-meta">
+            <span class="np-k">正在播放</span>
+            <b class="np-t">灯塔</b>
+            <span class="np-s"><span class="bn">Lumen</span> · 夜航</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="chapters" data-part="chapters">
+      <header><h3>章节进度</h3><span>Chapter Grooves</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="ch">
+          <div class="ch-deck" tabindex="0" role="slider" aria-label="播放位置：拖唱臂，或者用方向键" aria-valuemin="0" aria-valuemax="3130" aria-valuenow="0"><canvas aria-hidden="true"></canvas></div>
+          <ol class="ch-list">
+            <li><button type="button" data-t="0">开场白<time>00:00</time></button></li>
+            <li><button type="button" data-t="220">一张唱片怎么压出来<time>03:40</time></button></li>
+            <li><button type="button" data-t="725">刻片室里的一天<time>12:05</time></button></li>
+            <li><button type="button" data-t="1470">曲间带不是空白<time>24:30</time></button></li>
+            <li><button type="button" data-t="2170">听众来信<time>36:10</time></button></li>
+            <li><button type="button" data-t="2875">下期预告<time>47:55</time></button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="speed" data-part="speed">
+      <header><h3>转速开关</h3><span>Speed Selector</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="sp">
+          <canvas aria-hidden="true"></canvas>
+          <div class="sp-keys" role="radiogroup" aria-label="转速">
+            <button type="button" role="radio" aria-checked="true" data-rpm="33.333">33⅓<small>×1</small></button>
+            <button type="button" role="radio" aria-checked="false" data-rpm="45">45<small>×1.35</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="label" data-part="label">
+      <header><h3>纸标</h3><span>Side Label</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="lb" data-side="a">
+          <div class="lb-disc" tabindex="0" role="button" aria-label="翻到 B 面">
+            <div class="lb-card">
+            <div class="lb-face a">
+              <svg viewBox="-110 -110 220 220" role="img" aria-label="A 面纸标">
+                <defs>
+                  <radialGradient id="lb-wax-a" r=".5"><stop offset=".9" stop-color="#121110"/><stop offset=".96" stop-color="#1c1b1a"/><stop offset="1" stop-color="#0a0a0a"/></radialGradient>
+                  <!-- 纸：铜版纸，面上很匀，只有极细的麻点和印刷留下的一点云斑 -->
+                  <filter id="lb-paper-a" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+                    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="7" result="n"/>
+                    <feColorMatrix in="n" values="0 0 0 0 .45  0 0 0 0 .34  0 0 0 0 .2  -.8 0 0 0 .4" result="d"/>
+                    <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="2" result="f"/>
+                    <feColorMatrix in="f" values="0 0 0 0 1  0 0 0 0 .98  0 0 0 0 .93  -1.2 0 0 0 .68" result="g"/>
+                    <feComposite in="d" in2="SourceGraphic" operator="in" result="d2"/>
+                    <feComposite in="g" in2="SourceGraphic" operator="in" result="g2"/>
+                    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="d2"/><feMergeNode in="g2"/></feMerge>
+                  </filter>
+                  <!-- 打光用的高度图：纸面（加纸纤维的起伏）、压片压出的一圈、两道烫金圈略高 -->
+                  <filter id="lb-ld-a" x="-110" y="-110" width="220" height="220" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5" result="t"/>
+                    <feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .014 0 0 0 0" result="ta"/>
+                    <feGaussianBlur in="SourceAlpha" stdDeviation=".8" result="sa"/>
+                    <feComposite in="sa" in2="ta" operator="arithmetic" k2="1" k3="1" result="bump"/>
+                    <feDiffuseLighting in="bump" surfaceScale="2.6" diffuseConstant="1.08" lighting-color="#fff4e6"><fePointLight data-face="a" x="-70" y="-95" z="150"/></feDiffuseLighting>
+                  </filter>
+                  <filter id="lb-ls-a" x="-110" y="-110" width="220" height="220" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5" result="t"/>
+                    <feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .014 0 0 0 0" result="ta"/>
+                    <feGaussianBlur in="SourceAlpha" stdDeviation=".8" result="sa"/>
+                    <feComposite in="sa" in2="ta" operator="arithmetic" k2="1" k3="1" result="bump"/>
+                    <feSpecularLighting in="bump" surfaceScale="2.6" specularConstant=".3" specularExponent="24" lighting-color="#fff0dc"><fePointLight data-face="a" x="-70" y="-95" z="150"/></feSpecularLighting>
+                  </filter>
+                  <clipPath id="lb-clip-a"><circle r="100"/></clipPath>
+                  <path id="lb-arc-a" d="M-85.2 0A85.2 85.2 0 0 0 85.2 0"/>
+                </defs>
+                <circle r="110" fill="url(#lb-wax-a)"/>
+                <circle r="107.2" fill="none" stroke="#000" stroke-width=".35"/>
+                <circle r="100" fill="#e4d4b5" filter="url(#lb-paper-a)"/>
+                <circle r="94.6" fill="none" stroke="#a68443" stroke-width="1.2"/>
+                <circle r="91.8" fill="none" stroke="#a68443" stroke-width=".45"/>
+                <text class="bn" y="-39" text-anchor="middle">Lumen</text>
+                <path d="M-28 -29.2H-4M4 -29.2H28" stroke="#a2311f" stroke-width=".9"/>
+                <path d="M0 -31.2L2 -29.2L0 -27.2L-2 -29.2Z" fill="#a2311f"/>
+                <text class="sm" y="-20.8" text-anchor="middle">STEREO · 立体声</text>
+                <circle cx="-50" cy="2.4" r="12" fill="none" stroke="#a2311f" stroke-width=".6"/>
+                <text x="-50" y="8.6" text-anchor="middle" style="font: 600 16.8px var(--brand-font); fill: var(--vermilion)">A</text>
+                <text class="sm" x="-50" y="21.2" text-anchor="middle">SIDE</text>
+                <text x="50" y="6.8" text-anchor="middle" style="font-size: 10.4px; font-weight: 500">33⅓</text>
+                <text class="sm" x="50" y="14.8" text-anchor="middle">RPM</text>
+                <text class="lt" y="32.8"><tspan x="-51" text-anchor="end">1</tspan><tspan x="-46.8">夜航  Night Crossing</tspan><tspan x="51" text-anchor="end">4:18</tspan></text>
+                <text class="lt" y="39.9"><tspan x="-51" text-anchor="end">2</tspan><tspan x="-46.8">灯塔  Lighthouse</tspan><tspan x="51" text-anchor="end">3:52</tspan></text>
+                <text class="lt" y="47.0"><tspan x="-51" text-anchor="end">3</tspan><tspan x="-46.8">慢船  Slow Boat</tspan><tspan x="51" text-anchor="end">5:06</tspan></text>
+                <text class="lt" y="54.1"><tspan x="-51" text-anchor="end">4</tspan><tspan x="-46.8">雾港  Harbor Fog</tspan><tspan x="51" text-anchor="end">4:31</tspan></text>
+                <text class="lt" y="61.2"><tspan x="-51" text-anchor="end">5</tspan><tspan x="-46.8">归途  Homeward</tspan><tspan x="51" text-anchor="end">3:47</tspan></text>
+                <text class="sm"><textPath href="#lb-arc-a" startOffset="50%" text-anchor="middle">LP 001 · 立体声密纹唱片 · 12 INCH</textPath></text>
+                <circle r="7.2" fill="#0d0b0a"/>
+                <g class="lit-d" filter="url(#lb-ld-a)" clip-path="url(#lb-clip-a)"><circle r="100" fill="#000" fill-opacity=".55"/><circle r="41" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.4"/><circle r="94.6" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/></g>
+                <g class="lit-s" filter="url(#lb-ls-a)" clip-path="url(#lb-clip-a)"><circle r="100" fill="#000" fill-opacity=".55"/><circle r="41" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.4"/><circle r="94.6" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/></g>
+              </svg>
+            </div>
+            <div class="lb-face b">
+              <svg viewBox="-110 -110 220 220" role="img" aria-label="B 面纸标">
+                <defs>
+                  <radialGradient id="lb-wax-b" r=".5"><stop offset=".9" stop-color="#121110"/><stop offset=".96" stop-color="#1c1b1a"/><stop offset="1" stop-color="#0a0a0a"/></radialGradient>
+                  <!-- 纸：铜版纸，面上很匀，只有极细的麻点和印刷留下的一点云斑 -->
+                  <filter id="lb-paper-b" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+                    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="7" result="n"/>
+                    <feColorMatrix in="n" values="0 0 0 0 .45  0 0 0 0 .34  0 0 0 0 .2  -.8 0 0 0 .4" result="d"/>
+                    <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="2" result="f"/>
+                    <feColorMatrix in="f" values="0 0 0 0 1  0 0 0 0 .98  0 0 0 0 .93  -1.2 0 0 0 .68" result="g"/>
+                    <feComposite in="d" in2="SourceGraphic" operator="in" result="d2"/>
+                    <feComposite in="g" in2="SourceGraphic" operator="in" result="g2"/>
+                    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="d2"/><feMergeNode in="g2"/></feMerge>
+                  </filter>
+                  <!-- 打光用的高度图：纸面（加纸纤维的起伏）、压片压出的一圈、两道烫金圈略高 -->
+                  <filter id="lb-ld-b" x="-110" y="-110" width="220" height="220" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5" result="t"/>
+                    <feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .014 0 0 0 0" result="ta"/>
+                    <feGaussianBlur in="SourceAlpha" stdDeviation=".8" result="sa"/>
+                    <feComposite in="sa" in2="ta" operator="arithmetic" k2="1" k3="1" result="bump"/>
+                    <feDiffuseLighting in="bump" surfaceScale="2.6" diffuseConstant="1.08" lighting-color="#fff4e6"><fePointLight data-face="b" x="-70" y="-95" z="150"/></feDiffuseLighting>
+                  </filter>
+                  <filter id="lb-ls-b" x="-110" y="-110" width="220" height="220" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+                    <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="5" result="t"/>
+                    <feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .014 0 0 0 0" result="ta"/>
+                    <feGaussianBlur in="SourceAlpha" stdDeviation=".8" result="sa"/>
+                    <feComposite in="sa" in2="ta" operator="arithmetic" k2="1" k3="1" result="bump"/>
+                    <feSpecularLighting in="bump" surfaceScale="2.6" specularConstant=".3" specularExponent="24" lighting-color="#fff0dc"><fePointLight data-face="b" x="-70" y="-95" z="150"/></feSpecularLighting>
+                  </filter>
+                  <clipPath id="lb-clip-b"><circle r="100"/></clipPath>
+                  <path id="lb-arc-b" d="M-85.2 0A85.2 85.2 0 0 0 85.2 0"/>
+                </defs>
+                <circle r="110" fill="url(#lb-wax-b)"/>
+                <circle r="107.2" fill="none" stroke="#000" stroke-width=".35"/>
+                <circle r="100" fill="#e4d4b5" filter="url(#lb-paper-b)"/>
+                <circle r="94.6" fill="none" stroke="#a68443" stroke-width="1.2"/>
+                <circle r="91.8" fill="none" stroke="#a68443" stroke-width=".45"/>
+                <text class="bn" y="-39" text-anchor="middle">Lumen</text>
+                <path d="M-28 -29.2H-4M4 -29.2H28" stroke="#a2311f" stroke-width=".9"/>
+                <path d="M0 -31.2L2 -29.2L0 -27.2L-2 -29.2Z" fill="#a2311f"/>
+                <text class="sm" y="-20.8" text-anchor="middle">STEREO · 立体声</text>
+                <circle cx="-50" cy="2.4" r="12" fill="none" stroke="#a2311f" stroke-width=".6"/>
+                <text x="-50" y="8.6" text-anchor="middle" style="font: 600 16.8px var(--brand-font); fill: var(--vermilion)">B</text>
+                <text class="sm" x="-50" y="21.2" text-anchor="middle">SIDE</text>
+                <text x="50" y="6.8" text-anchor="middle" style="font-size: 10.4px; font-weight: 500">33⅓</text>
+                <text class="sm" x="50" y="14.8" text-anchor="middle">RPM</text>
+                <text class="lt" y="32.8"><tspan x="-51" text-anchor="end">1</tspan><tspan x="-46.8">潮汐  Tidewater</tspan><tspan x="51" text-anchor="end">4:02</tspan></text>
+                <text class="lt" y="39.9"><tspan x="-51" text-anchor="end">2</tspan><tspan x="-46.8">北岸  North Shore</tspan><tspan x="51" text-anchor="end">5:21</tspan></text>
+                <text class="lt" y="47.0"><tspan x="-51" text-anchor="end">3</tspan><tspan x="-46.8">纸船  Paper Boat</tspan><tspan x="51" text-anchor="end">3:15</tspan></text>
+                <text class="lt" y="54.1"><tspan x="-51" text-anchor="end">4</tspan><tspan x="-46.8">无风  Becalmed</tspan><tspan x="51" text-anchor="end">4:48</tspan></text>
+                <text class="lt" y="61.2"><tspan x="-51" text-anchor="end">5</tspan><tspan x="-46.8">天明  First Light</tspan><tspan x="51" text-anchor="end">4:26</tspan></text>
+                <text class="sm"><textPath href="#lb-arc-b" startOffset="50%" text-anchor="middle">LP 001 · 立体声密纹唱片 · 12 INCH</textPath></text>
+                <circle r="7.2" fill="#0d0b0a"/>
+                <g class="lit-d" filter="url(#lb-ld-b)" clip-path="url(#lb-clip-b)"><circle r="100" fill="#000" fill-opacity=".55"/><circle r="41" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.4"/><circle r="94.6" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/></g>
+                <g class="lit-s" filter="url(#lb-ls-b)" clip-path="url(#lb-clip-b)"><circle r="100" fill="#000" fill-opacity=".55"/><circle r="41" fill="none" stroke="#000" stroke-opacity=".38" stroke-width="2.4"/><circle r="94.6" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/></g>
+              </svg>
+            </div>
+            </div>
+          </div>
+          <div class="lb-tabs" role="tablist" aria-label="唱片面"><button type="button" role="tab" aria-selected="true" data-side="a">A 面</button><button type="button" role="tab" aria-selected="false" data-side="b">B 面</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="sleeve" data-part="sleeve">
+      <header><h3>封套与内袋</h3><span>Sleeve &amp; Inner</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="sl" data-open="true" tabindex="0" role="button" aria-pressed="true" aria-label="把唱片收回封套">
+          <div class="sl-rec"><canvas aria-hidden="true"></canvas><div class="sl-lab"><b class="bn">Lumen</b></div></div>
+          <div class="sl-in" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <defs>
+                <filter id="sl-ip" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="2" seed="3"/>
+                  <feColorMatrix values="0 0 0 0 .66  0 0 0 0 .64  0 0 0 0 .6  -.55 0 0 0 .32"/>
+                  <feComposite in2="SourceGraphic" operator="in" result="n"/>
+                  <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="n"/></feMerge>
+                </filter>
+                <linearGradient id="sl-crease" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".47" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#000" stop-opacity=".12"/><stop offset=".56" stop-color="#000" stop-opacity="0"/></linearGradient>
+              </defs>
+              <path fill="#eeebe3" fill-rule="evenodd" filter="url(#sl-ip)" d="M0 0H100V100H0Z M50 33.3a16.7 16.7 0 1 0 .01 0Z"/>
+              <path fill="url(#sl-crease)" fill-rule="evenodd" d="M0 0H100V100H0Z M50 33.3a16.7 16.7 0 1 0 .01 0Z" opacity=".7"/>
+              <circle cx="50" cy="50" r="47.6" fill="none" stroke="#000" stroke-opacity=".07" stroke-width=".8"/>
+              <circle cx="50" cy="50" r="16.7" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".35"/>
+              <path d="M100 0V100" stroke="#000" stroke-opacity=".12" stroke-width=".6"/>
+            </svg>
+          </div>
+          <div class="sl-cv">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <filter id="sl-board" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="2" seed="8"/>
+                  <feColorMatrix values="0 0 0 0 .62  0 0 0 0 .56  0 0 0 0 .45  -.55 0 0 0 .32"/>
+                  <feComposite in2="SourceGraphic" operator="in" result="n"/>
+                  <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="n"/></feMerge>
+                </filter>
+                <!-- 环痕：唱片在封套里来回磨，边缘那一圈油墨被磨掉、露出纸色；用噪声把这一圈弄得斑斑驳驳 -->
+                <filter id="sl-wear" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency="1.6 .7" numOctaves="3" seed="11" result="t"/>
+                  <feColorMatrix in="t" values="0 0 0 0 1  0 0 0 0 .98  0 0 0 0 .94  2.6 0 0 0 -1.15" result="m"/>
+                  <feComposite in="m" in2="SourceGraphic" operator="in"/>
+                </filter>
+                <pattern id="sl-dots" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="1.1" cy="1.1" r=".62" fill="#d5ccb9"/></pattern>
+                <linearGradient id="sl-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+                <mask id="sl-m"><rect y="64" width="100" height="36" fill="url(#sl-fade)"/></mask>
+              </defs>
+              <rect width="100" height="100" fill="#e7dfcd" filter="url(#sl-board)"/>
+              <rect y="64" width="100" height="36" fill="#1f3a4d"/>
+              <rect y="64" width="100" height="36" fill="url(#sl-dots)" mask="url(#sl-m)" opacity=".55"/>
+              <circle cx="67" cy="57" r="19" fill="#b5381f"/>
+              <rect y="64" width="100" height="2" fill="#1f3a4d"/>
+              <g fill="#b5381f" opacity=".85"><rect x="52" y="70" width="30" height="1.3"/><rect x="56" y="74.5" width="22" height="1.1"/><rect x="60" y="79" width="15" height="1"/><rect x="63" y="83.2" width="9" height=".9"/></g>
+              <circle cx="50" cy="50" r="45.5" fill="none" stroke="#fff" stroke-width="3.4" filter="url(#sl-wear)" opacity=".55"/>
+              <circle cx="50" cy="50" r="45.5" fill="none" stroke="#fff" stroke-width="9" opacity=".05"/>
+              <g filter="url(#sl-wear)" opacity=".8" fill="#fff"><path d="M0 0H5L0 6Z"/><path d="M100 0V6L94 0Z"/><path d="M0 100V93L6 100Z"/><path d="M100 100H93L100 94Z"/></g>
+              <rect x=".2" y=".2" width="99.6" height="99.6" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".4"/>
+              <rect x="99" width="1" height="100" fill="#000" opacity=".15"/>
+            </svg>
+            <div class="cv-t"><b class="bn">Lumen</b><span>夜航 · 第一张</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="runout" data-part="runout">
+      <header><h3>锁纹空转</h3><span>Locked Groove</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="ro">
+          <div class="ro-deck">
+            <div class="ro-spin"><div class="ro-lab"><svg viewBox="-51 -51 102 102" aria-hidden="false"><defs><path id="ro-arc1" d="M-42.6 0A42.6 42.6 0 0 0 42.6 0"/><path id="ro-arc2" d="M-44.6 0A44.6 44.6 0 0 1 44.6 0"/></defs><circle r="47.3" fill="none" stroke="#a68443" stroke-width=".6"/><circle r="45.9" fill="none" stroke="#a68443" stroke-width=".22"/><text><textPath href="#ro-arc1" startOffset="50%" text-anchor="middle">LP 001 · 立体声密纹唱片 · 12 INCH</textPath></text><text><textPath href="#ro-arc2" startOffset="50%" text-anchor="middle">STEREO · SIDE A · 33⅓ RPM</textPath></text></svg></div></div>
+            <canvas aria-hidden="true"></canvas>
+            <div class="ro-spin"><span class="ro-etch" data-a="0.35" contenteditable="plaintext-only" spellcheck="false">LP 001-A1 △26</span><span class="ro-etch stamp" data-a="2.45" contenteditable="plaintext-only" spellcheck="false"><span class="bn">Lumen</span> · CUT 2</span><span class="ro-etch" data-a="4.4" contenteditable="plaintext-only" spellcheck="false">for the night owls</span></div>
+            <button class="ro-cue" type="button" aria-label="抬起唱臂"></button>
+          </div>
+          <div class="ro-cap"><span>A 面 · <b>放完了</b></span><span>33⅓</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="colors" data-part="colors">
+      <header><h3>压盘色</h3><span>Vinyl Colors</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="co">
+          <div class="co-deck"><canvas aria-hidden="true"></canvas></div>
+          <div class="co-opts" role="radiogroup" aria-label="压盘颜色">
+            <button type="button" role="radio" aria-checked="true">经典黑<small>Black</small></button>
+            <button type="button" role="radio" aria-checked="false">酒红<small>Ruby</small></button>
+            <button type="button" role="radio" aria-checked="false">烟灰<small>Smoke</small></button>
+            <button type="button" role="radio" aria-checked="false">云石<small>Marble</small></button>
+            <button type="button" role="radio" aria-checked="false">星溅<small>Splatter</small></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>036 · 黑胶唱片</span></footer>
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，粘进一张空页面就能跑）。
+  // HTML 取页面刚加载时的原样；脚本按“共用的底子 + 这一格自己的”拼
+  (() => {
+    const NEED = {
+      now: ['groove', 'vgl', 'arm'], chapters: ['groove', 'vgl', 'cart'], speed: ['groove', 'vgl'], label: [],
+      sleeve: ['groove', 'vgl'], runout: ['groove', 'vgl', 'cart'], colors: ['groove', 'vgl'],
+    };
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['vinyl', part]);
+      const js = pick('script', ['core', ...(NEED[part] || []), part]);
+      const font = document.getElementById('font-css');
+      // 页面里每一格都摆在深色的底上、居中；单独拿出去也包一层同样的底
+      const html = `<div class="vinyl-demo">\n${dedent(raw).replace(/^/gm, '  ')}\n</div>`;
+      const base = `/* 演示用的底：深色，零件居中摆放（和页面里一格的摆法一样） */\nbody { margin: 0; background: #171310; }\n.vinyl-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 100vh; padding: 24px; box-sizing: border-box; container-type: inline-size; color: #efe7dc; font: 15px/1.7 Jost, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }`;
+      return `${font ? `<link rel="stylesheet" href="${font.href}">\n\n` : ''}<!-- HTML -->\n${html}\n\n<style>\n${css}\n\n${base}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__vinylCode = id => { const sp = document.getElementById(id); return code(sp.dataset.part, sp._raw); };   // 测试时用来取每一格的代码
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML;
+      sp._raw = raw;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(sp.dataset.part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度可能变一点，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, () => { moved = true; }, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="vgl">
+  /* 元素库里的唱片用的小渲染器：所有格子共用一个 WebGL2 上下文（一块不上屏的画布），每格一个着色器程序。
+     轮到哪一格，就在共用画布的左上角铺一个矩形逐像素算好，马上拷进这一格自己的 2D 画布——手机上只占一份显存，
+     也碰不到浏览器对上下文个数的限制（超了会把最早的那个丢掉）。
+     片元着色器前面自动拼上 NOISE（哈希、噪声）和 CELL_GLSL（灯、屋子、色调）；要纹路的格子自己再拼 GROOVE 和 DISC_GLSL。
+     指针就是灯：在格子上移动，灯跟到指针上方；离开以后回到原位。滚出视口就不画；减少动态时只在灯动了、状态变了才画 */
+  const CELL_GLSL = `
+uniform vec2 uRes;      // 这一格的画布像素
+uniform float uDpr, uTime, uY0;   // uY0：这一格画在共用画布上时，底边离共用画布底边多少像素
+uniform vec3 uLamp;     // 灯：在格子里的位置和离桌面多高（CSS 像素，y 朝下）
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+// 屋子：很暗，左后方高处一扇窗（冷光）。金属和胶面的镜面里映的就是它
+vec3 envC(vec3 d) {
+  vec3 c = mix(vec3(.016, .011, .008), vec3(.03, .029, .029), smoothstep(-.2, .6, d.z));
+  vec3 w = normalize(vec3(-.5, .58, .64)), wu = normalize(cross(w, vec3(0., 0., 1.))), wv = cross(wu, w);
+  vec2 s = vec2(dot(d, wu), dot(d, wv)) / max(dot(d, w), .01);
+  return c + vec3(.24, .27, .31) * smoothstep(.36, .24, abs(s.x)) * smoothstep(.5, .36, abs(s.y)) * step(0., dot(d, w));
+}
+// 这个像素在格子里的位置（CSS 像素，y 朝下）
+vec2 px() { return vec2(gl_FragCoord.x, uRes.y - (gl_FragCoord.y - uY0)) / uDpr; }
+// 输出：色调映射、伽马、抖动（免得暗部出色带），按覆盖率预乘
+vec4 outC(vec3 c, float a) { c = pow(aces(c), vec3(1. / 2.2)) + (h21(gl_FragCoord.xy + fract(uTime) * 61.) - .5) / 255.; return vec4(c * a, a); }
+// 灯在 P 点（毫米，x 朝右 y 朝上 z 朝上）的照度。c：毫米坐标原点在格子里的位置（像素），k：每像素多少毫米，E0：灯正下方离灯这么远时的照度
+vec3 lampAt(vec3 P, vec2 c, float k, float E0, out vec3 L, out float dl) {
+  vec3 Lp = vec3((uLamp.x - c.x) * k, (c.y - uLamp.y) * k, uLamp.z * k);
+  vec3 d = Lp - P; dl = length(d); L = d / dl;
+  return vec3(1., .8, .6) * E0 * Lp.z * Lp.z / (dl * dl) * pow(smoothstep(.1, .95, L.z), 1.2);
+}
+`;
+  // 俯视的一张唱片（纹路按 12 寸算，按半径缩放）：p 像素，c 圆心，R 半径（像素），ang 转角（顺时针为正），blur 快门里转过的角度，body 胶体颜色。
+  // 返回线性颜色；r 是这一点离圆心多少毫米（调用的地方拿它判断纸标、外沿）
+  const DISC_GLSL = `
+vec3 discTop(vec2 p, vec2 c, float R, float ang, float blur, vec3 body, out float r) {
+  float k = RREC / R, fp = k / uDpr;
+  vec2 q = vec2(p.x - c.x, c.y - p.y) * k;
+  r = length(q);
+  float th = atan(q.y, q.x) + ang;
+  vec3 P = vec3(q, 0.), L; float dl;
+  vec3 E = lampAt(P, c, k, 2.4, L, dl);
+  vec2 ctr = uRes / uDpr * .5;
+  vec3 V = normalize(vec3((ctr.x - p.x) * k, (p.y - ctr.y) * k, 1500.));
+  vec3 rh = vec3(q / max(r, 1e-3), 0.);
+  float dh = r > 147.4 ? (r < 148.9 ? .35 : -.9 * smoothstep(149.2, 150.8, r) - .2 * smoothstep(148.9, 149.4, r)) : -.0045 * smoothstep(51.2, 51.9, r) * smoothstep(53., 52.3, r);
+  vec3 N = normalize(vec3(0., 0., 1.) - rh * dh);
+  vec3 amb = envC(vec3(0., 0., 1.)) * 1.4 + .008;
+  vec3 col = vinyl(q, th, fp, N, L, V, E, 12. / dl, envC(reflect(-V, N)), amb, body);
+  col = mix(col, vec3(.42, .4, .37) * (E * L.z / PI + amb) + E * .02, dust(r, th, fp, blur));
+  return col;
+}
+// 唱片在底面上的影子：灯从上面照下来，唱片厚 2 毫米、离底面 h 毫米
+float discShadow(vec2 p, vec2 c, float R, float h) {
+  float k = RREC / R;
+  vec2 q = vec2(p.x - c.x, c.y - p.y) * k;
+  vec3 L; float dl;
+  lampAt(vec3(q, 0.), c, k, 1., L, dl);
+  vec2 s = q + L.xy / max(L.z, .15) * h;
+  float pen = h * 30. / dl + k / uDpr;
+  return smoothstep(RREC - pen, RREC + pen * 2., length(s));
+}
+`;
+  const vglGate = new Promise(res => {
+    // 页面上有主图时，等主图画出第一帧再编元素库的着色器，免得和它抢显卡
+    if (!document.getElementById('gl')) return res();
+    addEventListener('vinyl-hero-ready', res, { once: true });
+    setTimeout(res, 6000);
+  });
+  // 共用的上下文：第一次用到时建，一开始就撑到够页面上所有格子用的大小（之后再改大小要等 GPU 进程，主线程会干等）
+  const VGL = { gl: null, cv: null };
+  function vglShared() {
+    if (VGL.gl !== null) return VGL.gl;
+    const cv = VGL.cv = document.createElement('canvas'), dpr = Math.min(devicePixelRatio || 1, 2);
+    let mw = 64, mh = 64;
+    document.querySelectorAll('canvas').forEach(c => { if (c.closest('#stage')) return; mw = Math.max(mw, Math.ceil(c.clientWidth * dpr * 1.15)); mh = Math.max(mh, Math.ceil(c.clientHeight * dpr * 1.15)); });
+    cv.width = Math.min(mw, 4096); cv.height = Math.min(mh, 4096);
+    VGL.gl = cv.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: false }) || false;
+    return VGL.gl;
+  }
+  function vinylGL(canvas, frag, opt = {}) {
+    const gl = vglShared();
+    if (!gl) { canvas.dataset.nogl = ''; return null; }
+    const host = opt.host || canvas.parentElement, REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const api = { gl, dirty: true, lamp: null, ready: false, reduced: REDUCED };
+    let prog = null, par = null, vis = false, tgt = null, last = performance.now(), dead = false, ctx = null;
+    const t0 = last, loc = {};
+    const u = n => (n in loc ? loc[n] : (loc[n] = gl.getUniformLocation(prog, n)));
+    new IntersectionObserver(es => es.forEach(e => { vis = e.isIntersecting; api.dirty = true; }), { rootMargin: '80px' }).observe(canvas);
+    new ResizeObserver(() => { api.dirty = true; }).observe(canvas);
+    const at = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    host.addEventListener('pointermove', e => { tgt = at(e); });
+    host.addEventListener('pointerdown', e => { tgt = at(e); });
+    host.addEventListener('pointerleave', () => { tgt = null; });
+    vglGate.then(() => {
+      par = gl.getExtension('KHR_parallel_shader_compile');
+      prog = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(prog, x); return x; };
+      sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }');
+      prog.fs = sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;\nout vec4 o;\n${NOISE}\n${CELL_GLSL}\n${frag}`);
+      gl.linkProgram(prog);
+      requestAnimationFrame(loop);
+    });
+    function loop(now) {
+      if (dead) return;
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - last) / 1000, .05);
+      last = now;
+      if (!api.ready) {
+        if (par && !gl.getProgramParameter(prog, par.COMPLETION_STATUS_KHR)) return;
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getShaderInfoLog(prog.fs)); dead = true; return; }
+        api.ready = true;
+        if (opt.ready) opt.ready(api);
+      }
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      // 灯：跟着指针走（一点阻尼），指针走了就慢慢回到原位
+      const home = opt.home ? opt.home(w, h) : [w * .12, h * .08];
+      const goal = tgt || home;
+      if (!api.lamp) api.lamp = goal.slice();
+      const k = REDUCED && !tgt ? 1 : 1 - Math.exp(-dt / (tgt ? .06 : .6));
+      const dx = (goal[0] - api.lamp[0]) * k, dy = (goal[1] - api.lamp[1]) * k;
+      if (Math.abs(dx) + Math.abs(dy) > .02) { api.lamp[0] += dx; api.lamp[1] += dy; api.dirty = true; }
+      const anim = opt.tick ? opt.tick(dt, REDUCED, w, h) : false;
+      if (!vis || !w || !h || (!anim && !api.dirty)) return;
+      api.dirty = false;
+      const dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(w * dpr), H = Math.round(h * dpr), cv = VGL.cv;
+      // 共用画布不够大（格子变大了）才撑大
+      if (W > cv.width || H > cv.height) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, cv.height - H, W, H);   // 画在左上角，拷的时候从 (0,0) 取
+      gl.useProgram(prog);
+      gl.uniform2f(u('uRes'), W, H);
+      gl.uniform1f(u('uDpr'), dpr);
+      gl.uniform1f(u('uY0'), cv.height - H);
+      gl.uniform1f(u('uTime'), (now - t0) / 1000);
+      gl.uniform3f(u('uLamp'), api.lamp[0], api.lamp[1], opt.lampH ? opt.lampH(w, h) : Math.max(w, h) * 1.1);
+      if (opt.draw) opt.draw(u, gl, w, h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (!ctx) ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+      canvas._frames = (canvas._frames || 0) + 1;   // 画了几帧（测试时看滚出视口后是不是停了）
+    }
+    return api;
+  }
+  // 唱片的刻片程序：每段时长（秒）→ 曲间带的半径（毫米），塞进 uniform；和主图同一套算法
+  function cutBands(durs, R0 = 145, R1 = 61, BW = 1.5) {
+    const tot = durs.reduce((a, b) => a + b, 0), music = R0 - R1 - BW * (durs.length - 1), out = [];
+    let acc = 0;
+    for (let i = 0; i < durs.length - 1; i++) { acc += durs[i]; out.push(R0 - acc / tot * music - i * BW); }
+    while (out.length < 8) out.push(0);
+    return out;
+  }
+</script>
+
+<script data-part="cart">
+  /* 唱头（俯视，2.5D），章节进度和锁纹空转两格共用。按真唱头的零件一件件给高度：针尖、铝针杆、针座、唱头壳（红色亮面塑料）、
+     前脸的铝铭牌、头壳（黑色阳极氧化铝，边上一圈钻石切边是亮的）、中间开窗露出唱头壳的顶、两颗内六角螺丝带垫片、
+     指拨片、从唱头尾巴绕出来的四根引线（红、绿、白、蓝）。
+     坐标：毫米，原点在针尖，x 朝唱针前方，y 朝左；高度以唱片面为 0（针尖落在纹里）。返回 x 到外轮廓的距离、y 最上面那件的高度、z 材质。
+     材质：1 铝  2 黑阳极  3 唱头壳  4 镀铬/钢  5 钻石针尖  6 钻石切边  9 红线 10 绿线 11 白线 12 蓝线 */
+  const CART_GLSL = `
+float sdRB(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+float segT(vec2 p, vec2 a, vec2 b) { vec2 ba = b - a; return clamp(dot(p - a, ba) / dot(ba, ba), 0., 1.); }
+// 头壳的平面轮廓：前面宽 18.8，往后收成脖子；neck：脖子往后伸到哪（毫米，负数）
+float shellPlan(vec2 q, float neck) {
+  float w = mix(5.6, 9.4, smoothstep(neck + 2., neck + 14., q.x));
+  float d = max(abs(q.y) - w, max(q.x + 3.2, neck - q.x));
+  // 前角倒圆
+  vec2 c = vec2(q.x + 5.4, abs(q.y) - 7.2);
+  if (c.x > 0. && c.y > 0.) d = length(c) - 2.2;
+  return d;
+}
+vec3 cartTop(vec2 q, float neck) {
+  float dm = 1e9, top = -1., mat = 0., d, h;
+  // 引线：从唱头尾巴的四根针脚出来，往两边绕个弯，再收回到头壳后面的插座
+  for (int i = uZero; i < 4; i++) {
+    float s = i < 2 ? -1. : 1., j = float(i & 1);
+    vec2 a = vec2(-26.2, s * 2.6), m = vec2(-31.5 - 1.6 * j, s * (12.2 - .9 * j)), b = vec2(neck + 4., s * 1.8);
+    float d1 = sdSeg(q, a, m), d2 = sdSeg(q, m, b);
+    d = min(d1, d2) - .42; dm = min(dm, d);
+    h = 12.5 - 2.6 * j + sqrt(max(0., .18 - pow(min(d1, d2), 2.)));
+    if (d < 0. && h > top) { top = h; mat = 9. + float(i); }
+  }
+  // 唱头壳：亮面红色塑料，上沿倒圆
+  d = sdRB(q - vec2(-13.55, 0.), vec2(11.95, 8.6), 1.4); dm = min(dm, d);
+  h = 18.3 - 1.4 + sqrt(max(0., 1.96 - pow(max(d + 1.4, 0.), 2.)));
+  if (d < 0. && h > top) { top = h; mat = 3.; }
+  // 前脸：一块拉丝铝铭牌
+  d = sdRB(q - vec2(-1.55, 0.), vec2(.38, 8.), .2); dm = min(dm, d);
+  h = 15.6;
+  if (d < 0. && h > top) { top = h; mat = 1.; }
+  // 针座（可换的针，黑色塑料）和针杆、针尖
+  d = sdRB(q - vec2(-4.2, 0.), vec2(3.3, 5.), 1.); dm = min(dm, d);
+  h = 4.4 + min(.6, -d * .5);
+  if (d < 0. && h > top) { top = h; mat = 2.; }
+  float t = segT(q, vec2(-2.2, 0.), vec2(0.)), dc = sdSeg(q, vec2(-2.2, 0.), vec2(0.));
+  d = dc - mix(.34, .22, t); dm = min(dm, d);
+  h = mix(2.6, .5, t) + sqrt(max(0., .1 - dc * dc));
+  if (d < 0. && h > top) { top = h; mat = 1.; }
+  d = length(q) - .2; dm = min(dm, d);
+  h = .55 - length(q);
+  if (d < 0. && h > top) { top = h; mat = 5.; }
+  // 头壳：一块 2.6 毫米厚的板，中间开窗，边上钻石切边
+  float pl = shellPlan(q, neck);
+  float win = sdRB(q - vec2(-16., 0.), vec2(8., 3.4), 1.6);
+  d = max(pl, -win); dm = min(dm, d);
+  h = 20.9 - smoothstep(-.7, 0., d) * .55;
+  // 黑阳极和钻石切边之间不能硬切（会出锯齿）：材质记成 2 + 0.5 × 切边的比例，着色时两种按比例混
+  if (d < 0. && h > top) { top = h; mat = 2. + .5 * smoothstep(-.8, -.5, d); }
+  // 两颗内六角螺丝，下面垫片
+  for (int i = uZero; i < 2; i++) {
+    vec2 sq = q - vec2(-15.5, (float(i) * 2. - 1.) * 6.4);
+    float rs = length(sq);
+    d = rs - 2.1; dm = min(dm, d);
+    h = 21.35;
+    if (d < 0. && h > top) { top = h; mat = 4.; }
+    vec2 hx = abs(sq); float hex = max(hx.x * .866 + hx.y * .5, hx.y) - .72;
+    d = rs - 1.45;
+    h = 22.6 + sqrt(max(0., 2.1 - rs * rs)) * .25 - (hex < 0. ? .9 : 0.);
+    if (d < 0. && h > top) { top = h; mat = hex < 0. ? 2. : 4.; }
+  }
+  // 指拨片：从头壳侧面伸出去、往上翘的一根镀铬弯片，头上一颗小圆
+  vec2 f0 = vec2(-4.6, 8.8), f1 = vec2(-4.2, 15.6), f2 = vec2(-3.4, 20.6);
+  float e1 = sdSeg(q, f0, f1), e2 = sdSeg(q, f1, f2);
+  d = min(e1, e2) - 1.; dm = min(dm, d);
+  h = (e1 < e2 ? mix(20.4, 22.4, segT(q, f0, f1)) : mix(22.4, 24.3, segT(q, f1, f2))) + sqrt(max(0., 1. - pow(min(e1, e2), 2.))) * .6;
+  if (d < 0. && h > top) { top = h; mat = 4.; }
+  d = length(q - f2 - vec2(.2, .4)) - 1.7; dm = min(dm, d);
+  h = 24.2 + sqrt(max(0., 2.9 - dot(q - f2 - vec2(.2, .4), q - f2 - vec2(.2, .4)))) * .5;
+  if (d < 0. && h > top) { top = h; mat = 4.; }
+  return vec3(dm, max(top, 0.), mat);
+}
+// 只要外轮廓（算影子用，便宜）：头壳、唱头壳、指拨片、针杆
+float cartSil(vec2 q, float neck) {
+  float d = min(shellPlan(q, neck), sdRB(q - vec2(-13.55, 0.), vec2(11.95, 8.6), 1.4));
+  d = min(d, min(sdSeg(q, vec2(-4.6, 8.8), vec2(-3.4, 20.6)) - 1.2, sdSeg(q, vec2(-4.2, 0.), vec2(0.)) - .5));
+  return d;
+}
+// 唱头零件的材质：底色、粗糙度、是不是金属
+void cartMat(float m, out vec3 base, out float rough, out float metal) {
+  base = vec3(.8, .8, .78); rough = .26; metal = 1.;
+  if (m == 2.) { base = vec3(.028, .028, .031); rough = .34; metal = 0.; }
+  else if (m == 3.) { base = lin(vec3(.47, .07, .055)); rough = .1; metal = 0.; }
+  else if (m == 4.) { base = vec3(.9, .9, .9); rough = .1; }
+  else if (m == 5.) { base = vec3(1.); rough = .03; }
+  else if (m == 6.) { base = vec3(.86, .86, .84); rough = .07; }
+  else if (m == 7.) { base = vec3(.74, .74, .72); rough = .3; }
+  else if (m == 8.) { base = lin(vec3(.8, .56, .34)); rough = .24; }
+  else if (m == 9.) { base = lin(vec3(.66, .1, .08)); rough = .35; metal = 0.; }
+  else if (m == 10.) { base = lin(vec3(.12, .45, .2)); rough = .35; metal = 0.; }
+  else if (m == 11.) { base = lin(vec3(.86, .85, .8)); rough = .35; metal = 0.; }
+  else if (m == 12.) { base = lin(vec3(.14, .26, .62)); rough = .35; metal = 0.; }
+}
+// 着色一件零件：N 法线，E/L 灯，V 眼睛
+vec3 cartShade1(float m, vec3 N, vec3 E, vec3 L, vec3 V, float dl) {
+  vec3 base; float rough, metal;
+  cartMat(m, base, rough, metal);
+  vec3 H = normalize(L + V);
+  float NL = max(dot(N, L), 0.), NV = max(dot(N, V), .1), NH = max(dot(N, H), 0.);
+  vec3 F0 = mix(vec3(.04), base, metal), F = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.);
+  vec3 R2 = reflect(-V, N);
+  vec3 c = (1. - metal) * base * (E * NL / PI + .03) + E * F * ggx(NH, rough + 6. / dl) / (4. * NV) * smoothstep(0., .15, NL);
+  return c + (envC(R2) + vec3(.05, .048, .046) * smoothstep(-.3, 1., R2.z)) * F;
+}
+vec3 cartShade(float m, vec3 N, vec3 E, vec3 L, vec3 V, float dl) {
+  if (m > 2. && m < 3.) return mix(cartShade1(2., N, E, L, V, dl), cartShade1(6., N, E, L, V, dl), (m - 2.) * 2.);
+  return cartShade1(m, N, E, L, V, dl);
+}
+`;
+</script>
+
+<script data-part="arm">
+  /* 俯视的唱臂（2.5D）：每个零件按它的横截面给高度（管子、配重是圆柱，头壳是倒了圆角的板），法线从高度差出来，
+     影子是把点沿着灯的方向挪到唱臂的高度上，看那里是不是唱臂。单位是像素，长度都按“有效长度 = 1”给 */
+  const ARM_GLSL = `
+float sdRB(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+// pv 枢轴，a 朝向（屏幕角，y 朝下），Lp 有效长度，lift 抬起 0..1，sd 头壳往哪边偏（±1）。
+// 返回 x 到外轮廓的距离（像素，里面为负），y 最上面那一件的高度（像素），z 材质（1 铝管 2 黑头壳 3 配重 4 枢轴座 5 指拨）
+vec3 armAt(vec2 p, vec2 pv, float a, float Lp, float lift, float sd) {
+  vec2 u = vec2(cos(a), sin(a)), v = vec2(-u.y, u.x);
+  vec2 q = vec2(dot(p - pv, u), dot(p - pv, v)) / Lp;
+  float dm = 1e9, top = -1., mat = 0., d, h, lz = lift * .06;
+  d = length(q) - .085; dm = min(dm, d);
+  h = .04 + sqrt(max(0., .0006 - pow(max(d + .025, 0.), 2.)));
+  if (d < 0. && h > top) { top = h; mat = 4.; }
+  vec2 cq = q - vec2(-.255, 0.);
+  d = sdRB(cq, vec2(.075, .066), .014); dm = min(dm, d);
+  h = .062 + sqrt(max(0., .0044 - cq.y * cq.y)) - lz * .25;
+  if (d < 0. && h > top) { top = h; mat = 3.; }
+  vec2 a0 = vec2(-.19, 0.), a1 = vec2(.83, sd * .05), ba = a1 - a0;
+  float t = clamp(dot(q - a0, ba) / dot(ba, ba), 0., 1.);
+  vec2 pa = q - a0 - ba * t;
+  d = length(pa) - .021; dm = min(dm, d);
+  h = .085 + lz * t + sqrt(max(0., .000441 - dot(pa, pa)));
+  if (d < 0. && h > top) { top = h; mat = 1.; }
+  float off = sd * .42, co = cos(off), so = sin(off);
+  vec2 hq = q - vec2(1., 0.);
+  hq = vec2(co * hq.x - so * hq.y, so * hq.x + co * hq.y) - vec2(-.08, 0.);
+  d = sdRB(hq, vec2(.105, .043), .016); dm = min(dm, d);
+  h = .08 + lz + min(.006, -d * .4);
+  if (d < 0. && h > top) { top = h; mat = 2.; }
+  vec2 fq = hq - vec2(.065, -sd * .075);
+  d = sdRB(fq, vec2(.012, .036), .008); dm = min(dm, d);
+  h = .084 + lz + sqrt(max(0., .00014 - fq.x * fq.x));
+  if (d < 0. && h > top) { top = h; mat = 5.; }
+  return vec3(dm * Lp, max(top, 0.) * Lp, mat);
+}
+// 唱臂落在底面上的影子（1 是没有影子）
+float armShadow(vec2 p, vec2 pv, float a, float Lp, float lift, float sd, vec3 L) {
+  float hz = Lp * (.085 + lift * .045);
+  vec2 off = vec2(L.x, -L.y) / max(L.z, .25) * hz;
+  float d = armAt(p + off, pv, a, Lp, lift, sd).x;
+  float pen = hz * .1 + 1.;
+  return mix(.25, 1., smoothstep(-pen, pen, d));
+}
+// 唱臂本身的颜色和覆盖率（预乘前）：材质都是金属或阳极氧化，镜面映着灯和屋子
+vec4 armColor(vec2 p, vec2 pv, float a, float Lp, float lift, float sd, float k) {
+  vec3 A = armAt(p, pv, a, Lp, lift, sd);
+  float cov = clamp(.5 - A.x * uDpr, 0., 1.);
+  if (cov <= 0.) return vec4(0.);
+  float e = .6;
+  float hx = armAt(p + vec2(e, 0.), pv, a, Lp, lift, sd).y, hy = armAt(p + vec2(0., e), pv, a, Lp, lift, sd).y;
+  vec2 g = clamp(vec2(hx - A.y, hy - A.y) / e, -2.5, 2.5);
+  vec3 N = normalize(vec3(-g.x, g.y, 1.));
+  vec3 P = vec3(p.x * k, -p.y * k, A.y * k), L; float dl;
+  vec3 E = lampAt(vec3(0., 0., A.y * k), p, k, 2.4, L, dl);
+  vec2 ctr = uRes / uDpr * .5;
+  vec3 V = normalize(vec3((ctr.x - p.x) * k, (p.y - ctr.y) * k, 1500.));
+  vec3 base = vec3(.8, .8, .78); float rough = .26, metal = 1.;
+  if (A.z == 2.) { base = vec3(.03, .03, .033); rough = .3; metal = 0.; }
+  else if (A.z == 3.) { base = vec3(.045, .045, .05); rough = .35; metal = 0.; }
+  else if (A.z == 4.) { base = vec3(.66, .66, .64); rough = .32; }
+  else if (A.z == 5.) { base = vec3(.92); rough = .1; }
+  vec3 H = normalize(L + V);
+  float NL = max(dot(N, L), 0.), NV = max(dot(N, V), .1), NH = max(dot(N, H), 0.);
+  vec3 F0 = mix(vec3(.04), base, metal), F = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.);
+  vec3 c = (1. - metal) * base * (E * NL / PI + .03) + E * F * ggx(NH, rough + 6. / dl) / (4. * NV) * smoothstep(0., .15, NL);
+  c += (envC(reflect(-V, N)) + vec3(.05, .048, .046) * smoothstep(-.3, 1., reflect(-V, N).z)) * F;
+  return vec4(c, cov);
+}
+// 枢轴、有效长度给定时，唱针落在离圆心 rs 的地方，唱臂朝哪（屏幕角）
+`;
+  // 唱针落在离圆心 rs（像素）的地方时唱臂的朝向。c 圆心，pv 枢轴，L 有效长度；sd 选唱针落在枢轴—圆心连线的哪一边
+  const armYaw = (c, pv, L, rs, sd = 1) => {
+    const dx = c[0] - pv[0], dy = c[1] - pv[1], D = Math.hypot(dx, dy);
+    return Math.atan2(dy, dx) - sd * Math.acos(Math.max(-1, Math.min(1, (D * D + L * L - rs * rs) / (2 * D * L))));
+  };
+</script>
+
+<script data-part="now">
+  /* 正在播放：一台小唱机——胡桃木底座、铝转盘边、转速旋钮、唱臂托架。唱臂就是播放 / 暂停。
+     暂停：唱臂抬起、摆回托架、放下，唱片没了电机靠惯性慢慢停（皮带机大概两秒）；
+     播放：抬起、摆回纹上、液压阻尼慢慢落下，电机把唱片带起来。纸标是 DOM，跟着同一个角度转 */
+  document.querySelectorAll('.np').forEach(np => {
+    const deck = np.querySelector('.np-deck'), cv = deck.querySelector('canvas'), lab = deck.querySelector('.np-lab'), btn = deck.querySelector('.np-arm'), kk = np.querySelector('.np-k');
+    const OMEGA = 33.333 / 60 * Math.PI * 2;
+    const S = np._s = { ang: .4, w: OMEGA, playing: true, swing: 1, lift: 0 };   // _s：测试时读状态
+    // 位置都按唱片半径 R 算：底座从圆心往左、上、下各 1.18R，往右 1.65R（右边放唱臂）；枢轴在圆心右上 (1.22R, -0.64R)，有效长度 1.5R
+    // （枢轴再往上，配重就伸出底座了）
+    const geo = (w, h) => {
+      const R = Math.min(w / 3.03, h / 2.56), c = [w / 2 - .235 * R, h / 2];
+      return { c, R, pv: [c[0] + 1.22 * R, c[1] - .64 * R], L: 1.5 * R, pl: [c[0] - 1.18 * R, c[1] - 1.18 * R, 2.83 * R, 2.36 * R] };
+    };
+    const REST = Math.PI / 2 - .06;
+    const yawOf = g => {
+      const play = armYaw(g.c, g.pv, g.L, g.R * 128 / 150.8), e = S.swing * S.swing * (3 - 2 * S.swing);
+      return REST + (play - REST) * e;
+    };
+    const FRAG = `${GROOVE}${DISC_GLSL}${ARM_GLSL}
+uniform vec4 uGeo;     // 圆心 xy、半径、唱臂有效长度（像素）
+uniform vec4 uArm;     // 枢轴 xy、朝向、抬起
+uniform vec4 uPl;      // 底座：左上角 xy、宽、高（像素）
+uniform float uAng, uBlur;
+// 底座的胡桃木（简化版：顺着 x 的年轮，宽窄不一，晚材深；导管平均掉）。m 毫米
+vec3 woodC(vec2 m) {
+  float y = m.y + n2(m * vec2(.004, .02)) * 26. + n2(m * vec2(.02, .08)) * 3.;
+  float n = y / 2.9 + n2(vec2(y * .05, 3.)) * 2.4 + n2(vec2(y * .2, 8.)) * .5;
+  float f = fract(n), late = smoothstep(.3, .9, f) * smoothstep(1., .93, f) * mix(.5, 1., h11(floor(n)));
+  late = mix(late, .35, smoothstep(.3, .7, fwidth(n)));
+  vec3 c = mix(lin(vec3(.46, .31, .21)), lin(vec3(.23, .14, .1)), late * .8);
+  return c * (.8 + .4 * n2(vec2(m.x * .004, y * .03)));
+}
+void main() {
+  vec2 p = px();
+  float R = uGeo.z, k = RREC / R, fp = k / uDpr;
+  vec2 q0 = vec2(p.x - uGeo.x, uGeo.y - p.y) * k;
+  vec3 L; float dl;
+  vec3 E = lampAt(vec3(q0, 0.), uGeo.xy, k, 2.4, L, dl);
+  vec3 Hn = normalize(L + vec3(0., 0., 1.));
+  // ---- 底座：圆角的胡桃木块，上沿倒一道小角（向灯的那边亮），外面一圈落在格子上的影子 ----
+  vec2 pc = uPl.xy + uPl.zw * .5;
+  float rr = R * .07, dP = sdRB(p - pc, uPl.zw * .5, rr);
+  float aP = clamp(.5 - dP * uDpr, 0., 1.);
+  vec2 gP = normalize(vec2(sdRB(p - pc + vec2(.5, 0.), uPl.zw * .5, rr) - sdRB(p - pc - vec2(.5, 0.), uPl.zw * .5, rr), sdRB(p - pc - vec2(0., .5), uPl.zw * .5, rr) - sdRB(p - pc + vec2(0., .5), uPl.zw * .5, rr)) + 1e-5);
+  float bev = smoothstep(-R * .045, 0., dP);
+  vec3 Nw = normalize(vec3(gP * bev * .9, 1.));
+  float NL = max(dot(Nw, L), 0.);
+  vec3 wood = woodC(q0 + vec2(40., 13.));
+  vec3 base = wood * (E * NL / PI + .03) + E * .05 * ggx(max(dot(Nw, Hn), 0.), .32 + bev * .2) * (.5 + .5 * bev);
+  // 落在底座上的影子：唱片（离底座 30 毫米高的转盘上）、唱臂
+  float ds = discShadow(p, uGeo.xy, R, 26.);
+  float sh = armShadow(p, uArm.xy, uArm.z, uGeo.w, uArm.w, 1., L);
+  base *= mix(.35, 1., ds * sh);
+  // 转盘：唱片外面露出一圈车过的铝边
+  float r = length(q0);
+  float rim = clamp((153.6 - r) / fp + .5, 0., 1.) * clamp((r - 150.4) / fp + .5, 0., 1.);
+  vec2 rh = q0 / max(r, 1e-3);
+  vec3 rimC = vec3(.55, .55, .53) * (E * .25 * (.4 + .6 * max(dot(rh, normalize(L.xy + 1e-4)), 0.)) + .05) + E * .5 * exp(-pow(dot(vec2(-rh.y, rh.x), normalize(L.xy + 1e-4)) / .12, 2.));
+  base = mix(base, rimC * mix(.4, 1., sh), rim);
+  // 转速旋钮（左下角）：车纹的铝顶，一个刻点；唱臂托架（右下）：黑色橡胶顶的小柱
+  vec2 kc = uGeo.xy + vec2(-1.02, .98) * R;
+  float kr = length(p - kc), kR = R * .1;
+  float kn = clamp((kR - kr) * uDpr + .5, 0., 1.);
+  vec2 kd = (p - kc) / max(kr, 1e-3);
+  vec3 knob = vec3(.6) * (E * .2 + .04) + E * .45 * exp(-pow(dot(vec2(-kd.y, -kd.x), normalize(L.xy + 1e-4)) / .1, 2.)) * smoothstep(kR * .15, kR * .5, kr);
+  knob = mix(knob, vec3(.02), smoothstep(1.2, .3, length(p - kc - vec2(0., -kR * .62)) * uDpr / 2.));
+  base *= mix(1., .45, (1. - smoothstep(kR, kR * 1.6, length(p - kc - vec2(L.x, -L.y) / max(L.z, .3) * R * .06))) * (1. - kn));
+  base = mix(base, knob, kn);
+  vec2 rc = uArm.xy + vec2(.06, 1.02) * R;
+  float rs = clamp((R * .055 - length(p - rc)) * uDpr + .5, 0., 1.);
+  base *= mix(1., .5, (1. - smoothstep(R * .05, R * .09, length(p - rc - vec2(L.x, -L.y) / max(L.z, .3) * R * .05))) * (1. - rs));
+  base = mix(base, vec3(.015) + E * .01, rs);
+  vec4 bg = vec4(pow(aces(base), vec3(1. / 2.2)) * aP, aP);
+  // 底座落在格子上的影子
+  bg += vec4(0., 0., 0., (1. - smoothstep(-R * .02, R * .16, sdRB(p - pc - vec2(R * .02, R * .06), uPl.zw * .5, rr))) * .6) * (1. - aP);
+  // ---- 唱片 ----
+  vec3 col = discTop(p, uGeo.xy, R, uAng, uBlur, vec3(.016), r);
+  float a = clamp((RREC - r) / fp + .5, 0., 1.);
+  float dith = (h21(gl_FragCoord.xy + fract(uTime) * 61.) - .5) / 255.;
+  vec4 c = vec4(pow(aces(col * sh), vec3(1. / 2.2)) + dith, 1.);
+  // 纸标那一块透明，底下的 DOM 纸标露出来；这里只叠一层灯光：离灯远就盖一层半透明的黑，灯正对着加一点纸面的光泽
+  float lab = clamp((uCut.w - r) / fp + .5, 0., 1.);
+  float lum = clamp(dot(E, vec3(.3, .5, .2)) * max(L.z, 0.) / 2.2, 0., 1.);
+  vec4 lc = vec4(E * .01 * ggx(max(Hn.z, 0.), .45), clamp(.78 - lum * sh * .9, 0., .75));
+  // 轴心：镀铬的一小粒
+  float sp = clamp((3.6 - r) / fp + .5, 0., 1.);
+  vec4 spc = vec4(pow(aces(vec3(.55, .53, .5) * (E * .3 + .06)), vec3(1. / 2.2)), 1.);
+  c = mix(c, lc, lab);
+  c = mix(c, spc, sp);
+  c *= a;
+  // 纸标那里底座也要空出来
+  bg *= 1. - lab * a;
+  c += bg * (1. - c.a);
+  // 唱臂盖在最上面
+  vec4 am = armColor(p, uArm.xy, uArm.z, uGeo.w, uArm.w, 1., k);
+  o = vec4(pow(aces(am.rgb), vec3(1. / 2.2)) * am.a, am.a) + c * (1. - am.a);
+}`;
+    const api = vinylGL(cv, FRAG, {
+      host: deck,
+      home: (w, h) => [w * .12, h * .04],
+      lampH: (w, h) => w * .95,
+      tick(dt, reduced) {
+        let moving = false;
+        const want = S.playing ? 1 : 0;
+        if (reduced) { S.swing = want; S.lift = 0; }
+        else if (Math.abs(S.swing - want) > 1e-3) {
+          moving = true;
+          if (S.lift < 1) S.lift = Math.min(1, S.lift + dt / .22);
+          else S.swing += Math.sign(want - S.swing) * Math.min(Math.abs(want - S.swing), dt / .75);
+        } else if (S.lift > 0) { moving = true; S.lift = Math.max(0, S.lift - dt / (S.playing ? .8 : .3)); }
+        // 电机：落针以后 0.4 秒起转；抬臂以后断电，皮带和转盘的惯性让它慢慢停
+        const wt = S.playing && S.swing > .95 ? OMEGA : 0;
+        S.w += (wt - S.w) * (1 - Math.exp(-dt / (wt > S.w ? .4 : 1.1)));
+        if (S.w < .01 && wt === 0) S.w = 0;
+        if (reduced) S.w = 0;
+        S.ang += S.w * dt;
+        lab.style.transform = `rotate(${S.ang}rad)`;
+        S.blur = S.w * Math.min(dt, 1 / 30) * .5;
+        return moving || S.w > 0;
+      },
+      draw(u, gl, w, h) {
+        const g = geo(w, h), yaw = yawOf(g);
+        gl.uniform4f(u('uGeo'), g.c[0], g.c[1], g.R, g.L);
+        gl.uniform4f(u('uArm'), g.pv[0], g.pv[1], yaw, S.lift);
+        gl.uniform4f(u('uPl'), ...g.pl);
+        gl.uniform1f(u('uAng'), S.ang);
+        gl.uniform1f(u('uBlur'), S.blur || 0);
+        gl.uniform4f(u('uCut'), 145, 61, 53.6, 50);
+        gl.uniform1fv(u('uBand'), cutBands([258, 232, 306, 271, 227]));
+        gl.uniform1f(u('uSeed'), 1.9);
+        // 唱臂上的按钮跟着头壳走
+        const hx = g.pv[0] + Math.cos(yaw) * g.L * .92, hy = g.pv[1] + Math.sin(yaw) * g.L * .92;
+        btn.style.cssText = `left:${hx - 20}px;top:${hy - 20}px;width:40px;height:40px`;
+      },
+    });
+    // 品牌名太长就把字缩小，塞进纸标中间那一行；先换上品牌名再量，字体到了、尺寸变了、字变了都重算
+    brandAll();
+    const name = lab.querySelector('b');
+    const fit = () => { name.style.fontSize = ''; const w = name.scrollWidth, max = name.clientWidth; if (w > max + .5) name.style.fontSize = `${(parseFloat(getComputedStyle(name).fontSize) * max / w).toFixed(2)}px`; };
+    fit(); document.fonts.ready.then(fit); document.fonts.addEventListener('loadingdone', fit);
+    new ResizeObserver(fit).observe(lab);
+    new MutationObserver(fit).observe(name, { childList: true, characterData: true, subtree: true });
+    const toggle = () => {
+      S.playing = !S.playing;
+      btn.setAttribute('aria-label', S.playing ? '暂停' : '播放');
+      kk.textContent = S.playing ? '正在播放' : '已暂停';
+      if (api) api.dirty = true;
+    };
+    btn.addEventListener('click', toggle);
+    if (!api) { btn.style.cssText = 'left:72%;top:62%;width:40px;height:40px'; }
+  });
+</script>
+
+<script data-part="chapters">
+  /* 章节进度：播客一集 52 分钟、六章。章和章之间刻一段曲间带（刻头快推几圈，纹距变宽），唱针的位置就是播放进度。
+     用的是直线循迹的唱臂：小车挂在两根导轨上沿半径走，唱头始终和纹相切——所以它本身就是一根进度条，小车前沿那道刻线对着唱针。
+     在唱片上按住左右拖，小车跟着走；点章节，唱头抬起、小车开过去、落下 */
+  document.querySelectorAll('.ch').forEach(ch => {
+    const deck = ch.querySelector('.ch-deck'), cv = deck.querySelector('canvas'), btns = [...ch.querySelectorAll('.ch-list button')];
+    const CH = btns.map(b => +b.dataset.t), TOTAL = +deck.getAttribute('aria-valuemax');
+    const R0 = 145, R1 = 61, BW = 1.5, MUSIC = R0 - R1 - BW * (CH.length - 1);
+    const durs = CH.map((t, i) => (i + 1 < CH.length ? CH[i + 1] : TOTAL) - t);
+    const idxAt = t => Math.max(0, CH.filter(x => x <= t + .01).length - 1);
+    const rAt = t => R0 - t / TOTAL * MUSIC - idxAt(t) * BW;                  // 第 t 秒唱针在哪个半径（毫米）
+    const tAt = r => {                                                          // 反过来：落在半径 r 上是第几秒
+      for (let i = CH.length - 1; i >= 0; i--) { const t = (R0 - i * BW - r) / MUSIC * TOTAL; if (t >= CH[i] - 1) return Math.min(TOTAL, Math.max(CH[i], t)); }
+      return 0;
+    };
+    const OMEGA = 33.333 / 60 * Math.PI * 2;
+    const S = ch._s = { t: 1530, ang: 0, lift: 0, drag: false, goal: null };   // _s：测试时读状态
+    // 版面：唱片的圆心在左边外面，从纸标边一直看到外沿；k 是每毫米多少像素。唱针那条半径线靠下，上面是唱头、短臂、小车和导轨
+    const geo = (w, h) => { const k = Math.min(w / 112, h / 62); return { k, c: [w - 152 * k, h - 9.5 * k] }; };
+    const FRAG = `${GROOVE}${DISC_GLSL}${CART_GLSL}
+uniform vec4 uGeo;     // 圆心 xy、每毫米多少像素、转角
+uniform vec2 uTrk;     // 唱针的 x（像素）、抬起
+uniform float uBlur;
+// 循迹臂（俯视 2.5D）：两根镀铬导轨和两头的铝支座；拉丝铝小车，导轨穿过去的地方露出铜衬套，顶上四颗螺丝，前沿一道对着唱针的刻线；
+// 往下伸的短臂；短头壳上的唱头（CART_GLSL）。m 是毫米：x 朝右、以唱针为原点，y 朝上、离半径线多远。
+// 返回 x 距离（毫米）、y 高度（毫米）、z 材质（7 拉丝铝  8 铜衬套，其余见 CART_GLSL）
+vec3 trkAt(vec2 m) {
+  float k = uGeo.z, lz = uTrk.y * 5.;
+  float X0 = (4. - uTrk.x) / k, X1 = (uRes.x / uDpr - 4. - uTrk.x) / k;   // 画布左右边（留 4 像素）
+  float dm = 1e9, top = -1., mat = 0., d, h;
+  for (int i = uZero; i < 2; i++) {
+    float y = 40. + (float(i) * 2. - 1.) * 6.;
+    vec2 pa = vec2(m.x - clamp(m.x, X0 + 3., X1 - 3.), m.y - y);
+    d = length(pa) - 1.9; dm = min(dm, d);
+    h = 40. + sqrt(max(0., 3.61 - pa.y * pa.y));
+    if (d < 0. && h > top) { top = h; mat = 4.; }
+    // 铜衬套：小车两侧，导轨穿进去的地方
+    vec2 bq = vec2(abs(m.x) - 14.4, m.y - y);
+    d = sdRB(bq, vec2(1.5, 3.), .6); dm = min(dm, d);
+    h = 40. + sqrt(max(0., 9. - bq.y * bq.y)) - step(abs(bq.x), .25) * .4;
+    if (d < 0. && h > top) { top = h; mat = 8.; }
+  }
+  for (int i = uZero; i < 2; i++) {
+    vec2 bq = m - vec2(i == 0 ? X0 + 6. : X1 - 6., 40.);
+    d = sdRB(bq, vec2(5., 10.), 1.); dm = min(dm, d);
+    h = 44.5 + min(.5, -d * .5);
+    vec2 sq = vec2(bq.x, abs(bq.y) - 6.9); float rs = length(sq);
+    float hex = max(abs(sq.x) * .866 + abs(sq.y) * .5, abs(sq.y)) - .55;
+    float m2 = 7.;
+    if (rs < 1.4) { h += .3 - (hex < 0. ? .9 : 0.); m2 = hex < 0. ? 2. : 4.; }
+    if (d < 0. && h > top) { top = h; mat = m2; }
+  }
+  // 小车
+  vec2 cq = m - vec2(0., 40.);
+  d = sdRB(cq, vec2(13., 10.), 1.5); dm = min(dm, d);
+  h = 46. - smoothstep(-.9, 0., d) * .7;
+  float cm = 7.;
+  vec2 sq = vec2(abs(cq.x) - 9.4, abs(cq.y) - 6.6); float rs = length(sq);
+  if (rs < 1.6) { float hex = max(abs(sq.x) * .866 + abs(sq.y) * .5, abs(sq.y)) - .62; h += .25 - (hex < 0. ? 1. : 0.) - smoothstep(1.2, 1.6, rs) * .3; cm = hex < 0. ? 2. : 4.; }
+  // 前沿的刻线：一道 V 形细槽，对着唱针
+  h -= .5 * smoothstep(.35, 0., abs(cq.x)) * smoothstep(-5.5, -8.6, cq.y);
+  if (d < 0. && h > top) { top = h; mat = cm; }
+  // 短臂：从小车前沿伸到头壳后面，跟着唱头一起抬
+  vec2 aq = vec2(m.x, m.y - clamp(m.y, 25.5, 31.));
+  d = length(aq) - 2.4; dm = min(dm, d);
+  h = mix(22.5 + lz, 29., smoothstep(25.5, 31., m.y)) + sqrt(max(0., 5.76 - aq.x * aq.x));
+  if (d < 0. && h > top) { top = h; mat = 1.; }
+  // 唱头：朝下（朝唱针）是它的前方
+  vec3 c = cartTop(vec2(-m.y, m.x), -28.);
+  dm = min(dm, c.x);
+  if (c.x < 0. && c.y + lz > top) { top = c.y + lz; mat = c.z; }
+  return vec3(dm * k, max(top, 0.), mat);
+}
+void main() {
+  vec2 p = px();
+  float k = uGeo.z, R = RREC * k, fp = 1. / k / uDpr, r;
+  vec3 col = discTop(p, uGeo.xy, R, uGeo.w, uBlur, vec3(.016), r);
+  vec3 L; float dl;
+  vec2 q = vec2(p.x - uGeo.x, uGeo.y - p.y) / k;
+  vec3 E = lampAt(vec3(q, 0.), uGeo.xy, 1. / k, 2.4, L, dl);
+  // 纸标露出来的一角：米色的纸、两道烫金圈（这一格不放字）
+  float lab = clamp((uCut.w - r) / fp + .5, 0., 1.);
+  vec3 paper = lin(vec3(.89, .83, .72)) * (.94 + .06 * n2(p * .9)) * (E * max(L.z, 0.) / PI + .03);
+  vec3 gold = lin(vec3(.62, .5, .27)) * (E * .3 + .04);
+  paper = mix(paper, gold, smoothstep(.6, .1, abs(r - 47.3) * k) * .85);
+  paper = mix(paper, gold, smoothstep(.35, .05, abs(r - 45.9) * k) * .8);
+  col = mix(col, paper, lab);
+  col = mix(vec3(.01, .009, .008) * (E.r * .4 + .2), col, clamp((RREC - r) / fp + .5, 0., 1.));
+  // 零件的影子：沿灯的方向把点挪到零件的高度，看那里有没有零件的轮廓（导轨和小车高，唱头和短臂低，分两次）
+  vec2 m = vec2(p.x - uTrk.x, uGeo.y - p.y) / k;
+  vec2 lo = L.xy / max(L.z, .25);
+  vec2 s1 = m + lo * 43., s2 = m + lo * (19. + uTrk.y * 5.);
+  float d1 = min(abs(s1.y - 40.) - 8., sdRB(s1 - vec2(0., 40.), vec2(15.5, 10.), 1.5));
+  float d2 = min(cartSil(vec2(-s2.y, s2.x), -28.), length(vec2(s2.x, s2.y - clamp(s2.y, 25.5, 31.))) - 2.4);
+  float shd = min(mix(.3, 1., smoothstep(-1.6, 1.6, d1)), mix(.3, 1., smoothstep(-.9, .9, d2)));
+  col *= shd;
+  // 零件本身。法线按高度的差分算：在一个循环里取三次（函数只展开一份，编译快）；
+  // 台阶（零件之间的高度跳变）不算坡，免得边上出锯齿
+  vec3 A = vec3(0.); vec2 g = vec2(0.);
+  float e = .5 / k / uDpr;
+  for (int i = uZero; i < 3; i++) {
+    vec3 t = trkAt(m + (i == 1 ? vec2(e, 0.) : (i == 2 ? vec2(0., e) : vec2(0.))));
+    if (i == 0) A = t; else if (i == 1) g.x = (t.y - A.y) / e; else g.y = (t.y - A.y) / e;
+  }
+  g = clamp(g * step(abs(g), vec2(3.)), -2.5, 2.5);
+  float cov = clamp(.5 - A.x * uDpr, 0., 1.);
+  if (cov > 0.) {
+    vec3 N = normalize(vec3(-g, 1.));
+    vec2 ctr = uRes / uDpr * .5;
+    vec3 V = normalize(vec3((ctr.x - p.x) / k, (p.y - ctr.y) / k, 1500.));
+    vec3 Lo; float dlo;
+    vec3 Eo = lampAt(vec3(0., 0., A.y), p, 1. / k, 2.4, Lo, dlo);
+    vec3 c = cartShade(A.z, N, Eo, Lo, V, dlo);
+    // 拉丝铝：顺着 x 的细丝，明暗随丝走
+    if (A.z == 7.) c *= .86 + .2 * n2(vec2(m.x * .7, m.y * 24.)) + .06 * n2(vec2(m.x * 3., m.y * 90.));
+    col = mix(col, c, cov);
+  }
+  o = outC(col, 1.);
+}`;
+    const api = vinylGL(cv, FRAG, {
+      host: deck,
+      home: (w, h) => [w * .9, h * .6],
+      lampH: (w, h) => Math.max(w * .6, h * 1.5),
+      tick(dt, reduced) {
+        let moving = false;
+        // 点了章节：唱头抬起 → 小车开过去 → 落下
+        if (S.goal != null) {
+          moving = true;
+          if (S.lift < 1 && !reduced) S.lift = Math.min(1, S.lift + dt / .2);
+          else {
+            const d = S.goal - S.t, step = Math.max(Math.abs(d) * (1 - Math.exp(-dt / .16)), TOTAL * dt * .02);
+            S.t = reduced || Math.abs(d) <= step ? S.goal : S.t + Math.sign(d) * step;
+            if (S.t === S.goal) S.goal = null;
+          }
+        } else if (!S.drag && S.lift > 0) { moving = true; S.lift = Math.max(0, S.lift - dt / .6); }
+        if (!S.drag && S.goal == null && S.lift === 0) S.t = Math.min(TOTAL, S.t + dt);
+        if (!reduced) S.ang += OMEGA * dt;
+        S.blur = reduced ? 0 : OMEGA * Math.min(dt, 1 / 30) * .5;
+        const i = idxAt(S.t);
+        btns.forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+        deck.setAttribute('aria-valuenow', Math.round(S.t));
+        deck.setAttribute('aria-valuetext', `第 ${i + 1} 章 ${btns[i].firstChild.textContent}`);
+        return moving || !reduced;
+      },
+      draw(u, gl, w, h) {
+        const g = geo(w, h);
+        S.g = g;
+        gl.uniform4f(u('uGeo'), g.c[0], g.c[1], g.k, S.ang);
+        gl.uniform2f(u('uTrk'), g.c[0] + rAt(S.t) * g.k, S.lift);
+        gl.uniform1f(u('uBlur'), S.blur || 0);
+        gl.uniform4f(u('uCut'), R0, R1, 53.6, 50);
+        gl.uniform1fv(u('uBand'), cutBands(durs, R0, R1, BW));
+        gl.uniform1f(u('uSeed'), 5.3);
+      },
+    });
+    // 拖：按住唱片左右拖，小车跟着走，唱头微微抬着；松手落下
+    const seekTo = e => {
+      const r = cv.getBoundingClientRect(), g = S.g || geo(r.width, r.height);
+      S.t = tAt(Math.max(R1, Math.min(R0, (e.clientX - r.left - g.c[0]) / g.k)));
+      if (api) api.dirty = true;
+    };
+    deck.addEventListener('pointerdown', e => { S.drag = true; S.goal = null; S.lift = Math.max(S.lift, .5); deck.classList.add('drag'); deck.setPointerCapture(e.pointerId); seekTo(e); });
+    deck.addEventListener('pointermove', e => { if (S.drag) seekTo(e); });
+    const up = () => { S.drag = false; deck.classList.remove('drag'); };
+    deck.addEventListener('pointerup', up);
+    deck.addEventListener('pointercancel', up);
+    deck.addEventListener('keydown', e => {
+      const i = idxAt(S.t), go = { ArrowRight: S.t + 30, ArrowUp: S.t + 30, ArrowLeft: S.t - 30, ArrowDown: S.t - 30, PageDown: CH[Math.min(CH.length - 1, i + 1)], PageUp: CH[Math.max(0, i - (S.t - CH[i] < 3 ? 1 : 0))], Home: 0, End: CH[CH.length - 1] }[e.key];
+      if (go == null) return;
+      e.preventDefault();
+      S.goal = Math.max(0, Math.min(TOTAL, go));
+    });
+    btns.forEach((b, j) => b.addEventListener('click', () => { S.goal = CH[j]; }));
+  });
+</script>
+
+<script data-part="speed">
+  /* 转速开关：从前面看转盘的铝边，上面压着两圈频闪点：上圈 180 个（50 赫兹下 33⅓ 转时站住），下圈 133⅓ 个（45 转时站住）。
+     频闪灯一秒闪一百次，每闪一次，点往前走了“转速 × 点数 ÷ 100”个；离整数差多少，看上去就往前或往后挪多少。
+     按一个琴键，转盘加速或减速（带一点过冲），对应那一圈的点慢慢停住，另一圈糊成一片 */
+  document.querySelectorAll('.sp').forEach(sp => {
+    const cv = sp.querySelector('canvas'), keys = [...sp.querySelectorAll('.sp-keys button')];
+    const ROWS = [180, 400 / 3], FLASH = 100;
+    const S = sp._s = { rpm: 33.333, v: 0, goal: 33.333, ph: [0, 0], bl: [0, 0], press: [1, 0] };   // _s：测试时读状态
+    const FRAG = `
+uniform vec4 uK0, uK1;     // 两个琴键（x, y, 宽, 高，像素）
+uniform vec2 uPress;       // 两个键按下去多少
+uniform vec2 uPh, uBl;     // 两圈点看上去的位置（点距为 1）和糊的程度
+float sdRB(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float key(vec2 p, vec4 k, float pr) { return sdRB(p - k.xy - k.zw * .5 - vec2(0., pr * 2.), k.zw * .5, 4.); }
+// 一圈频闪点：x 是沿圆周的位置（点距为 1），宽 w；糊的时候按 bl 把点在圆周方向上抹开
+float dots(float x, float w, float bl) {
+  float b = max(bl, .02), d = abs(fract(x) - .5);
+  float c = clamp((min(d + b * .5, w * .5) - max(d - b * .5, -w * .5)) / b, 0., 1.);
+  return mix(c, w, smoothstep(.6, 1.4, bl));
+}
+void main() {
+  vec2 p = px(), sz = uRes / uDpr;
+  float px1 = 1. / uDpr;
+  vec3 L; float dl;
+  // 转盘边：圆柱，从正前方略往下看。x → 圆周上的角度
+  float yT = sz.y * .1, yB = sz.y * .5, Rc = sz.x * .78;
+  float sx = clamp((p.x - sz.x * .5) / Rc, -.999, .999), phi = asin(sx);
+  vec3 N = vec3(sx, 0., sqrt(1. - sx * sx));            // 法线：x 朝右，y 朝上，z 朝着人
+  // 眼睛比转盘略高：圆柱上的横线在两边往下弯（椭圆）。把 y 换成“圆柱上的高度”再往下算
+  float py = p.y;
+  p.y -= (1. - N.z) * Rc * .16;
+  vec3 Lp = vec3((uLamp.x - p.x) / sz.x, 1.1 + (sz.y * .3 - uLamp.y) / sz.y, 1.2);
+  L = normalize(Lp);
+  vec3 V = vec3(0., .12, 1.);
+  vec3 col = vec3(0.);
+  // 频闪灯：台面上一个小窗，里面一根橙色的氖管；它的光从下面斜照上去，打在点的下沿
+  vec2 lampC = vec2(sz.x * .14, sz.y * .62);
+  vec3 neon = vec3(1., .42, .12);
+  if (p.y < yT) {
+    // 唱片的边：黑胶，一道细高光
+    float e = smoothstep(yT - 7., yT - 5.5, p.y);
+    col = vec3(.008) + vec3(.35) * exp(-pow((p.y - (yT - 3.)) / 1.1, 2.)) * (.4 + .6 * N.z) * e;
+    col = mix(vec3(.004, .003, .003), col, e);
+  } else if (p.y < yB) {
+    // 铝边：车床留下的横纹，所以亮光是竖着的一道；顶上被唱片压着一圈暗
+    vec3 T = vec3(N.z, 0., -N.x);
+    vec3 H = normalize(L + V);
+    float ht = dot(H, T), hy = H.y, hn = max(dot(H, N), 1e-3);
+    float at = .06, ay = .4, kk = ht * ht / (at * at) + hy * hy / (ay * ay) + hn * hn;
+    float D = 1. / (PI * at * ay * kk * kk);
+    vec3 F0 = vec3(.86, .86, .84);
+    float lines = .9 + .1 * n2(vec2(p.x * .02, p.y * 2.3));
+    vec3 metal = (F0 * 1.8 * D / (4. * max(dot(N, V), .2)) * max(dot(N, L), 0.) + F0 * (.05 + .06 * N.z)) * lines;
+    metal *= .55 + .45 * smoothstep(yT, yT + 6., p.y);
+    // 两圈点：凸起的小方块，被频闪灯从下面照亮（橙色）；方块顶面也接一点屋里的灯
+    float u = phi / TAU;
+    // 每个点：0.5 点距宽、一排高的小凸块。上沿亮（屋里的灯），下沿接频闪灯的橙光，两侧一道暗边；圆柱两边的点被压窄
+    float y1 = (p.y - sz.y * .2) / (sz.y * .065), y2 = (p.y - sz.y * .34) / (sz.y * .065);
+    float r1 = smoothstep(0., .08, y1) * smoothstep(1., .92, y1), r2 = smoothstep(0., .08, y2) * smoothstep(1., .92, y2);
+    float x1 = u * ${ROWS[0]}. - uPh.x, x2 = u * ${(ROWS[1]).toFixed(4)} - uPh.y;
+    float d1 = dots(x1, .46, uBl.x + .03 / max(N.z, .1)) * r1, d2 = dots(x2, .46, uBl.y + .03 / max(N.z, .1)) * r2;
+    float dd = max(d1, d2), yy = r1 > 0. ? y1 : y2;
+    float strobe = (1.25 - .9 * abs(p.x - lampC.x) / sz.x);
+    vec3 face = metal * 1.25 + neon * strobe * (.25 + .6 * smoothstep(.3, 1., yy)) * .55;
+    face *= .8 + .35 * smoothstep(.35, 0., yy);
+    float side = dd * (1. - dd) * 4.;
+    col = mix(metal * (1. - .35 * (r1 + r2)), face, dd);
+    col *= 1. - .5 * side;
+    // 每圈点上下两道细刻线
+    float g = smoothstep(1.2 * px1, 0., abs(p.y - sz.y * .18)) + smoothstep(1.2 * px1, 0., abs(p.y - sz.y * .3)) + smoothstep(1.2 * px1, 0., abs(p.y - sz.y * .425));
+    col *= 1. - .45 * g;
+  } else {
+    p.y = py;
+    // 台面：黑色喷砂铝，一点点颗粒；转盘下沿的影子
+    float gr = n2(p * 1.7) * .6 + n2(p * .35) * .4;
+    vec3 H = normalize(L + vec3(0., .5, .87));
+    col = vec3(.014, .0135, .013) * (.85 + .3 * gr) + vec3(.04) * ggx(max(H.y * .3 + H.z * .95, 0.), .55) * .2;
+    col *= .25 + .75 * smoothstep(yB, yB + 14., p.y);
+    // 频闪灯的小窗
+    float lw = sdRB(p - lampC, vec2(13., 4.), 3.);
+    float ins = clamp(.5 - lw * uDpr, 0., 1.);
+    vec3 tube = neon * (.6 + 1.6 * exp(-pow((p.y - lampC.y) / 1.6, 2.))) * smoothstep(12., 6., abs(p.x - lampC.x));
+    col = mix(col, vec3(.03, .006, .004) + tube, ins);
+    col = mix(col, vec3(.1, .1, .1), clamp(1. - abs(lw + .8) * uDpr, 0., 1.) * .5);
+    // 两个琴键：拉丝铝块，按下去的那个矮一截、影子收紧
+    for (int i = 0; i < 2; i++) {
+      vec4 k = i == 0 ? uK0 : uK1; float pr = i == 0 ? uPress.x : uPress.y;
+      float sd = key(p - vec2(0., 3. - pr * 2.), k, pr);
+      col *= mix(1., .35, clamp(1. - sd / (5. - pr * 3.), 0., 1.) * .8);
+      float d = key(p, k, pr);
+      float cv = clamp(.5 - d * uDpr, 0., 1.);
+      if (cv > 0.) {
+        float edge = smoothstep(0., -3.5, d);
+        vec2 q = (p - k.xy - vec2(0., pr * 2.)) / k.zw;
+        float brush = .85 + .15 * n2(vec2(p.x * .04, p.y * 3.1)) + .06 * n2(vec2(p.x * .3, p.y * 9.));
+        vec3 kc = vec3(.62, .62, .6) * brush * (1. - .25 * pr) * (.75 + .25 * (1. - q.y));
+        // 拉丝方向是横的：灯在左右移动，键面上那道竖的亮光跟着走
+        kc += vec3(.5) * exp(-pow((p.x - uLamp.x) / (k.z * .35), 2.)) * (1. - .4 * pr) * .5;
+        kc = mix(vec3(.12), kc, edge);
+        kc += vec3(.25) * smoothstep(1.5, 0., abs(d + 1.2)) * smoothstep(.2, .05, q.y) * .6;
+        col = mix(col, kc, cv);
+      }
+    }
+    // 频闪灯照在台面上的一小片暖光
+    col += neon * .05 * exp(-length((p - lampC) / vec2(40., 16.)));
+  }
+  o = outC(col, 1.);
+}`;
+    let flashT = 0;
+    const api = vinylGL(cv, FRAG, {
+      host: sp,
+      home: (w, h) => [w * .3, -h * .3],
+      tick(dt, reduced) {
+        // 转盘：直驱电机锁相，弹簧阻尼，略有过冲
+        if (reduced) { S.rpm = S.goal; S.v = 0; }
+        else { const a = (S.goal - S.rpm) * 38 - S.v * 9; S.v += a * dt; S.rpm += S.v * dt; }
+        // 每圈点看上去走了多少：每闪一次走 rpm/60 × 点数 / 100 个点，减掉最近的整数
+        const per = ROWS.map(n => S.rpm / 60 * n / FLASH);
+        per.forEach((x, i) => {
+          const app = (x - Math.round(x)) * FLASH;          // 每秒看上去挪几个点
+          S.ph[i] = (S.ph[i] + app * dt) % 1;
+          S.bl[i] = Math.min(2, Math.abs(app) / 30);        // 眼睛大约积 1/30 秒：挪得快就糊
+        });
+        keys.forEach((k, i) => { const t = k.getAttribute('aria-checked') === 'true' ? 1 : 0; S.press[i] += (t - S.press[i]) * (1 - Math.exp(-dt / .06)); });
+        return !reduced || Math.abs(S.goal - S.rpm) > .01;
+      },
+      draw(u, gl, w, h) {
+        const cr = cv.getBoundingClientRect();
+        keys.forEach((k, i) => { const r = k.getBoundingClientRect(); gl.uniform4f(u(i ? 'uK1' : 'uK0'), r.left - cr.left, r.top - cr.top - (k.getAttribute('aria-checked') === 'true' ? 2 : 0), r.width, r.height); });
+        gl.uniform2f(u('uPress'), S.press[0], S.press[1]);
+        gl.uniform2f(u('uPh'), S.ph[0], S.ph[1]);
+        gl.uniform2f(u('uBl'), S.bl[0], S.bl[1]);
+      },
+    });
+    keys.forEach(k => k.addEventListener('click', () => {
+      keys.forEach(b => b.setAttribute('aria-checked', b === k ? 'true' : 'false'));
+      S.goal = +k.dataset.rpm;
+      if (api) api.dirty = true;
+    }));
+    sp.querySelector('.sp-keys').addEventListener('keydown', e => {
+      const i = keys.findIndex(b => b.getAttribute('aria-checked') === 'true'), j = { ArrowLeft: 0, ArrowUp: 0, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (j == null || j === i) return;
+      e.preventDefault(); keys[j].click(); keys[j].focus();
+    });
+  });
+</script>
+
+<script data-part="label">
+  /* 纸标：品牌名越长字越小（最宽 62 毫米，和主图的纸标一样）；指针移动时把两层打光的点光源挪到指针上方 15 毫米的高处；
+     点纸标或者下面的 A 面 / B 面翻面（翻过去的那一面，灯的 x 要镜像） */
+  document.querySelectorAll('.lb').forEach(lb => {
+    const disc = lb.querySelector('.lb-disc'), tabs = [...lb.querySelectorAll('.lb-tabs button')];
+    const lights = [...lb.querySelectorAll('fePointLight')];
+    brandAll();   // 先换上品牌名再量字宽
+    const fit = () => lb.querySelectorAll('text.bn').forEach(t => {
+      t.style.fontSize = '';
+      const w = t.getComputedTextLength(), max = 124;
+      if (w > max) t.style.fontSize = `${(parseFloat(getComputedStyle(t).fontSize) * max / w).toFixed(2)}px`;
+    });
+    fit();
+    document.fonts.ready.then(fit);
+    document.fonts.addEventListener('loadingdone', fit);
+    const HOME = [-70, -95], L = { x: HOME[0], y: HOME[1], tx: HOME[0], ty: HOME[1] };
+    let raf = 0;
+    const step = () => {
+      raf = 0;
+      L.x += (L.tx - L.x) * .3; L.y += (L.ty - L.y) * .3;
+      lights.forEach(l => { l.setAttribute('x', (l.dataset.face === 'b' ? -L.x : L.x).toFixed(1)); l.setAttribute('y', L.y.toFixed(1)); });
+      if (Math.abs(L.tx - L.x) + Math.abs(L.ty - L.y) > .4) raf = requestAnimationFrame(step);
+    };
+    const aim = (x, y) => { L.tx = x; L.ty = y; if (!raf) raf = requestAnimationFrame(step); };
+    lb.addEventListener('pointermove', e => {
+      const r = disc.getBoundingClientRect(), s = 220 / r.width;
+      aim(((e.clientX - r.left) * s - 110) * (lb.dataset.side === 'b' ? -1 : 1), (e.clientY - r.top) * s - 110);
+    });
+    lb.addEventListener('pointerleave', () => aim(...HOME));
+    const flip = side => {
+      lb.dataset.side = side;
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.side === side)));
+      disc.setAttribute('aria-label', side === 'a' ? '翻到 B 面' : '翻到 A 面');
+    };
+    disc.addEventListener('click', () => flip(lb.dataset.side === 'a' ? 'b' : 'a'));
+    disc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); disc.click(); } });
+    tabs.forEach(t => t.addEventListener('click', () => flip(t.dataset.side)));
+  });
+</script>
+
+<script data-part="sleeve">
+  /* 封套与内袋：唱片是 WebGL 画的（不转，灯跟着指针走），纸标、内袋、封套是 SVG 和 CSS。点一下收回去，再点抽出来 */
+  document.querySelectorAll('.sl').forEach(sl => {
+    const cv = sl.querySelector('canvas');
+    const FRAG = `${GROOVE}${DISC_GLSL}
+uniform vec3 uGeo;     // 圆心 xy、半径（像素）
+void main() {
+  vec2 p = px();
+  float r, k = RREC / uGeo.z, fp = k / uDpr;
+  vec3 col = discTop(p, uGeo.xy, uGeo.z, .9, 0., vec3(.016), r);
+  float a = clamp((RREC - r) / fp + .5, 0., 1.);
+  // 唱片在底下格子上的影子
+  float sh = 1. - discShadow(p, uGeo.xy, uGeo.z, 10.);
+  o = outC(col, a) + vec4(0., 0., 0., sh * .5 * (1. - a));
+}`;
+    const api = vinylGL(cv, FRAG, {
+      host: sl,
+      home: (w, h) => [w * .15, -h * .2],
+      lampH: w => w * 1.2,
+      draw(u, gl, w, h) {
+        gl.uniform3f(u('uGeo'), w / 2, h / 2, w / 2 / 1.16);
+        gl.uniform4f(u('uCut'), 145, 61, 53.6, 50);
+        gl.uniform1fv(u('uBand'), cutBands([241, 321, 195, 288, 266]));
+        gl.uniform1f(u('uSeed'), 8.2);
+      },
+    });
+    // 封面和纸标上的品牌名：先换上品牌名再量，太长就缩小字号；字体到了、尺寸变了、字改了都重算
+    brandAll();
+    const fitAll = () => sl.querySelectorAll('.bn').forEach(n => { n.style.fontSize = ''; const w = n.scrollWidth, max = n.clientWidth; if (w > max + .5) n.style.fontSize = `${(parseFloat(getComputedStyle(n).fontSize) * max / w).toFixed(2)}px`; });
+    fitAll(); document.fonts.ready.then(fitAll); document.fonts.addEventListener('loadingdone', fitAll);
+    new ResizeObserver(fitAll).observe(sl);
+    sl.querySelectorAll('.bn').forEach(n => new MutationObserver(fitAll).observe(n, { childList: true, characterData: true, subtree: true }));
+    const set = open => { sl.dataset.open = String(open); sl.setAttribute('aria-pressed', String(open)); sl.setAttribute('aria-label', open ? '把唱片收回封套' : '从封套里抽出唱片'); };
+    sl.addEventListener('click', () => set(sl.dataset.open !== 'true'));
+    sl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sl.click(); } });
+    // 唱片在滑动：灯要跟着重画
+    sl.addEventListener('transitionrun', () => { if (api) { const t0 = performance.now(), go = () => { api.dirty = true; if (performance.now() - t0 < 800) requestAnimationFrame(go); }; go(); } });
+  });
+</script>
+
+<script data-part="runout">
+  /* 锁纹空转：放大到能看见导出纹一条条螺旋和锁纹的地方（每毫米五六个像素）。纸标只露下面一角，大半是死蜡和导出纹。
+     锁纹和转轴偏了 0.25 毫米，唱针跟着它画小圆，唱头就左右轻轻摆。
+     死蜡上的三处刻字都是 DOM 文字（透明，能选能改），画布把它们沿着圆周画进一张极坐标贴图：刻痕是毛面，平时就比胶面灰一点；
+     转到刻痕的走向和灯对上，那一笔就亮起来 */
+  document.querySelectorAll('.ro').forEach(ro => {
+    const deck = ro.querySelector('.ro-deck'), cv = deck.querySelector('canvas'), etches = [...deck.querySelectorAll('.ro-etch')], spins = [...deck.querySelectorAll('.ro-spin')], lab = deck.querySelector('.ro-lab'), cue = deck.querySelector('.ro-cue'), cap = ro.querySelector('.ro-cap b');
+    const OMEGA = 33.333 / 60 * Math.PI * 2, ECC = .25, RLK = 53.6, ER = [55.4, 59.8];   // 刻字那一圈的内外半径（毫米）
+    const S = ro._s = { ang: 0, w: OMEGA, up: false, lift: 0, away: 0 };   // _s：测试时读状态
+    // 版面：每毫米 s 像素；转轴在画面上沿外面，纸标只露下面一个弧；唱针落在锁纹右下方（屏幕上 69°），唱头往右上方伸出画面，
+    // 左边整段死蜡空出来给刻字
+    // 画面窄（格子被拉高）时按宽度定比例：至少看得见 80 毫米宽，唱头不至于整个跑出画面
+    const geo = (w, h) => { const s = Math.min(h / 42, w / 80); return { s, c: [Math.max(w * .36, 28 * s), -40 * s], ph: 69 / 180 * Math.PI }; };
+    // 刻字贴图：横着是圆周（转一圈 4096 像素，往右是顺时针），竖着是半径（上沿是外圈）。白字黑底，只用 r 通道
+    const tex = document.createElement('canvas');
+    tex.width = 4096; tex.height = 64;
+    let texKey = '';
+    const paintEtch = () => {
+      const g = tex.getContext('2d'), kx = tex.width / (2 * Math.PI * 57.6), ky = tex.height / (ER[1] - ER[0]);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = '#000'; g.fillRect(0, 0, tex.width, tex.height);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      etches.forEach(el => {
+        const stamp = el.classList.contains('stamp'), a = +el.dataset.a, fs = stamp ? 1.7 : 2.7;
+        const x = (1 - a / (2 * Math.PI)) * tex.width;
+        for (const dx of [0, -tex.width, tex.width]) {
+          g.setTransform(kx, 0, 0, ky, x + dx, (ER[1] - 57.6) * ky);
+          g.font = stamp ? `500 ${fs}px Jost, "Segoe UI", sans-serif` : `400 ${fs}px "Reenie Beanie", "Segoe Print", cursive`;
+          g.letterSpacing = `${fs * (stamp ? .14 : .04)}px`;
+          const t = stamp ? el.textContent.toUpperCase() : el.textContent;
+          g.fillText(t, 0, 0);
+          // 手刻的笔画粗细不匀：错开一点再描一遍
+          if (!stamp) { g.globalAlpha = .55; g.fillText(t, .05, .04); g.globalAlpha = 1; }
+        }
+      });
+      g.setTransform(1, 0, 0, 1, 0, 0); g.letterSpacing = '0px';
+    };
+    const FRAG = `${GROOVE}${DISC_GLSL}${CART_GLSL}
+uniform vec4 uGeo;     // 圆心 xy、每毫米多少像素、转角
+uniform vec4 uSty;     // 唱针的位置（像素）、抬起、摆开多少（0..1）
+uniform vec2 uEcc;     // 锁纹圆心相对转轴的偏移（毫米，静止坐标）
+uniform sampler2D uEtch;
+uniform vec2 uER;      // 刻字那一圈的内外半径（毫米）
+// 唱头和唱臂管：唱头按 CART_GLSL；管子从头壳后面接出去，和唱头的轴偏 29°（偏置头壳）。lq：以针尖为原点的毫米坐标（y 朝上）
+vec3 armAt(vec2 lq, vec2 fw) {
+  vec2 lf = vec2(-fw.y, fw.x);
+  vec2 q = vec2(dot(lq, fw), -dot(lq, lf));   // 镜像：指拨片朝里（纸标那边），不挡外面的纹
+  vec3 c = cartTop(q, -46.);
+  vec2 td = vec2(-.871, -.491), a0 = vec2(-44., 0.), a1 = a0 + td * 160.;
+  float t = segT(q, a0, a1), dt = sdSeg(q, a0, a1);
+  float d = dt - 3.9;
+  float h = 23.4 + sqrt(max(0., 15.2 - dt * dt));
+  if (d < 0. && h > c.y) c = vec3(min(c.x, d), h, 1.);
+  float dc = sdSeg(q, a0 + td * 1.5, a0 + td * 13.) - 5.2;
+  h = 23.4 + sqrt(max(0., 27. - pow(sdSeg(q, a0 + td * 1.5, a0 + td * 13.), 2.)));
+  if (dc < 0. && h > c.y) c = vec3(min(c.x, dc), h, 4.);
+  return vec3(min(c.x, min(d, dc)), c.y, c.z);
+}
+void main() {
+  vec2 p = px();
+  float s = uGeo.z, k = 1. / s, fp = k / uDpr, R = RREC * s;
+  // 纹路绕着偏了的圆心算
+  vec2 cg = uGeo.xy + vec2(uEcc.x, -uEcc.y) * s;
+  float r;
+  vec3 col = discTop(p, cg, R, uGeo.w, 0., vec3(.016), r);
+  vec2 q = vec2(p.x - uGeo.x, uGeo.y - p.y) * k;
+  vec3 L; float dl;
+  vec3 E = lampAt(vec3(q, 0.), uGeo.xy, k, 2.4, L, dl);
+  vec2 ctr = uRes / uDpr * .5;
+  vec3 V = normalize(vec3((ctr.x - p.x) * k, (p.y - ctr.y) * k, 1500.)), H = normalize(L + V);
+  // 死蜡上的刻字：唱片自己坐标里的角度和半径 → 极坐标贴图
+  float r0 = length(q), th = atan(q.y, q.x) + uGeo.w;
+  if (r0 > uER.x && r0 < uER.y) {
+    vec2 uv = vec2(1. - fract(th / TAU), (uER.y - r0) / (uER.y - uER.x));
+    vec2 tx = 1. / vec2(textureSize(uEtch, 0));
+    float m = texture(uEtch, uv).r;
+    vec2 g = vec2(texture(uEtch, uv + vec2(tx.x, 0.)).r - texture(uEtch, uv - vec2(tx.x, 0.)).r, texture(uEtch, uv - vec2(0., tx.y)).r - texture(uEtch, uv + vec2(0., tx.y)).r);
+    // 笔画的走向和梯度垂直；贴图的 x 是顺时针的圆周、y 是朝里的半径 → 换回静止坐标里的方向
+    vec2 rh = q / max(r0, 1e-3), tg = vec2(rh.y, -rh.x);
+    vec2 gm = g / vec2(TAU * 57.6 / 4096., (uER.y - uER.x) / 64.);
+    vec2 tr = normalize(vec2(-gm.y, gm.x) + 1e-5);
+    vec2 td = tr.x * tg + tr.y * rh;
+    float glint = exp(-.5 * pow(dot(H.xy, td) / .11, 2.)) * smoothstep(.02, .2, length(g));
+    // 刻痕是毛面：漫反射的灰，比胶面亮；对上灯的那一笔再闪一下
+    vec3 cut = vec3(.08) * (E * max(L.z, 0.) / PI + .1) + E * (.03 + .45 * glint);
+    col = mix(col, cut, m * .9);
+  }
+  // 纸标那一块（以转轴为圆心）：画布透明，底下的 DOM 纸标露出来，这里只叠灯光的明暗
+  float lab = clamp((uCut.w - r0) / fp + .5, 0., 1.);
+  float lum = clamp(dot(E, vec3(.3, .5, .2)) * max(L.z, 0.) / 2.2, 0., 1.);
+  // 唱臂：针尖在 uSty.xy，抬起时整个往上，摆开时往右上方离开。唱头的前方顺着纹走的方向
+  vec2 sp = uSty.xy + vec2(1., -.55) * uSty.w * uRes.x / uDpr * .9;
+  vec2 rd = normalize(vec2(uSty.x - cg.x, cg.y - uSty.y)), fw = vec2(rd.y, -rd.x);
+  vec2 lq = vec2(p.x - sp.x, sp.y - p.y) * k;
+  float lz = uSty.z * 4.;
+  // 影子：沿灯的方向把点挪到唱头的高度，看那里有没有唱头的轮廓
+  vec2 lo = L.xy / max(L.z, .25);
+  vec2 s2 = lq + lo * (19. + lz), s3 = lq + lo * (24. + lz);
+  float dsh = cartSil(vec2(dot(s2, fw), -dot(s2, vec2(-fw.y, fw.x))), -46.);
+  vec2 q3 = vec2(dot(s3, fw), -dot(s3, vec2(-fw.y, fw.x)));
+  dsh = min(dsh, sdSeg(q3, vec2(-44., 0.), vec2(-44., 0.) + vec2(-.871, -.491) * 160.) - 4.2);
+  float shd = mix(.3, 1., smoothstep(-.8 - lz * .1, .8 + lz * .1, dsh));
+  col *= shd;
+  vec4 outv = vec4(pow(aces(col), vec3(1. / 2.2)) + (h21(gl_FragCoord.xy + fract(uTime) * 61.) - .5) / 255., 1.);
+  outv = mix(outv, vec4(0., 0., 0., clamp(.5 - lum * shd * .6, 0., .45) + (1. - shd) * .4), lab);
+  // 唱头本身。法线按高度的差分算：在一个循环里取三次（函数只展开一份，编译快）；台阶不算坡，免得边上出锯齿
+  vec3 A = vec3(0.); vec2 gd = vec2(0.);
+  float e = .5 * k / uDpr;
+  for (int i = uZero; i < 3; i++) {
+    vec3 t = armAt(lq + (i == 1 ? vec2(e, 0.) : (i == 2 ? vec2(0., e) : vec2(0.))), fw);
+    if (i == 0) A = t; else if (i == 1) gd.x = (t.y - A.y) / e; else gd.y = (t.y - A.y) / e;
+  }
+  A.y += lz;
+  gd = clamp(gd * step(abs(gd), vec2(3.)), -2.5, 2.5);
+  float cov = clamp(.5 - A.x * s * uDpr, 0., 1.);
+  if (cov > 0.) {
+    vec3 N = normalize(vec3(-gd, 1.));
+    vec3 Lo; float dlo;
+    vec3 Eo = lampAt(vec3(0., 0., A.y), p, k, 2.4, Lo, dlo);
+    vec3 c = cartShade(A.z, N, Eo, Lo, V, dlo);
+    outv = mix(outv, vec4(pow(aces(c), vec3(1. / 2.2)), 1.), cov);
+  }
+  o = outv;
+}`;
+    const api = vinylGL(cv, FRAG, {
+      host: deck,
+      // 灯在下方偏左、高一点：亮带从转轴往下扫过死蜡、导出纹和最后几圈音乐纹
+      home: (w, h) => [w * .3, h * 1.15],
+      lampH: (w, h) => h * 2.1,
+      ready: a => { a.etex = a.gl.createTexture(); },
+      tick(dt, reduced) {
+        // 唱臂：抬起 0.3 秒，然后摆开；放下时先摆回来再慢慢落下
+        let moving = false;
+        if (S.up) {
+          if (S.lift < 1) { S.lift = Math.min(1, S.lift + dt / .3); moving = true; }
+          else if (S.away < 1) { S.away = Math.min(1, S.away + dt / .8); moving = true; }
+        } else if (S.away > 0) { S.away = Math.max(0, S.away - dt / .8); moving = true; }
+        else if (S.lift > 0) { S.lift = Math.max(0, S.lift - dt / 1.1); moving = true; }
+        if (reduced) { S.lift = S.up ? 1 : 0; S.away = S.lift; }
+        // 唱针还在纹里，电机就一直转；抬臂以后停电，惯性慢慢停
+        const wt = !S.up && S.away === 0 && !reduced ? OMEGA : 0;
+        S.w += (wt - S.w) * (1 - Math.exp(-dt / (wt > S.w ? .4 : 1.2)));
+        if ((S.w < .01 && wt === 0) || reduced) S.w = 0;
+        S.ang += S.w * dt;
+        spins.forEach(el => { el.style.transform = `rotate(${S.ang}rad)`; });
+        return moving || S.w > 0;
+      },
+      draw(u, gl, w, h) {
+        const g = geo(w, h), e = [ECC * Math.cos(-S.ang), ECC * Math.sin(-S.ang)];
+        // 唱针在锁纹上（绕偏了的圆心），屏幕上的方位 g.ph
+        const cx = g.c[0] + e[0] * g.s, cy = g.c[1] - e[1] * g.s, rr = RLK * g.s;
+        const sx = cx + Math.cos(g.ph) * rr, sy = cy + Math.sin(g.ph) * rr;
+        const ease = S.away * S.away * (3 - 2 * S.away);
+        gl.uniform4f(u('uGeo'), g.c[0], g.c[1], g.s, S.ang);
+        gl.uniform4f(u('uSty'), sx, sy, S.lift, ease);
+        gl.uniform2f(u('uEcc'), e[0], e[1]);
+        gl.uniform2f(u('uER'), ER[0], ER[1]);
+        gl.uniform4f(u('uCut'), 145, 61, RLK, 50);
+        gl.uniform1fv(u('uBand'), cutBands([258, 232, 306, 271, 227]));
+        gl.uniform1f(u('uSeed'), 3.7);
+        const key = `${etches.map(el => el.textContent).join('|')}|${document.fonts.status}|${[...document.fonts].filter(f => f.status === 'loaded').length}`;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, api.etex);
+        if (key !== texKey) {
+          texKey = key; paintEtch();
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, tex);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        gl.uniform1i(u('uEtch'), 0);
+        // DOM 纸标、刻字和点唱头的按钮跟着画面摆
+        spins.forEach(el => { el.style.left = `${g.c[0]}px`; el.style.top = `${g.c[1]}px`; });
+        lab.style.width = lab.style.height = `${100 * g.s}px`;
+        etches.forEach(el => {
+          const a = +el.dataset.a, stamp = el.classList.contains('stamp');
+          const ex = Math.cos(a) * 57.6 * g.s, ey = -Math.sin(a) * 57.6 * g.s;
+          el.style.fontSize = `${(stamp ? 1.7 : 2.7) * g.s}px`;
+          el.style.transform = `translate(${ex}px, ${ey}px) rotate(${Math.PI / 2 - a}rad) translate(-50%, -50%)`;
+        });
+        // 按钮盖在唱头壳上（针尖往回 14 毫米）
+        const bx = sx + ease * w * .9 + Math.sin(g.ph) * 14 * g.s, by = sy - ease * w * .5 - Math.cos(g.ph) * 14 * g.s;
+        cue.style.left = `${bx - 32}px`; cue.style.top = `${by - 32}px`;
+      },
+    });
+    etches.forEach(el => el.addEventListener('input', () => { if (api) api.dirty = true; }));
+    document.fonts.addEventListener('loadingdone', () => { if (api) api.dirty = true; });
+    cue.addEventListener('click', () => {
+      S.up = !S.up;
+      cue.setAttribute('aria-label', S.up ? '放下唱臂' : '抬起唱臂');
+      cap.textContent = S.up ? '已停' : '放完了';
+      if (api) api.dirty = true;
+    });
+  });
+</script>
+
+<script data-part="colors">
+  /* 压盘色：五张唱片扇形叠在一张印了网格的卡纸上（压片厂对色用的样卡）。经典黑、云石、星溅不透光；酒红、烟灰是半透明的：
+     透过它看得见底下的卡纸、网格线和压在下面那张唱片的边，纹多的地方像蒙了一层，曲间带和外沿的光面更透；
+     灯穿过它落在卡纸上的影子带着它的颜色，纸标那一块是实的；外沿一圈被困在胶体里的光从边上漏出来，亮一圈。
+     纹路的反光五张都按 GROOVE 算。纸标印着品牌名、颜色和转速。选中的那张从扇子里抽出来一点、抬高，影子散开 */
+  document.querySelectorAll('.co').forEach(co => {
+    const deck = co.querySelector('.co-deck'), cv = deck.querySelector('canvas'), opts = [...co.querySelectorAll('.co-opts button')];
+    const S = co._s = { sel: 0, lift: [1, 0, 0, 0, 0] };   // _s：测试时读状态
+    // 纸标：底色、油墨色、印的颜色名
+    const LABS = [['#a5321f', '#efe2c6', 'BLACK'], ['#e8dcc2', '#7a1a1c', 'RUBY'], ['#161514', '#cfc7b8', 'SMOKE'], ['#1d1b18', '#c7a257', 'MARBLE'], ['#d6b04b', '#1d1714', 'SPLATTER']];
+    const LS = 384, atlas = document.createElement('canvas');
+    atlas.width = LS * 5; atlas.height = LS;
+    // 五张纸标排成一行画在一张贴图上（每张 102 毫米见方），品牌名太长就缩小
+    const paintLabels = () => {
+      const g = atlas.getContext('2d'), k = LS / 102, cjk = isCJK(BRAND);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, atlas.width, atlas.height);
+      LABS.forEach(([bg, ink, name], i) => {
+        g.setTransform(k, 0, 0, k, LS * (i + .5), LS / 2);
+        const rg = g.createRadialGradient(0, 0, 30, 0, 0, 51);
+        rg.addColorStop(0, bg); rg.addColorStop(1, bg);
+        g.fillStyle = bg; g.beginPath(); g.arc(0, 0, 51, 0, Math.PI * 2); g.fill();
+        // 纸的深浅斑
+        for (let n = 0; n < 160; n++) {
+          const a = (n * 2.399 + i) % (Math.PI * 2), rr = Math.sqrt((n * 37 % 160) / 160) * 50, x = Math.cos(a) * rr, y = Math.sin(a) * rr, s = 2 + (n * 13 % 7);
+          g.fillStyle = n % 2 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.045)'; g.beginPath(); g.arc(x, y, s, 0, Math.PI * 2); g.fill();
+        }
+        g.strokeStyle = ink; g.fillStyle = ink;
+        g.lineWidth = .5; g.beginPath(); g.arc(0, 0, 46.5, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = .2; g.beginPath(); g.arc(0, 0, 45.3, 0, Math.PI * 2); g.stroke();
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        const bf = px => cjk ? `900 ${px}px "Noto Serif SC", "Songti SC", SimSun, serif` : `italic 600 ${px}px "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif`;
+        g.font = bf(12); const bw = g.measureText(BRAND).width, bs = Math.min(cjk ? 11 : 13, 12 * 58 / Math.max(bw, 1));
+        g.font = bf(bs); g.fillText(BRAND, 0, -17);
+        g.lineWidth = .4; g.beginPath(); g.moveTo(-12, -12.5); g.lineTo(12, -12.5); g.stroke();
+        g.font = '500 3.2px Jost, "Segoe UI", sans-serif'; g.letterSpacing = '.9px';
+        g.fillText(name, 0, 20.5);
+        g.font = '500 6px Jost, "Segoe UI", sans-serif'; g.letterSpacing = '0px';
+        g.fillText('33⅓', 25, 3.5);
+        g.font = '500 2.2px Jost, "Segoe UI", sans-serif'; g.letterSpacing = '.5px';
+        g.fillText('RPM', 25, 7.6); g.fillText('SIDE A', -25, 3); g.fillText('LP 001 · 180 G', 0, 30);
+        g.letterSpacing = '0px';
+      });
+      return atlas;
+    };
+    const FRAG = `${GROOVE}${DISC_GLSL}
+uniform vec4 uRow;        // 第一张的圆心 x、y，两张之间的距离，半径（像素）
+uniform float uLift[5];   // 每张抬起多少（0..1）
+uniform float uOrd[5];    // 从下往上的叠放顺序（编号）
+uniform sampler2D uLabs;  // 五张纸标排成一行的贴图
+// 压法：0 经典黑  1 酒红（半透明）  2 烟灰（半透明）  3 云石  4 星溅。tint：光穿过一层胶体（1.4 毫米）剩下多少
+vec3 tintOf(int i) { return i == 1 ? vec3(.64, .065, .08) : vec3(.5, .46, .41); }
+bool clearOf(int i) { return i == 1 || i == 2; }
+vec2 ctrOf(int i) { return uRow.xy + vec2(uRow.z * float(i), -uRow.w * .09 * uLift[i]); }
+float zOf(int i) { return 1.9 * float(i) + 16. * uLift[i]; }      // 唱片底面离卡纸多高（毫米）
+// 从 P（毫米，卡纸坐标，y 朝上）朝灯看：路上穿过哪几张唱片，剩下多少光。不透明的、纸标挡死；半透明的乘上它的颜色
+vec3 lightT(vec3 P, vec3 L, float k) {
+  vec3 T = vec3(1.);
+  for (int j = uZero; j < 5; j++) {
+    float zj = zOf(j) + 1.4;
+    if (zj <= P.z + .3) continue;
+    vec2 cj = ctrOf(j), s = P.xy + L.xy / max(L.z, .2) * (zj - P.z) - vec2(cj.x, -cj.y) * k;
+    float r = length(s), pen = .35 + (zj - P.z) * .05;
+    float inD = smoothstep(RREC + pen, RREC - pen, r) * smoothstep(3.6 - pen, 3.6 + pen, r);
+    vec3 t = clearOf(j) ? tintOf(j) * smoothstep(50. - pen, 50. + pen, r) : vec3(0.);
+    T *= mix(vec3(1.), t, inD);
+  }
+  return T;
+}
+// 卡纸：米白厚卡，纸纤维的深浅；印着 10 毫米一格的细网格，50 毫米一道粗一点
+vec3 cardAlb(vec2 m, float fpm) {
+  float fib = n2(m * 1.3) * .45 + n2(m * 4.1) * .3 + n2(m * .21) * .25;
+  vec3 a = lin(vec3(.88, .84, .76)) * (.92 + .12 * fib);
+  vec2 g1 = abs(fract(m / 10. + .5) - .5) * 10., g5 = abs(fract(m / 50. + .5) - .5) * 50.;
+  float l1 = max(lineBox(g1.x, .07, fpm), lineBox(g1.y, .07, fpm)), l5 = max(lineBox(g5.x, .16, fpm), lineBox(g5.y, .16, fpm));
+  return mix(a, lin(vec3(.55, .44, .38)), max(l1 * .55, l5 * .8));
+}
+void main() {
+  vec2 p = px();
+  float R = uRow.w, k = RREC / R, fpm = k / uDpr;
+  vec2 ctr = uRes / uDpr * .5;
+  vec3 V0 = vec3(0., 0., 1.);
+  // 卡纸
+  vec3 P = vec3(p.x * k, -p.y * k, 0.), L; float dl;
+  vec3 E = lampAt(P, vec2(0.), k, 2.3, L, dl);
+  vec3 amb = vec3(.05, .046, .04);
+  // 唱片压在纸上，边上一圈接触阴影；抬起来的那张阴影淡、散
+  float ao = 1.;
+  for (int j = uZero; j < 5; j++) {
+    vec2 cj = ctrOf(j);
+    float d = length(P.xy - vec2(cj.x, -cj.y) * k) - RREC, z = zOf(j);
+    ao *= 1. - .5 * exp(-max(d, 0.) / (1.2 + z * .8)) / (1. + z * .12);
+  }
+  vec3 col = cardAlb(P.xy + vec2(3.3, 6.1), fpm) * (E * lightT(P, L, k) * max(L.z, 0.) / PI + amb * ao) * mix(.75, 1., ao);
+  // 唱片从下往上一张张盖上去
+  for (int n = uZero; n < 5; n++) {
+    int i = int(uOrd[n] + .5);
+    vec2 c = ctrOf(i);
+    vec2 q = vec2(p.x - c.x, c.y - p.y) * k;
+    float r = length(q);
+    float cov = clamp((RREC - r) / fpm + .5, 0., 1.) * clamp((r - 3.6) / fpm + .5, 0., 1.);
+    if (cov <= 0.) continue;
+    float ang = float(i) * 1.7 + .4, ca = cos(ang), sa = sin(ang);
+    vec2 qr = vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
+    float th = atan(q.y, q.x) + ang;
+    vec3 Pw = vec3(p.x * k, -p.y * k, zOf(i) + 1.4);
+    vec3 Ld; float dld;
+    vec3 Ei = lampAt(Pw, vec2(0.), k, 2.3, Ld, dld) * lightT(Pw, Ld, k);
+    vec3 V = normalize(vec3((ctr.x - p.x) * k, (p.y - ctr.y) * k, 1500.));
+    // 外沿的唇边：往里先鼓起再圆下去
+    vec3 rh = vec3(q / max(r, 1e-3), 0.);
+    float dh = r > 147.4 ? (r < 148.9 ? .35 : -.9 * smoothstep(149.2, 150.8, r) - .2 * smoothstep(148.9, 149.4, r)) : 0.;
+    vec3 N = normalize(vec3(0., 0., 1.) - rh * dh);
+    vec3 ambD = envC(vec3(0., 0., 1.)) * 1.4 + .03;
+    bool clr = clearOf(i);
+    vec3 body = vec3(.016);
+    if (i == 3) {
+      // 云石：两种料在挤出时拧在一起，越往外拧得越厉害；夹着几丝深色
+      float rq = length(qr), tw = rq * .03 + n2(qr * .01) * 1.2;
+      vec2 sw = mat2(cos(tw), -sin(tw), sin(tw), cos(tw)) * qr, w = sw * vec2(.02, .075);
+      float m = n2(w + 1.4 * vec2(n2(w * 2.1 + 3.), n2(w * 2.1 + 9.)));
+      body = mix(lin(vec3(.86, .84, .78)), lin(vec3(.09, .22, .2)), smoothstep(.42, .58, m));
+      body *= 1. - .6 * smoothstep(.04, 0., abs(m - .62)) ;
+    } else if (i == 4) {
+      // 星溅：黑底上溅了白、红、黄的料点，被压的时候顺着圆周拉长一点
+      vec2 cell = floor(qr / 8.), f = fract(qr / 8.) - .5;
+      float hs = h21(cell + 17.), sz = mix(.05, .3, pow(h21(cell + 4.), 1.6));
+      vec2 o2 = (h22(cell) - .5) * .45;
+      vec2 tg = normalize(vec2(-qr.y, qr.x) + 1e-4);
+      vec2 fo = f - o2;
+      float blob = smoothstep(sz, sz * .6, length(vec2(dot(fo, tg) * .8, dot(fo, vec2(tg.y, -tg.x)) * 1.1)) + (n2(qr * 1.3) - .5) * .12);
+      vec3 sc = hs < .33 ? lin(vec3(.9, .88, .82)) : (hs < .66 ? lin(vec3(.78, .2, .13)) : lin(vec3(.9, .68, .2)));
+      body = mix(body, sc, blob * step(.42, h21(cell + 31.)));
+    }
+    vec3 dc = vinyl(q, th, fpm, N, Ld, V, Ei, 12. / dld, envC(reflect(-V, N)), ambD, clr ? vec3(0.) : body);
+    if (clr) {
+      // 透过去看见底下：卡纸（灯已经穿过这张唱片一次，带了色）再穿一次出来；纹多的地方像蒙了一层，再加一点胶体里散开的光
+      Gr g = groove(r, th, fpm);
+      vec3 tv = tintOf(i);
+      float F = .04 + .96 * pow(1. - max(V.z, 0.), 5.);
+      float haze = .5 * g.fw / .5;
+      vec3 seen = mix(col, vec3(dot(col, vec3(.3, .5, .2))) * .6 + col * .4, clamp(haze, 0., .6) * .35);
+      dc += (1. - F) * tv * seen + tv * Ei * max(Ld.z, 0.) / PI * (.04 + .05 * clamp(haze, 0., 1.));
+      // 外沿：困在胶体里的光从边上漏出来
+      dc += tv * tv * Ei * .3 * smoothstep(146.5, 150.6, r) * max(Ld.z, 0.);
+    }
+    // 纸标：印好的那一张（贴图），纸面漫反射加一点点光泽
+    float lab = clamp((50. - r) / fpm + .5, 0., 1.);
+    if (lab > 0.) {
+      vec2 uv = vec2((float(i) + .5 + qr.x / 102.) / 5., .5 - qr.y / 102.);
+      vec3 la = lin(textureLod(uLabs, uv, log2(max(fpm / 102. * ${LS}., 1.))).rgb);
+      vec3 Hl = normalize(Ld + V);
+      vec3 lc = la * (Ei * max(Ld.z, 0.) / PI + ambD) + Ei * .04 * ggx(max(Hl.z, 0.), .4) * .25;
+      dc = mix(dc, lc, lab);
+    }
+    col = mix(col, dc, cov);
+  }
+  o = outC(col, 1.);
+}`;
+    let tex = null, texKey = '';
+    const api = vinylGL(cv, FRAG, {
+      host: deck,
+      home: (w, h) => [w * .34, h * .05],
+      lampH: (w, h) => Math.max(w * .42, h * 1.3),
+      ready: a => { tex = a.gl.createTexture(); },
+      tick(dt, reduced) {
+        let moving = false;
+        S.lift = S.lift.map((v, i) => { const t = i === S.sel ? 1 : 0, n = reduced ? t : v + (t - v) * (1 - Math.exp(-dt / .14)); if (Math.abs(n - v) > 1e-4) moving = true; return n; });
+        return moving;
+      },
+      draw(u, gl, w, h) {
+        const R = Math.min(h * .41, (w - 24) / 7.6), gap = R * 1.4;
+        S.geo = { x0: w / 2 - gap * 2, gap, R };
+        gl.uniform4f(u('uRow'), w / 2 - gap * 2, h / 2 + R * .02, gap, R);
+        gl.uniform1fv(u('uLift'), S.lift);
+        // 叠放顺序：底面高的盖在上面
+        const z = S.lift.map((l, i) => 1.9 * i + 16 * l), ord = [0, 1, 2, 3, 4].sort((a, b) => z[a] - z[b]);
+        gl.uniform1fv(u('uOrd'), ord);
+        gl.uniform4f(u('uCut'), 145, 61, 53.6, 50);
+        gl.uniform1fv(u('uBand'), cutBands([258, 232, 306, 271, 227]));
+        gl.uniform1f(u('uSeed'), 6.1);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        const key = `${BRAND}|${document.fonts.status}|${[...document.fonts].filter(f => f.status === 'loaded').length}`;
+        if (key !== texKey) {
+          texKey = key;
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, paintLabels());
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        gl.uniform1i(u('uLabs'), 0);
+      },
+    });
+    // 网页字体到了：纸标重印一遍
+    document.fonts.addEventListener('loadingdone', () => { if (api) api.dirty = true; });
+    const pick = i => { S.sel = i; opts.forEach((b, j) => b.setAttribute('aria-checked', String(j === i))); if (api) api.dirty = true; };
+    opts.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+    co.querySelector('.co-opts').addEventListener('keydown', e => {
+      const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      const i = (S.sel + d + 5) % 5; pick(i); opts[i].focus();
+    });
+    // 点卡纸：点到哪张就选哪张（离圆心最近的那张）
+    deck.addEventListener('click', e => {
+      const r = deck.getBoundingClientRect(), g = S.geo;
+      if (!g) return;
+      const x = e.clientX - r.left;
+      pick(Math.max(0, Math.min(4, Math.round((x - g.x0) / g.gap))));
+    });
+  });
+</script>
+</body>
+</html>

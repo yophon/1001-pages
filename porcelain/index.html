@@ -1,0 +1,2905 @@
+<!doctype html>
+<html lang="zh-CN" class="wait">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>青花瓷 · 一千零一页</title>
+<meta name="description" content="一对手绘青花盘摆在胡桃木桌上，一只正放，一只扣着露出圈足和双圈款。钴料画在素坯上、罩一层透明釉：勾线有起笔收笔，分水边上积一道料，浓处晕散成近黑的藏青、零星沉出铁斑；左后方的窗在釉面上映出一道光，指针是灯，釉面的高光跟着走，釉下的青花不动。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：款识要用的楷书最多等两秒，没到就先用系统字体画，到了再换 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@600;900&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d0c0b;
+    --panel: #151413;
+    --line: #262321;
+    --text: #ece8e1;
+    --muted: #a19b92;
+    --faint: #6b665f;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：胡桃木桌上的一对青花盘 ---------- */
+  /* 页名叠在桌面上：舞台从页面最顶上开始（木头一直铺到顶），顶栏透明、不挡指针 */
+  .hero-head { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; height: 55px; padding: 22px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { pointer-events: auto; text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--serif); letter-spacing: .08em; }
+  /* 高度在这里定死：等字体、编着色器的时候页面不会跳。底色是桌面的平均色（中间亮、四角暗，和着色器的暗角一样），
+     着色器编好以前看到的就是这张桌子 */
+  .stage {
+    position: relative; margin-top: -55px;
+    height: calc(clamp(360px, 54vw, 880px) + 55px); height: calc(clamp(360px, min(54vw, calc(100svh - 62px)), 880px) + 55px);
+    background: radial-gradient(130% 100% at 45% 42%, #2a190e 0%, #1d120a 48%, #0c0805 100%);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  /* 竖着的窄屏：两只盘上下错开，舞台拉高 */
+  @media (max-width: 599px) {
+    .stage { height: calc(clamp(460px, 172vw, 760px) + 55px); height: calc(clamp(460px, min(172vw, calc(100svh - 110px)), 760px) + 55px); }
+  }
+  .stage canvas { display: block; width: 100%; height: 100%; outline: none; }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #7d93c4; }
+  /* 第一帧画好以前画布不露面（透出的是同色的桌面底），画好了淡进来。不叠预览图，就没有双影 */
+  .stage #gl { opacity: 0; }
+  .stage.on #gl { opacity: 1; transition: opacity .8s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .stage.on #gl { transition: none; } }
+  /* 没有 WebGL2 时的静态画面 */
+  .stage .pre { position: absolute; inset: 0; pointer-events: none; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 30px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .04em; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。同一行里放天然高度差不多的格子；
+     回纹框、开片、缠枝纹瓷条能跟着格子拉高，放在要补高度的地方 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "scroll scroll scroll scroll scroll scroll"
+      "cartouche cartouche mark mark fret fret"
+      "icons icons icons tones tones tones"
+      "crackle crackle crackle crackle shard shard";
+  }
+  .spec[data-part="scroll"] { grid-area: scroll; }
+  .spec[data-part="fret"] { grid-area: fret; }
+  .spec[data-part="cartouche"] { grid-area: cartouche; }
+  .spec[data-part="mark"] { grid-area: mark; }
+  .spec[data-part="icons"] { grid-area: icons; }
+  .spec[data-part="tones"] { grid-area: tones; }
+  .spec[data-part="crackle"] { grid-area: crackle; }
+  .spec[data-part="shard"] { grid-area: shard; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "scroll scroll scroll scroll"
+        "cartouche cartouche mark mark"
+        "fret fret icons icons"
+        "tones tones tones tones"
+        "crackle crackle shard shard";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "scroll scroll scroll"
+        "cartouche cartouche icons"
+        "fret fret mark"
+        "tones tones tones"
+        "shard shard crackle";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "scroll scroll"
+        "cartouche cartouche"
+        "mark mark"
+        "icons icons"
+        "fret fret"
+        "tones tones"
+        "shard crackle";
+    }
+  }
+  /* 这几格跟着格子拉高 */
+  .spec[data-part="scroll"] .demo, .spec[data-part="fret"] .demo, .spec[data-part="crackle"] .demo, .spec[data-part="icons"] .demo, .spec[data-part="tones"] .demo { align-items: stretch; }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #4b5878; }
+  .spec header { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 72px 0 14px; container-type: inline-size; }
+  .spec h3 { flex: none; margin: 0; font: 600 13.5px/18px var(--sans); white-space: nowrap; }
+  .spec header > span:not(.acts) { white-space: nowrap; font: 10px/18px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  @container (max-width: 200px) { .spec header > .long { flex-basis: 100%; } }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 18px 16px; }
+  html.wait .demo { opacity: 0; animation: lib-in .6s 3s forwards; }
+  @keyframes lib-in { to { opacity: 1; } }
+  .spec header .acts { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; }
+  .cp { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s; }
+  .cp:hover { color: var(--text); background: #211f1d; }
+  .cp:focus-visible { outline: 2px solid #8ea2d0; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #8ea2d0; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { min-height: 0; }
+  }
+</style>
+
+<style data-part="por-cell">
+  /* 元素库共用：零件里的小按钮；写在釉下的字 */
+  :root {
+    --cobalt: #26307a;
+    --glaze: #eef0ee;
+    --brand-serif: "Cormorant SC", "Noto Serif SC", "Songti SC", Georgia, serif;
+    --kai: "Ma Shan Zheng", "Kaiti SC", STKaiti, KaiTi, serif;
+  }
+  /* 每一格的渲染画布：浓度图在着色器里上釉、打灯以后拷到这里 */
+  .fx { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+  /* 写在釉下的字：真 DOM，能选中、能改；字本身透明，看到的是画进釉下的那一层 */
+  .uw { color: transparent; caret-color: var(--cobalt); outline: none; }
+  .uw::selection { background: rgb(60 90 170 / .28); color: transparent; }
+  .uw:focus-visible { box-shadow: 0 0 0 1px rgb(120 140 200 / .35); border-radius: 3px; }
+  .pbtn { height: 28px; padding: 0 11px; border: 1px solid #34312d; border-radius: 6px; background: #1b1a18; color: #cfc9bf; font: 500 12px/1 var(--sans); letter-spacing: .04em; cursor: pointer; transition: background-color .2s, color .2s, border-color .2s; }
+  .pbtn:hover { background: #23211f; color: #f0ebe3; }
+  .pbtn:focus-visible { outline: 2px solid #8ea2d0; outline-offset: 2px; }
+  .pbtn[aria-checked="true"] { background: #e9ebe8; color: #1d2550; border-color: #e9ebe8; }
+</style>
+
+<style data-part="scroll">
+  /* 缠枝纹：一条瓷条，宽度变了按整数个单元重排，花头不会被切半 */
+  .sband { --band-h: 136px; position: relative; width: 100%; height: 100%; min-height: var(--band-h); max-height: calc(var(--band-h) * 1.45); align-self: center; contain: inline-size; }
+</style>
+
+<style data-part="fret">
+  /* 回纹框：四边回纹、四角回字，框多大都排满；中间的标题写在釉下 */
+  /* 标题的字号由脚本按框的大小、字的长短定（占满框里大半宽），框多大字多大，不会一行小字孤零零地漂在中间 */
+  .fret { --frame-min: 210px; position: relative; display: grid; place-content: center; justify-items: center; gap: 4px; width: 100%; height: 100%; min-height: var(--frame-min); padding: 58px 60px; contain: inline-size; }
+  .fret .ft-t { margin: 0; max-width: 100%; overflow: hidden; white-space: nowrap; font: 700 44px/1.08 var(--brand-serif); letter-spacing: .01em; }
+  .fret .ft-s { margin: 0; max-width: 100%; overflow: hidden; white-space: nowrap; font: 600 14px/1.4 "Noto Serif SC", "Songti SC", serif; letter-spacing: .3em; }
+</style>
+
+<style data-part="cartouche">
+  /* 开光：锦地上留一块白，框里是画；换形状、换图 */
+  .kg { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; }
+  .kg-plate { --plate-max: 420px; position: relative; width: 100%; flex: 1; min-height: 260px; aspect-ratio: 1.2; max-height: var(--plate-max); contain: inline-size; }
+  .kg-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .kg-seg { display: inline-flex; gap: 4px; }
+  .kg-up { display: inline-flex; align-items: center; }
+  .kg-up input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .kg-up:focus-within { outline: 2px solid #8ea2d0; outline-offset: 2px; }
+</style>
+
+<style data-part="mark">
+  /* 款识：翻过来的盘底，下面一栏改名字 */
+  .mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+  .mk-dish { --dish: 390px; position: relative; width: min(100%, var(--dish)); aspect-ratio: 1; }
+  .mk-name { width: min(100%, 200px); height: 32px; padding: 0 12px; border: 1px solid #34312d; border-radius: 6px; background: #1b1a18; color: #ece8e1; font: 500 14px/1 var(--sans); text-align: center; outline: none; transition: border-color .2s; }
+  .mk-name:focus { border-color: #5d6f9e; }
+</style>
+
+<style data-part="icons">
+  /* 图标：一块瓷板上四个一排，图标和底下的字都画在釉下 */
+  .ib { position: relative; display: flex; width: 100%; padding: 30px 26px 26px; container-type: inline-size; }
+  .ib-grid { position: relative; display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: space-evenly; gap: 16px 6px; margin: 0; padding: 0; list-style: none; }
+  .ib-grid li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .ib-grid i { display: block; width: clamp(40px, 50%, 58px); aspect-ratio: 1; }
+  .ib-grid span { font: 600 13px/1.3 "Noto Serif SC", "Songti SC", serif; white-space: nowrap; }
+  @container (max-width: 380px) { .ib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 6px; } }
+</style>
+
+<style data-part="tones">
+  /* 分水五色：画青花的人把料水分成五档——头浓、正浓、二浓、正淡、影淡。每一档一块试片 */
+  /* 试片按宽高比定一个起码的高度，格子比它高的时候往下拉长，不留空 */
+  .tn { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+  .tn li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .tn-chip { --chip: .82; position: relative; flex: 1 0 auto; width: 100%; aspect-ratio: var(--chip); contain: inline-size; }
+  .tn b { font: 600 13px/1.3 "Noto Serif SC", "Songti SC", serif; }
+</style>
+
+<style data-part="crackle">
+  /* 开片：能铺满任意大小的底纹 */
+  .ck { position: relative; width: 100%; height: 100%; min-height: 196px; contain: inline-size; }
+</style>
+
+<style data-part="shard">
+  /* 瓷片：两块碎片 + 一行字，做空状态、找不到页面 */
+  .sd { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+  .sd-pic { --pic: 440px; position: relative; width: min(100%, var(--pic)); aspect-ratio: 1.6; contain: inline-size; }
+  .sd-t { margin: 0; font: 600 15px/1.5 "Noto Serif SC", "Songti SC", serif; color: #d8d3cb; }
+  .sd-t b { margin-right: 10px; font: 600 13px/1 var(--mono); letter-spacing: .12em; color: #8e9bc0; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../index.html" title="回到目录">一千零一页 · 044</a>
+
+<header class="hero-head">
+  <h1>青花瓷</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="gl" tabindex="0" role="img" aria-label="胡桃木桌上一对青花盘：一只正放，盘心是山水，内壁缠枝莲，盘沿回纹；一只扣着，圈足露胎，底上双圈款写着品牌名。指针是灯，按住灯就凑近"></canvas>
+</div>
+
+<script data-part="por-glsl">
+  // 青花共用的 GLSL：哈希、梯度噪声、钴料的吸收、钴料浓度（晕散、料堆、颗粒）、铁斑、釉里的气泡、釉面的起伏。主图和元素库都用这一段
+  const POR_GLSL = `
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec2 h22(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+vec3 h32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
+// 梯度噪声连同导数：x 值，yz 对 x、y 的偏导（釉面起伏要的是斜率，直接求导比差分便宜）
+vec3 gnd(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6. - 15.) + 10.), du = 30. * f * f * (f * (f - 2.) + 1.);
+  vec2 ga = h22(i) * 2. - 1., gb = h22(i + vec2(1., 0.)) * 2. - 1., gc = h22(i + vec2(0., 1.)) * 2. - 1., gd = h22(i + 1.) * 2. - 1.;
+  float va = dot(ga, f), vb = dot(gb, f - vec2(1., 0.)), vc = dot(gc, f - vec2(0., 1.)), vd = dot(gd, f - 1.);
+  float k = va - vb - vc + vd;
+  return vec3(va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k,
+              ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * k + vec2(vb, vc) - va));
+}
+// 只要值的梯度噪声：比 gnd 省一半，钴料、木纹这些用它（着色器要在 Windows 上转成 HLSL 再编，算得越少编得越快）
+float gn(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  return mix(mix(dot(h22(i) * 2. - 1., f), dot(h22(i + vec2(1., 0.)) * 2. - 1., f - vec2(1., 0.)), u.x),
+             mix(dot(h22(i + vec2(0., 1.)) * 2. - 1., f - vec2(0., 1.)), dot(h22(i + 1.) * 2. - 1., f - 1.), u.x), u.y);
+}
+// 值噪声：最便宜。只用在看不出格子的地方——当阈值、当扭曲量、比像素还细的颗粒、顺着一个方向拉长的木纹
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1., 0.)), f.x), mix(h12(i + vec2(0., 1.)), h12(i + 1.), f.x), f.y); }
+// 两层梯度噪声叠起来：第二层转一个角度，不顺着格子走，出不了方块。pf 是一个像素在 p 里有多大，比起伏还粗的那层收掉，远处不闪
+float fbm(vec2 p, float pf) {
+  return .5 * gn(p) * smoothstep(.8, .3, pf) + .25 * gn(mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3) * smoothstep(.8, .3, pf * 2.);
+}
+vec3 toSRGB(vec3 c) { c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+// 钴料的吸收（按浓度 C）：最淡的一层只是白里透一点蓝；淡处三色一起吸、蓝也吸掉不少，是发灰的灰蓝（不是浅的宝蓝）；
+// 中段吸掉红、绿，留下蓝，是亮的翠蓝；浓过 0.9 以后蓝光也吸得狠了，一路沉到近黑的藏青——红光比绿光漏得多一点点，
+// 带一丝紫意，但不是紫色。同一笔里浓淡一变，颜色就从灰蓝走到藏青，不是一片匀的印刷蓝
+vec3 cobaltA(float C) {
+  vec3 k = mix(vec3(3.5, 2.8, 1.35), vec3(3.95, 3.15, 1.75), smoothstep(.1, .3, C));
+  k = mix(k, vec3(4., 2.95, 1.38), smoothstep(.3, .65, C));
+  k = mix(k, vec3(2.71, 3., 2.5), smoothstep(.85, 1.4, C));
+  return k * C;
+}
+// 钴料浓度。t 是浓度图的三个通道（都按 1/1.6 存）：r 原样，g 糊一点，b 糊一大圈；q 毫米，px 一个像素多少毫米。
+// 料越浓，在釉里散得越开：浓笔道的边是糊的，淡笔道的边清楚。最浓的笔道外面一圈淡料顺着釉洇出去，
+// 洇到哪儿由扭过的噪声定，边是一缕一缕的（晕散）。笔里的料不匀：笔道里浓处结成一两毫米的料堆，淡处沉着细颗粒；
+// 大片的水（糊得很开的那层和原样差不多大）不结料堆——那样会像揉皱的锡纸——只有很淡的几块大斑，料沉成一粒粒的细颗粒
+float cobaltC(vec3 t, vec2 q, float px) {
+  vec3 c = t * 1.6;
+  float hv = smoothstep(.55, 1.15, c.g);
+  float C = mix(c.r, max(c.r, c.g), .3 + .7 * hv);
+  float n = 1.2 * (vn(q * 1.4 + 4.1) - .5) * smoothstep(.8, .3, px * 1.4);
+  C = max(C, c.b * smoothstep(.2 + .55 * n, .6 + .55 * n, c.b) * .62);
+  float wide = smoothstep(.72, .95, c.b / max(c.r, .02));
+  vec2 w = q + (vn(q * .23) - .5) * vec2(3.6, -2.6) * (1. - wide);
+  float m = fbm(w * mix(.55, .22, wide), px * .55);
+  float gr = smoothstep(.72, .86, vn(q * 5.3 + 2.)) * smoothstep(.45, .12, px * 5.3);
+  float gran = (smoothstep(.55, .9, vn(q * 6.3 + 9.)) - .25) * smoothstep(.5, .15, px * 6.3);
+  return C * (.93 + mix(.6, .3, wide) * m + wide * .3 * gran) + gr * .2 * smoothstep(.04, .3, C) * (1. - hv);
+}
+// 铁斑：最浓的笔道里（点苔、勾线、两笔叠着的接头），钴料带的铁析出成黑褐色的小斑（鉴赏书上说多见于进口料）。
+// 零零星星地出：按 2.4 毫米一格撒，大多数格子里没有；有的格子里一团不规则的斑，半径 .2–.6 毫米，边被噪声咬得毛毛的。
+// 斑比一个像素还小的时候按面积淡下去，远看是笔道里几个发褐的暗点，不闪。返回斑的浓淡
+float ironSpot(vec2 q, float C, float px) {
+  float gate = smoothstep(.85, 1.15, C);
+  if (gate <= 0.) return 0.;
+  vec2 cell = floor(q / 2.4), f = q - cell * 2.4;
+  vec3 h = h32(cell + 13.7);
+  float pr = .34 * smoothstep(.85, 1.6, C);   // 越浓越容易出；大片的头浓上也只是零星几处
+  if (h.z > pr) return 0.;
+  float r = mix(.2, .6, h.z / .34), aa = max(px * .7, .02);
+  vec2 d = f - .6 - h.xy * 1.2;
+  float e = length(d * vec2(1., 1.25 + .5 * h.x)) + (gn(q * 5.3 + h.xy * 17.) * .5 + gn(q * 11.) * .25) * r;
+  return smoothstep(r + aa, r - aa, e) * gate * min(1., r * r / (aa * aa) * 1.5);
+}
+// 釉里的气泡，两层深浅。q 毫米；sh 每毫米釉深在表面上错开多少（折射）；px 一个像素多少毫米；ld 灯在纹样平面上的方向。
+// 气泡是一片一片的：有的地方密、有的地方几乎没有；小的多、大的少。
+// 返回 x 泡里少看到多少青花（青花上呈一个个小白点），y 泡壁的暗圈，z 泡顶朝灯那一侧的反光
+vec3 bubbles(vec2 q, vec2 sh, float px, vec2 ld) {
+  vec3 acc = vec3(0.);
+  float dens = smoothstep(-.05, .45, gn(q * .12 + 2.7)) + .05;
+  for (int k = 0; k < 2; k++) {
+    float fk = float(k), s = .5 + .32 * fk;
+    vec2 p = q + sh * (.3 + .45 * fk) + fk * 17.3;
+    vec2 cell = floor(p / s), f = p - cell * s;
+    vec3 h = h32(cell + 3.7 + fk * 41.);
+    if (h.y * h.z > .085 * dens) continue;
+    float r = mix(.02, .15, h.x * h.x * h.x * h.x);
+    vec2 d = f - r - fract(h.yz * 7.31) * (s - 2. * r);
+    float l = length(d), aa = max(px * .55, 1e-4);
+    float cov = smoothstep(r + aa, r - aa, l) * min(1., r * r / (aa * aa));
+    acc += vec3(cov, cov * smoothstep(r * .4, r * .95, l), cov * smoothstep(r * .55, 0., length(d - ld * r * .45)));
+  }
+  return acc;
+}
+// 釉面的斜率：橘皮（两毫米上下的起伏）+ 更细的一层。像素比起伏还粗的时候把细的收掉，免得高光里闪
+vec2 glazeSlope(vec2 q, float px) {
+  vec3 a = gnd(q * .45), b = gnd(q * 1.25 + 7.1);
+  return a.yz * .0036 * smoothstep(1.1, .35, px * .45) + b.yz * .0016 * smoothstep(1.1, .35, px * 1.25);
+}
+// 棕眼：釉面上零星的针眼小坑，返回坑壁的斜率
+vec2 pinhole(vec2 q) {
+  vec2 cell = floor(q / 9.), f = q - cell * 9.;
+  vec3 h = h32(cell + 71.);
+  if (h.z > .12) return vec2(0.);
+  vec2 d = f - 1. - h.xy * 7.;
+  float r = .1 + .12 * h.x, l = length(d);
+  return l < r ? d / max(l, 1e-4) * .5 * sin(3.14159 * l / r) : vec2(0.);
+}
+`;
+</script>
+
+<script>
+  // 主图的着色器很长：页面一解析到这里就开编（有 KHR_parallel_shader_compile 时在后台编），不等后面的元素库。
+  // 用法在页尾主图那段脚本里
+  const HERO_GL = (() => {
+    if (/[?&]nogl\b/.test(location.search)) return null;   // 网址加 ?nogl 看没有 WebGL2 时的样子
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    const FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes;
+uniform float uDpr, uF, uTilt, uLr, uLI, uMix, uClose, uDetail;
+uniform vec4 uA, uB;      // 两只盘：xy 盘心（世界坐标，CSS 像素），z 半径，w 纹样转角。A 正放，B 翻过来
+uniform vec3 uL, uLn;     // 灯（一块柔光面）的中心和朝向
+uniform sampler2D uFace, uBase, uBase2;
+${POR_GLSL}
+const float PI = 3.14159265, MM = 150.;   // 盘口径 30 厘米：半径 150 毫米
+// 盘的截面，以半径为 1：盘心到 RW，内壁到 RC 折出平沿，RL 以外是圆的口沿（半径 RR）；HW 盘心高，HC 内壁顶高，TH 胎厚；
+// 圈足中线在 RF，半宽 FW
+const float RW = .5, RC = .835, RL = .984, RR = .016, HW = .036, HC = .118, TH = .032, RF = .566, FW = .033;
+const vec3 LCOL = vec3(1., .955, .89);
+// 窗：左后方一扇窗，天光从低处斜着进来（平行光，偏冷）。指针那盏灯是暖的；窗光一直在——口沿朝窗的一边亮，
+// 盘里背着窗的那片内壁落在口沿的影里，桌上的影子往右前方拖长，釉面上常驻一道窗的反光
+const vec3 KD = vec3(-.4537, .5444, .7056), WCOL = vec3(.82, .9, 1.04);
+const float KI = .4;
+float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+float sdRR(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+float rimH() { return HC + (RL - RC) * .07; }
+// 正放时的上表面：盘心微凹；内壁按抛物线升上去，在 RC 折成往外微微抬起的平沿（折处倒一点圆）；口沿是半圆
+float hUp(float r) {
+  float k = min(r / RW, 1.), t = max(r - RW, 0.) / (RC - RW);
+  float h = smin(HW + .005 * k * k + (HC - HW - .005) * t * t, HC + (r - RC) * .07, .008);
+  if (r > RL) { float d = r - RL; h = rimH() - RR + sqrt(max(RR * RR - d * d, 0.)); }
+  return h;
+}
+// 正放时的下表面：圈足里的底（烧的时候往下塌一点）、圈足（泥鳅背，足端是圆的）、外壁（和内壁平行）、口沿的下半圆
+float bUp(float r) {
+  if (r > RL) { float d = r - RL; return rimH() - RR - sqrt(max(RR * RR - d * d, 0.)); }
+  if (r < RF - FW) return .014 + .003 * (1. - r * r / ((RF - FW) * (RF - FW)));
+  float e = min(abs(r - RF) / FW, 1.), foot = .014 * (1. - sqrt(1. - e * e));
+  return r < RF ? foot : max(foot, hUp(r) - TH);
+}
+// 光线在 p（以盘半径为 1 的局部坐标）是不是在瓷里；dn 是翻过来扣着的那只（上表面就是外底）
+bool solid(vec3 p, bool dn) {
+  float r = length(p.xy);
+  if (r > 1.) return false;
+  if (dn) return p.z <= rimH() - bUp(r);
+  return p.z <= hUp(r) && p.z >= bUp(r);
+}
+float tor(vec3 p, float zc) { return length(vec2(length(p.xy) - RL, p.z - zc)) - RR; }
+struct Hit { float t, cov; vec3 p, n; };
+// 一只盘：先按口沿那一圈圆管的轮廓算覆盖率（盘边抗锯齿），再沿光线步进找表面
+Hit trace(vec3 ro, vec3 rd, vec4 Pl, bool dn) {
+  Hit h;
+  h.t = -1.; h.cov = 0.; h.p = vec3(0.); h.n = vec3(0., 0., 1.);
+  vec3 o = vec3(ro.xy - Pl.xy, ro.z) / Pl.z;
+  float t0 = (.132 - o.z) / rd.z, t1 = -o.z / rd.z;
+  vec2 a = o.xy + rd.xy * t0, ab = rd.xy * (t1 - t0);
+  if (length(a + ab * clamp(-dot(a, ab) / dot(ab, ab), 0., 1.)) > 1.03) return h;
+  float zc = dn ? RR : rimH() - RR, tc = (zc - o.z) / rd.z;
+  float lo = tc - .06, hi = tc + .06;
+  for (int i = 0; i < 10; i++) {
+    float m1 = mix(lo, hi, .382), m2 = mix(lo, hi, .618);
+    if (tor(o + rd * m1, zc) < tor(o + rd * m2, zc)) hi = m2; else lo = m1;
+  }
+  float tm = (lo + hi) * .5, fm = tor(o + rd * tm, zc);
+  float px = tm / uF / uDpr;   // 一个设备像素在局部坐标里有多大
+  float cov = length(o.xy + rd.xy * tc) < RL ? 1. : clamp(.5 - fm / px, 0., 1.);
+  if (cov <= 0.) return h;
+  float dt = (t1 - t0) / 40., tp = t0, th = -1.;
+  for (int i = 1; i <= 40; i++) {
+    float t = t0 + dt * float(i);
+    if (solid(o + rd * t, dn)) { th = t; break; }
+    tp = t;
+  }
+  vec3 p;
+  if (th > 0.) {
+    for (int i = 0; i < 7; i++) { float m = (tp + th) * .5; if (solid(o + rd * m, dn)) th = m; else tp = m; }
+    p = o + rd * th;
+  } else {
+    // 擦着口沿过去的那一点点：取圆管上离光线最近的地方
+    vec3 q = o + rd * tm;
+    vec2 rr = normalize(q.xy);
+    vec2 cs = vec2(length(q.xy) - RL, q.z - zc);
+    p = vec3(rr * (RL + normalize(cs).x * RR), zc + normalize(cs).y * RR);
+    th = tm;
+  }
+  float r = length(p.xy);
+  vec2 rad = p.xy / max(r, 1e-5);
+  vec3 n;
+  if (r > RL - .0005) n = normalize(vec3(rad * (r - RL), p.z - zc));
+  else {
+    float e = .0016, dh = dn ? (bUp(r - e) - bUp(r + e)) / (2. * e) : (hUp(r + e) - hUp(r - e)) / (2. * e);
+    n = normalize(vec3(-dh * rad, 1.));
+  }
+  h.t = th; h.cov = cov; h.p = p; h.n = n;
+  return h;
+}
+// 灯：一块圆角长方的柔光面。反射光线打到灯面上、落在里面就是灯；soft 是表面粗糙带来的糊（离灯越远越糊），糊开了亮度按面积摊薄。
+// 柔光面中间亮、四边暗一些：釉面的橘皮把这层明暗打乱，平的地方的高光里也看得出起伏，不是一块平涂的白
+float lamp(vec3 P, vec3 R, float soft) {
+  float dn = dot(R, uLn);
+  if (dn > -.01) return 0.;
+  float t = dot(uL - P, uLn) / dn;
+  if (t < 0.) return 0.;
+  vec3 X = P + R * t - uL, ax = normalize(cross(uLn, vec3(0., 0., 1.))), ay = cross(ax, uLn);
+  vec2 l = vec2(dot(X, ax), dot(X, ay)) / uLr;
+  float w = soft * t / uLr + .1, sd = sdRR(l, vec2(1.3, .9), .45);
+  float core = 1. - .6 * smoothstep(.05, 1.2, length(l / vec2(1.3, .9)));
+  // 亮度压在过曝的边上：釉下的青花还能从高光里透出来
+  return smoothstep(w, -w, sd) * core * (1.1 - .22 * clamp(l.y * .55 + .5, 0., 1.)) / ((1. + w) * (1. + w)) * PI / 4.5 * .21;
+}
+float lightE(vec3 P, vec3 n) { vec3 d = uL - P; float r2 = dot(d, d); return uLI * max(dot(n, d), 0.) * inversesqrt(r2) / r2; }
+// 屋里很暗：上面亮一点、偏冷，下面是桌子反上来的一点暖。左后方一扇窗，在弯的釉面上映出一块拉长、弯折的亮，中间一道窗棂
+vec3 room(vec3 R) {
+  vec3 c = mix(vec3(.03, .02, .014), vec3(.085, .095, .115), smoothstep(-.2, .9, R.z));
+  // 窗是竖着的一扇，在左后方：盘心平的地方映不到，往左歪的釉面（正放那只右边的内壁、扣着那只左边的外壁）上映出一道弯的窗
+  vec2 w = R.xy / max(R.z, .05) - vec2(-.64, .77);
+  float d = sdRR(w, vec2(.2, .3), .03);
+  float win = smoothstep(.025, -.025, d) * (1. - .85 * smoothstep(.022, .01, abs(w.x))) * (1. - .85 * smoothstep(.022, .01, abs(w.y + .04)));
+  return c + WCOL * (win * 7. + .3 * smoothstep(.9, .1, length(w * vec2(1.1, .8)))) * smoothstep(0., .25, R.z);
+}
+// 灯被一只盘挡掉多少（软影）：从 P 朝灯走到盘子 zo 那么高，看落在盘的圆（半径 ro）里面还是外面
+float occK(vec3 P, vec4 Pl, float zo, float ro) {
+  float s = (zo * Pl.z - P.z) / KD.z;
+  if (s <= 0.) return 1.;
+  float r = length(P.xy + KD.xy * s - Pl.xy) / Pl.z, pen = .015 + s * .11 / Pl.z;   // 窗是一大片光：影子离盘越远越糊
+  return smoothstep(ro - pen, ro + pen, r);
+}
+float occ(vec3 P, vec4 Pl, float zo, float ro) {
+  vec3 d = uL - P;
+  float s = (zo * Pl.z - P.z) / d.z;
+  if (s <= 0. || s >= 1.) return 1.;
+  float r = length(P.xy + d.xy * s - Pl.xy) / Pl.z, pen = uLr * s / Pl.z + .01;
+  return smoothstep(ro - pen, ro + pen, r);
+}
+// 胡桃木桌面（q 毫米，木纹顺着 x 走）：早材浅、晚材深，纤维拉成细丝，导管是一道道细短的暗线；油面。
+// 木纹本来就是顺着一个方向拉长的条，用便宜的值噪声看不出格子；着色器小一圈，编得快
+vec3 wood(vec2 q, out float gl) {
+  float warp = (vn(q * vec2(.0026, .011)) - .5) * 70. + (vn(q * vec2(.011, .045) + 3.) - .5) * 10.;
+  float v = q.y + warp + q.x * .012;
+  float ring = fract(v / 7.3);
+  float late = smoothstep(.42, .9, ring) * (1. - smoothstep(.93, 1., ring));
+  float streak = vn(vec2(q.x * .012, v * .9)), fine = vn(vec2(q.x * .045, v * 3.6));
+  float pore = smoothstep(.74, .92, vn(vec2(q.x * .2, v * 4.8) + 5.));
+  vec3 c = mix(vec3(.088, .054, .033), vec3(.034, .021, .013), clamp(late * .5 + (streak - .5) * .6 + (fine - .5) * .3 + .1, 0., 1.));
+  c *= (1. - .38 * pore) * (.82 + .34 * vn(q * vec2(.0013, .005) + 9.));
+  gl = 1. - .7 * pore;
+  return c;
+}
+vec3 tableCol(vec3 P, vec3 rd) {
+  vec2 q = P.xy / uA.z * MM;
+  float gl;
+  vec3 alb = wood(q, gl);
+  vec3 n = vec3(0., 0., 1.);
+  float s = occ(P, uA, .085, .975) * occ(P, uB, .055, .82);
+  float ra = length(P.xy - uA.xy) / uA.z, rb = length(P.xy - uB.xy) / uB.z;
+  // 正放那只的口沿底下、扣着那只贴着桌面的一圈：天光和灯都进不去
+  float ao = mix(.07, 1., smoothstep(.6, 1.2, ra)) * mix(.32, 1., smoothstep(.985, 1.13, rb));
+  float sk = occK(P, uA, .07, .97) * occK(P, uB, .05, .84), wf = .15 + .85 * smoothstep(-1.8, 1.2, dot(P.xy - uA.xy, vec2(-.64, .77)) / uA.z);
+  vec3 col = alb * (LCOL * lightE(P, n) * s + WCOL * KI * KD.z * sk * wf * .8 + vec3(.6, .64, .72) * .05) * ao;
+  vec3 R = reflect(rd, n);
+  float F = .03 + .97 * pow(1. - max(-rd.z, 0.), 5.);
+  col += F * gl * LCOL * lamp(P, R, .3) * uLI / (PI * uLr * uLr) * s * ao * .7;
+  return col;
+}
+// 瓷：釉面的高光和反光在上面，钴料在釉下的素胎上；纹样按光线折进釉里的位置取
+vec3 plateCol(Hit h, vec4 Pl, bool dn, vec3 rd) {
+  vec3 p = h.p, n = h.n, V = -rd;
+  float r = length(p.xy);
+  vec2 rad = p.xy / max(r, 1e-5);
+  vec3 P = vec3(Pl.xy + p.xy * Pl.z, p.z * Pl.z);
+  float T = h.t * Pl.z, pxm = T / uF / uDpr / Pl.z * MM;
+  float cs = cos(Pl.w), sn = sin(Pl.w);
+  mat2 rot = mat2(cs, sn, -sn, cs);
+  vec2 lq = rot * p.xy, q = lq * MM;
+  // 一个像素在表面上的足迹，给贴图做各向异性过滤（斜着看的盘面不糊），也拿来给圈足的边抗锯齿
+  float c = cos(uTilt), s = sin(uTilt), rn = dot(rd, n);
+  vec3 ex = vec3(1., 0., 0.) / (uF * uDpr), ey = -vec3(0., c, s) / (uF * uDpr);
+  vec3 fx = T * (ex - rd * dot(ex, n) / rn), fy = T * (ey - rd * dot(ey, n) / rn);
+  vec2 gx = rot * fx.xy / Pl.z * vec2(.5, -.5), gy = rot * fy.xy / Pl.z * vec2(.5, -.5);
+  // 圈足露胎：釉线是蘸釉时留下的，不是一刀切的，随手有一点进出；按一个像素在径向上有多宽来抗锯齿
+  float dr = max(abs(dot(fx.xy, rad)), abs(dot(fy.xy, rad))) / Pl.z + 1e-6;
+  float fe0 = .0292 + .0028 * (vn(q * .3 + 9.) - .5), ef = abs(r - RF);
+  float bis = dn ? smoothstep(fe0 + dr * .75, fe0 - dr * .75, ef) : 0.;
+  // 釉厚（毫米）：内壁和盘心交界、圈足根上、釉线边上积釉，口沿上流薄了
+  float th = .55;
+  if (dn) th += .9 * exp(-pow((r - .527) / .012, 2.)) + .55 * exp(-pow((ef - fe0) / .006, 2.)) - .3 * smoothstep(.96, 1., r);
+  else th += 1.1 * exp(-pow((r - .52) / .035, 2.)) + .35 * exp(-pow((r - RC) / .012, 2.)) - .32 * smoothstep(.965, 1., r);
+  th *= .85 + .3 * vn(q * .08 + 4.);
+  vec3 rt = refract(rd, n, 1. / 1.5);
+  vec2 shv = rot * (rt.xy / max(-dot(rt, n), .25));
+  vec2 uv = lq * vec2(.5, -.5) + .5 + shv * th * vec2(.5, -.5) / MM;
+  // 灯和影：正放的那只，从 P 朝灯走到盘的外圈，那里要是还低于口沿，就被口沿挡了
+  vec3 Ld = uL - P;
+  float sh = 1.;
+  if (!dn && r < .97) {
+    vec3 d = Ld / Pl.z;
+    float aa = dot(d.xy, d.xy), b = dot(p.xy, d.xy), cc = dot(p.xy, p.xy) - 1.;
+    float sx = (-b + sqrt(max(b * b - aa * cc, 0.))) / max(aa, 1e-6);
+    float pen = uLr / Pl.z * sx + .004;
+    sh = smoothstep(rimH() - pen, rimH() + pen, p.z + d.z * sx);
+  }
+  float E = lightE(P, n) * sh;
+  // 窗光：口沿挡掉盘里背着窗的那一片（和上面灯的影子一样算，窗是平行光）
+  float shK = 1.;
+  if (!dn && r < .97) {
+    float b = dot(p.xy, KD.xy), aa = dot(KD.xy, KD.xy), cc = dot(p.xy, p.xy) - 1.;
+    float sx = (-b + sqrt(max(b * b - aa * cc, 0.))) / aa, pen = .006 + .05 * sx;
+    shK = smoothstep(rimH() - pen, rimH() + pen, p.z + KD.z * sx);
+  }
+  vec3 Ek = WCOL * KI * max(dot(n, KD), 0.) * shK;
+  float up = n.z * .5 + .5;
+  vec3 amb = vec3(.74, .79, .9) * (.05 + .1 * up) + vec3(.1, .06, .035) * max(-n.z, 0.);
+  // 内壁根上、圈足两边的凹角暗一点
+  float ao = dn ? 1. - .25 * exp(-pow((r - .535) / .02, 2.)) - .2 * exp(-pow((r - .6) / .018, 2.)) : 1. - .14 * exp(-pow((r - .52) / .05, 2.));
+  ao *= dn ? mix(.35, 1., smoothstep(-.6, .2, n.z)) : mix(.25, 1., smoothstep(-.7, .3, n.z));
+  vec3 col = vec3(0.);
+  if (bis < 1.) {
+    vec3 tx = dn ? mix(textureGrad(uBase, uv, gx, gy).rgb, textureGrad(uBase2, uv, gx, gy).rgb, uMix) : textureGrad(uFace, uv, gx, gy).rgb;
+    // 简版（LITE）先编好先画：没有料堆、晕散、铁斑、气泡、橘皮；全的编好以后换上，细节在 uDetail 里慢慢长出来，不会一下子跳
+    float C0 = mix(tx.r, max(tx.r, tx.g), .5) * 1.6;
+#ifdef LITE
+    float C = C0, fe = 0.;
+#else
+    float C = mix(C0, cobaltC(tx, q, pxm), uDetail), fe = ironSpot(q, C, pxm) * uDetail;
+#endif
+    vec3 body = vec3(.85, .855, .835) * mix(vec3(1., .92, .8), vec3(1.), smoothstep(.15, .45, th));   // 釉薄处透出一点胎的黄
+    vec3 und = body * exp(-cobaltA(C));
+    und = mix(und, vec3(.046, .029, .017) * (.7 + .5 * vn(q * 3.)), fe);
+    vec3 tint = exp(-th * vec3(.13, .065, .05));   // 釉本身白里泛一点青，积得厚的地方更明显
+#ifdef LITE
+    vec3 bb = vec3(0.);
+#else
+    vec3 bb = bubbles(q, shv, pxm, normalize(rot * Ld.xy + 1e-5)) * uDetail;
+#endif
+    vec3 lit = LCOL * E + Ek + amb;
+    vec3 diff = und * tint * lit;
+    diff = mix(diff, body * tint * lit, clamp(bb.x * .16 * (1. - exp(-C * 1.3)), 0., 1.));
+    diff *= 1. - bb.y * .08;
+    diff += LCOL * E * bb.z * .12;
+    // 釉面：橘皮、针眼。灯离得远、灯面大的时候，橘皮让高光的边起伏、里面的明暗打碎；手电凑近、灯面小的时候，同样的起伏会把光斑打成一簇碎点
+#ifdef LITE
+    vec2 sl = vec2(0.);
+#else
+    vec2 sl = (glazeSlope(q, pxm) + pinhole(q) * .8 + fe * vec2(.004)) * (1. + 3. * uClose) * uDetail;
+#endif
+    vec3 sw = vec3(sl * rot, 0.);
+    vec3 ng = normalize(n - sw + n * dot(n, sw));
+    vec3 R = reflect(rd, ng);
+    float F = .04 + .96 * pow(1. - max(dot(ng, V), 0.), 5.);
+    vec3 spec = LCOL * lamp(P, R, .004) * uLI / (PI * uLr * uLr) * sh + room(R);
+    // 手电凑近：光斑周围一圈釉的光泽，被橘皮的起伏打碎成一点一点的；釉里的气泡也跟着闪。灯远、灯面大的时候看不出来
+#ifndef LITE
+    if (uClose > .01) {
+      vec3 sc = vec3(sl * 2. * rot, 0.);
+      // 小角度下 角² ≈ 2(1 − cos)：不用 acos，着色器编得快得多
+      float cd = dot(reflect(rd, normalize(n - sc + n * dot(n, sc))), normalize(uL - P));
+      spec += LCOL * uClose * 7. * exp(-2. * (1. - cd) / .006) * sh;   // 乘上菲涅耳的 4% 才是看到的亮
+      diff += LCOL * E * bb.z * uClose * .9;
+    }
+#endif
+    col = F * spec + (1. - F) * diff * ao;
+  }
+  if (bis > 0.) {
+    // 圈足：糯米样的米黄胎，贴着釉的地方烧出火石红，有一圈圈旋坯的细纹；足端粘着几粒窑砂，大小不一、疏密不匀，
+    // 一粒比一个像素还小的时候只剩一点平均的颜色，连不成带子
+    float e = ef / fe0;
+    vec3 alb = mix(vec3(.80, .69, .52), vec3(.68, .42, .22), smoothstep(.5, .98, e) * (.55 + .45 * vn(q * .5)));
+    alb *= .93 + .12 * (vn(q * 2.2) - .5) * smoothstep(1., .3, pxm * 2.2) + .05 * sin(r * MM * 9. + vn(q * .3) * 3.) * smoothstep(.9, .3, pxm * 1.5);
+    vec2 gc = floor(q / .4), gf = q - gc * .4;
+    vec3 gh = h32(gc + 5.3);
+    float gr = mix(.035, .12, gh.x * gh.x);
+    float has = step(gh.y, .16 * smoothstep(.55, .05, e) * (.3 + .7 * smoothstep(.3, .8, vn(q * .18 + 1.))));
+    float gd = length(gf - .4 * (.2 + .6 * fract(gh.yz * 7.31)));
+    float aa = max(pxm * .6, 1e-4);
+    float gcov = has * smoothstep(gr + aa, gr - aa, gd) * min(1., gr * gr / (aa * aa));
+    alb = mix(alb, mix(vec3(.3, .25, .19), vec3(.62, .55, .45), gh.z), gcov * .9);
+    // 露胎是糙的、四周又是白釉：明暗比釉面软，背光的一面也有釉面反过来的一点暖光，不会黑成一圈
+    vec3 cb = alb * (LCOL * mix(E, lightE(P, vec3(0., 0., 1.)) * sh, .5) + Ek * .8 + amb * 1.5 + vec3(.07, .06, .045)) * ao;
+    cb += LCOL * lamp(P, reflect(rd, n), .4) * uLI / (PI * uLr * uLr) * .02 * sh;
+    col = mix(col, cb, bis);
+  }
+  return col;
+}
+void main() {
+  vec2 fp = vec2(gl_FragCoord.x, uRes.y * uDpr - gl_FragCoord.y) / uDpr, sp = fp - uRes * .5;
+  float c = cos(uTilt), s = sin(uTilt);
+  vec3 ro = vec3(0., -s * uF, c * uF);
+  vec3 rd = normalize(vec3(sp.x, s * uF - c * sp.y, -c * uF - s * sp.y));
+  vec3 col = tableCol(ro + rd * (-ro.z / rd.z), rd);
+  Hit ha = trace(ro, rd, uA, false), hb = trace(ro, rd, uB, true);
+  // 一个像素只给一只盘上色（两只盘在画面上不重叠，靠得最近的地方取近的那只）
+  bool useB = hb.cov > 0. && (ha.cov <= 0. || hb.t * uB.z < ha.t * uA.z);
+  Hit h = ha;
+  vec4 Pl = uA;
+  if (useB) { h = hb; Pl = uB; }
+  if (h.cov > 0.) col = mix(col, plateCol(h, Pl, useB, rd), h.cov);
+  vec2 sv = fp / uRes - .5;
+  col *= 1. - .42 * pow(length(sv * vec2(1., uRes.y / uRes.x)) * 1.3, 2.4);
+  o = vec4(toSRGB(aces(col * 1.12)) + (h12(gl_FragCoord.xy) - .5) / 255., 1.);
+}`;
+    let g = null;
+    try { g = document.getElementById('gl').getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); } catch (_) { /* 退回 2D */ }
+    if (!g) return null;
+    // 编两份：简版先编完先画（第一帧早一两秒出来），全的随后换上
+    const par = g.getExtension('KHR_parallel_shader_compile');
+    const build = src => {
+      const prog = g.createProgram();
+      const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); g.attachShader(prog, x); return x; };
+      prog.fs = sh(g.FRAGMENT_SHADER, src);
+      sh(g.VERTEX_SHADER, VS);
+      g.linkProgram(prog);
+      return prog;
+    };
+    const lite = build(FS.replace('precision highp float;', 'precision highp float;\n#define LITE'));
+    return { gl: g, lite, prog: build(FS), par };
+  })();
+</script>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+  </div>
+  <div class="grid">
+    <section class="spec" id="scroll" data-part="scroll" data-needs="brush m-flora">
+      <header><h3>缠枝纹</h3><span>Scroll band</span></header>
+      <div class="demo">
+        <div class="sband" role="img" aria-label="一条青花瓷条，一根藤做波浪，分枝上一朵朵莲花朝外、朝里交替开">
+          <canvas class="fx" data-mat="plaque"></canvas>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="fret" data-part="fret" data-needs="brush m-fret">
+      <header><h3>回纹框</h3><span>Key-fret frame</span></header>
+      <div class="demo">
+        <div class="fret">
+          <canvas class="fx" data-mat="plaque"></canvas>
+          <h4 class="ft-t uw bn" contenteditable="plaintext-only" spellcheck="false">Lumen</h4>
+          <p class="ft-s uw" contenteditable="plaintext-only" spellcheck="false">手绘 · 釉下青花</p>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="cartouche" data-part="cartouche" data-needs="brush m-land">
+      <header><h3>开光</h3><span>Cartouche</span></header>
+      <div class="demo">
+        <div class="kg">
+          <div class="kg-plate" role="img" aria-label="锦地开光瓷板：龟背纹地子上留出一块白，里面是一幅青花小景">
+            <canvas class="fx" data-mat="plaque"></canvas>
+          </div>
+          <div class="kg-bar">
+            <span class="kg-seg" role="radiogroup" aria-label="开光的形状">
+              <button class="pbtn" type="button" role="radio" aria-checked="true" data-shape="0">海棠</button>
+              <button class="pbtn" type="button" role="radio" aria-checked="false" data-shape="1">圆</button>
+              <button class="pbtn" type="button" role="radio" aria-checked="false" data-shape="2">扇面</button>
+            </span>
+            <label class="pbtn kg-up">换图<input type="file" accept="image/*"></label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="mark" data-part="mark" data-needs="brush m-mark">
+      <header><h3>款识</h3><span>Maker's mark</span></header>
+      <div class="demo">
+        <div class="mk">
+          <div class="mk-dish" role="img" aria-label="翻过来的盘底：露胎的圈足里，双圈款写着品牌名">
+            <canvas class="fx" data-mat="mark"></canvas>
+          </div>
+          <input class="mk-name" type="text" maxlength="12" spellcheck="false" autocomplete="off" aria-label="款识上的名字" value="Lumen">
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="icons" data-part="icons" data-needs="brush m-flora">
+      <header><h3>青花图标</h3><span>Brush icons</span></header>
+      <div class="demo">
+        <div class="ib">
+          <canvas class="fx" data-mat="plaque"></canvas>
+          <ul class="ib-grid">
+            <li data-i="home"><i></i><span class="uw">首页</span></li>
+            <li data-i="search"><i></i><span class="uw">搜索</span></li>
+            <li data-i="chat"><i></i><span class="uw">消息</span></li>
+            <li data-i="user"><i></i><span class="uw">我的</span></li>
+            <li data-i="fav"><i></i><span class="uw">收藏</span></li>
+            <li data-i="shop"><i></i><span class="uw">购物</span></li>
+            <li data-i="bell"><i></i><span class="uw">提醒</span></li>
+            <li data-i="set"><i></i><span class="uw">设置</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="tones" data-part="tones" data-needs="brush">
+      <header><h3>分水五色</h3><span>Five washes</span></header>
+      <div class="demo">
+        <ol class="tn">
+          <li style="--c: 1.2"><div class="tn-chip"><canvas class="fx" data-mat="plaque"></canvas></div><b>头浓</b></li>
+          <li style="--c: .86"><div class="tn-chip"><canvas class="fx" data-mat="plaque"></canvas></div><b>正浓</b></li>
+          <li style="--c: .55"><div class="tn-chip"><canvas class="fx" data-mat="plaque"></canvas></div><b>二浓</b></li>
+          <li style="--c: .3"><div class="tn-chip"><canvas class="fx" data-mat="plaque"></canvas></div><b>正淡</b></li>
+          <li style="--c: .14"><div class="tn-chip"><canvas class="fx" data-mat="plaque"></canvas></div><b>影淡</b></li>
+        </ol>
+      </div>
+    </section>
+    <section class="spec" id="crackle" data-part="crackle">
+      <header><h3>开片</h3><span>Crackle glaze</span></header>
+      <div class="demo">
+        <div class="ck" role="img" aria-label="开片釉面：先裂成一块块多边形的大片，裂缝渗了褐色；大片里再裂几道细的金丝，两头顶在粗纹上">
+          <canvas class="fx" data-mat="crackle"></canvas>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="shard" data-part="shard" data-needs="brush m-flora m-fret">
+      <header><h3>瓷片</h3><span>Broken shard</span></header>
+      <div class="demo">
+        <div class="sd">
+          <div class="sd-pic" role="img" aria-label="一只青花盘摔下来的两块碎片，断口看得见上下两层釉、钴料和白胎">
+            <canvas class="fx" data-mat="shard"></canvas>
+          </div>
+          <p class="sd-t"><b>404</b>这一页找不到了</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>044 · 青花瓷</span></footer>
+
+<script data-part="core">
+  // 公用的底子：品牌名、减少动态、固定种子的随机数、画布和模糊。“笔”和“料”在下一段（开片那一格用不着，复制它的代码时不带）
+  const Por = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 品牌名默认 Lumen，网址加 ?name=星河 可以换；.bn 换成品牌名
+    const brand = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+    const cjk = s => /[⺀-鿿가-힯豈-﫿＀-￯]/.test(s);
+    document.querySelectorAll('.bn').forEach(b => { b.textContent = brand; });
+    // 固定种子的随机数：每次打开画出来的都是同一只盘。笔触的抖动用一个公用的，每段纹样开头 seed() 一下
+    const seeded = s => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let R = seeded(1);
+    const seed = s => { R = seeded(s); }, rn = () => R(), jt = () => R() - .5;
+    const mk = (w, h = w) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+    const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
+
+    /* ---------- 模糊 ---------- */
+    const hasFilter = (() => { const g = mk(2).getContext('2d'); return 'filter' in g && (g.filter = 'blur(1px)', g.filter === 'blur(1px)'); })();
+    function blur(S, r) {
+      const X = mk(S.width, S.height), x = X.getContext('2d');
+      if (r < .3) x.drawImage(S, 0, 0);
+      else if (hasFilter) { x.filter = `blur(${r}px)`; x.drawImage(S, 0, 0); x.filter = 'none'; }
+      else { const k = Math.max(1, Math.round(r)), s = mk(S.width / k, S.height / k); s.getContext('2d').drawImage(S, 0, 0, s.width, s.height); x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, S.width, S.height); }
+      return X;
+    }
+    return { REDUCED, brand, cjk, seeded, seed, rn, jt, mk, TAU, lerp, hasFilter, blur };
+  })();
+</script>
+
+<script data-part="brush">
+  // 笔和料。纹样都是一笔一笔生成的轮廓：勾线有起笔一顿、行笔轻重、拐弯变粗、收笔出锋，中线带手抖；分水是一片片多边形，边随手进出。
+  // ink() 把它们画成一张浓度图：勾线一层，分水一层（水干的时候料往边上走，水边积出一道深的），湿画的一层整个糊开。
+  // 灰度就是钴料浓度，叠加着画（两笔叠在一起更浓）。着色器拿浓度图按钴料上色：淡处灰蓝、中段正蓝，浓处近黑的藏青，最浓的地方零星出铁斑
+  Object.assign(Por, (() => {
+    const { rn, jt, mk, TAU, lerp, hasFilter, blur } = Por;
+    /* ---------- 线 ---------- */
+    const bz = (p0, p1, p2, p3, n = 20) => Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+      return [a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]];
+    });
+    const ring = (cx, cy, r, n = 40, ry = r) => Array.from({ length: n }, (_, i) => [cx + Math.cos(i / n * TAU) * r, cy + Math.sin(i / n * TAU) * ry]);
+    const arc = (cx, cy, r, a0, a1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+    const mid = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+    // 过一串控制点的光滑曲线（Catmull-Rom），每段 n 个点
+    function crs(C, n = 6) {
+      const out = [];
+      for (let i = 0; i < C.length - 1; i++) {
+        const p0 = C[Math.max(0, i - 1)], p1 = C[i], p2 = C[i + 1], p3 = C[Math.min(C.length - 1, i + 2)];
+        for (let j = 0; j < n; j++) {
+          const t = j / n, t2 = t * t, t3 = t2 * t;
+          out.push([0, 1].map(k => .5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3)));
+        }
+      }
+      out.push(C[C.length - 1].slice());
+      return out;
+    }
+    // 沿折线按弧长每隔 d 取一个点（首尾都留着）
+    function resample(P, d) {
+      const out = [P[0]];
+      let need = d;
+      for (let i = 1; i < P.length; i++) {
+        let [x0, y0] = P[i - 1];
+        const [x1, y1] = P[i];
+        let l = Math.hypot(x1 - x0, y1 - y0);
+        while (l >= need) {
+          const t = need / l;
+          x0 += (x1 - x0) * t; y0 += (y1 - y0) * t;
+          out.push([x0, y0]);
+          l -= need; need = d;
+        }
+        need -= l;
+      }
+      const e = P[P.length - 1], o = out[out.length - 1];
+      if (out.length > 1 && Math.hypot(e[0] - o[0], e[1] - o[1]) < d * .3) out[out.length - 1] = e; else out.push(e);
+      return out;
+    }
+    // 平滑的一维起伏（-1–1）：笔压、手抖用
+    const wob = (k = 8) => { const v = Array.from({ length: k + 2 }, () => rn() * 2 - 1); return t => { const x = Math.min(.9999, Math.max(0, t)) * k, i = x | 0, f = x - i, u = f * f * (3 - 2 * f); return v[i] + (v[i + 1] - v[i]) * u; }; };
+    // 首尾相接的起伏（一圈水边用，接头处不出台阶）
+    const loopWob = () => { const h = [2, 3, 5, 7, 11].map(k => [k, rn() * TAU, (rn() + .3) / k]); const s = h.reduce((a, [, , w]) => a + w, 0); return t => h.reduce((a, [k, p, w]) => a + Math.sin(TAU * k * t + p) * w, 0) / s; };
+
+    /* ---------- 笔 ---------- */
+    const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    // 一小团不规则的轮廓（料堆、笔头按下去的那一点）：el 拉长多少，ang 朝向
+    const lump = (x, y, r, el = 1, ang = 0, m = 12) => {
+      const ph = rn() * TAU, ph2 = rn() * TAU, ca = Math.cos(ang), sa = Math.sin(ang);
+      return Array.from({ length: m }, (_, i) => { const t = i / m * TAU, rr = r * (1 + .2 * Math.sin(2 * t + ph) + .12 * Math.sin(3 * t + ph2)), u = Math.cos(t) * rr * el, v = Math.sin(t) * rr / el; return [x + u * ca - v * sa, y + u * sa + v * ca]; });
+    };
+    // 一笔：pts 中线，w 笔宽。毛笔蘸了料画在素坯上，一笔里看得出三段：
+    // 起笔——默认藏锋：笔尖逆着按下去再转过来走，头上鼓出一个偏向一侧的圆头，料最足；o.head 'tip' 是露锋，笔尖顺势落下，笔道从尖上长出来。
+    // 行笔——轻重随手起伏（o.vary），拐弯慢下来变粗；笔毛的两条边各自有一点碎的进出（坯吸水快，边不是光滑的矢量线，o.rag）。
+    // 收笔——提起出锋（tail 'tip'）成尖，或回锋（'blunt'）收处略顿一下、圆头。
+    // 料：起笔最足，一路用下去越来越淡（o.fade 收笔时还剩多少）；起笔那一顿、回锋那一顿、拐弯和半路停一停的地方，
+    // 笔肚里的料挤出来积成更浓的一小团（料堆，烧出来是深得发黑的斑点），o.heap 料堆多少，0 不要。
+    // o.c 浓度；o.a、o.b 起笔、收笔各占全长多少；o.trem 手抖；o.pool 料多，画进分水那一层，边上也积一道（宽的笔、字用）；
+    // o.nib 扁笔的角度（西文款识：竖粗横细）
+    function stroke(pts, w, o = {}) {
+      let len = 0;
+      for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (!(len > 1e-9)) return null;
+      const P = resample(pts, Math.max(len / 160, Math.min(w * .3, len / 10)));
+      const n = P.length;
+      if (n < 2) return null;
+      const lw = len / w, tip0 = o.head === 'tip';
+      // 轻重起伏的疏密跟着笔长走：长笔一路几起几伏，短笔一两下
+      const vz = wob(o.knots ?? Math.max(3, Math.min(9, Math.round(lw / 5)))), tz = wob(5);
+      const kn = Math.max(4, Math.min(64, Math.round(lw * 1.1))), eL = wob(kn), eR = wob(kn), rag = o.rag ?? .14;
+      const a = Math.min(.45, o.a ?? Math.max(.06, w * (tip0 ? 1.8 : 1.3) / len)), b = Math.min(.7, o.b ?? .3);
+      const tr = (o.trem ?? 1) * w * .12, vary = o.vary ?? .3, side = rn() < .5 ? -1 : 1, c = o.c ?? .95;
+      const L = [], Q = [], T = [], X = [];
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), p = P[i], q = P[Math.min(n - 1, i + 1)], r = P[Math.max(0, i - 1)];
+        let tx = q[0] - r[0], ty = q[1] - r[1];
+        const l = Math.hypot(tx, ty) || 1;
+        tx /= l; ty /= l;
+        let turn = 0;
+        if (i > 0 && i < n - 1) {
+          let d = Math.atan2(q[1] - p[1], q[0] - p[0]) - Math.atan2(p[1] - r[1], p[0] - r[0]);
+          d -= Math.round(d / TAU) * TAU;
+          turn = Math.min(.4, Math.abs(d) * .35);
+        }
+        let pr = 1, hs = 0;
+        if (t < a) {
+          const u = t / a;
+          if (tip0) pr = .1 + .9 * Math.pow(Math.sin(u * Math.PI * .5), .8);
+          else { pr = .6 + .68 * ss(0, .38, u) - .3 * ss(.38, 1, u); hs = side * .24 * Math.sin(Math.PI * Math.min(1, u * 1.3)); }
+        }
+        if (t > 1 - b) { const u = (1 - t) / b, x = 1 - u; pr *= o.tail === 'blunt' ? .9 + .1 * u + .2 * Math.sin(Math.PI * x * x) : .05 + .95 * Math.pow(u, .75); }
+        pr *= Math.max(.2, 1 + vary * vz(t) + turn);
+        if (o.nib != null) pr *= .28 + .72 * Math.abs(Math.sin(Math.atan2(ty, tx) - o.nib));
+        const hw = w * .5 * pr, off = tr * tz(t) + hs * w * .5, cx = p[0] - ty * off, cy = p[1] + tx * off;
+        L.push([cx - ty * hw * (1 + rag * eL(t)), cy + tx * hw * (1 + rag * eL(t))]);
+        Q.push([cx + ty * hw * (1 + rag * eR(t)), cy - tx * hw * (1 + rag * eR(t))]);
+        T.push([cx, cy, tx, ty, hw]);
+        // 拐弯处笔慢下来，料积一点
+        if (turn > .22 && o.heap !== 0 && o.nib == null && rn() < .45) X.push({ p: lump(cx, cy, hw * .6, 1.1, Math.atan2(ty, tx), 10), c: c * (.16 + rn() * .14) });
+      }
+      // 两头：起笔是圆头（笔锋按下去的样子）；回锋的收笔也是圆的，出锋的收笔就是尖
+      const cap = ([cx, cy, tx, ty, hw], back) => Array.from({ length: 7 }, (_, j) => {
+        const th = (j + 1) / 8 * Math.PI, c = Math.cos(th), s = Math.sin(th);
+        return back ? [cx + (ty * c - tx * s) * hw, cy + (-tx * c - ty * s) * hw] : [cx + (-ty * c + tx * s) * hw, cy + (tx * c + ty * s) * hw];
+      });
+      const end = o.tail === 'blunt' ? cap(T[n - 1], false) : [];
+      const sh = { p: L.concat(end, Q.reverse(), cap(T[0], true)), c };
+      sh.g = [P[0][0], P[0][1], P[n - 1][0], P[n - 1][1], c * (o.fade ?? .78)];
+      if (o.pool) sh.w = 1;
+      const heap = o.heap ?? 1;
+      if (heap > 0 && o.nib == null) {
+        const at = (tt, k, el, cc) => { const [cx, cy, tx, ty, hw] = T[Math.round(Math.min(1, Math.max(0, tt)) * (n - 1))], d = (rn() - .5) * hw * .5; X.push({ p: lump(cx - ty * d, cy + tx * d, hw * k, el, Math.atan2(ty, tx)), c: c * heap * cc }); };
+        if (!tip0) at(a * .38, .8, 1.25, .2 + rn() * .2);                   // 起笔那一顿
+        if (o.tail === 'blunt') at(1 - b * .15, .72, 1.2, .14 + rn() * .14);   // 回锋那一顿
+        // 半路停一停的地方：越长的笔越多，大小、浓淡不一
+        for (let j = 0, m = Math.min(4, Math.floor(rn() * lw / 9 + rn() * .75)); j < m; j++) at(.12 + rn() * .78, .3 + rn() * .32, 1 + rn() * .7, .28 + rn() * .42);
+      }
+      if (X.length) sh.x = X;
+      return sh;
+    }
+    // 一点（点苔、花心、叶上的点）：笔锋按下去再顺势提起来，一头圆一头带个小尾巴，料积在按下去的那头。ang 是笔走的方向，el 拖多长
+    function dab(x, y, r, c, ang = 0, el = 1.6) {
+      const L = r * el, ux = Math.cos(ang), uy = Math.sin(ang), bw = (rn() - .5) * r * .5;
+      return stroke([[x - ux * L * .5, y - uy * L * .5], [x - uy * bw, y + ux * bw], [x + ux * L * .5, y + uy * L * .5]], r * 2, { c, a: .5, b: .5, vary: .12, trem: .3, rag: .22, heap: 1.3, fade: .9 });
+    }
+    // 一片水（分水）：多边形 P。o.ins 往里收多少（负的就是漫出轮廓线），o.jit 边随手进出多大。o.soft 是湿画：整片糊开、没有水边
+    function wash(P, c, o = {}) {
+      let per = 0;
+      for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+      if (!(per > 0)) return null;
+      const Q = resample(P.concat([P[0]]), per / (o.n ?? 72));
+      Q.pop();
+      const m = Q.length;
+      let A = 0;
+      for (let i = 0; i < m; i++) { const a = Q[i], b = Q[(i + 1) % m]; A += a[0] * b[1] - b[0] * a[1]; }
+      const sg = A > 0 ? 1 : -1, z = loopWob(), ins = o.ins ?? 0, jit = o.jit ?? 0;
+      const out = Q.map((p, i) => {
+        const a = Q[(i - 1 + m) % m], b = Q[(i + 1) % m], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+        const d = ins + jit * z(i / m);
+        return [p[0] - ty / l * sg * d, p[1] + tx / l * sg * d];
+      });
+      return o.soft ? { p: out, c, soft: 1 } : { p: out, c, w: 1 };
+    }
+    // 一个点（点苔、花心）：不是圆的——笔锋按下去把它压扁，一侧带个小尖
+    function blot(x, y, r, c, el = 1.4, ang = 0) {
+      const ph = rn() * TAU, ph2 = rn() * TAU, P = [];
+      for (let i = 0; i < 18; i++) {
+        const t = i / 18 * TAU, rr = r * (1 + .2 * Math.sin(2 * t + ph) + .12 * Math.sin(3 * t + ph2)) * (1 + .45 * Math.pow(Math.max(0, Math.cos(t - ph)), 8));
+        const u = Math.cos(t) * rr * el, v = Math.sin(t) * rr / el;
+        P.push([x + u * Math.cos(ang) - v * Math.sin(ang), y + u * Math.sin(ang) + v * Math.cos(ang)]);
+      }
+      return { p: P, c, w: 1 };
+    }
+    // 一组笔挪个地方（f 把每个点映到新位置；弯成一圈用 bend()）
+    const place = (S, f) => S.filter(Boolean).map(s => (s.p ? { ...s, p: s.p.map(f), path: null, g: s.g && [...f([s.g[0], s.g[1]]), ...f([s.g[2], s.g[3]]), s.g[4]], x: s.x && s.x.map(e => ({ c: e.c, p: e.p.map(f) })) } : s));
+    // 挡住：前面的东西先把自己那块地方抹成“没有料”，再画自己——后面被它挡住的那截就没了。按画的先后从后往前排，
+    // 前面的花瓣挡住后面的、花挡住藤，比一笔笔挂裁剪省得多（每张裁剪都要另做一张遮罩）
+    const erase = P => P && { p: P, erase: 1 };
+    // 把直带子（x 沿带子，y 横过带子、正的朝外）弯成以 rm 为中线的一圈
+    const bend = (rm, len, a0 = 0) => p => { const a = a0 + p[0] / len * TAU, r = rm + p[1]; return [Math.cos(a) * r, Math.sin(a) * r]; };
+    // 一道弦纹：拉坯轮上转着画的一圈线，分两笔，落笔和提笔的接头叠出一点浓
+    const rings = L => L.flatMap(([r, w, c, a0 = rn() * TAU]) => [0, 1].map(i => stroke(arc(0, 0, r, a0 + i * Math.PI - .07, a0 + (i + 1) * Math.PI + .07, 90), w, { c, a: .04, b: .06, vary: .1, trem: .25, tail: 'blunt', fade: .9 })));
+
+    /* ---------- 料：画浓度图 ---------- */
+    // 三个通道：r 原样，g 糊 b1 像素，b 糊 b2 像素（晕散用）
+    function tri(S, b1, b2, X) {
+      const w = S.width, h = S.height, T = mk(w, h), g = T.getContext('2d');
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, w, h);
+      [['#f00', 0], ['#0f0', b1], ['#00f', b2]].forEach(([col, r], i) => {
+        const B = blur(i === 2 && X ? X : S, r), x = B.getContext('2d');
+        x.globalCompositeOperation = 'multiply';
+        x.fillStyle = col;
+        x.fillRect(0, 0, w, h);
+        g.globalCompositeOperation = 'lighter';
+        g.drawImage(B, 0, 0);
+      });
+      return T;
+    }
+    const grey = c => { const v = Math.round(Math.min(1, Math.max(0, c / 1.6)) * 255); return `rgb(${v},${v},${v})`; };
+    const toPath = P => { const p = new Path2D(); p.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) p.lineTo(P[i][0], P[i][1]); p.closePath(); return p; };
+    // 画浓度图（W×H）。o.s 缩放、(o.ox, o.oy) 原点：纹样坐标 → 像素；o.mm 一毫米多少像素（定水边、晕散有多宽）。
+    // 每一项：{ p 轮廓, c 浓度, g 渐变, w 进分水层, soft 湿画, clip 裁剪 } 或 { text, x, y, size, font } 或 { img, x, y, iw, ih }。
+    // clip 是一个 Path2D，或一串 Path2D / { p, r: 'evenodd' }（一个个叠着裁，取交集：用来让前面的石头挡住后面的）。
+    // 分几段做、每段之间 yield：主图的大图在空闲时一段段画，不一口气占住主线程
+    // 逼画布把攒着的绘制做掉：各拷一个像素到一张放在内存里的小画布上再读它（直接读大画布会被浏览器当成“老读像素”，降成软件画）
+    let FL = null;
+    const flush = G => { FL = FL || mk(1).getContext('2d', { willReadFrequently: true }); G.forEach(g => FL.drawImage(g.canvas, 0, 0, 1, 1, 0, 0, 1, 1)); FL.getImageData(0, 0, 1, 1); };
+    function* inkSteps(list, W, H, o = {}) {
+      const s = o.s ?? 1, ox = o.ox ?? 0, oy = o.oy ?? 0, mm = o.mm ?? 4;
+      const C = [0, 1, 2, 3, 4].map(() => mk(W, H)), G = C.map(c => c.getContext('2d'));
+      G.forEach((g, i) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); if (i !== 2) g.globalCompositeOperation = 'lighter'; });
+      let soft = false, t0 = performance.now(), k = 0;
+      const clipTo = (g, cl) => { for (const c of cl ? [].concat(cl) : []) c instanceof Path2D ? g.clip(c) : g.clip(c.p, c.r); };
+      for (const it of list) {
+        if (!it) continue;
+        if (it.erase) {
+          const path = it.path || (it.path = toPath(it.p));
+          for (const g of G) { g.save(); g.setTransform(s, 0, 0, s, ox, oy); clipTo(g, it.clip); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fill(path); g.restore(); }
+          k += 5;
+          continue;
+        }
+        const li = it.soft ? 3 : it.w ? 1 : 0;
+        if (li === 3) soft = true;
+        // nh：写在釉下的字。字的边本身洇开一点（糊半个像素），但不往外起一圈晕——另记一份，算晕散的时候扣掉
+        for (const g of (li === 1 ? [G[1], G[2]] : [G[li]]).concat(it.nh ? [G[4]] : [])) {
+          const mask = g === G[2];
+          g.save();
+          g.setTransform(s, 0, 0, s, ox, oy);
+          clipTo(g, it.clip);
+          if (it.text != null) {
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.translate(ox + it.x * s, oy + it.y * s);
+            g.rotate(it.r || 0);
+            g.font = `${it.wt || 400} ${it.size * s}px ${it.font}`;
+            g.textAlign = it.align || 'center';
+            g.textBaseline = it.base || 'middle';
+            g.fillStyle = mask ? '#fff' : grey(it.c);
+            if (it.nh && !mask && hasFilter) g.filter = `blur(${(it.size * .006).toFixed(2)}px)`;
+            g.fillText(it.text, 0, 0);
+            // 补笔：料不够的地方再描一遍，略错开一点，笔道里浓淡不匀
+            if (!mask) { g.globalAlpha = .3; g.fillText(it.text, it.size * s * .012, it.size * s * .008); }
+          } else if (it.img) {
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.drawImage(it.img, it.x, it.y, it.iw, it.ih);
+          } else {
+            const path = it.path || (it.path = toPath(it.p));
+            if (mask) g.fillStyle = '#fff';
+            else if (it.g && Math.hypot(it.g[2] - it.g[0], it.g[3] - it.g[1]) > 1e-9) {
+              const gr = g.createLinearGradient(it.g[0], it.g[1], it.g[2], it.g[3]);
+              gr.addColorStop(0, grey(it.c));
+              gr.addColorStop(1, grey(it.g[4]));
+              g.fillStyle = gr;
+            } else g.fillStyle = grey(it.c);
+            g.fill(path);
+            // 笔道里的料堆：叠在笔道上（它们都在笔道里面，遮罩那层不用画）
+            if (it.x && !mask) for (const e of it.x) { g.fillStyle = grey(e.c); g.fill(e.path || (e.path = toPath(e.p))); }
+          }
+          g.restore();
+        }
+        // 按时间切段：一段画十几毫秒就让一下。画布的绘制是攒着、到读像素时才一口气做的：o.flush（没有 WebGL 时的 2D 画面，
+        // 最后要整张读出来上色）就每攒一些先逼它做掉，不然前面切得再碎，上色那一下还是几百毫秒的长任务。
+        // 有 WebGL 时不逼：每逼一次都要等显卡做完，几百次下来主图的第一帧要晚好几秒；攒着的绘制在上传贴图时由显卡一口气做掉
+        k += 1 + (it.clip ? [].concat(it.clip).length * 2 : 0);
+        if (k > 30) { k = 0; if (o.flush) flush(G); if (performance.now() - t0 > 12) { yield; t0 = performance.now(); } }
+      }
+      yield;
+      // 水边：水干的时候料往边上走，积成一道深的。|水 − 糊过的水| 只在水边上大，再乘上“哪里有水”，就只剩水里面贴着边的那一圈
+      const E = blur(C[1], o.rim ?? mm * .3), e = E.getContext('2d');
+      e.globalCompositeOperation = 'difference';
+      e.drawImage(C[1], 0, 0);
+      e.globalCompositeOperation = 'multiply';
+      e.drawImage(C[2], 0, 0);
+      const g = G[0];
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'lighter';
+      g.drawImage(C[1], 0, 0);
+      g.globalAlpha = o.pool ?? 1;
+      g.drawImage(E, 0, 0);
+      g.globalAlpha = 1;
+      if (soft) g.drawImage(blur(C[3], mm * 1.6), 0, 0);
+      [C[1], C[2], C[3], E].forEach(c => { c.width = c.height = 1; });
+      yield;
+      if (o.raw) { C[4].width = 1; return C[0]; }
+      // 晕散那层不算 nh 的字：从总的浓度里减掉字（difference：总的一定不比字小，差就是去掉字以后的）
+      let X = null;
+      if (list.some(it => it && it.nh)) { X = mk(W, H); const x = X.getContext('2d'); x.drawImage(C[0], 0, 0); x.globalCompositeOperation = 'difference'; x.drawImage(C[4], 0, 0); }
+      C[4].width = 1;
+      return tri(C[0], o.b1 ?? mm * .22, o.b2 ?? mm * 1.1, X);
+    }
+    const ink = (...a) => { const it = inkSteps(...a); let r; while (!(r = it.next()).done); return r.value; };
+    const inkAsync = async (...a) => { const it = inkSteps(...a); let r; while (!(r = it.next()).done) await new Promise(f => setTimeout(f)); return r.value; };
+    // 钴料浓度 → 白瓷上看到的颜色（没有 WebGL 时的静态画面用；和着色器里 cobaltA 同一套吸收），按白瓷归一（浓度 0 是白）
+    function inkRGB(C) {
+      const sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+      const one = (i, C) => {
+        const k = lerp(lerp(lerp([3.5, 2.8, 1.35][i], [3.95, 3.15, 1.75][i], sm(.1, .3, C)), [4, 2.95, 1.38][i], sm(.3, .65, C)), [2.71, 3, 2.5][i], sm(.85, 1.4, C));
+        let x = .85 * Math.exp(-k * C) * 1.12;
+        x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14);
+        return x <= .0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - .055;
+      };
+      return [0, 1, 2].map(i => Math.round(Math.min(1, one(i, C) / one(i, 0)) * 255));
+    }
+    let LUT = null;
+    // 浓度图上色（白底上的钴蓝），改在原图上。大图分几段上，每段之间让出主线程
+    function* tintSteps(T) {
+      if (!LUT) LUT = Array.from({ length: 256 }, (_, i) => inkRGB(i / 255 * 1.6));
+      // 只读一次整张，按行分段算，最后一次写回
+      const g = T.getContext('2d'), W = T.width, H = T.height, n = Math.max(16, Math.floor(260000 / W)), d = g.getImageData(0, 0, W, H), a = d.data;
+      for (let y = 0; y < H; y += n) {
+        for (let i = y * W * 4, e = Math.min(H, y + n) * W * 4; i < e; i += 4) { const c = LUT[Math.max(a[i], a[i + 1] * .9) | 0]; a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; a[i + 3] = 255; }
+        yield;
+      }
+      g.putImageData(d, 0, 0);
+      return T;
+    }
+    const tint = T => { const it = tintSteps(T); let r; while (!(r = it.next()).done); return r.value; };
+    const tintAsync = async T => { const it = tintSteps(T); let r; while (!(r = it.next()).done) await new Promise(f => setTimeout(f)); return r.value; };
+    // DOM 里的一行字 → 写进浓度图的一项（字形、字号、粗细取它的计算样式，位置对齐）：釉下的字和上面透明的 DOM 字重合，选中、改字都照常
+    function textItem(el, box, k, c) {
+      const t = el.textContent;
+      if (!t.trim()) return null;
+      const cs = getComputedStyle(el), rg = document.createRange();
+      rg.selectNodeContents(el);
+      const r = rg.getBoundingClientRect(), size = parseFloat(cs.fontSize), g = mk(1).getContext('2d');
+      g.font = `${cs.fontWeight} ${size * k}px ${cs.fontFamily}`;
+      const m = g.measureText(t);
+      return { text: t, x: (r.left - box.left) * k, y: (r.top - box.top) * k + (r.height * k - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent, size: size * k, wt: cs.fontWeight, font: cs.fontFamily, align: 'left', base: 'alphabetic', c, w: 1, nh: 1 };
+    }
+    const FONTS = { cjk: '"Ma Shan Zheng", "Kaiti SC", STKaiti, KaiTi, "楷体", serif', lat: '"Cormorant SC", "Cormorant Garamond", Garamond, Georgia, serif' };
+    return { bz, ring, arc, mid, crs, resample, wob, ss, lump, stroke, dab, wash, blot, place, erase, bend, rings, ink, inkAsync, inkRGB, tint, tintAsync, textItem, FONTS };
+  })());
+</script>
+
+<script data-part="m-flora">
+  // 花叶：莲、叶、缠枝莲。都排在一条直带子上（x 沿带子，y 横过带子），要弯成一圈就 Por.place(…, Por.bend(…))。
+  // 每一朵、每一片都随手变一点：瓣数、长短、宽窄、歪斜、浓淡，没有两朵一样的
+  Object.assign(Por, (() => {
+    const { TAU, lerp, bz, crs, stroke, wash, mid, erase, rn, jt } = Por;
+    // 卷须、卷叶：从 (x, y) 朝 a 的方向起笔，越卷越紧（转弯半径从 r0 收到四分之一）
+    function curl(x, y, a, len, r0, dir = 1, n = 36) {
+      const pts = [[x, y]];
+      let h = a, rad = r0;
+      const ds = len / n, k = Math.pow(.25, 1 / n);
+      for (let i = 0; i < n; i++) { h += dir * ds / rad; rad *= k; x += Math.cos(h) * ds; y += Math.sin(h) * ds; pts.push([x, y]); }
+      return pts;
+    }
+    // 局部坐标系：原点 o，u 轴朝 ang，v 轴在它左手边；sc 缩放（f.k 记着，笔宽要乘它），sq 把 v 压扁（画侧面一点的花）
+    const frame = (o, ang, sc, sq = 1) => { const c = Math.cos(ang), s = Math.sin(ang), f = ([u, v]) => [o[0] + (u * c - v * sq * s) * sc, o[1] + (u * s + v * sq * c) * sc]; f.k = sc; return f; };
+    const ID = p => p;
+    ID.k = 1;
+    // 一片花瓣、叶子的形：从 B 长到 T，最宽 w；bend 让中线往左（正）弯，prof 是宽度沿长度的变化。返回左右两条边（都从根到尖）、中线、外轮廓
+    function lens(B, T, w, o = {}) {
+      const n = o.n || 14, bend = o.bend || 0, prof = o.prof || (t => Math.pow(Math.sin(Math.PI * Math.pow(t, .75)), .8));
+      const dx = T[0] - B[0], dy = T[1] - B[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      const C = [], L = [], Rr = [];
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, bo = bend * l * (t * t * 1.3 + 4 * t * (1 - t) * .4);
+        const cx = B[0] + dx * t + nx * bo, cy = B[1] + dy * t + ny * bo, hw = w * .5 * prof(t);
+        C.push([cx, cy]); L.push([cx + nx * hw, cy + ny * hw]); Rr.push([cx - nx * hw, cy - ny * hw]);
+      }
+      return { C, L, R: Rr, nx, ny, out: L.concat(Rr.slice(1, -1).reverse()) };
+    }
+    // 花瓣、叶子：先勾——从根上起笔（按下去一顿），左右各一笔，往尖上越走越提、出锋，在尖上收拢（两笔碰头的地方料叠得浓）；再填色（分水）：
+    // 一层水铺满（有的没铺到线、留一道白，有的漫过了线），根上再罩一层浓的、只到一半，边随手进出；
+    // o.ribs 大瓣上顺着瓣走一两笔细筋；有叶脉的（o.vein）劈成两半填，中间留一道白，再顺着中线勾一笔叶筋
+    function petal(S, f, B, T, w, o = {}) {
+      const sz = 1 + jt() * .14;
+      T = [B[0] + (T[0] - B[0]) * sz, B[1] + (T[1] - B[1]) * sz];
+      const Ls = lens(B, T, w * (1 + jt() * .18), { ...o, bend: (o.bend || 0) + jt() * .12 });
+      const lw = (o.lw ?? .05) * f.k, ci = o.ci ?? .95;
+      const cw = (o.cw ?? .36) * (.82 + rn() * .36), ins = lw * (rn() < .25 ? -.3 : .5 + rn() * 1.1), jit = lw * .8;
+      if (o.vein) {
+        const v = o.vein, sh = (P, d) => P.map(([x, y]) => [x + Ls.nx * d, y + Ls.ny * d]);
+        S.push(wash(Ls.L.concat(sh(Ls.C, v).reverse()).map(f), cw, { ins, jit, n: 40 }));
+        S.push(wash(Ls.R.concat(sh(Ls.C, -v).reverse()).map(f), cw * (.8 + rn() * .4), { ins, jit, n: 40 }));
+        S.push(stroke(Ls.C.slice(0, -2).map(f), lw * .7, { c: ci * .85, a: .1, b: .7, vary: .3 }));
+      } else S.push(wash(Ls.out.map(f), cw, { ins, jit, n: 48 }));
+      // 根上罩一层浓的
+      const I = lens(mid(B, T, .03), mid(B, T, .34 + rn() * .26), w * (.6 + rn() * .22), { ...o, n: 10 });
+      S.push(wash(I.out.map(f), (o.cd ?? .3) * (.75 + rn() * .5), { ins: lw * .5, jit: lw * 1.2, n: 32 }));
+      for (let j = 0; j < (o.ribs || 0); j++) {
+        const s = (j - (o.ribs - 1) / 2) * .34 + jt() * .1, P = Ls.C.slice(1, Math.round(Ls.C.length * (.55 + rn() * .15))).map(([x, y], i, A) => { const k = s * w * .5 * Math.sin(Math.PI * Math.min(1, (i + 1) / A.length * .8 + .1)); return [x + Ls.nx * k, y + Ls.ny * k]; });
+        S.push(stroke(P.map(f), lw * .55, { c: ci * .7, head: 'tip', a: .2, b: .6, vary: .3 }));
+      }
+      for (const side of [Ls.L, Ls.R]) S.push(stroke(side.map(f), lw * (.85 + rn() * .4), { c: ci * (.9 + rn() * .2), a: .16, b: .55, fade: .7, vary: .35 }));
+      return Ls.out.map(f);
+    }
+    // 莲（正面略侧的一朵，缠枝莲里的样子）：花头宽、矮，像一把打开的扇子——当中一大瓣尖朝上，两边各三瓣一层层往外摊，
+    // 越往外越平、瓣尖往下垂；后面两瓣只露出尖，从当中那瓣两边探出来；最底下两小瓣往外翻，托着花；花托一个小碗。
+    // 前面的挡住后面的：后面那瓣被挡住的一截不勾线、不填色（青花本来就这么画，不会像 X 光片那样透出来），叠不出一团死黑。
+    // B 是花托底下（梗接上来的地方），d 是花开的方向（单位向量），sc 大小（整朵高约 1、宽约 2）。
+    // 返回 { S 笔, hull 每一部分的外轮廓 }
+    function lotus(B, d, sc) {
+      const ux = d[1], uy = -d[0];
+      const f = ([u, v]) => [B[0] + (u * ux + v * d[0]) * sc, B[1] + (u * uy + v * d[1]) * sc];
+      f.k = sc;
+      const parts = [], P = fn => { const S = []; parts.push({ S, poly: fn(S) }); };
+      const lean = jt() * .08, op = .92 + rn() * .16;   // op：开得大一点还是收一点
+      // 莲瓣胖、瓣尖收得急：中段以下鼓着，过了六成往尖上一收，像个桃尖拱
+      const prof = t => (t < .62 ? Math.pow(Math.sin(Math.PI * t / 1.24), .55) : 1 - Math.pow((t - .62) / .38, 1.6));
+      const pet = (b, t, w, o) => P(S => petal(S, f, b, t, w, { lw: .04, ci: 1, n: 18, prof, ...o }));
+      // 从后往前：后面两瓣（最深，填得浓）、最外两瓣（摊平、尖往下垂）、中间两瓣、里面两瓣、当中一瓣。瓣里填得满、浓，
+      // 前一瓣和后一瓣之间靠勾线和线里留的一道白分开
+      for (const s of [-1, 1]) pet([s * .05, .3], [s * .3 * op + lean, .98], .3, { bend: -s * .04, cw: .66, cd: .3 });
+      for (const s of [-1, 1]) pet([s * .14, .16], [s * 1.02 * op + lean * .5, .24 + jt() * .05], .34, { bend: s * .3, cw: .52, cd: .36, ribs: 1 });
+      for (const s of [-1, 1]) pet([s * .11, .19], [s * .8 * op + lean * .7, .64 + jt() * .05], .38, { bend: s * .16, cw: .46, cd: .38, ribs: 1 });
+      for (const s of [-1, 1]) pet([s * .07, .2], [s * .46 * op + lean, .9 + jt() * .04], .4, { bend: s * .06, cw: .42, cd: .38, ribs: 1 });
+      pet([0, .18], [lean * 1.4, 1.04], .44, { bend: jt() * .06, cw: .38, cd: .4, ribs: 2, lw: .044 });
+      // 底下往外翻的两小瓣
+      for (const s of [-1, 1]) pet([s * .04, .12], [s * .5 * op, .02 + jt() * .04], .24, { bend: -s * .4, cw: .55, cd: .3 });
+      // 花托：一个小碗，下沿勾一笔，里面一层浓的
+      P(S => {
+        const C = [[-.16, .15], [-.13, .07], [-.06, .015], [0, 0], [.06, .015], [.13, .07], [.16, .15], [0, .17]].map(([u, v]) => f([u + jt() * .01, v]));
+        S.push(wash(C, .55 + rn() * .1, { ins: .006 * sc, jit: .008 * sc, n: 30 }));
+        S.push(stroke(crs(C.slice(0, 7), 3), .04 * sc, { c: 1, a: .14, b: .4, vary: .3 }));
+        return C;
+      });
+      const S = [];
+      parts.forEach(p => S.push(erase(p.poly), ...p.S));
+      return { S: S.filter(Boolean), hull: parts.map(p => p.poly).filter(Boolean) };
+    }
+    // 一片叶：根在 B，朝 a 长 L，最宽 w；叶身弯（bend），根上宽、往尖上收，尖略往一边勾。勾线加填色，两半各填一层，
+    // 叶筋那里只留一线白、再勾一笔筋。gourd 是葫芦叶（中段收一道腰）
+    function leaf(S, B, a, L, w, bend, gourd) {
+      const T = [B[0] + Math.cos(a) * L, B[1] + Math.sin(a) * L];
+      const prof = gourd ? t => Math.pow(Math.sin(Math.PI * Math.pow(t, .8)), .8) * (1 - .4 * Math.exp(-Math.pow((t - .52) / .1, 2))) : t => Math.pow(Math.sin(Math.PI * Math.pow(t, .62)), .7);
+      petal(S, ID, B, T, w, { bend, prof, lw: L * .05, ci: 1, cw: .5, cd: .3, vein: L * .012 });
+    }
+    // 缠枝莲：一根主藤做波浪，一个波长里两朵莲——一朵在波谷的弯里朝外开，一朵在波峰的弯里朝里开。
+    // 花不是直接长在主藤上：主藤过零的地方分出一根细些的枝，主藤往弯底下沉，枝却平着往前走、略往上拱，两根分开成一个叉，
+    // 花头长在枝梢上，斜着朝弯口开；主藤从花底下绕过去。分枝起头的地方往回长一片叶，枝和主藤之间的空当里垂一片小叶，
+    // 主藤另一侧挂一片叶、甩一根卷须。藤、枝、叶、卷须先画，花后画、先抹掉自己那块：被花挡住的那截就没了。
+    // len×h 的直带子上排 n 个波长
+    function scroll(len, h, n, o = {}) {
+      const S = [], Tw = len / n, A = h * .17, k = TAU / Tw;
+      const vy = x => A * Math.sin(k * x);
+      const wv = h * (o.vine || .042), sz = h * (o.flower || .5) * .92;
+      const back = [], add = x => { if (x) back.push(x); };
+      // 主藤：分几笔接着画，每笔长短不一（接头不会排成一样的间隔），接头处叠浓
+      for (let x = -Tw * .04; x < len;) {
+        const x0 = x, x1 = Math.min(len + Tw * .04, x + Tw * (.34 + rn() * .3)), pts = [];
+        for (let j = 0; j <= 30; j++) { const xx = lerp(x0, x1, j / 30); pts.push([xx, vy(xx)]); }
+        add(stroke(pts, wv * (.9 + rn() * .2), { c: .98, a: .07, b: .22, vary: .32, pool: 1, heap: .6, tail: rn() < .5 ? 'blunt' : 'tip' }));
+        x = x1 - Tw * (.02 + rn() * .03);
+      }
+      // 半个波长：x0 是主藤往弯底下去的那个过零点，sg = 1 弯口朝外（花朝外开），-1 朝里。局部坐标 (u, v)：u 沿带子，v 朝弯口
+      for (let i = 0; i < n * 2; i++) {
+        const sg = i & 1 ? 1 : -1, x0 = i * Tw / 2, M = ([u, v]) => [x0 + u, sg * v], Y = u => -A * Math.sin(k * u);
+        const us = Tw * (.025 + rn() * .015), fb = [Tw * .2 + jt() * Tw * .02, h * (.01 + jt() * .02)], dir = [.36 + jt() * .1, 1];
+        const br = bz([us, Y(us)], [us + Tw * .07, Y(us) + h * .03], [fb[0] - Tw * .07, fb[1] - h * .02], fb, 16);
+        add(stroke(br.map(M), wv * .68, { c: .96, a: .1, b: .2, vary: .3, tail: 'blunt' }));
+        // 叶：分枝起头往回、往上长一片；枝和主藤之间的空当里垂一片小的；主藤另一侧挂一片，再甩一根卷须
+        leaf(back, M(br[2]), Math.atan2(sg * (.8 + jt() * .2), -.6 + jt() * .2), h * .32 * (1 + jt() * .15), h * .17, sg * .22, rn() < .15);
+        const lm = br[10];
+        leaf(back, M(lm), Math.atan2(sg * -(.75 + jt() * .2), .65 + jt() * .2), h * .22 * (1 + jt() * .15), h * .12, -sg * .2, false);
+        const ul = -Tw * (.01 + rn() * .02);
+        leaf(back, M([ul, Y(ul)]), Math.atan2(sg * -(.9 + jt() * .2), .35 + jt() * .2), h * .32 * (1 + jt() * .15), h * .17, -sg * .22, rn() < .15);
+        // 主藤上再挂一片小的，朝外
+        const u2 = -Tw * (.12 + rn() * .03);
+        leaf(back, M([u2, Y(u2)]), Math.atan2(sg * (.9 + jt() * .2), -.3 + jt() * .2), h * .2 * (1 + jt() * .15), h * .11, sg * .2, false);
+        const ut = Tw * (.12 + rn() * .03), c0 = M([ut, Y(ut)]);
+        add(stroke(curl(c0[0], c0[1], Math.atan2(sg * -.85, .5), h * .32, h * .09, sg > 0 ? -1 : 1, 30), wv * .42, { c: .92, a: .08, b: .7, vary: .25 }));
+        // 花：在枝梢上，斜着朝弯口开
+        const dl = Math.hypot(...dir), L = lotus(M(fb), [dir[0] / dl, sg * dir[1] / dl], sz * (1 + jt() * .08));
+        S.push(...L.S);
+      }
+      return back.concat(S);
+    }
+    return { curl, frame, ID, lens, petal, lotus, leaf, scroll };
+  })());
+</script>
+
+<script data-part="m-fret">
+  // 回纹：方回字一个接一个，站在一条底线上。手画的：每个回字大小、歪斜、拐角各差一点，一个回字分两笔画完
+  Object.assign(Por, (() => {
+    const { lerp, stroke, rn, jt } = Por;
+    // 直带子上排 n 个（n 不给就按近似方块排满）
+    function fret(len, h, n, o = {}) {
+      n = n || Math.max(1, Math.round(len / (h * 1.12)));
+      const S = [], Tw = len / n, y0 = -h * .44, sy = h * .88, lw = Math.min(Tw, sy) * (o.w || .1), c = o.c ?? 1;
+      // 单元里的折线：单位方块，x 0–1 沿带子，y 0–1 从里往外
+      const U = [[0, 0], [0, 1], [.86, 1], [.86, .19], [.2, .19], [.2, .8], [.66, .8], [.66, .38], [.4, .38], [.4, .6]];
+      for (let i = 0; i < n; i++) {
+        const x = i * Tw + jt() * Tw * .04, sc = 1 + jt() * .06, sk = jt() * .05, yo = jt() * sy * .04;
+        const P = U.map(([u, v], j) => { u += j ? jt() * .04 : 0; v += j ? jt() * .04 : 0; return [x + (u + v * sk) * Tw * .98 * sc, y0 + yo + v * sy * sc]; });
+        const cut = 4 + (rn() * 3 | 0);
+        S.push(stroke(P.slice(0, cut + 1), lw * (.9 + rn() * .2), { c: c * (.88 + rn() * .22), a: .05, b: .06, tail: 'blunt', vary: .32 }));
+        S.push(stroke(P.slice(cut), lw * (.85 + rn() * .2), { c: c * (.88 + rn() * .22), a: .08, b: .25, vary: .32 }));
+      }
+      // 底线：分几笔拉过去，接头处叠浓
+      const seg = Math.max(1, Math.round(n / (4 + rn() * 3)));
+      for (let i = 0; i < n; i += seg) {
+        const pts = [];
+        for (let s = 0; s <= 12; s++) pts.push([lerp(i * Tw - Tw * .06, Math.min(n, i + seg) * Tw + Tw * .06, s / 12), y0]);
+        S.push(stroke(pts, lw * (.9 + rn() * .2), { c, a: .04, b: .06, tail: 'blunt', vary: .15 }));
+      }
+      return S;
+    }
+    return { fret };
+  })());
+</script>
+
+<script data-part="m-land">
+  // 盘心的山水：左边近处一座主山（主峰高，顶上一块圆的矾头，右肩一级级落下来，肩上一棵松探出去），前面一座矮些的山、山腰平处一座亭，
+  // 左前方一道斜坡，水边两块石头；右边中景两座山化在雾里，山脚一道矮洲、几棵树，远山一抹淡水；水上一条船、一块石头，天上月亮、如意云、三只雁。
+  // 青花画山水是“勾、皴、点、染”，一座山这样画：
+  // 勾——轮廓分几笔，笔有提按，背光那一侧下笔重、受光那一侧轻，笔和笔的接头叠出一点浓；
+  // 皴——披麻皴：从轮廓上截一段往里平移出去几笔，顺着山形弯，一组两三笔、越往里越短越淡，背光的坡上多；
+  //   背光的坡上再从轮廓往下拖几笔短的；主峰、肩上往下一道折线，折的背光一边罩一片上宽下尖的水（斧劈那样）；
+  // 染（分水）——贴着轮廓往里一层层罩：最淡的一层铺满，再罩二浓、正浓、头浓，一层比一层窄，背光的坡上每层都铺得深；
+  //   层的下沿是水干出来的边，随手进出，边上积一道料。所以一座山头浓、脚淡，前面那座的淡脚衬着后面那座的浓头，山一层层叠出来；
+  //   远山、中景只罩淡的、化在雾里，近山层层都罩；
+  // 点——苔点在峰顶、肩上，一簇三五点，大小不一、有横有竖，笔按下去拖个小尾巴，有的压在轮廓线上、有的探出去。
+  // 前面的山先把自己那块抹掉，所以不会透出后面的线
+  Object.assign(Por, (() => {
+    const { TAU, lerp, bz, ring, arc, crs, resample, wob, ss, stroke, dab, wash, erase, rn, jt } = Por;
+    // o.wide：只要右半边那段平远的景（中景的山、矮洲、水、船），不要近处的山、松、亭——扇面那种又扁又宽的框用
+    function landscape(o = {}) {
+      Por.seed(23);
+      const S = [], add = (x, clip) => { if (x) S.push(clip ? { ...x, clip } : x); };
+      const pathOf = P => { const p = new Path2D(); p.moveTo(P[0][0], P[0][1]); for (const q of P) p.lineTo(q[0], q[1]); p.closePath(); return p; };
+      // 沿一条线分几笔勾（笔和笔之间叠一点，接头处料浓）
+      const outline = (P, w, c, k = 3, o = {}, clip) => {
+        const n = P.length;
+        for (let i = 0; i < k; i++) {
+          const a = Math.max(0, Math.floor(n * i / k) - 1), b = Math.min(n, Math.ceil(n * (i + 1) / k) + 2);
+          add(stroke(P.slice(a, b), w * (.8 + rn() * .4), { c: c * (.9 + rn() * .2), a: .12, b: .4, vary: .45, trem: 1.2, ...o }), clip);
+        }
+      };
+      // 贴着一条线的一层水：从 P 往 dir 方向铺 d 深，远的那一边是毛的
+      const band = (P, d, c, o = {}) => {
+        const z = wob(10), [dx, dy] = o.dir || [0, 1];
+        const lo = P.map(([x, y], i) => { const k = d * (.5 + .5 * (z(i / (P.length - 1)) + 1)); return [x + dx * k, y + dy * k]; }).reverse();
+        add(wash(P.concat(lo), c, { jit: o.jit ?? d * .12, soft: o.soft, n: 90 }), o.clip);
+      };
+      // 点叶树：树干一笔、下粗上细，三根枝；叶是三四团横点，一团五到九点，点有大有小
+      const tree = (x, y, s, lean = 0) => {
+        const T = bz([x, y], [x + lean * s * .15, y - s * .35], [x + lean * s * .3 - s * .03, y - s * .65], [x + lean * s * .4, y - s * .95], 10);
+        add(stroke(T, s * .08, { c: .95, a: .15, b: .55, vary: .3, trem: .6 }));
+        for (let j = 0; j < 3; j++) { const p = T[4 + j * 2], sd = j & 1 ? 1 : -1; add(stroke([p, [p[0] + sd * s * .16, p[1] - s * .1], [p[0] + sd * s * .28, p[1] - s * .17]], s * .04, { c: .9, b: .6 })); }
+        for (let g = 0; g < 4; g++) {
+          const cx = x + lean * s * .3 + jt() * s * .6, cy = y - s * (.62 + rn() * .42);
+          for (let j = 0, n = 5 + (rn() * 5 | 0); j < n; j++) add(dab(cx + jt() * s * .34, cy + jt() * s * .16, s * (.035 + rn() * .03), 1 + rn() * .25, jt() * .7, 1.5 + rn() * .6));
+        }
+      };
+      // 一座山（一块山石）。F.k 轮廓上的几个折点（从左脚到右脚），F.foot 底；F.tone 浓淡（远的淡）；F.mist 化在雾里（到多深为止）；
+      // F.peaks 点苔的折点；F.folds 从峰上往下的折线（三次贝塞尔的四个点）；F.ridges 山里几道脊；F.shi 皴的多少；F.lw、F.sw 勾和皴的笔宽；
+      // F.shore 脚在水里；F.sharp 石头：折点之间是直的、折处只削掉一点角，有棱有角，不是一团圆的
+      const cut = (K, e) => [K[0], ...K.slice(0, -1).flatMap((p, i) => [[lerp(p[0], K[i + 1][0], e), lerp(p[1], K[i + 1][1], e)], [lerp(p[0], K[i + 1][0], 1 - e), lerp(p[1], K[i + 1][1], 1 - e)]]).slice(1, -1), K[K.length - 1]];
+      const form = F => {
+        const tone = F.tone ?? 1, lw = F.lw ?? .0064, sw = F.sw ?? .0032;
+        let top = resample(F.sharp ? cut(cut(F.k, .14), .25) : crs(F.k, 8), .003);
+        const m = top.length;
+        const N = top.map((p, i) => { const q = top[Math.min(m - 1, i + 1)], r = top[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });   // 朝山里的法线
+        // 轮廓随手抖一点（几个像素），不是机器画的光滑线
+        const zt = wob(Math.max(4, Math.round(m / 7)));
+        top = top.map((p, i) => [p[0] + N[i][0] * zt(i / (m - 1)) * .0016, p[1] + N[i][1] * zt(i / (m - 1)) * .0016]);
+        // 背光：朝右的坡（光从左上来）。沿轮廓抹匀
+        let sh = N.map(([nx]) => ss(-.15, .55, -nx));
+        sh = sh.map((_, i) => { let s = 0, c = 0; for (let j = -7; j <= 7; j++) if (sh[i + j] != null) { s += sh[i + j]; c++; } return s / c; });
+        const yt = Math.min(...top.map(q => q[1])), y1 = F.foot, H = y1 - yt, yb = F.shore ? y1 : y1 + .04;
+        // 化在雾里的山，折和皴都收在雾的上面，不戳进雾里
+        const yl = F.mist ? lerp(yt, y1, F.mist) - H * .06 : 1e9;
+        const P = top.concat([[top[m - 1][0], yb], [top[0][0], yb]]);
+        add(erase(P));
+        const C = [{ p: pathOf(P), r: 'nonzero' }];
+        // 往山里罩的方向：法线和“往下”掺着，陡坡上的层不至于薄成一条线
+        const D = N.map(([nx, ny]) => { const x = nx * .6, y = ny * .6 + .4, l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
+        const inset = (d, i0 = 0, i1 = m - 1) => top.slice(i0, i1 + 1).map((p, j) => { const i = i0 + j, k = typeof d === 'function' ? d(i / (m - 1), i) : d; return [p[0] + D[i][0] * k, p[1] + D[i][1] * k]; });
+        const up = top.map((p, i) => [p[0] - N[i][0] * .003, p[1] - N[i][1] * .003]);
+        // 分水的一层：贴着一道脊（轮廓或山里的脊）往里罩 d0 + d1·背光 那么深（按山高算），下沿顺着脊走、随手进出。
+        // soft 是趁湿罩的那一层：没有水边，往里慢慢淡下去
+        const layer = (d0, d1, c, jit, soft, Ps = top, i0 = 0) => {
+          const z = wob(12), lo = Ps.map((p, j) => { const i = i0 + j, k = H * (d0 + d1 * sh[i]) * (.8 + .4 * (z(j / (Ps.length - 1)) * .5 + .5)) * (Ps === top ? 1 : Math.sin(Math.PI * Math.min(1, j / (Ps.length - 1) * 1.15 + .05)) ** .5); return [p[0] + D[i][0] * k, p[1] + D[i][1] * k]; });
+          const hi = Ps === top ? up : Ps;
+          add(wash(hi.concat(lo.reverse()), c * tone, { jit: H * jit, n: Math.max(40, Ps.length * 1.2 | 0), soft }), C);
+        };
+        // 最淡的一层铺满；化在雾里的，下沿是一道毛边，再往下湿着洇一点
+        if (F.mist) {
+          const z = wob(8), ym = lerp(yt, y1, F.mist);
+          const low = top.map(([x, y], i) => [x, Math.max(y + H * .12, ym + z(i / (m - 1)) * H * .07)]).reverse();
+          add(wash(up.concat(low), .14 * tone, { jit: H * .03, n: 160 }), C);
+          add(wash(up.concat(low.map(([x, y]) => [x, y + H * .1])), .06 * tone, { soft: 1, n: 120 }), C);
+        } else add(wash(P, .14 * tone, { ins: .002, jit: H * .02, n: 160 }), C);
+        const L = F.layers ?? [[.18, .32, .22, .02, 1], [.07, .18, .2, .02], [.016, .07, .27, .012]];   // 二浓（趁湿罩，往里化开）、正浓、头浓
+        L.forEach(l => layer(...l));
+        // 山里的脊：从轮廓上截一段往里挪，一头连着轮廓、一头往下走深，像山上伸下来的一道支脉。脊下面也罩两层水、勾一笔，
+        // 一座山就分出几个面，一面压一面
+        const RG = [];
+        for (let r = 0, nr = F.ridges ?? 0; r < nr; r++) {
+          const span = Math.round(m * (.22 + rn() * .2)), i0 = Math.round((r + .5) / nr * m + jt() * m * .2 - span / 2), a = Math.max(2, i0), b = Math.min(m - 3, i0 + span);
+          if (b - a < 12) continue;
+          const dep = H * (.16 + rn() * .14), down = rn() < .5;
+          const R = inset((t, i) => { const u = (i - a) / (b - a), e = down ? u : 1 - u; return dep * (.25 + .75 * Math.pow(e, .8)); }, a, b);
+          layer(.1, .14, .16, .02, 1, R, a);
+          layer(.025, .06, .2, .012, 0, R, a);
+          RG.push(R);
+        }
+        RG.forEach(R => add(stroke(R.slice(2), lw * (.65 + rn() * .3), { c: (.8 + rn() * .2) * (.55 + .45 * tone), head: 'tip', a: .15, b: .4, vary: .45, trem: 1.2 }), C));
+        // 折：从峰上往下一道。折的背光一边一片上宽下尖的水，两层；折线本身一笔，上浓下淡；旁边顺着带一两笔细的
+        (F.folds || []).forEach(fd => {
+          const y0 = fd[0][1], e = Math.min(1, Math.max(.2, (yl - y0) / (fd[3][1] - y0)));
+          const Lf = bz(...fd.map(([x, y]) => [x, y0 + (y - y0) * e]), 18), wd = H * (F.fw ?? .13);
+          const side = k => Lf.map(([x, y], i) => { const t = i / (Lf.length - 1), d = wd * k * Math.pow(1 - t, .7) * Math.min(1, .3 + t * 5); return [x + d, y + d * .3]; });
+          add(wash(Lf.concat(side(1).reverse()), .18 * tone, { jit: wd * .18, n: 60 }), C);
+          add(wash(Lf.concat(side(.5).reverse()), .24 * tone, { jit: wd * .14, n: 50 }), C);
+          add(stroke(Lf.slice(0, Math.round(Lf.length * (.6 + rn() * .3))), lw * .9, { c: .65 + .35 * tone, b: .6, vary: .45, trem: 1.2 }), C);
+          for (let j = 1; j <= 2; j++) { const d = wd * (.2 + j * .32) * (.8 + rn() * .4); add(stroke(Lf.slice(2 + j * 2, Math.round(Lf.length * (.55 + rn() * .3))).map(([x, y]) => [x + d, y + d * .3]), sw * .85, { c: (.72 - j * .1) * (.55 + .45 * tone), head: 'tip', b: .6, vary: .45, trem: 1.3 }), C); }
+        });
+        // 披麻皴：从轮廓底下起笔，顺着坡往下拖，一组两三笔大致平行、长短不一，像一缕缕麻；靠边的顺着轮廓的斜势，
+        // 越往山里越竖。背光的坡上多、浓，受光的坡上少、淡。笔多是露锋进去、出锋收住
+        for (let g = 0, ng = Math.round((F.shi ?? 1) * (6 + rn() * 4)); g < ng; g++) {
+          let i = 0;
+          for (let k = 0; k < 8; k++) { i = 2 + Math.floor(rn() * (m - 4)); if (sh[i] > rn() * .85) break; }
+          const q = top[i + 1], r = top[i - 1], tl = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1;
+          let tx = (q[0] - r[0]) / tl, ty = (q[1] - r[1]) / tl;
+          if (ty < 0) { tx = -tx; ty = -ty; }                        // 顺着轮廓往下坡的方向
+          const dx0 = tx * .65 + N[i][0] * .2, dy0 = ty * .65 + .35 + N[i][1] * .2, dl = Math.hypot(dx0, dy0), fx = dx0 / dl, fy = dy0 / dl;
+          const nl = 2 + (rn() * 2.4 | 0), Ln = H * (.22 + rn() * .3) * (.7 + .5 * sh[i]), gap = H * (.03 + rn() * .02);
+          for (let j = 0; j < nl; j++) {
+            const st = H * (.02 + rn() * .05) + j * gap * .4, x0 = top[i][0] + N[i][0] * (st + j * gap), y0 = top[i][1] + N[i][1] * (st + j * gap), l = Math.min(Ln * (1 - j * .18) * (.8 + rn() * .4), (yl - y0) / fy);
+            if (l < H * .06) continue;
+            const e = [x0 + fx * l, y0 + fy * l], bw = (rn() - .5) * l * .16;
+            add(stroke(bz([x0, y0], [x0 + fx * l * .33 - fy * bw, y0 + fy * l * .33 + fx * bw], [x0 + fx * l * .66 - fy * bw * 1.4, y0 + fy * l * .66 + fx * bw * 1.4], e, 12), sw * (.75 + rn() * .55), { c: (.62 + .3 * sh[i] - j * .08) * (.85 + rn() * .3) * (.5 + .5 * tone), head: rn() < .65 ? 'tip' : 'press', a: .15, b: .55, vary: .45, trem: 1.3 }), C);
+          }
+        }
+        // 再从轮廓上截一两段往里平移一笔，顺着山形弯（山的一层层）
+        for (let g = 0, ng = Math.round((F.shi ?? 1) * (1 + rn() * 2)); g < ng; g++) {
+          const i0 = Math.floor(rn() * m), span = Math.round(m * (.1 + rn() * .14)), a = Math.max(1, i0 - (span >> 1)), b = Math.min(m - 2, i0 + (span >> 1));
+          if (b - a < 6 || sh[i0] < .4) continue;
+          add(stroke(inset(H * (.06 + rn() * .08), a, b), sw * (.8 + rn() * .5), { c: .66 * (.85 + rn() * .3) * (.5 + .5 * tone), head: 'tip', a: .15, b: .5, vary: .45, trem: 1.3 }), C);
+        }
+        // 勾：轮廓分几笔，背光那一侧下笔重
+        for (let i = 0, kq = Math.max(2, Math.round(m / 45 + rn())); i < kq; i++) {
+          const a = Math.max(0, Math.floor(m * i / kq) - 2), b = Math.min(m, Math.ceil(m * (i + 1) / kq) + 3), s = sh.slice(a, b).reduce((x, y) => x + y, 0) / (b - a);
+          add(stroke(top.slice(a, b), lw * (.72 + .6 * s) * (.85 + rn() * .3), { c: (.85 + .25 * s) * (.55 + .45 * tone) * (.92 + rn() * .16), a: .1, b: .35, vary: .45, trem: 1.1, tail: rn() < .4 ? 'blunt' : 'tip' }));
+        }
+        // 脚在水里：贴水一道断断续续的线
+        if (F.shore) for (let x = top[0][0] + .006; x < top[m - 1][0] - .01;) { const l = .02 + rn() * .04, x1 = Math.min(top[m - 1][0] - .004, x + l); add(stroke([[x, y1 - .002 + jt() * .003], [(x + x1) / 2, y1 + .001], [x1, y1 - .002 + jt() * .003]], lw * .7, { c: .7, head: 'tip', vary: .4 })); x = x1 + .004 + rn() * .012; }
+        // 点苔：峰顶、肩上各一簇，沿着轮廓散开；有的压在线上，有的探出去
+        const moss = (bi, n, r) => {
+          for (let k = 0; k < n; k++) {
+            const j = Math.min(m - 2, Math.max(1, bi + Math.round(jt() * 2 * Math.max(4, n * 2.4)))), p = top[j], off = (rn() - .45) * r * 2.6, vert = rn() < .3;
+            const ta = Math.atan2(top[j + 1][1] - top[j - 1][1], top[j + 1][0] - top[j - 1][0]);
+            add(dab(p[0] + N[j][0] * off, p[1] + N[j][1] * off, r * (.5 + rn() * .8), 1.08 + rn() * .3, vert ? Math.PI / 2 + jt() * .5 : ta + jt() * .6 + (rn() < .5 ? Math.PI : 0), vert ? 1.3 + rn() * .4 : 1.5 + rn() * .7));
+          }
+        };
+        (F.peaks || []).forEach(pi => {
+          const [px, py] = F.k[pi];
+          let bi = 0;
+          top.forEach((q, i) => { if (Math.hypot(q[0] - px, q[1] - py) < Math.hypot(top[bi][0] - px, top[bi][1] - py)) bi = i; });
+          moss(bi, 4 + (rn() * 4 | 0), F.dot ?? .0064);
+        });
+        (F.trees || []).forEach(([t, s, ln]) => { const p = top[Math.round(t * (m - 1))]; tree(p[0], p[1] + s * .06, s, ln); });
+      };
+
+      // 远山：一抹淡水，脊上一道淡线，下半截化在雾里；先画，前面的山把它挡住
+      const far = crs([[-.5, .02], [-.36, -.03], [-.24, -.02], [-.15, -.01], [-.09, -.075], [-.04, -.112], [.01, -.088], [.06, -.058], [.11, -.083], [.16, -.112], [.215, -.088], [.27, -.052], [.33, -.07], [.4, -.046], [.48, -.02], ...(o.wide ? [[.58, -.06], [.68, -.035], [.8, -.01]] : [])], 6);
+      band(far, .07, .1, { soft: 1 });
+      band(far, .022, .15, { jit: .004 });
+      band(far, .008, .12, { jit: .002 });
+      outline(far, .0024, .4, 4, { vary: .5, head: 'tip' });
+
+      // 中景两座山，脚化在雾里；对岸矮洲在它们前面
+      form({ k: [[.03, .085], [.07, .02], [.1, -.04], [.13, -.1], [.158, -.148], [.183, -.172], [.205, -.165], [.222, -.14], [.24, -.108], [.262, -.08], [.29, -.05], [.32, -.022], [.35, .02], [.38, .085]], foot: .09, tone: .62, mist: .6, peaks: [5], folds: [[[.186, -.17], [.198, -.12], [.19, -.07], [.2, -.01]]], lw: .0052, sw: .0026, shi: .7, dot: .0044, fw: .16 });
+      form({ k: [[.235, .085], [.265, .03], [.295, -.03], [.325, -.08], [.352, -.113], [.374, -.125], [.396, -.113], [.42, -.082], [.45, -.044], [.48, .0], [.51, .05]], foot: .09, tone: .55, mist: .55, peaks: [5], lw: .005, sw: .0026, shi: .6, dot: .0042, folds: [[[.375, -.123], [.383, -.09], [.378, -.05], [.39, .0]]] });
+      const isl = crs([[.22, .104], [.26, .09], [.31, .078], [.36, .073], [.41, .077], [.48, .086]], 5);
+      band(isl, .016, .3);
+      band(isl, .006, .22, { jit: .002 });
+      outline(isl, .0034, .8, 2);
+      tree(.3, .082, .05, .3); tree(.335, .077, .038, -.2); tree(.415, .079, .044, .1);
+
+      if (!o.wide) {
+        // 主山：左边陡上去，顶上一块圆的矾头，右肩一级级落下来
+        form({ k: [[-.72, .2], [-.56, .12], [-.49, .0], [-.47, -.04], [-.44, -.13], [-.41, -.2], [-.375, -.27], [-.345, -.322], [-.318, -.356], [-.292, -.368], [-.266, -.357], [-.253, -.333], [-.243, -.306], [-.222, -.294], [-.2, -.276], [-.185, -.248], [-.165, -.226], [-.14, -.206], [-.12, -.176], [-.1, -.13], [-.08, -.08]], foot: .12, peaks: [9, 13], lw: .0068,
+          folds: [[[-.29, -.366], [-.276, -.3], [-.292, -.2], [-.272, -.08]], [[-.218, -.292], [-.203, -.23], [-.204, -.17], [-.188, -.1]]], trees: [[.86, .042, .4]] });
+        // 前面矮些的一座：山腰一块平处搁亭子，右脚化在雾里
+        form({ k: [[-.3, .0], [-.275, -.05], [-.25, -.09], [-.215, -.118], [-.185, -.132], [-.155, -.137], [-.125, -.138], [-.098, -.134], [-.08, -.12], [-.06, -.096], [-.04, -.07], [-.015, -.035], [.015, .0], [.045, .04], [.075, .085]], foot: .17, mist: .86, peaks: [4], folds: [[[-.08, -.12], [-.07, -.08], [-.06, -.04], [-.045, .03]]], trees: [[.75, .046, .3], [.84, .036, .2]] });
+        // 左前方的坡：斜着从左边上来，右边一道陡崖
+        form({ k: [[-.72, .3], [-.56, .22], [-.5, .13], [-.48, .1], [-.45, .04], [-.42, .0], [-.39, -.02], [-.36, -.03], [-.33, -.025], [-.31, -.01], [-.295, .02], [-.285, .06], [-.27, .1], [-.25, .13], [-.22, .155]], foot: .26, peaks: [7], folds: [[[-.33, -.025], [-.32, .03], [-.325, .09], [-.31, .18]]], trees: [[.48, .05, -.2]] });
+        // 水边两块石头：一块高的斜着立起来，顶上一道斜面；一块矮的平着伸进水里
+        form({ k: [[-.372, .3], [-.362, .232], [-.336, .172], [-.296, .134], [-.268, .14], [-.206, .163], [-.19, .184], [-.162, .19], [-.138, .222], [-.118, .3]], foot: .3, peaks: [3, 7], shore: 1, mist: .9, lw: .0068, sharp: 1, fw: .34, folds: [[[-.29, .136], [-.282, .17], [-.29, .21], [-.276, .27]], [[-.19, .182], [-.186, .21], [-.19, .24], [-.18, .28]]] });
+        form({ k: [[-.176, .3], [-.166, .262], [-.14, .248], [-.104, .23], [-.068, .222], [-.044, .236], [-.012, .248], [.006, .268], [.016, .3]], foot: .3, peaks: [4], shore: 1, mist: .9, shi: .7, sharp: 1, fw: .3, folds: [[[-.066, .224], [-.06, .245], [-.064, .265], [-.056, .295]]] });
+
+        // 松：长在主峰右肩上，往右探出去。树干两边各勾一笔，中间淡水，鳞皮一个个小弧；枝上一簇簇扇形的针，下面衬一层淡水
+        const off = (P, d) => P.map((p, i) => { const q = P[Math.min(P.length - 1, i + 1)], r = P[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, k = d * (1 - .45 * i / (P.length - 1)); return [p[0] - dy / l * k, p[1] + dx / l * k]; });
+        const trunk = bz([-.226, -.29], [-.19, -.355], [-.13, -.365], [-.04, -.4], 24);
+        add(wash(off(trunk, .006).concat(off(trunk, -.006).reverse()), .34, { jit: .0012 }));
+        add(stroke(off(trunk, .0075), .005, { c: 1.05, a: .06, b: .3, vary: .4 }));
+        add(stroke(off(trunk, -.0075), .0045, { c: 1, a: .06, b: .3, vary: .4 }));
+        for (let i = 2; i < 22; i += 2 + (rn() * 2 | 0)) { const p = trunk[i]; add(stroke(arc(p[0] + jt() * .004, p[1] + jt() * .003, .0055, -.4 + jt(), 2.2 + jt(), 6), .0026, { c: .9, a: .2, b: .4 })); }
+        const mid2 = (a, b, t, o) => { const dx = b[0] - a[0], dy = b[1] - a[1]; return [a[0] + dx * t - dy * o * 4, a[1] + dy * t + dx * o * 4]; };
+        for (const [x, y, s, ti] of [[-.035, -.41, 1.05, 24], [-.215, -.39, .8, 3], [.012, -.335, .85, 20], [-.13, -.39, .85, 13], [-.075, -.44, .72, 18], [-.175, -.43, .66, 8]]) {
+          const p = trunk[ti];
+          if (ti !== 24) add(stroke(bz(p, mid2(p, [x, y], .3, .01), mid2(p, [x, y], .7, -.008), [x, y + .007], 8), .0046, { c: 1, a: .1, b: .4 }));
+          add(wash(ring(x, y + .008, .042 * s, 18, .019 * s), .32 + rn() * .1, { jit: .003 }));
+          const m = 12 + (rn() * 5 | 0);
+          for (let i = 0; i < m; i++) { const a = Math.PI * (1.04 + i / (m - 1) * .92) + jt() * .12, L = (.046 + rn() * .014) * s; add(stroke([[x, y + .009], [x + Math.cos(a) * L * .5, y + .009 + Math.sin(a) * L * .32], [x + Math.cos(a) * L, y + .009 + Math.sin(a) * L * .64]], .0028, { c: 1 + rn() * .15, a: .1, b: .6, vary: .3 })); }
+        }
+
+        // 亭子：攒尖顶，檐角起翘；台基、两根柱子、一道栏杆
+        const p0 = -.158, p1 = -.098, py = -.136, ax = (p0 + p1) / 2, ay = py - .05;
+        const eL = bz([ax, ay], [ax - .012, ay + .008], [p0 - .004, py - .028], [p0 - .018, py - .034], 10).concat([[p0 - .024, py - .041]]);
+        const eR = bz([ax, ay], [ax + .012, ay + .008], [p1 + .004, py - .028], [p1 + .018, py - .034], 10).concat([[p1 + .024, py - .041]]);
+        add(erase(eL.concat([[p0 - .006, py + .004], [p1 + .006, py + .004]], eR.slice().reverse())));
+        add(wash(eL.slice(0, -1).concat([[p0 - .004, py - .025], [p1 + .004, py - .025]], eR.slice(0, -1).reverse()), .66, { jit: .0012 }));
+        add(stroke(eL, .0044, { c: 1.08, a: .1, b: .3 }));
+        add(stroke(eR, .0044, { c: 1.08, a: .1, b: .3 }));
+        add(stroke([[p0 - .006, py - .025], [ax, py - .0245], [p1 + .006, py - .025]], .003, { c: .95, tail: 'blunt' }));
+        add(stroke([[p0 + .008, py - .024], [p0 + .008, py]], .0034, { c: 1, tail: 'blunt' }));
+        add(stroke([[p1 - .008, py - .024], [p1 - .008, py]], .0034, { c: 1, tail: 'blunt' }));
+        add(stroke([[p0 + .008, py - .01], [p1 - .008, py - .0095]], .0018, { c: .75 }));
+        add(stroke([[p0 - .006, py + .002], [p1 + .006, py + .003]], .0045, { c: .95, tail: 'blunt' }));
+        add(dab(ax, ay - .003, .003, 1.15, Math.PI / 2, 1.2));
+      }
+      // 水里一块石头
+      form({ k: [[-.008, .36], [.004, .334], [.04, .318], [.06, .3], [.088, .29], [.128, .31], [.156, .33], [.168, .36]], foot: .36, peaks: [4], shore: 1, mist: .92, shi: .6, lw: .006, dot: .005, sharp: 1, fw: .3, folds: [[[.087, .293], [.093, .31], [.089, .33], [.097, .358]]] });
+
+      // 船：船身一片浓水，篷子淡一点；船尾一人撑篙
+      add(wash([[.163, .198], [.2, .203], [.25, .203], [.297, .196], [.283, .212], [.24, .219], [.2, .218], [.174, .211]], 1, { jit: .0008 }));
+      add(stroke([[.16, .197], [.23, .204], [.3, .195]], .003, { c: 1.05 }));
+      add(wash(bz([.196, .201], [.198, .184], [.24, .182], [.246, .201], 10), .52, { jit: .0008 }));
+      add(stroke(arc(.221, .203, .025, Math.PI * 1.05, Math.PI * 1.95, 12).map(([x, y]) => [x, .203 + (y - .203) * .7]), .0022, { c: .95 }));
+      add(dab(.268, .171, .0042, 1.15, Math.PI / 2, 1.2));
+      add(stroke([[.268, .176], [.266, .188], [.268, .199]], .005, { c: 1, tail: 'blunt' }));
+      add(stroke([[.3, .232], [.268, .186], [.236, .152]], .0018, { c: .85, a: .1, b: .3 }));
+      for (const r of [.04, .066]) add(stroke(arc(.23, .218, r, .2, Math.PI - .2, 14).map(([x, y]) => [x, .218 + (y - .218) * .16 + .004]), .0024, { c: .36, a: .3, b: .3, head: 'tip' }));
+
+      // 水：一道道浅浅的波，越近越粗越浓、越疏；笔尖落下、提起都是尖的，有长有短，不排成一行行：每道上下错一点、略斜，
+      // 有的一笔拖出两个起伏；绕开山脚、船、石头和矮洲
+      const near = y => (o.wide ? -.47 : y < .145 ? .085 : y < .305 ? .03 : -.47);
+      for (let y = .112; y < .462; y += .016 + (y - .1) * .07 + rn() * .008) {
+        let x = Math.max(near(y), -.47) + rn() * .04;
+        const fr = (y - .1) / .36;
+        while (x < (o.wide ? .8 : .47)) {
+          const l = (.02 + rn() * .06 + fr * .05) * (rn() < .2 ? 1.8 : 1), yy = y + jt() * .008, sl = jt() * .03;
+          const hit = (x + l > .15 && x < .31 && Math.abs(yy - .205) < .026) || (x + l > -.02 && x < .185 && yy > .28 && yy < .375) || (yy < .115 && x + l > .22);
+          if (!hit && rn() < .8) {
+            const pts = [], amp = .003 * (1 + rn() * .6), hum = l > .07 ? 2 : 1;
+            for (let s = 0; s <= 10; s++) pts.push([x + l * s / 10, yy + sl * l * s / 10 - Math.abs(Math.sin(s / 10 * Math.PI * hum)) * amp]);
+            add(stroke(pts, (.002 + fr * .003) * (.8 + rn() * .4), { c: (.28 + fr * .42) * (.8 + rn() * .4), head: 'tip', a: .25, b: .45, vary: .45 }));
+          }
+          x += l + .014 + rn() * .05;
+        }
+      }
+      // 芦苇：石头边几簇
+      for (const [cx, cy, m] of [[.02, .282, 4], [.17, .358, 3], [.3, .43, 6]]) for (let i = 0; i < m; i++) {
+        const x = cx + i * .008 + jt() * .004, y = cy + jt() * .006, a = -Math.PI / 2 + (i - m / 2) * .22 + jt() * .2, L = .03 + rn() * .025;
+        add(stroke(bz([x, y], [x + Math.cos(a) * L * .3, y + Math.sin(a) * L * .3], [x + Math.cos(a) * L * .7 + .004, y + Math.sin(a) * L * .7], [x + Math.cos(a) * L + .008, y + Math.sin(a) * L], 8), .0028, { c: .9, a: .05, b: .75 }));
+      }
+
+      // 月、如意云、雁
+      add(stroke(arc(.25, -.29, .042, -.5, Math.PI * .95, 24), .0036, { c: .7, a: .1, b: .2 }));
+      add(stroke(arc(.25, -.29, .042, Math.PI * .9, TAU - .4, 24), .0032, { c: .65, a: .1, b: .3 }));
+      for (const [x, y, s] of [[.1, -.37, .9], [.375, -.2, .8]]) {
+        if (Por.curl) { add(stroke(Por.curl(x, y, Math.PI, .07 * s, .025 * s, -1, 20), .004, { c: .55, a: .1, b: .5 })); add(stroke(Por.curl(x - .003, y + .004, 0, .09 * s, .03 * s, 1, 22), .004, { c: .55, a: .1, b: .5 })); }
+        add(stroke([[x - .06 * s, y + .012], [x + .01, y + .016], [x + .085 * s, y + .013]], .0032, { c: .34, a: .3, b: .5, head: 'tip' }));
+      }
+      for (const [x, y] of [[.08, -.235], [.12, -.255], [.152, -.22]]) {
+        add(stroke(bz([x - .013, y - .003], [x - .009, y - .009], [x - .003, y - .007], [x, y], 6), .0026, { c: 1, a: .15, b: .3 }));
+        add(stroke(bz([x, y], [x + .004, y - .009], [x + .009, y - .01], [x + .015, y - .005], 6), .0026, { c: 1, a: .15, b: .4 }));
+      }
+      return S;
+    }
+    return { landscape };
+  })());
+</script>
+
+<script data-part="m-mark">
+  // 款识的排字：中文照真款识竖排（从右往左一列列，两字一列、四字两行两字、六字两行三字），用楷书字形；
+  // 西文按大写字母的笔顺用扁笔一笔笔写（竖粗横细、撇细捺粗，起笔一顿），字身收窄一点，排在双圈正中。一个词不拆开——
+  // 拆成两行读起来像断了词；几个词才按词分行
+  Object.assign(Por, (() => {
+    const { cjk, crs, stroke, rn, jt, FONTS } = Por;
+    // 大写字母的笔顺：字高 1、宽 w；每一笔是一串点，带 ~ 的过一遍光滑曲线，带 - 的是细笔（碑体大写里那些细的斜笔、竖笔）
+    const G = {
+      A: '.78|-.39,0 0,1|.39,0 .78,1|.17,.63 .61,.63', B: '.6|.02,0 .02,1|~.02,.02 .32,0 .5,.08 .54,.23 .46,.4 .26,.47 .02,.47|~.02,.47 .34,.47 .54,.56 .6,.73 .52,.92 .32,1 .02,.99',
+      C: '.74|~.7,.17 .58,.05 .4,0 .2,.06 .06,.24 0,.5 .06,.76 .2,.94 .4,1 .58,.95 .72,.82', D: '.76|.02,0 .02,1|~.02,.02 .3,0 .56,.08 .72,.28 .76,.5 .7,.74 .52,.93 .28,1 .02,.99',
+      E: '.56|.03,0 .03,1|.03,.01 .54,.01|.03,.48 .44,.48|.03,.99 .56,.99', F: '.54|.03,0 .03,1|.03,.01 .54,.01|.03,.48 .44,.48',
+      G: '.78|~.72,.17 .6,.05 .42,0 .2,.06 .06,.24 0,.5 .06,.76 .2,.94 .42,1 .6,.96 .74,.86 .76,.62|.5,.6 .78,.6', H: '.74|.02,0 .02,1|.72,0 .72,1|.02,.49 .72,.49',
+      I: '.12|.06,0 .06,1', J: '.46|~.4,0 .4,.7 .34,.9 .2,.99 .06,.95 0,.84', K: '.68|.03,0 .03,1|-.64,0 .04,.58|.22,.42 .68,1', L: '.54|.03,0 .03,1|.03,.99 .54,.99',
+      M: '.92|-.03,1 .08,0|.08,0 .46,1|-.46,1 .84,0|.84,0 .89,1', N: '.74|-.03,1 .03,0|.03,0 .71,1|-.71,1 .71,0',
+      O: '.86|~.45,0 .2,.07 .04,.28 .02,.5 .06,.74 .22,.94 .45,1|~.4,0 .64,.06 .8,.26 .84,.5 .8,.74 .64,.93 .42,1', P: '.6|.03,0 .03,1|~.03,.02 .34,0 .52,.08 .58,.25 .5,.42 .32,.5 .03,.5',
+      Q: '.86|~.45,0 .2,.07 .04,.28 .02,.5 .06,.74 .22,.94 .45,1|~.4,0 .64,.06 .8,.26 .84,.5 .8,.74 .64,.93 .42,1|.5,.8 .9,1.1', R: '.64|.03,0 .03,1|~.03,.02 .34,0 .52,.08 .58,.25 .5,.42 .32,.5 .03,.5|.3,.5 .64,1',
+      S: '.56|~.52,.12 .4,.02 .25,0 .1,.06 .05,.2 .12,.36 .3,.46 .46,.58 .54,.75 .48,.91 .32,1 .14,.98 0,.88', T: '.72|0,.01 .72,.01|.36,.01 .36,1',
+      U: '.74|~.03,0 .03,.66 .1,.88 .26,.99 .44,.99 .6,.9 .7,.7 .71,.5|-.71,0 .71,1', V: '.78|0,0 .39,1|-.39,1 .78,0', W: '1.12|0,0 .27,1|-.27,1 .56,.05|.56,.05 .85,1|-.85,1 1.12,0',
+      X: '.72|0,0 .72,1|-.72,0 0,1', Y: '.72|0,0 .36,.52|-.72,0 .36,.52|.36,.52 .36,1', Z: '.66|.02,.01 .64,.01|.64,.01 .02,.99|.02,.99 .66,.99',
+    };
+    const glyph = ch => { const g = G[ch]; if (!g) return null; const [w, ...S] = g.split('|'); return { w: +w, S: S.map(s => { const thin = s[0] === '-', sm = s.includes('~'), P = s.replace(/[~-](?=[.\d])/, '').split(' ').map(p => p.split(',').map(Number)); return { P: sm ? crs(P, 5) : P, thin }; }) }; };
+    /* 双圈里的品牌名（盘坐标，rIn 是里圈半径）。中文竖排（从右往左一列列写）；西文一个词写一行，几个词按词分行 */
+    function markText(name, rIn) {
+      const T = [], chars = [...name.trim()];
+      if (!chars.length) return T;
+      Por.seed(77);
+      if (cjk(name)) {
+        const n = chars.length, cols = n <= 3 ? 1 : n <= 6 ? 2 : 3, rows = Math.ceil(n / cols);
+        const s = Math.min(rIn * 2 * .96 / Math.hypot(cols, rows), rIn * .8);
+        chars.forEach((ch, i) => {
+          const col = Math.floor(i / rows), row = i % rows;
+          T.push({ text: ch, x: ((cols - 1) / 2 - col) * s * 1.02 + jt() * s * .03, y: (row - (rows - 1) / 2) * s * 1.02, size: s * .9, font: FONTS.cjk, r: jt() * .05, c: .95, w: 1 });
+        });
+        return T;
+      }
+      // 字身收窄一点（cw），字距：扁笔的笔道本身有宽度，衬线还往两边伸，骨架之间留出两成多字高，字才不碰在一起；词和词之间空大一些
+      const cw = .78, gap = .25, sp = .6, lead = .42, words = name.trim().toUpperCase().split(/\s+/);
+      const gw = ch => (glyph(ch) || { w: .7 }).w * cw, ww = w => [...w].reduce((a, ch) => a + gw(ch), 0) + gap * (w.length - 1);
+      // 几个词怎么分行（最多三行、只在词和词之间断）：挑字能写得最大的那种
+      let best = null;
+      const fit = rows => { const rw = rows.map(r => r.reduce((a, w) => a + ww(w), 0) + sp * (r.length - 1)), bw = Math.max(...rw), bh = rows.length + lead * (rows.length - 1); return { rows, rw, bh, s: Math.min(rIn * .9 / Math.hypot(bw / 2, bh / 2), rIn * .47) }; };
+      const go = (i, acc) => {
+        if (i === words.length) { const f = fit(acc); if (!best || f.s > best.s * 1.001) best = f; return; }
+        if (acc.length < 3) go(i + 1, [...acc, [words[i]]]);
+        if (acc.length) go(i + 1, [...acc.slice(0, -1), [...acc[acc.length - 1], words[i]]]);
+      };
+      go(0, []);
+      const { rows, rw, bh, s } = best;
+      rows.forEach((r, ri) => {
+        let x = -rw[ri] / 2 * s;
+        const y0 = (-bh / 2 + ri * (1 + lead)) * s;
+        r.forEach((w, wi) => [...w].forEach((ch, ci) => {
+          if (wi && !ci) x += (sp - gap) * s;
+          const g0 = glyph(ch), g = g0 ? { ...g0, w: g0.w * cw, S: g0.S.map(t => ({ ...t, P: t.P.map(([u, v]) => [u * cw, v]) })) } : { w: .7 * cw, ch };
+          const rot = jt() * .05, dy = jt() * .06 * s, cx = x + g.w * s / 2, cy = y0 + s / 2 + dy;
+          const f = ([u, v]) => { const X = (u - g.w / 2) * s, Y = (v - .5) * s; return [cx + X * Math.cos(rot) - Y * Math.sin(rot), cy + X * Math.sin(rot) + Y * Math.cos(rot)]; };
+          if (g.S) g.S.forEach(({ P, thin }) => {
+            // 扁笔：竖粗横细，标了细的那几笔再细一半；顶到字顶、字脚的竖笔和斜笔，那一头顺手带一道短横（衬线）
+            T.push(stroke(P.map(f), s * .19 * (thin ? .5 : 1), { c: .98, nib: -.35, a: .14, b: .16, tail: 'blunt', vary: .1, trem: .3, pool: 1, fade: .86 }));
+            if (P.length === 2) [0, 1].forEach(j => { const e = P[j], o = P[1 - j]; if ((e[1] < .04 || e[1] > .96) && Math.abs(o[1] - e[1]) > .45) T.push(stroke([[e[0] - .12, e[1]], [e[0] + .12, e[1]]].map(f), s * .2, { c: .72, nib: -.35, a: .35, b: .35, vary: 0, trem: .2, pool: 1 })); });
+          });
+          else T.push({ text: g.ch, x: cx, y: cy, size: s * 1.3, font: FONTS.lat, wt: 700, c: .95, w: 1 });
+          x += (g.w + gap) * s;
+        }));
+      });
+      return T;
+    }
+    return { markText };
+  })());
+</script>
+
+<script data-part="m-plate">
+  // 主图两只盘的纹样（只有主图用）
+  Object.assign(Por, (() => {
+    const { TAU, brand, place, bend, rings, scroll, fret, landscape, markText } = Por;
+    // 正放那只：盘心山水（外面三道弦纹），内壁缠枝，平沿回纹，口沿一道淡的
+    function face() {
+      Por.seed(7);
+      const clip = new Path2D();
+      clip.arc(0, 0, .474, 0, TAU);
+      const L = landscape().map(s => ({ ...s, clip: [clip, ...(s.clip || [])] }));
+      Por.seed(8);
+      L.push(...rings([[.5, .0075, 1], [.486, .0035, .88], [.518, .003, .85]]));
+      L.push(...place(scroll(TAU * .677, .3, 6, { flower: .5 }), bend(.677, TAU * .677, .2)));
+      L.push(...rings([[.838, .0045, .95], [.851, .0026, .85], [.866, .003, .88], [.962, .0035, .92]]));
+      L.push(...place(fret(TAU * .914, .066, 0, { w: .11 }), bend(.914, TAU * .914, .1)));
+      L.push(...rings([[.979, .006, .62]]));
+      return L.filter(Boolean);
+    }
+    // 扣着那只的外底：圈足外两道弦纹，外壁一圈小缠枝，口沿下两道弦纹；底上双圈款
+    function base(name = brand) {
+      Por.seed(9);
+      const L = [];
+      L.push(...rings([[.43, .011, 1.08], [.403, .006, 1]]));
+      L.push(...rings([[.618, .0045, .92], [.632, .0028, .85]]));
+      L.push(...place(scroll(TAU * .78, .24, 7, { flower: .46, vine: .05 }), bend(.78, TAU * .78, .5)));
+      L.push(...rings([[.935, .0045, .92], [.948, .0028, .85]]));
+      L.push(...markText(name, .36));
+      return L.filter(Boolean);
+    }
+    // 以盘心为原点、半径 1 占满的浓度图（size 见方）。盘口径 300 毫米
+    const opts = size => ({ s: size / 2, ox: size / 2, oy: size / 2, mm: size / 300 });
+    // raw：只要一张灰度的浓度图（没有 WebGL 时的 2D 画面用，省掉三遍大图的模糊）
+    return { face, base, plateMap: (size, list, raw) => Por.inkAsync(list, size, size, { ...opts(size), raw, flush: raw }), plateMapSync: (size, list) => Por.ink(list, size, size, opts(size)) };
+  })());
+</script>
+
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，粘进一张空页面就能跑）。
+  // HTML 取页面刚加载时的原样，不带脚本后来写进去的品牌名和状态
+  (() => {
+    const ACTS = '<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span>';
+    document.querySelectorAll('.spec > header').forEach(h => h.insertAdjacentHTML('beforeend', ACTS));
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const fonts = document.getElementById('font-css').href;
+    const page = 'body { min-height: 100vh; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; box-sizing: border-box; background: #151413; color: #ece8e1; font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }\n.demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; width: min(100%, var(--w, 640px)); }';
+    // 拼一格：这一格的样式 + 共用样式；脚本是底子、要用到的纹样、青花 GLSL、渲染器、这一格的着色器和它自己的脚本
+    const code = (sp, raw) => {
+      const part = sp.dataset.part, needs = (sp.dataset.needs || '').split(/\s+/).filter(Boolean);
+      const css = pick('style', ['por-cell', part]);
+      const js = pick('script', ['core', ...needs, 'por-glsl', 'kiln', 'gl-' + part, part]);
+      const w = sp.dataset.w ? ` style="--w: ${sp.dataset.w}"` : '';
+      return `<link rel="stylesheet" href="${fonts}">\n\n<!-- HTML -->\n<div class="demo"${w}>\n${dedent(raw)}\n</div>\n\n<style>\n${page}\n\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML;
+      sp._code = () => code(sp, raw);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(sp, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, () => { moved = true; }, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="kiln">
+  /* 元素库的渲染器。整页只开一个不显示的 WebGL2 画布（浏览器同时能开的 WebGL 画布有上限），每一格里垫一块 <canvas class="fx" data-mat="…">，
+     每次把它逐像素算好再拷进那块画布。每种零件一段小着色器，Kiln.shader(名字, GLSL) 登记，用到了才编（有 KHR_parallel_shader_compile 就在后台编）。
+     各格的脚本把状态写在画布上：c._art(宽, 高, 每 CSS 像素几个设备像素) 画浓度图（c._v 变了才重画）；c._u 16 个数（uP0–uP3）；
+     c._k 换个值就重画；c._anim 为真时每帧都画；c._flat 画没有 WebGL 时的静态画面（不给就是一块白瓷板上一层钴蓝）。
+     指针就是灯：整个元素库一盏灯，挂在指针正上方——平的釉面上高光正好落在指针下，别的格子里倒圆的边朝着灯的一侧亮；按住灯凑近。
+     指针不在页面上时灯就熄了，只剩屋里的光，格子上不会留一块白。着色器编好以前、或者开不了 WebGL2 时，画布上是 2D 画的静态画面 */
+  const Kiln = (() => {
+    const DPR = () => Math.min(devicePixelRatio || 1, 2);
+    const cv = document.createElement('canvas');
+    let gl = null;
+    try { if (!/[?&]nogl\b/.test(location.search)) gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true }); } catch (_) { gl = null; }
+    const SRC = {}, progs = {};
+    const items = new Map(), vis = new Set(), near = new Set();
+    const api = { gl: !!gl, shader: (k, src) => { SRC[k] = src; }, warm: () => {}, hold: !!(gl && typeof HERO_GL !== 'undefined' && HERO_GL) };
+    // 2D 静态画面：白瓷板上按浓度图上一层钴蓝
+    const flat = (c, it) => {
+      const w = c.clientWidth, h = c.clientHeight, k = DPR();
+      if (!w || !h || !c._art) return;
+      const W = Math.round(w * k), H = Math.round(h * k), key = `${W}x${H}|${c._v ?? 0}|${fontsSeen}`;
+      if (key === it.fk) return;
+      it.fk = key;
+      c.width = W; c.height = H;
+      const g = it.ctx;
+      g.clearRect(0, 0, W, H);
+      if (c._flat) { c._flat(g, W, H, k); return; }
+      const [ix, iy, rr] = c._u || [6, 8, 12];
+      g.save();
+      g.fillStyle = '#eef0ee';
+      g.beginPath(); g.roundRect(ix * k, iy * k, W - 2 * ix * k, H - 2 * iy * k, rr * k); g.fill(); g.clip();
+      g.globalCompositeOperation = 'multiply';
+      g.drawImage(Por.tint(c._art(W, H, k)), 0, 0);
+      g.restore();
+    };
+    let fontsSeen = 0;
+    document.fonts.addEventListener('loadingdone', () => { fontsSeen++; });
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))), { rootMargin: '80px' });
+    const io2 = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? near.add(e.target) : near.delete(e.target))), { rootMargin: '1200px 0px' });
+    const scan = () => document.querySelectorAll('canvas.fx[data-mat]').forEach(c => {
+      if (items.has(c)) return;
+      items.set(c, { ctx: c.getContext('2d'), mat: c.dataset.mat, key: '', tk: '', fk: '', tex: null });
+      io.observe(c); io2.observe(c);
+    });
+    api.scan = scan;
+    // 指针：只记位置和按没按，每帧各格自己算灯在哪
+    const P = { x: -1e5, y: -1e5, down: false };
+    const pt = e => { P.x = e.clientX; P.y = e.clientY; };
+    addEventListener('pointermove', pt, { passive: true });
+    addEventListener('pointerdown', e => { pt(e); P.down = true; }, { passive: true });
+    addEventListener('pointerup', e => { P.down = false; if (e.pointerType === 'touch') P.x = P.y = -1e5; }, { passive: true });
+    addEventListener('pointercancel', () => { P.down = false; P.x = P.y = -1e5; }, { passive: true });
+    document.addEventListener('pointerleave', () => { P.x = P.y = -1e5; });
+    let last = performance.now(), LT = null;
+    const LP = [innerWidth * .5, innerHeight * .25];   // 灯最后在哪（指针走了以后，屋里的漫射光还按这里算）
+    const PV = new Float32Array(16);
+    const loop = now => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(.05, Math.max(0, now - last) / 1000);
+      last = now;
+      if (document.documentElement.classList.contains('wait')) return;
+      if (!gl || api.hold) { for (const c of vis) flat(c, items.get(c)); return; }
+      if (warm) warmStep();
+      for (const c of near) get(items.get(c).mat);
+      if (!vis.size) return;
+      const on = P.x > -1e4;
+      if (on) { LP[0] = P.x; LP[1] = P.y; }
+      const T4 = [LP[0], LP[1], P.down ? 1 : 0, on ? 1 : 0];
+      if (!LT) LT = T4.slice();
+      const ea = 1 - Math.exp(-dt * 18), eb = 1 - Math.exp(-dt * (Por.REDUCED ? 40 : 7));
+      LT[0] += (T4[0] - LT[0]) * ea; LT[1] += (T4[1] - LT[1]) * ea;
+      LT[2] += (T4[2] - LT[2]) * eb; LT[3] += (T4[3] - LT[3]) * eb;
+      for (let i = 0; i < 4; i++) if (Math.abs(T4[i] - LT[i]) < (i < 2 ? .05 : .002)) LT[i] = T4[i];
+      const k = DPR(), jobs = [];
+      for (const c of vis) {
+        const r = c.getBoundingClientRect(), w = r.width, h = r.height;
+        if (w && h) jobs.push([c, w, h, r]);
+      }
+      let mw = cv.width, mh = cv.height;
+      for (const [, w, h] of jobs) { mw = Math.max(mw, Math.ceil(w * k)); mh = Math.max(mh, Math.ceil(h * k)); }
+      if (mw > cv.width || mh > cv.height) { cv.width = mw; cv.height = mh; }
+      const t = Por.REDUCED ? 3 : now / 1000;
+      for (const [c, w, h, r] of jobs) {
+        const it = items.get(c), Pg = get(it.mat);
+        if (!Pg) { flat(c, it); continue; }
+        const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+        const lx = LT[0] - r.left, ly = LT[1] - r.top;
+        // 正在这一格里改字：灯压下去，只剩屋里的光（不然高光正好盖在新打的字上，看着像没上色）；改完再亮回来
+        const ae = document.activeElement, ed = ae && ae.isContentEditable && c.parentElement.contains(ae) ? 0 : 1;
+        it.lf = it.lf == null ? ed : it.lf + (ed - it.lf) * (Por.REDUCED ? 1 : 1 - Math.exp(-dt * 8));
+        if (Math.abs(it.lf - ed) < .004) it.lf = ed;
+        const lon = LT[3] * it.lf;
+        const key = `${W}x${H}|${c._anim ? now : ''}|${c._k ?? ''}|${c._v ?? 0}|${lx.toFixed(1)},${ly.toFixed(1)},${LT[2].toFixed(3)},${lon.toFixed(3)}|${fontsSeen}`;
+        if (key === it.key) continue;
+        it.key = key;
+        if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+        gl.useProgram(Pg.p);
+        const U = Pg.U;
+        gl.activeTexture(gl.TEXTURE1);
+        if (!it.tex) it.tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, it.tex);
+        const tk = `${W}x${H}|${fontsSeen}|${c._v ?? 0}`;
+        if (c._art && tk !== it.tk) {
+          it.tk = tk;
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c._art(W, H, W / w));
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        }
+        PV.fill(0);
+        if (c._u) PV.set(c._u.slice(0, 16));
+        gl.viewport(0, cv.height - H, W, H);
+        gl.uniform1f(U.uTop, cv.height);
+        gl.uniform2f(U.uSize, w, h);
+        gl.uniform1f(U.uDpr, W / w);
+        gl.uniform1f(U.uTime, t);
+        gl.uniform4fv(U.uP, PV);
+        gl.uniform4f(U.uLt, lx, ly, LT[2], lon);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        it.ctx.clearRect(0, 0, W, H);
+        it.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+      }
+    };
+    if (!gl) { scan(); requestAnimationFrame(loop); return api; }
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    // 每段零件着色器前面都拼上这一段：uniform、青花 GLSL、灯、釉面
+    const HEAD = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uSize;
+uniform float uDpr, uTop, uTime;
+uniform vec4 uP[4], uLt;
+uniform sampler2D uArt;
+#define uP0 uP[0]
+#define uP1 uP[1]
+#define uP2 uP[2]
+#define uP3 uP[3]
+${POR_GLSL}
+const float PI = 3.14159265, MMPX = .25;   // 零件按真实大小算颗粒、气泡：一个 CSS 像素 0.25 毫米
+const vec3 LCOL = vec3(1., .955, .89);
+vec2 fragPx() { return vec2(gl_FragCoord.x, uTop - gl_FragCoord.y) / uDpr; }   // CSS 像素，原点左上，y 朝下；z 朝外
+vec3 art(vec2 p) { return textureLod(uArt, p / uSize, 0.).rgb; }
+float sdRR(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+// 灯：一块柔光面，挂在指针正上方；按住凑近、变小。uLt.w 是指针在不在页面上（不在就熄）
+vec3 lampP() { return vec3(uLt.xy, mix(560., 130., uLt.z)); }
+float lampR() { return mix(34., 9., uLt.z); }
+float lampE(vec3 P, vec3 n) { vec3 L = lampP(), d = L - P; float r2 = dot(d, d); return L.z * L.z * mix(1., 1.4, uLt.z) * max(dot(n, d), 0.) * inversesqrt(r2) / r2; }
+// 柔光面中间亮、四边暗：釉面的橘皮把这层明暗打碎，平板上的高光是一片带起伏、边是软的、半透的光，底下的青花透得出来
+float lampS(vec3 P, vec3 R, float soft) {
+  vec3 L = lampP();
+  if (R.z <= .01) return 0.;
+  float t = (L.z - P.z) / R.z, r = lampR();
+  vec2 X = (P.xy + R.xy * t - L.xy) / r;
+  float w = soft * t / r + .2, sd = sdRR(X, vec2(1.3, .9), .45);
+  float core = 1. - .62 * smoothstep(.1, 1.15, length(X / vec2(1.3, .9)));
+  return smoothstep(w, -w, sd) * core * L.z * L.z * mix(1., 1.4, uLt.z) / (4.5 * r * r) * mix(.1, .45, uLt.z) * uLt.w;
+}
+vec3 room(vec3 R) {
+  vec3 c = mix(vec3(.03, .02, .014), vec3(.085, .095, .115), smoothstep(-.2, .9, R.z));
+  vec2 w = R.xy / max(R.z, .05);
+  return c + vec3(.55, .6, .68) * smoothstep(.9, .3, length((w - vec2(-.9, -1.1)) * vec2(.8, 1.1))) * smoothstep(0., .25, R.z);
+}
+// 釉：p CSS 像素，n 法线，t 纹样三通道，th 釉厚（毫米），ao 凹处暗多少。高光、反光在釉面上，钴料在釉下的胎上
+vec3 glaze(vec2 p, vec3 n, vec3 t, float th, float ao) {
+  vec2 q = p * MMPX;
+  float px = MMPX / uDpr, C = cobaltC(t, q, px), fe = ironSpot(q, C, px);
+  vec3 P = vec3(p, 0.), L = lampP();
+  float E = lampE(P, n), lw = mix(.55, 1., uLt.w);
+  vec3 amb = vec3(.74, .79, .9) * (.05 + .05 * n.z);
+  vec3 body = vec3(.84, .845, .825) * mix(vec3(1., .92, .8), vec3(1.), smoothstep(.15, .45, th));
+  vec3 und = mix(body * exp(-cobaltA(C)), vec3(.046, .029, .017) * (.75 + .5 * (gn(q * 3.) + .5)), fe);
+  vec3 tint = exp(-th * vec3(.13, .065, .05)), lit = LCOL * (.36 + .64 * E * lw) + amb;   // 屋里本来就有的光 + 指针上的灯
+  vec3 bb = bubbles(q, vec2(0.), px, normalize(L.xy - p + 1e-4));
+  vec3 diff = mix(und * tint * lit, body * tint * lit, clamp(bb.x * .07 * (1. - exp(-C * 1.3)), 0., 1.));
+  diff = diff * (1. - bb.y * .06) + LCOL * E * bb.z * .12 * uLt.w;
+  vec2 sl = (glazeSlope(q, px) + pinhole(q) * .8 + fe * vec2(.004)) * (1. + 3. * uLt.z);
+  vec3 ng = normalize(n - vec3(sl, 0.) + n * dot(n, vec3(sl, 0.)));
+  vec3 R = reflect(vec3(0., 0., -1.), ng);
+  float F = .04 + .96 * pow(1. - max(ng.z, 0.), 5.);
+  vec3 spec = LCOL * lampS(P, R, .004) + room(R);
+  // 按住灯凑近：光斑周围一圈光泽被橘皮打碎，气泡闪
+  if (uLt.z > .01) {
+    vec3 sc = vec3(sl * 2., 0.);
+    float cd = dot(reflect(vec3(0., 0., -1.), normalize(n - sc + n * dot(n, sc))), normalize(L - P));   // 角² ≈ 2(1 − cos)，不用 acos
+    spec += LCOL * uLt.z * uLt.w * 7. * exp(-2. * (1. - cd) / .006);
+    diff += LCOL * E * bb.z * uLt.z * .9;
+  }
+  return F * spec + (1. - F) * diff * ao;
+}
+// 圆角矩形的瓷片：d 是离边多远（外正内负），边上倒圆（宽 bev）。返回法线
+vec3 bevelN(vec2 p, vec2 c, vec2 b, float r, float bev) {
+  vec2 e = vec2(.5, 0.);
+  vec2 g = vec2(sdRR(p + e - c, b, r) - sdRR(p - e - c, b, r), sdRR(p + e.yx - c, b, r) - sdRR(p - e.yx - c, b, r));
+  float k = smoothstep(-bev, 0., sdRR(p - c, b, r));
+  return normalize(vec3(g / max(length(g), 1e-4) * k * k * 2.4, 1.));
+}
+// 颜色（线性）→ 预乘 alpha 的输出
+vec4 outC(vec3 c, float a) { return vec4(toSRGB(aces(c * 1.12)) * a, a); }
+// 零件压在格子底板上的软影（d 离零件边多远）
+vec4 dropS(float d, float r) { return vec4(0., 0., 0., .55 * (1. - smoothstep(-r * .3, r, d))); }
+`;
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    let sync = 1;
+    const build = name => {
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      const Pg = { p, fs: sh(gl.FRAGMENT_SHADER, HEAD + SRC[name]), U: null, bad: false };
+      sh(gl.VERTEX_SHADER, VS);
+      gl.linkProgram(p);
+      return Pg;
+    };
+    // 取一段编好的程序；还没编就开编，没编好返回 null。查链接结果会让主线程等编译，所以先问 COMPLETION_STATUS
+    const get = name => {
+      let Pg = progs[name];
+      if (!Pg) {
+        if (!SRC[name] || (!PAR && sync-- <= 0)) return null;
+        Pg = progs[name] = build(name);
+      }
+      if (Pg.U) return Pg;
+      if (Pg.bad || (PAR && !gl.getProgramParameter(Pg.p, PAR.COMPLETION_STATUS_KHR))) return null;
+      if (!gl.getProgramParameter(Pg.p, gl.LINK_STATUS)) { console.error(name, gl.getShaderInfoLog(Pg.fs) || gl.getProgramInfoLog(Pg.p)); Pg.bad = true; return null; }
+      const U = {};
+      ['uSize', 'uDpr', 'uTop', 'uTime', 'uP', 'uLt', 'uArt'].forEach(n => { U[n] = gl.getUniformLocation(Pg.p, n); });
+      gl.useProgram(Pg.p);
+      gl.uniform1i(U.uArt, 1);
+      Pg.U = U;
+      return Pg;
+    };
+    gl.bindVertexArray(gl.createVertexArray());
+    let warm = false;
+    // 后台预编：按格子在页面上的先后，一次只编一段
+    const warmStep = () => {
+      sync = 1;
+      if (!PAR) return;
+      for (const n in progs) if (!progs[n].U && !progs[n].bad) { get(n); return; }
+      const n = [...new Set([...items.values()].map(it => it.mat))].find(k => SRC[k] && !progs[k]);
+      if (n) get(n); else warm = false;
+    };
+    api.warm = () => { warm = true; };
+    // 一块圆角的白瓷板：uP0 = (左右留边, 上下留边, 圆角, 倒圆宽)。好几格共用：纹样和字都在浓度图里，这里只管瓷板和釉
+    api.shader('plaque', `
+void main() {
+  vec2 p = fragPx(), c = uSize * .5, b = c - uP0.xy;
+  float d = sdRR(p - c, b, uP0.z);
+  vec4 sh = dropS(sdRR(p - c - vec2(0., 5.), b, uP0.z), 12.);
+  float a = clamp(.5 - d * uDpr, 0., 1.);
+  if (a <= 0.) { o = sh; return; }
+  float th = .5 + .3 * smoothstep(-12., -2., d) * step(c.y, p.y);   // 立着烧的瓷板下沿积一点釉
+  o = mix(sh, outC(glaze(p, bevelN(p, c, b, uP0.z, uP0.w), art(p), th, 1.), 1.), a);
+}`);
+    // 没有主图拦着（单独拷出去的零件）：加载完就开编
+    addEventListener('load', () => setTimeout(() => { scan(); if (!api.hold) warm = true; }, 50));
+    scan();
+    requestAnimationFrame(loop);
+    return api;
+  })();
+</script>
+
+
+<script data-part="scroll">
+  // 缠枝纹：按宽度排整数个波长（一个波长两朵莲，一朝外一朝里），上下各两道弦纹；宽度变了重排
+  (() => {
+    document.querySelectorAll('.sband').forEach(el => {
+      const c = el.querySelector('.fx');
+      c._art = (W, H, k) => {
+        Por.seed(11);
+        const x0 = 18 * k, x1 = W - 18 * k, cy = H / 2, bh = H - 16 * k, h = bh * .62, len = x1 - x0;
+        const n = Math.max(2, Math.round(len / (h * 2.5)));
+        const L = Por.place(Por.scroll(len, h, n, { flower: .5 }), p => [x0 + p[0], cy - p[1]]);
+        // 弦纹：一道线分三笔拉过去
+        const line = (y, w, cc) => { for (let i = 0; i < 3; i++) { const a = Por.lerp(x0 - 6 * k, x1 + 6 * k, i / 3) - 4 * k, b = Por.lerp(x0 - 6 * k, x1 + 6 * k, (i + 1) / 3) + 4 * k; L.push(Por.stroke([[a, y + Por.jt() * k], [(a + b) / 2, y + Por.jt() * k], [b, y + Por.jt() * k]], w, { c: cc, a: .03, b: .05, vary: .12, tail: 'blunt' })); } };
+        line(cy - h * .58 - 3 * k, 2.3 * k, .98); line(cy - h * .58, 1.2 * k, .88); line(cy + h * .58 + 3 * k, 2.3 * k, .98); line(cy + h * .58, 1.2 * k, .88);
+        const clip = new Path2D();
+        clip.rect(x0 - 4 * k, 0, len + 8 * k, H);
+        return Por.ink(L.filter(Boolean).map(s => ({ ...s, clip })), W, H, { mm: 4 * k });
+      };
+      c._u = [5, 8, 8, 5];
+      let lw = 0;
+      new ResizeObserver(() => { if (el.clientWidth !== lw) { lw = el.clientWidth; c._v = (c._v || 0) + 1; } }).observe(el);
+    });
+  })();
+</script>
+
+
+<script data-part="fret">
+  // 回纹框：四边按长度排整数个回字，四角各一个转过来的回字；外圈两道线、里圈一道。中间的字照着 DOM 的位置写进釉下，改了字就重画
+  (() => {
+    document.querySelectorAll('.fret').forEach(el => {
+      const c = el.querySelector('.fx'), texts = [...el.querySelectorAll('.uw')];
+      c._art = (W, H, k) => {
+        Por.seed(5);
+        const box = c.getBoundingClientRect(), m = 20 * k, bw = Math.max(16, Math.min(24, Math.min(W, H) / k * .09)) * k;
+        const x0 = m, y0 = m, x1 = W - m, y1 = H - m, L = [];
+        // 四边：直带子沿边铺，外侧朝外（回字的底线落在里侧）
+        const side = (len, map) => L.push(...Por.place(Por.fret(len, bw, 0, { w: .12 }), map));
+        const lx = x1 - x0 - 2 * bw, ly = y1 - y0 - 2 * bw;
+        side(lx, q => [x0 + bw + q[0], y0 + bw / 2 - q[1]]);
+        side(lx, q => [x1 - bw - q[0], y1 - bw / 2 + q[1]]);
+        side(ly, q => [x0 + bw / 2 - q[1], y1 - bw - q[0]]);
+        side(ly, q => [x1 - bw / 2 + q[1], y0 + bw + q[0]]);
+        // 四角：各一个回字，转过来对着框心
+        [[x0, y0, 0], [x1, y0, 1], [x1, y1, 2], [x0, y1, 3]].forEach(([cx, cy, r]) => {
+          const a = r * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), ox = r === 1 || r === 2 ? -bw : 0, oy = r >= 2 ? -bw : 0;
+          L.push(...Por.place(Por.fret(bw, bw, 1, { w: .12 }), q => { const u = q[0] - bw / 2, v = q[1]; return [cx + ox + bw / 2 + u * ca - v * sa, cy + oy + bw / 2 + u * sa + v * ca]; }));
+        });
+        // 线：外两道、里一道，每边一笔，拐角处两笔叠着
+        const rect = (ins, w, cc) => {
+          const a0 = x0 - ins, b0 = y0 - ins, a1 = x1 + ins, b1 = y1 + ins, Q = [[a0, b0], [a1, b0], [a1, b1], [a0, b1], [a0, b0]];
+          for (let i = 0; i < 4; i++) { const p = Q[i], q = Q[i + 1], e = 3 * k / Math.hypot(q[0] - p[0], q[1] - p[1]); L.push(Por.stroke([Por.mid(p, q, -e), Por.mid(p, q, .5), Por.mid(p, q, 1 + e)], w, { c: cc, a: .04, b: .05, vary: .14, tail: 'blunt' })); }
+        };
+        rect(5 * k, 2.3 * k, .98); rect(1.5 * k, 1.1 * k, .88); rect(-bw - 3 * k, 1.4 * k, .88);
+        texts.forEach((t, i) => L.push(Por.textItem(t, box, k, i ? .84 : 1.02)));
+        return Por.ink(L, W, H, { mm: 4 * k });
+      };
+      c._u = [6, 8, 10, 6];
+      const bump = () => { c._v = (c._v || 0) + 1; };
+      // 标题按框定字号：宽占框里的八成多，高不超过框里的一半；副题跟着标题走
+      const fit = () => {
+        const [t, sub] = texts, cs = getComputedStyle(el), rg = document.createRange();
+        const iw = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ih = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        t.style.fontSize = '100px';
+        rg.selectNodeContents(t);
+        const w = rg.getBoundingClientRect().width || 100;
+        const fs = Math.max(26, Math.min(100 * iw * .84 / w, ih * .5 / 1.08, 132));
+        t.style.fontSize = fs.toFixed(1) + 'px';
+        if (sub) sub.style.fontSize = Math.max(12, Math.min(fs * .19, 20)).toFixed(1) + 'px';
+      };
+      texts.forEach(t => t.addEventListener('input', () => { fit(); bump(); }));
+      document.fonts.ready.then(() => { fit(); bump(); });
+      let lw = 0, lh = 0;
+      new ResizeObserver(() => { if (el.clientWidth !== lw || el.clientHeight !== lh) { lw = el.clientWidth; lh = el.clientHeight; fit(); bump(); } }).observe(el);
+    });
+  })();
+</script>
+
+<script data-part="cartouche">
+  // 开光：瓷板上一层龟背锦地，中间留白围出一个框（海棠、圆、扇面），框边两道线；框里默认是一幅山水，整幅放进框里，四周留白。
+  // 换图：照片只在本机处理——按明暗分成四档水（分水），再沿明暗交界勾一道线，画进框里
+  (() => {
+    const TAU = Por.TAU;
+    // 框的轮廓：中心 (cx, cy)，半宽 a、半高 b，返回一圈点
+    const outline = (i, cx, cy, a, b) => {
+      const P = [];
+      if (i === 1) { const r = Math.min(a, b); for (let j = 0; j < 120; j++) { const t = j / 120 * TAU; P.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return P; }
+      if (i === 2) {
+        // 扇面：圆环的一段（120°），按外接框放到正中
+        const R1 = a / Math.sin(Math.PI / 3), R0 = R1 * .38, Q = [];
+        for (let j = 0; j <= 60; j++) { const t = -Math.PI * 5 / 6 + j / 60 * Math.PI * 2 / 3; Q.push([Math.cos(t) * R1, Math.sin(t) * R1]); }
+        for (let j = 60; j >= 0; j--) { const t = -Math.PI * 5 / 6 + j / 60 * Math.PI * 2 / 3; Q.push([Math.cos(t) * R0, Math.sin(t) * R0]); }
+        const ys = Q.map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), sc = Math.min(1, 2 * b / (y1 - y0));
+        return Q.map(([x, y]) => [cx + x * sc, cy + (y - (y0 + y1) / 2) * sc]);
+      }
+      // 海棠：四个瓣，瓣和瓣之间收一个尖
+      for (let j = 0; j < 160; j++) { const t = j / 160 * TAU, r = .8 + .2 * Math.pow(Math.abs(Math.cos(2 * t)), .5); P.push([cx + Math.cos(t) * a * r, cy + Math.sin(t) * b * r]); }
+      return P;
+    };
+    // 龟背锦：六角格子，每格当中一朵四瓣小花；一格一笔，随手歪一点
+    const hexes = (W, H, s, k) => {
+      const L = [], dx = s * 1.5, dy = s * Math.sqrt(3);
+      for (let col = -1; col * dx < W + s; col++) for (let row = -1; row * dy < H + s; row++) {
+        const cx = col * dx + Por.jt() * k, cy = row * dy + (col & 1 ? dy / 2 : 0) + Por.jt() * k, a0 = Por.rn() * 6 | 0, pts = [];
+        for (let j = 0; j <= 25; j++) { const jj = (j + a0 * 4) % 24, e = Math.floor(jj / 4), f = (jj % 4) / 4, t0 = e / 6 * TAU, t1 = (e + 1) / 6 * TAU; pts.push([cx + Por.lerp(Math.cos(t0), Math.cos(t1), f) * s * .93, cy + Por.lerp(Math.sin(t0), Math.sin(t1), f) * s * .93]); }
+        L.push(Por.stroke(pts, 1.25 * k, { c: .8, a: .04, b: .06, vary: .2, trem: .5 }));
+        for (let j = 0; j < 4; j++) { const t = j / 4 * TAU + .5; L.push(Por.blot(cx + Math.cos(t) * s * .2, cy + Math.sin(t) * s * .2, s * .1, .95, 1.3, t)); }
+      }
+      return L;
+    };
+    // 照片 → 青花：灰度分四档水，再加上明暗交界的勾线。返回浓度图
+    const toInk = img => {
+      const n = 460, sc = n / Math.max(img.width, img.height), w = Math.max(1, Math.round(img.width * sc)), h = Math.max(1, Math.round(img.height * sc));
+      const A = Por.mk(w, h), a = A.getContext('2d');
+      a.drawImage(img, 0, 0, w, h);
+      const d = a.getImageData(0, 0, w, h).data, L = new Float32Array(w * h), B = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) L[i] = (.3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]) / 255;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, m = 0;
+        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const xx = x + i, yy = y + j; if (xx >= 0 && yy >= 0 && xx < w && yy < h) { s += L[yy * w + xx]; m++; } }
+        B[y * w + x] = s / m;
+      }
+      const Cg = Por.mk(w, h), og = Cg.getContext('2d').createImageData(w, h);
+      const at = (x, y) => B[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
+        const gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
+        const v = Math.pow(1 - B[y * w + x], 1.35), wash = Math.floor(v * 4.6) / 4.6;
+        const C = Math.max(wash * .68, Math.min(1, Math.max(0, (Math.hypot(gx, gy) - .25) / .5)) * .95);
+        const i = (y * w + x) * 4, gv = Math.round(Math.min(1, C / 1.6) * 255);
+        og.data[i] = og.data[i + 1] = og.data[i + 2] = gv; og.data[i + 3] = 255;
+      }
+      Cg.getContext('2d').putImageData(og, 0, 0);
+      return Cg;
+    };
+    document.querySelectorAll('.kg').forEach(el => {
+      const c = el.querySelector('.fx'), btns = [...el.querySelectorAll('[data-shape]')], file = el.querySelector('input[type=file]');
+      const land = Por.landscape(), wide = Por.landscape({ wide: true });
+      let shape = 0, pic = null;
+      c._art = (W, H, k) => {
+        Por.seed(3);
+        const ix = 22 * k, iy = 24 * k, cx = W / 2, cy = H / 2, a = (W / 2 - ix) * .76, b = (H / 2 - iy) * .78;
+        // 锦地：铺满里框，框里（连同一圈白边）不铺
+        const hole = outline(shape, cx, cy, a + 9 * k, b + 9 * k), gc = new Path2D();
+        gc.rect(ix, iy, W - 2 * ix, H - 2 * iy);
+        gc.moveTo(...hole[hole.length - 1]);
+        hole.slice().reverse().forEach(q => gc.lineTo(...q));
+        gc.closePath();
+        const L = hexes(W, H, 12 * k, k).filter(Boolean).map(s => ({ ...s, clip: gc }));
+        // 里框一道线，框边两道线：一圈分两笔
+        const loop = (P, w, cc) => { const Q = P.concat([P[0], P[1]]); L.push(Por.stroke(Q.slice(0, Math.ceil(Q.length * .56)), w, { c: cc, a: .03, b: .05, vary: .15, tail: 'blunt' }), Por.stroke(Q.slice(Math.floor(Q.length * .5)), w, { c: cc, a: .03, b: .05, vary: .15, tail: 'blunt' })); };
+        loop([[ix, iy], [W - ix, iy], [W - ix, H - iy], [ix, H - iy]].flatMap((q, i, A) => { const r = A[(i + 1) % 4]; return Array.from({ length: 8 }, (_, j) => [Por.lerp(q[0], r[0], j / 8), Por.lerp(q[1], r[1], j / 8)]); }), 2.2 * k, .98);
+        loop(outline(shape, cx, cy, a + 4 * k, b + 4 * k), 2.5 * k, 1);
+        loop(outline(shape, cx, cy, a, b), 1.1 * k, .88);
+        // 框里的画：整幅山水缩进框里，四周留白（瓷器上的开光小景都留着白边，不是一张照片裁进去）
+        const ins = outline(shape, cx, cy, a - 5 * k, b - 5 * k), xs = ins.map(q => q[0]), ys = ins.map(q => q[1]), ic = new Path2D();
+        ic.moveTo(...ins[0]);
+        ins.slice(1).forEach(q => ic.lineTo(...q));
+        ic.closePath();
+        const bx = Math.min(...xs), by = Math.min(...ys), bw = Math.max(...xs) - bx, bh = Math.max(...ys) - by;
+        if (pic) {
+          const s = Math.max(bw / pic.width, bh / pic.height);
+          L.push({ img: pic, x: bx + (bw - pic.width * s) / 2, y: by + (bh - pic.height * s) / 2, iw: pic.width * s, ih: pic.height * s, clip: ic });
+        } else {
+          // 扇面又扁又宽：换一段平远的景（中景的山、水、船），山放在扇面正中、水铺到两边
+          const [sc, ox, oy] = shape === 2 ? [bw / 1.1, bx + bw / 2 - .25 * bw / 1.1, by + bh * .56] : [Math.min(bw / .9, bh / .86) * .98, bx + bw / 2, by + bh / 2 + bh * .02];
+          // 山水自己先画成一张（石头之间的遮挡、水边都在里面算好），再整张放进框里
+          L.push({ img: Por.ink(shape === 2 ? wide : land, W, H, { s: sc, ox, oy, mm: 4 * k, raw: true }), x: 0, y: 0, iw: W, ih: H, clip: ic });
+        }
+        return Por.ink(L, W, H, { mm: 4 * k });
+      };
+      c._u = [6, 8, 12, 6];
+      const bump = () => { c._v = (c._v || 0) + 1; };
+      btns.forEach(bt => bt.addEventListener('click', () => {
+        shape = +bt.dataset.shape;
+        btns.forEach(x => x.setAttribute('aria-checked', String(x === bt)));
+        bump();
+      }));
+      file.addEventListener('change', () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        const url = URL.createObjectURL(f), img = new Image();
+        img.onload = () => { pic = toInk(img); URL.revokeObjectURL(url); bump(); };
+        img.onerror = () => URL.revokeObjectURL(url);
+        img.src = url;
+        file.value = '';
+      });
+      let lw = 0, lh = 0;
+      new ResizeObserver(() => { const p = c.parentElement; if (p.clientWidth !== lw || p.clientHeight !== lh) { lw = p.clientWidth; lh = p.clientHeight; bump(); } }).observe(c.parentElement);
+    });
+  })();
+</script>
+
+<script data-part="gl-mark">
+  // 盘底：圈足里一层釉（款在釉下）；圈足露胎——米黄的胎，贴着釉的两边烧出火石红，有旋坯的细纹，足端粘着几粒窑砂；
+  // 釉线是蘸釉时留下的，随手有一点进出，按像素抗锯齿。圈足外是往下斜的外壁
+  Kiln.shader('mark', `
+float hR(float r) {
+  if (r < .8) return .02 + .006 * (1. - r * r / .64);
+  if (r < .96) { float e = (r - .88) / .08; return .02 + .035 * sqrt(max(1. - e * e, 0.)); }
+  return .02 - (r - .96) * .7;
+}
+void main() {
+  vec2 p = fragPx(), c = uSize * .5;
+  float R = min(uSize.x, uSize.y) * .46, l = length(p - c), r = l / R;
+  vec2 rad = (p - c) / max(l, 1e-4), q = p * MMPX;
+  vec4 sh = dropS(length(p - c - vec2(0., 7.)) - R * 1.06, 18.);
+  float a = clamp((1.06 - r) * R * uDpr + .5, 0., 1.);
+  if (a <= 0.) { o = sh; return; }
+  float e = 1.5 / R, dh = (hR(r + e) - hR(r - e)) / (2. * e);
+  vec3 n = normalize(vec3(-dh * rad, 1.));
+  float pr = 1. / (R * uDpr), fe0 = .08 + .004 * gn(q * .3 + 9.), ef = abs(r - .88);
+  float bis = smoothstep(fe0 + pr, fe0 - pr, ef);
+  float th = .55 + .9 * exp(-pow((r - .79) / .018, 2.)) + .7 * exp(-pow((r - .972) / .018, 2.)) + .5 * exp(-pow((ef - fe0) / .012, 2.));
+  vec3 gc = glaze(p, n, art(p), th, 1. - .3 * exp(-pow((r - .795) / .025, 2.)) - .25 * exp(-pow((r - .965) / .02, 2.)));
+  float eb = ef / fe0, px = MMPX / uDpr;
+  vec3 alb = mix(vec3(.80, .69, .52), vec3(.68, .42, .22), smoothstep(.5, .98, eb) * (.55 + .45 * (gn(q * .5) + .5)));
+  alb *= .93 + .12 * gn(q * 2.2) + .05 * sin(r * R * MMPX * 9. + gn(q * .3) * 3.);
+  vec2 gq = floor(q / .4), gf = q - gq * .4;
+  vec3 gh = h32(gq + 5.3);
+  float gr = mix(.035, .12, gh.x * gh.x), aa = max(px * .6, 1e-4);
+  float has = step(gh.y, .16 * smoothstep(.55, .05, eb) * (.3 + .7 * smoothstep(-.3, .4, gn(q * .18 + 1.))));
+  float gcov = has * smoothstep(gr + aa, gr - aa, length(gf - .4 * (.2 + .6 * fract(gh.yz * 7.31)))) * min(1., gr * gr / (aa * aa));
+  alb = mix(alb, mix(vec3(.3, .25, .19), vec3(.62, .55, .45), gh.z), gcov * .9);
+  vec3 bc = alb * (LCOL * (.36 + .64 * mix(lampE(vec3(p, 0.), n), lampE(vec3(p, 0.), vec3(0., 0., 1.)), .5) * mix(.55, 1., uLt.w)) + vec3(.74, .79, .9) * .08) + LCOL * lampS(vec3(p, 0.), reflect(vec3(0., 0., -1.), n), .4) * .02;
+  o = mix(sh, outC(mix(gc, bc, bis), 1.), a);
+}`);
+</script>
+
+<script data-part="mark">
+  // 款识：盘底朝上，圈足里双圈，圈里是名字——中文竖排（从右往左一列列写），西文用扁笔写，一个词一行、不拆开。下面一栏改名字
+  (() => {
+    document.querySelectorAll('.mk').forEach(el => {
+      const c = el.querySelector('.fx'), inp = el.querySelector('.mk-name');
+      inp.value = Por.brand;
+      c._art = (W, H, k) => {
+        Por.seed(13);
+        const R = Math.min(W, H) * .46;
+        const L = Por.rings([[.66, .014, 1.08], [.625, .0078, 1]]);
+        L.push(...Por.markText(inp.value.trim() || '　', .53));
+        return Por.ink(L.filter(Boolean), W, H, { s: R, ox: W / 2, oy: H / 2, mm: 4 * k });
+      };
+      // 没有 WebGL 时：白釉的底、米黄的圈足，上面一层钴蓝
+      c._flat = (g, W, H, k) => {
+        const R = Math.min(W, H) * .46, cx = W / 2, cy = H / 2;
+        g.fillStyle = '#e8eae7'; g.beginPath(); g.arc(cx, cy, R * 1.06, 0, Por.TAU); g.fill();
+        g.strokeStyle = '#d9c7a6'; g.lineWidth = R * .16; g.beginPath(); g.arc(cx, cy, R * .88, 0, Por.TAU); g.stroke();
+        g.save(); g.beginPath(); g.arc(cx, cy, R * .8, 0, Por.TAU); g.clip(); g.globalCompositeOperation = 'multiply'; g.drawImage(Por.tint(c._art(W, H, k)), 0, 0); g.restore();
+      };
+      let raf = 0;
+      inp.addEventListener('input', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { c._v = (c._v || 0) + 1; }); });
+    });
+  })();
+</script>
+
+<script data-part="icons">
+  // 青花图标：不是常见图标的外形刷一层蓝，是用青花里本来就有的东西画：亭、圆月、飞雁、高士、莲、花篮、梵钟、团花。
+  // 每个都是几笔画成（起笔一顿、收笔出锋），能填的地方分一层水，水边积一道。在 24×24 的格子里画；图标和底下的字都写进釉下
+  (() => {
+    const { stroke, wash, blot, bz, arc, ring, petal, ID, TAU } = Por;
+    // 图标小，料堆少放一点（不然每笔起头都是一个黑点，像铆钉）
+    const S = (pts, w, c = .9, o = {}) => stroke(pts, w, { c, a: .16, b: .38, vary: .22, heap: .45, ...o });
+    const ICON = {
+      // 亭：攒尖顶，檐角起翘；两根柱子，栏杆一道，台基一横
+      home: () => {
+        const L = bz([12, 3.4], [10, 6.8], [6.6, 9.6], [2.6, 10.2], 14), R = bz([12, 3.4], [14, 6.8], [17.4, 9.6], [21.4, 10.2], 14);
+        return [wash([...L, [5, 11.4], [19, 11.4], ...R.slice().reverse()], .44, { jit: .25 }), S(L.concat([[1.5, 8.8]]), 2, 1.02, { b: .22 }), S(R.concat([[22.5, 8.8]]), 2, 1.02, { b: .22 }), S([[4.6, 11.6], [12, 11.85], [19.4, 11.6]], 1.4, .92, { tail: 'blunt' }),
+          S([[7.2, 12.2], [7.1, 16], [7.2, 19.8]], 1.8, .98, { tail: 'blunt' }), S([[16.8, 12.2], [16.9, 16], [16.8, 19.8]], 1.8, .98, { tail: 'blunt' }), S([[7.4, 15.4], [12, 15.5], [16.6, 15.4]], 1, .72), S([[3.2, 20.4], [12, 20.75], [20.8, 20.4]], 1.7, .9, { tail: 'blunt' }), blot(12, 2.7, .95, 1.15, 1.1, 0)];
+      },
+      // 圆月：一笔兜一圈，顺势拖出去当柄（一笔画完，起笔重、拖出去的一截出锋）
+      search: () => {
+        const P = [];
+        for (let i = 0; i <= 44; i++) { const a = Math.PI / 4 + .4 + i / 44 * (TAU - .3), rr = 6.6 * (1 + .03 * Math.sin(i * .45)); P.push([10.4 + Math.cos(a) * rr, 10.4 + Math.sin(a) * rr]); }
+        P.push([16.6, 16.6], [21, 21]);
+        return [wash(ring(10.4, 10.4, 4.8, 24), .12, { jit: .5 }), S(P, 2.5, 1.05, { a: .06, b: .22, vary: .35, pool: 1 })];
+      },
+      // 飞雁：一笔胖的是身子，颈、头、喙，近处的翅膀扬起来分一层水，远处的翅膀淡一点（鸿雁传书）
+      chat: () => {
+        const wing = bz([11.4, 13.6], [10, 9.6], [7, 6], [2.6, 4.6], 16);
+        return [wash([...wing, [6, 9.4], [9, 13.4], [11.4, 14]], .32, { jit: .3 }), S(bz([13, 13.4], [13.4, 10], [14.6, 7], [16.6, 4.6], 12), 1.9, .75), S(bz([4.6, 16], [8.6, 17], [13.6, 15.6], [17, 13.2], 14), 3.3, 1, { pool: 1, b: .45 }),
+          S(bz([16.6, 13.4], [18, 12], [19.4, 10.8], [20.8, 10.3], 10), 1.5, .98), blot(21, 10.1, 1.05, 1.2, 1.2, -.3), S([[21.6, 10.2], [23, 10.6]], .7, .92, { a: .3 }), S(wing, 2.7, 1.02, { pool: 1, b: .5 }), S([[5, 16.2], [3.6, 17.2], [2.4, 17.6]], 1.2, .85)];
+      },
+      // 高士：头一圈两笔勾、一层淡水；袍子两笔从肩上拖到底，下摆一横，袖口一道折
+      user: () => [wash(ring(12, 6.2, 2.3, 20), .34, { jit: .2 }), S(arc(12, 6.2, 2.6, -2.2, 1.2, 16), 1.5, .98), S(arc(12, 6.2, 2.6, 1.1, 4.1, 16), 1.3, .92),
+        wash([...bz([10, 9.6], [7.4, 11.6], [5.8, 16], [5, 20.4], 10), [19, 20.4], ...bz([19, 20.4], [18.2, 16], [16.6, 11.6], [14, 9.6], 10)], .3, { jit: .3 }),
+        S(bz([10.2, 9.4], [7.2, 11.4], [5.6, 16], [4.6, 20.6], 14), 2, 1.02), S(bz([13.8, 9.4], [16.8, 11.4], [18.4, 16], [19.4, 20.6], 14), 2, 1.02), S([[4.4, 20.6], [12, 21], [19.6, 20.6]], 1.6, .9, { tail: 'blunt' }),
+        S(bz([8.8, 13.6], [10.6, 15.2], [13.4, 15.2], [15.2, 13.4], 10), 1.1, .75), S([[12, 15.4], [11.8, 18], [12.2, 20.4]], .9, .6)],
+      // 莲：三瓣，各自勾、分水，根上浓；一截梗
+      fav: () => { const T = []; petal(T, ID, [11, 20], [3.8, 8.4], 7, { bend: .15, lw: 1.3, ci: 1.02, cw: .3, cd: .4 }); petal(T, ID, [13, 20], [20.2, 8.4], 7, { bend: -.15, lw: 1.3, ci: 1.02, cw: .3, cd: .4 }); petal(T, ID, [12, 20.2], [12, 3.4], 8.4, { lw: 1.4, ci: 1.02, cw: .26, cd: .42 }); T.push(S([[12, 20], [12.2, 22.8]], 1.5, .95, { tail: 'blunt' })); return T; },
+      // 花篮：篮身一层水，编条两个方向斜着交叉，提梁一道弧，口上探出两朵花
+      shop: () => [wash([[4.6, 11.4], [19.4, 11.4], [18.4, 17], [15.6, 20.4], [8.4, 20.4], [5.6, 17]], .3, { jit: .3 }),
+        S([[6.4, 12.6], [10.4, 20]], .9, .62), S([[10, 12.4], [14.2, 20]], .9, .62), S([[13.6, 12.4], [17, 18.4]], .9, .62), S([[17.6, 12.6], [13.6, 20]], .9, .62), S([[14, 12.4], [9.8, 20]], .9, .62), S([[10.4, 12.4], [7, 18.4]], .9, .62),
+        S(arc(12, 11.2, 6.6, Math.PI * 1.04, Math.PI * 1.96, 18), 1.6, .95), S([[3.8, 11.2], [12, 11.6], [20.2, 11.2]], 1.9, 1.02, { tail: 'blunt' }), S(bz([4.6, 11.6], [5, 16], [7.4, 20.4], [12, 20.6], 12), 1.8, 1), S(bz([19.4, 11.6], [19, 16], [16.6, 20.4], [12, 20.6], 12), 1.8, 1),
+        blot(9.2, 9.4, 1.5, 1.15, 1.2, .3), blot(14.6, 9, 1.3, 1.1, 1.3, -.2), S([[11.6, 10.4], [12.6, 7.8]], .9, .85)],
+      // 梵钟：钮一道弧，钟身两笔往下撇开，钟口一横最重，两道弦纹，撞座一点
+      bell: () => { const L = bz([9, 6], [8.2, 9.5], [7.2, 14], [5.2, 18], 14), R = L.map(([x, y]) => [24 - x, y]); return [wash([...L, [18.8, 18], ...R.slice().reverse()], .3, { jit: .3 }), S(arc(12, 4.4, 2, Math.PI * .95, Math.PI * 2.05, 12), 1.5, .98), S([[9, 6], [12, 5.8], [15, 6]], 1.6, .98, { tail: 'blunt' }), S(L, 2, 1.02), S(R, 2, 1.02), S([[4.4, 18.2], [12, 18.6], [19.6, 18.2]], 2.3, 1.05, { pool: 1, tail: 'blunt' }), S([[8.4, 10], [12, 10.2], [15.6, 10]], .9, .75), S([[7.8, 12.4], [12, 12.6], [16.2, 12.4]], .9, .75), blot(12, 15.6, 1.15, 1.15, 1, 0), S([[12, 18.8], [12, 21.2]], 1.2, .85, { tail: 'blunt' })]; },
+      // 团花：八瓣围着花心，各自勾、分水
+      set: () => { const T = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, c = Math.cos(a), s = Math.sin(a); petal(T, ID, [12 + c * 3, 12 + s * 3], [12 + c * 10.2, 12 + s * 10.2], 4.6, { lw: 1.1, ci: 1, cw: .28, cd: .34 }); } T.push(wash(ring(12, 12, 2.4, 16), .5, { jit: .2 }), S(ring(12, 12, 2.8, 20).concat([[14.8, 12], [14.6, 13]]), 1.3, 1.05)); return T; },
+    };
+    document.querySelectorAll('.ib').forEach(el => {
+      const c = el.querySelector('.fx'), lis = [...el.querySelectorAll('li')];
+      c._art = (W, H, k) => {
+        Por.seed(17);
+        const box = c.getBoundingClientRect(), L = [];
+        lis.forEach(li => {
+          const r = li.querySelector('i').getBoundingClientRect(), s = r.width * k / 24, ox = (r.left - box.left) * k, oy = (r.top - box.top) * k;
+          L.push(...Por.place(ICON[li.dataset.i](), ([x, y]) => [ox + x * s, oy + y * s]));
+          L.push(Por.textItem(li.querySelector('span'), box, k, .86));
+        });
+        return Por.ink(L, W, H, { mm: 4 * k });
+      };
+      c._u = [6, 8, 12, 6];
+      let lw = 0, lh = 0;
+      new ResizeObserver(() => { if (el.clientWidth !== lw || el.clientHeight !== lh) { lw = el.clientWidth; lh = el.clientHeight; c._v = (c._v || 0) + 1; } }).observe(el);
+    });
+  })();
+</script>
+
+<script data-part="tones">
+  // 分水五色：每块试片上用一档料水铺一片——水干的时候料往边上走，四边积一道深的；
+  // 没干透的时候边上又续了一点水，水往回流，冲出一块花椰菜样的水花：边是一瓣一瓣的，料积在水花的边上
+  (() => {
+    document.querySelectorAll('.tn li').forEach((li, i) => {
+      const C = parseFloat(getComputedStyle(li).getPropertyValue('--c')), c = li.querySelector('.fx');
+      c._art = (W, H, k) => {
+        Por.seed(31 + i);
+        const x0 = 13 * k, y0 = 14 * k, x1 = W - 13 * k, y1 = H - 16 * k, P = [];
+        const side = (ax, ay, bx, by, n) => { for (let j = 0; j < n; j++) { const t = j / n; P.push([Por.lerp(ax, bx, t) + Por.jt() * 2.6 * k, Por.lerp(ay, by, t) + Por.jt() * 2.6 * k]); } };
+        side(x0, y0, x1, y0, 9); side(x1, y0, x1, y1, 11); side(x1, y1, x0, y1, 9); side(x0, y1, x0, y0, 11);
+        const base = Por.wash(P, C, { jit: 1.8 * k, n: 120 }), L = [base];
+        if (C > .2 && C < 1) {
+          // 水花：续进来的水把料往外推，花里面反倒淡了，料都积在一瓣一瓣的边上
+          const w = x1 - x0, h = y1 - y0, cx = Por.lerp(x0, x1, .25 + Por.rn() * .5), cy = y1 - h * (.12 + Por.rn() * .18), R = w * (.2 + Por.rn() * .12);
+          const ph = Por.rn() * Por.TAU, Q = Array.from({ length: 90 }, (_, j) => { const a = j / 90 * Por.TAU, rr = R * (1 + .16 * Math.abs(Math.sin(a * 4.5 + ph)) + .08 * Math.sin(a * 11 + ph * 2) + .05 * Math.sin(a * 23)); return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * .8]; });
+          const bl = Por.wash(Q, C * .9, { jit: .6 * k, n: 90 }), hole = new Path2D();
+          hole.rect(0, 0, W, H); hole.moveTo(...bl.p[0]); bl.p.forEach(q => hole.lineTo(...q)); hole.closePath();
+          base.clip = { p: hole, r: 'evenodd' };
+          const inP = new Path2D(); inP.moveTo(...P[0]); P.forEach(q => inP.lineTo(...q)); inP.closePath();
+          bl.clip = inP;
+          // 花边：料积成一道深的，粗细不匀
+          const rim = Por.stroke(bl.p.concat([bl.p[0], bl.p[1]]), 2.4 * k, { c: C * .34, a: .02, b: .02, vary: .6, trem: .8, tail: 'blunt' });
+          if (rim) rim.clip = inP;
+          L.push(bl, rim);
+        }
+        return Por.ink(L, W, H, { mm: 4 * k, rim: 1.6 * k, pool: 1.6 });
+      };
+      c._u = [5, 6, 9, 5];
+      let lw = 0, lh = 0;
+      new ResizeObserver(() => { if (c.clientWidth !== lw || c.clientHeight !== lh) { lw = c.clientWidth; lh = c.clientHeight; c._v = (c._v || 0) + 1; } }).observe(c);
+    });
+  })();
+</script>
+
+<script data-part="gl-crackle">
+  // 开片：烧成冷却时釉比胎收得多，釉面裂开。裂纹网在 2D 里画好（见下一段）：r 是先裂的粗纹（沁了色，铁线），g 是后裂的细纹（金丝），
+  // b 是每一块大片的编号。釉是青白的厚釉，气泡多。看得出釉的厚度靠三样：
+  // 裂面在釉里是斜的——从上往下看是一道深线，旁边错开一点还有一道亮的（光在裂面上反了一下）；
+  // 粗纹里渗进去的色顺着胎往两边洇，边是糊的、有的段洇得多有的段少；
+  // 裂开以后每一片釉都微微翘了一点，各片反出来的天光、灯光不一样亮，釉面是一块块的
+  Kiln.shader('crackle', `
+void main() {
+  vec2 p = fragPx(), c = uSize * .5, b = c - vec2(6., 8.);
+  float d = sdRR(p - c, b, 12.);
+  vec4 sh = dropS(sdRR(p - c - vec2(0., 5.), b, 12.), 12.);
+  float a = clamp(.5 - d * uDpr, 0., 1.);
+  if (a <= 0.) { o = sh; return; }
+  vec2 q = p * MMPX;
+  float px = MMPX / uDpr;
+  vec3 t = art(p), t2 = art(p + vec2(.8, 1.));
+  // 沁色：粗纹往两边洇开——在一圈上取样当作糊开的粗纹，洇多洇少随段落变
+  float st = 0.;
+  for (int i = 0; i < 8; i++) { float an = float(i) * .785 + .3; st += art(p + vec2(cos(an), sin(an)) * 3.2).r + art(p + vec2(cos(an + .39), sin(an + .39)) * 6.5).r * .6; }
+  st = st / 12.8 * (.6 + .8 * (gn(q * .35 + 4.) + .5));
+  // 每一片釉翘一点：按片的编号转一个小角度
+  float id = t.b * 255.;
+  vec2 tilt = vec2(cos(id * 2.399), sin(id * 2.399)) * (.008 + .012 * fract(id * .618));
+  vec3 n = normalize(bevelN(p, c, b, 12., 6.) + vec3(tilt, 0.));
+  vec3 P = vec3(p, 0.), L = lampP();
+  float E = lampE(P, n), lw = mix(.55, 1., uLt.w);
+  vec3 body = vec3(.83, .86, .85) * (.97 + .06 * gn(q * .05));
+  vec3 und = body * (1. - st * vec3(.2, .34, .52));                          // 沁色：褐黄，洇在胎上、釉下
+  und = mix(und, vec3(.17, .11, .07), t.r * .9);                            // 铁线
+  und = mix(und * (1. - t.g * .12), vec3(.62, .48, .27), t.g * .6);         // 金丝：浅浅沁了一点黄，裂面挡掉一点光
+  und += max(t2.g - t.g, 0.) * vec3(.12, .12, .11) + max(t2.r - t.r, 0.) * vec3(.07, .07, .065);   // 斜的裂面下沿亮一道
+  vec3 bb = bubbles(q * .7, vec2(0.), px, normalize(L.xy - p + 1e-4));
+  vec3 diff = und * (1. + bb.x * .2) * (1. - bb.y * .1) * (LCOL * (.36 + .64 * E * lw) + vec3(.74, .79, .9) * .06) + LCOL * E * bb.z * .1 * uLt.w;
+  vec3 tint = exp(-.9 * vec3(.13, .065, .05));
+  vec2 sl = glazeSlope(q, px) * 1.3;
+  vec3 ng = normalize(n - vec3(sl, 0.));
+  vec3 R = reflect(vec3(0., 0., -1.), ng);
+  float F = .04 + .96 * pow(1. - max(ng.z, 0.), 5.);
+  vec3 col = F * (LCOL * lampS(P, R, .006) + room(R) * 1.6) + (1. - F) * diff * tint;
+  col += LCOL * (t.g + t.r * .5) * pow(E, 4.) * .25 * uLt.w * step(.55, gn(q * .5) + .5);   // 灯底下，斜的裂面把光反上来，闪一下
+  o = mix(sh, outC(col, 1.), a);
+}`);
+</script>
+
+<script data-part="crackle">
+  // 开片的裂纹网：先裂成一块块大的多边形（粗纹，铁线）——按抖过的格点做 Voronoi，每块是它到各个邻点中垂线围起来的一块，
+  // 每条边再随手弯一点，粗细、沁色深浅一段段不同；然后每块大片里再裂一两道细的，两头都顶在大片的边上（T 字交汇），
+  // 细纹把大片分成小片（金丝）。不会有横贯整片的长弧线。格子大小变了重新裂
+  (() => {
+    function cracks(W, H, k, seed) {
+      const rnd = Por.seeded(seed), S = 50 * k, P = [];
+      const nx = Math.ceil(W / S) + 2, ny = Math.ceil(H / (S * .9)) + 2;
+      // 大片大小不一：格点随手去掉一些（那里的片大），有的旁边再挤一个（那里碎）
+      for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
+        const x = (i + .5 + (j & 1) * .5 + (rnd() - .5) * .85) * S, y = (j + .5 + (rnd() - .5) * .8) * S * .9, u = rnd();
+        if (u < .22) continue;
+        P.push([x, y]);
+        if (u > .8) { const an = rnd() * Math.PI * 2; P.push([x + Math.cos(an) * S * .42, y + Math.sin(an) * S * .42]); }
+      }
+      // 凸多边形被“离 a 比离 b 近”的半平面切一刀
+      const cut = (poly, a, b) => {
+        const nx2 = b[0] - a[0], ny2 = b[1] - a[1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, f = q => (q[0] - mx) * nx2 + (q[1] - my) * ny2, out = [];
+        poly.forEach((p, i) => {
+          const q = poly[(i + 1) % poly.length], fp = f(p), fq = f(q);
+          if (fp <= 0) out.push(p);
+          if ((fp <= 0) !== (fq <= 0)) { const t = fp / (fp - fq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+        });
+        return out;
+      };
+      const cells = P.map((p, i) => {
+        let poly = [[p[0] - 3 * S, p[1] - 3 * S], [p[0] + 3 * S, p[1] - 3 * S], [p[0] + 3 * S, p[1] + 3 * S], [p[0] - 3 * S, p[1] + 3 * S]];
+        P.forEach((q, j) => { if (j !== i && Math.abs(q[0] - p[0]) < 2.6 * S && Math.abs(q[1] - p[1]) < 2.6 * S) poly = cut(poly, p, q); });
+        return poly;
+      });
+      // 一条裂：a 到 b 之间随手弯一点（弯法由端点定，同一条边从两块多边形各取一次也弯得一样），两头不动
+      const wig = (a, b, amp, sd) => {
+        const r2 = Por.seeded(sd), L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(2, Math.ceil(L / (2.5 * k))), nxx = -(b[1] - a[1]) / L, nyy = (b[0] - a[0]) / L;
+        const h = [1, 2, 3].map(f => [f, r2() * Math.PI * 2, (r2() - .5) * amp * L / f]);
+        return Array.from({ length: m + 1 }, (_, i) => { const t = i / m, o = h.reduce((s, [f, ph, A]) => s + A * Math.sin(Math.PI * f * t) * Math.cos(ph * .3), 0) + (i && i < m ? (r2() - .5) * .5 * k : 0); return [a[0] + (b[0] - a[0]) * t + nxx * o, a[1] + (b[1] - a[1]) * t + nyy * o]; });
+      };
+      const key = q => `${Math.round(q[0])},${Math.round(q[1])}`, seen = new Set(), out = [], inside = q => q[0] > -S && q[1] > -S && q[0] < W + S && q[1] < H + S;
+      cells.forEach(poly => poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length], ka = key(a), kb = key(b), kk = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        if (seen.has(kk) || !inside(a) || !inside(b) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 1.5 * k) return;
+        seen.add(kk);
+        const sd = [...kk].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, seed);
+        const [p, q] = ka < kb ? [a, b] : [b, a];
+        out.push({ P: wig(p, q, .07, sd), lv: 0, w: .75 + rnd() * .55, s: .4 + rnd() * .6 });
+      }));
+      // 细纹：大片里一两道，从一条边上的一点裂到另一条边上的一点
+      cells.forEach(poly => {
+        if (poly.length < 3 || !inside(poly[0])) return;
+        const m = rnd() < .15 ? 0 : rnd() < .5 ? 1 : rnd() < .75 ? 2 : 3;
+        for (let j = 0; j < m; j++) {
+          const e1 = rnd() * poly.length | 0, e2 = (e1 + 1 + (rnd() * (poly.length - 2) | 0) + (poly.length > 3 ? 1 : 0)) % poly.length;
+          if (e1 === e2) continue;
+          const on = e => { const a = poly[e], b = poly[(e + 1) % poly.length], t = .25 + rnd() * .5; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+          out.push({ P: wig(on(e1), on(e2), .12, rnd() * 1e9 | 0), lv: 1, w: .8 + rnd() * .5 });
+        }
+      });
+      return { L: out, cells };
+    }
+    document.querySelectorAll('.ck').forEach(el => {
+      const c = el.querySelector('.fx');
+      const net = (W, H, k) => { if (!c._net || c._net.key !== `${W}x${H}`) c._net = { key: `${W}x${H}`, ...cracks(W, H, k, 7) }; return c._net; };
+      const draw = (g, L, lv, wd) => { g.lineCap = g.lineJoin = 'round'; L.forEach(e => { if (e.lv !== lv) return; g.lineWidth = wd * e.w; g.beginPath(); e.P.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }); };
+      c._art = (W, H, k) => {
+        const { L, cells } = net(W, H, k), T = Por.mk(W, H), t = T.getContext('2d');
+        t.fillStyle = '#000'; t.fillRect(0, 0, W, H);
+        // b：每块大片一个编号（着色器拿它让每片釉翘得不一样）
+        cells.forEach((poly, i) => { if (poly.length < 3) return; const v = 1 + (i * 37) % 254; t.fillStyle = `rgb(0,0,${v})`; t.beginPath(); poly.forEach(([x, y], j) => (j ? t.lineTo(x, y) : t.moveTo(x, y))); t.closePath(); t.fill(); });
+        // r：粗纹，边上糊一点（裂缝里渗了色，不是一根锐利的线）；g：细纹
+        const A = Por.mk(W, H), a = A.getContext('2d');
+        a.strokeStyle = '#f00'; draw(a, L, 0, 1.7 * k);
+        const B = Por.mk(W, H), bg = B.getContext('2d');
+        bg.strokeStyle = '#0f0'; draw(bg, L, 1, 1.05 * k);
+        t.globalCompositeOperation = 'lighter';
+        t.drawImage(Por.blur(A, .45 * k), 0, 0);
+        t.drawImage(B, 0, 0);
+        return T;
+      };
+      // 没有 WebGL 时：青白的板子上画出同一张裂纹网
+      c._flat = (g, W, H, k) => {
+        g.fillStyle = '#e4e9e7'; g.beginPath(); g.roundRect(6 * k, 8 * k, W - 12 * k, H - 16 * k, 12 * k); g.fill(); g.save(); g.clip();
+        const { L } = net(W, H, k);
+        g.strokeStyle = 'rgb(150 110 60 / .25)'; draw(g, L, 0, 6 * k);
+        g.strokeStyle = 'rgb(60 40 25 / .85)'; draw(g, L, 0, 1.6 * k);
+        g.strokeStyle = 'rgb(120 100 60 / .4)'; draw(g, L, 1, .8 * k);
+        g.restore();
+      };
+      c._u = [6, 8, 12, 6];
+    });
+  })();
+</script>
+
+<script data-part="gl-shard">
+  // 碎片：从盘的内壁上掉下来的，面是弯的（口沿那一头平、往盘心一头往下斜），口沿是圆的一道；面上是釉下的青花。
+  // 断口朝下的那一边看得见厚度，从上到下四层：一层透明的釉（泛一点青，亮）、釉底一线钴料（这一处有画的话）、
+  // 白胎（粗，像碎糖，不反光）、底下又是一层釉。断口不平，是贝壳样的一道道弧。uP0 = (盘心 x, y, 口沿半径)
+  Kiln.shader('shard', `
+const float TK = 15.;   // 胎厚投到画面上是几个 CSS 像素
+float msk(vec2 p) { return textureLod(uArt, p / uSize, 0.).a; }
+void main() {
+  vec2 p = fragPx();
+  vec4 t0 = textureLod(uArt, p / uSize, 0.);
+  float sa = 0.;
+  for (int i = 0; i < 3; i++) sa += msk(p - vec2(-4. + float(i) * 4., TK + 7.));
+  vec4 col = vec4(0., 0., 0., sa / 3. * .5);
+  vec2 q = p * MMPX;
+  float px = MMPX / uDpr;
+  if (t0.a < .99) {
+    float k = -1.;
+    for (int i = 1; i <= 16; i++) { float fi = float(i) * TK / 16.; if (msk(p - vec2(0., fi)) > .5) { k = fi; break; } }
+    if (k > 0.) {
+      // 粗找到以后再二分几次：断口下沿不出台阶
+      float lo = k - TK / 16.;
+      for (int i = 0; i < 5; i++) { float m = (lo + k) * .5; if (msk(p - vec2(0., m)) > .5) k = m; else lo = m; }
+      vec2 pe = p - vec2(0., k);
+      vec2 g = -vec2(msk(pe + vec2(1.5, 0.)) - msk(pe - vec2(1.5, 0.)), msk(pe + vec2(0., 1.5)) - msk(pe - vec2(0., 1.5)));
+      g = length(g) > 1e-3 ? normalize(g) : vec2(0., 1.);
+      float f = k / TK;
+      // 贝壳样的断口：沿着断口方向一道道弧形的起伏
+      float sh = sin(f * 9. + gn(pe * .12) * 5.) * .35 + gn(p * .7) * .25;
+      vec3 n = normalize(vec3(g * .75, .4 + sh * .3));
+      vec3 P = vec3(p, -k);
+      vec3 amb = vec3(.74, .79, .9) * .16;
+      float Cc = textureLod(uArt, pe / uSize, 0.).g * 1.6;
+      vec3 alb;
+      float gloss = 0.;
+      // 胎：糙的白，像碎糖——颗粒把断口的法线打乱，零星几个暗的小孔，偶尔一粒长石反一下光
+      vec3 gd = gnd(p * 1.7 + 3.), gd2 = gnd(p * 4.3);
+      float pit = smoothstep(.62, .78, vn(p * 2.3 + 7.)), spark = smoothstep(.93, .97, h12(floor(p * 1.3)));
+      if (f < .13) { alb = vec3(.62, .68, .67) * (.9 + .2 * smoothstep(.04, 0., f)); gloss = 1.; }   // 上层釉：透亮的玻璃，灰里带一点青，最上沿一道亮
+      else if (f < .19) alb = mix(vec3(.66, .7, .7), vec3(.06, .07, .2), smoothstep(.06, .4, Cc)); // 釉底的钴料（这里有画才有）
+      else if (f < .87) { alb = vec3(.9, .885, .85) * (.86 + .14 * (gn(p * 1.1) + .5)) * (1. - .45 * pit); n = normalize(n + vec3((gd.yz * .5 + gd2.yz * .3) * (1. - gloss), 0.)); }
+      else { alb = vec3(.6, .66, .65); gloss = 1.; }                                                  // 底下一层釉
+      // 屋里的光也从左上来：颗粒朝光的一面亮、背光的一面暗，断口才看得出糙
+      float E = lampE(P, n), kd = max(dot(n, normalize(vec3(-.35, -.55, .76))), 0.);
+      vec3 sc = alb * (LCOL * (.34 * (.45 + .75 * kd) + .64 * E * mix(.55, 1., uLt.w)) + amb) * mix(1., .78, f);
+      vec3 R = reflect(vec3(0., 0., -1.), n);
+      sc += LCOL * lampS(P, R, mix(.3, .01, gloss)) * mix(.008, .08, gloss) + room(R) * gloss * .35 + LCOL * spark * (1. - gloss) * step(.19, f) * .25 * E;
+      float edge = smoothstep(TK + .5, TK - .8, k);
+      col = mix(col, outC(sc, 1.), edge);
+    }
+  }
+  if (t0.a > 0.) {
+    // 面是弯的：口沿附近平，往盘心那头越来越斜；口沿本身是一道圆的边，朝外倒下去
+    vec2 dO = p - uP0.xy;
+    float lr = length(dO), dr = uP0.z - lr;
+    vec2 rd = dO / max(lr, 1e-3);
+    float slope = .7 * smoothstep(8., uSize.y * .9, dr), lip = smoothstep(7., 0., dr);
+    vec3 n = normalize(vec3(-rd * slope + rd * 1.2 * lip + vec2((p.x - uP0.x) / uSize.x * .35, 0.), 1.));
+    // 屋里左上方一扇窗：弯的釉面上映出一道长长的亮，越往盘心那头斜得越厉害、越暗——一看就是弯的
+    vec3 R = reflect(vec3(0., 0., -1.), n), Wd = normalize(vec3(-.2, .32, .92)), Kd = normalize(vec3(-.3, -.55, .78));
+    vec3 c3 = glaze(p, n, t0.rgb, .55 + .5 * lip, 1.) * (.74 + .36 * clamp(dot(n, Kd), 0., 1.));
+    c3 += LCOL * .16 * smoothstep(.975, .997, dot(R, Wd)) * (.6 + .4 * gn(p * .05));
+    col = mix(col, outC(c3, 1.), t0.a);
+  }
+  o = col;
+}`);
+</script>
+
+<script data-part="shard">
+  // 瓷片：一只青花盘摔下来的两块。盘口在上面，碎片带着一段回纹边、两道弦纹和内壁缠枝的一角；
+  // 两块之间是同一道锯齿断口，小的那块挪开一点、转了一点
+  (() => {
+    document.querySelectorAll('.sd-pic').forEach(el => {
+      const c = el.querySelector('.fx');
+      // 碎片的轮廓、纹样（像素坐标）
+      const geo = (W, H, k) => {
+        const rnd = Por.seeded(404);
+        const O = [W * .46, H * 2.3], Rp = H * 2.16;
+        const rimAt = x => O[1] - Math.sqrt(Rp * Rp - (x - O[0]) * (x - O[0]));
+        const crack = [];
+        for (let j = 0; j <= 14; j++) { const t = j / 14; crack.push([W * (.6 + .05 * Math.sin(t * 5)) + (rnd() - .5) * W * .035, Por.lerp(rimAt(W * .6), H * .76, t) + (rnd() - .5) * H * .02]); }
+        crack[0][1] = rimAt(crack[0][0]);
+        const arcPts = (x0, x1) => Array.from({ length: 25 }, (_, j) => { const x = Por.lerp(x0, x1, j / 24); return [x, rimAt(x)]; });
+        const big = [...arcPts(W * .1, crack[0][0]), ...crack.slice(1), [W * .38, H * .84], [W * .2, H * .77], [W * .12, H * .52], [W * .08, H * .34]];
+        const small = [...arcPts(crack[0][0], W * .92), [W * .95, H * .4], [W * .86, H * .62], [W * .74, H * .8], ...crack.slice(1).reverse()];
+        const cx = W * .78, cy = H * .5, ang = .09, dx = W * .045, dy = H * .05, ca = Math.cos(ang), sa = Math.sin(ang);
+        const T = ([x, y]) => [cx + (x - cx) * ca - (y - cy) * sa + dx, cy + (x - cx) * sa + (y - cy) * ca + dy];
+        return { O, Rp, big, small, T };
+      };
+      const path = P => { const p = new Path2D(); p.moveTo(...P[0]); P.slice(1).forEach(q => p.lineTo(...q)); p.closePath(); return p; };
+      c._art = (W, H, k) => {
+        Por.seed(21);
+        const { O, Rp, big, small, T } = geo(W, H, k);
+        const L = [
+          ...Por.place(Por.fret(Rp * Por.TAU, H * .075, 0, { w: .12 }), p => { const [x, y] = Por.bend(Rp - H * .085, Rp * Por.TAU)(p); return [O[0] + x, O[1] + y]; }),
+          ...Por.place(Por.rings([[Rp - H * .028, 1.8 * k, .95], [Rp - H * .14, 1.6 * k, .95], [Rp - H * .155, 1 * k, .88]]), ([x, y]) => [O[0] + x, O[1] + y]),
+          ...Por.place(Por.scroll(Rp * Por.TAU, H * .32, Math.round(Rp * Por.TAU / (H * .32 * 2.5)), { flower: .5 }), p => { const [x, y] = Por.bend(Rp - H * .34, Rp * Por.TAU, .02)(p); return [O[0] + x, O[1] + y]; }),
+        ];
+        // 两块各画一次：小的那块按它挪过、转过的位置画；轮廓放在 alpha 里
+        const bigP = path(big), smallP = path(small);
+        const A = Por.ink(L.map(s => ({ ...s, clip: bigP })), W, H, { mm: 4 * k });
+        const B = Por.ink(L.map(s => ({ ...s, clip: smallP })), W, H, { mm: 4 * k });
+        const S = Por.mk(W, H), g = S.getContext('2d');
+        g.drawImage(A, 0, 0);
+        const ang = .09, cx = W * .78, cy = H * .5, ca = Math.cos(ang), sa = Math.sin(ang), dx = W * .045, dy = H * .05;
+        g.save();
+        g.setTransform(ca, sa, -sa, ca, cx - cx * ca + cy * sa + dx, cy - cx * sa - cy * ca + dy);
+        g.clip(smallP);
+        g.drawImage(B, 0, 0);
+        g.restore();
+        const M = Por.mk(W, H), m = M.getContext('2d');
+        m.fillStyle = '#fff'; m.fill(bigP); m.fill(path(small.map(T)));
+        g.globalCompositeOperation = 'destination-in';
+        g.drawImage(M, 0, 0);
+        c._u = [O[0] / k, O[1] / k, Rp / k, 0];
+        return S;
+      };
+      // 没有 WebGL 时：两块白瓷片，断口下面一道灰白的厚度
+      c._flat = (g, W, H, k) => {
+        const { big, small, T } = geo(W, H, k), S = Por.tint(c._art(W, H, k));
+        g.fillStyle = '#b9b7b1';
+        [big, small.map(T)].forEach(P => { g.beginPath(); g.moveTo(P[0][0], P[0][1] + 14 * k); P.slice(1).forEach(q => g.lineTo(q[0], q[1] + 14 * k)); g.fill(); });
+        const M = Por.mk(W, H), m = M.getContext('2d');
+        m.fillStyle = '#eef0ee'; m.fill(path(big)); m.fill(path(small.map(T)));
+        m.globalCompositeOperation = 'multiply'; m.drawImage(S, 0, 0);
+        m.globalCompositeOperation = 'destination-in'; m.fill(path(big));
+        const M2 = Por.mk(W, H), m2 = M2.getContext('2d');
+        m2.fillStyle = '#eef0ee'; m2.fill(path(small.map(T))); m2.globalCompositeOperation = 'multiply'; m2.drawImage(S, 0, 0);
+        m2.globalCompositeOperation = 'destination-in'; m2.fill(path(small.map(T)));
+        g.drawImage(M, 0, 0); g.drawImage(M2, 0, 0);
+      };
+      let lw = 0;
+      new ResizeObserver(() => { if (el.clientWidth !== lw) { lw = el.clientWidth; c._v = (c._v || 0) + 1; } }).observe(el);
+    });
+  })();
+</script>
+
+<script>
+  /* ---------- 主图：胡桃木桌上的一对青花盘 ----------
+     相机从近处往下俯视、略斜（28°），透视很轻。两只盘按真实的截面逐像素光线步进：正放那只看得到盘心、内壁、平沿；
+     扣着那只看得到外壁、圈足和底上的款。指针是灯：灯放在指针所指那一点的镜面方向上，所以平的盘心上高光正好落在指针下；
+     弯的内壁、平沿、扣着那只的外壁上，高光按各自的曲面跑到别处、拉长、变形。釉下的青花不跟着动。按住灯就凑近（像拿手电看釉），
+     高光收小变亮，釉里的气泡、釉面的橘皮都显出来 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('gl');
+    const REDUCED = Por.REDUCED;
+    const TILT = 28 * Math.PI / 180, CT = Math.cos(TILT), ST = Math.sin(TILT);
+    let W = 0, H = 0, DPR = 1, F = 1;
+    const A = [0, 0, 1, -.1], B = [0, 0, 1, .06];   // 世界坐标的盘心 xy、半径、纹样转角。A 正放，B 扣着
+    // 屏幕上的点（相对画面中心，y 朝下）打到高度 z 的平面上，世界坐标是多少
+    const onPlane = (sx, sy, z) => { const t = (CT * F - z) / (CT * F + ST * sy); return [t * sx, -ST * F + t * (ST * F - CT * sy), z]; };
+    const rayDir = (sx, sy) => { const d = [sx, ST * F - CT * sy, -CT * F - ST * sy], l = Math.hypot(...d); return d.map(v => v / l); };
+    // 世界坐标 → 屏幕（相对画面中心）
+    const project = (x, y, z) => { const py = y + ST * F, pz = z - CT * F, fw = py * ST - pz * CT, up = py * CT + pz * ST; return [x * F / fw, -up * F / fw]; };
+    // 一只盘整只在画里没有：口沿一圈 16 个点投到屏幕上，都落在留边以内
+    const inside = (Pl, z, m, top) => Array.from({ length: 16 }, (_, i) => project(Pl[0] + Math.cos(i / 16 * Por.TAU) * Pl[2], Pl[1] + Math.sin(i / 16 * Por.TAU) * Pl[2], z)).every(([x, y]) => x + W / 2 >= m && x + W / 2 <= W - m && y + H / 2 >= top && y + H / 2 <= H - m);
+    function layout() {
+      W = stage.clientWidth; H = stage.clientHeight; DPR = Math.min(devicePixelRatio || 1, 2);
+      F = Math.max(W, H) * 2.6;
+      const land = W / H > 1.15;
+      // 先按比例摆，再看两只盘是不是都整只留在画里；放不下就一起缩一点再摆
+      for (let s = 1, k = 0; k < 14; k++, s *= .95) {
+        let a, b;
+        if (land) {
+          const r1 = Math.min(H * .44, W * .27) * s, r2 = r1 * .7;
+          a = [W * .39, H * .54, r1]; b = [Math.min(W * .79, W - r2 * 1.02 - 10), H * .42, r2];
+        } else {
+          // 竖屏：上面正放的一只，下面扣着的一只稍往右错开；两只都要整只在画里，下面那只离舞台下沿留一点地方
+          const r1 = Math.min(W * .45, H * .27) * s;
+          a = [W * .47, H * .29, r1]; b = [W * .54, H * .755, r1 * .8];
+        }
+        const pa = onPlane(a[0] - W / 2, a[1] - H / 2, 0), pb = onPlane(b[0] - W / 2, b[1] - H / 2, 0);
+        A[0] = pa[0]; A[1] = pa[1]; A[2] = a[2];
+        B[0] = pb[0]; B[1] = pb[1]; B[2] = b[2];
+        // 两只盘不能碰在一起：不够远就把扣着的那只往外推
+        const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy), need = (A[2] + B[2]) * 1.03;
+        if (d < need) { B[0] = A[0] + dx / d * need; B[1] = A[1] + dy / d * need; }
+        if (inside(A, A[2] * .13, land ? 6 : 10, 50) && inside(B, B[2] * .13, land ? 6 : 14, 0)) break;
+      }
+    }
+
+    /* 灯：指针在画面上的位置 → 灯。按住时 close 往 1 走，灯凑近、变小 */
+    const Lt = { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, close: 0, ct: 0 };
+    const U3 = { L: [0, 0, 0], Ln: [0, 0, -1], Lr: 1, LI: 1 };
+    function aimLight() {
+      const z0 = A[2] * .04, P = onPlane(Lt.x - W / 2, Lt.y - H / 2, z0), d = rayDir(Lt.x - W / 2, Lt.y - H / 2);
+      const k = Lt.close * Lt.close * (3 - 2 * Lt.close);
+      const dist = A[2] * Por.lerp(1.6, .55, k);
+      U3.L = [P[0] + d[0] * dist, P[1] + d[1] * dist, P[2] - d[2] * dist];
+      U3.Ln = [-d[0], -d[1], d[2]];
+      U3.Lr = A[2] * Por.lerp(.085, .008, k);
+      U3.LI = dist * dist * Por.lerp(.82, 1.35, k);
+    }
+    // 默认的灯：落在正放那只的盘心左上；开场时从右边慢慢移过来
+    const restAt = () => { const p = project(A[0] - A[2] * .2, A[1] + A[2] * .3, A[2] * .04); return [p[0] + W / 2, p[1] + H / 2]; };
+
+    /* ---------- 纹样贴图 ---------- */
+    let baseFont = false;
+    const fontCss = document.getElementById('font-css');
+    const cssReady = new Promise(r => { if (fontCss.media === 'all') r(); else { fontCss.addEventListener('load', r); fontCss.addEventListener('error', r); } });
+    const fontsP = cssReady.then(() => Por.cjk(Por.brand) ? document.fonts.load('80px "Ma Shan Zheng"', Por.brand) : null).catch(() => {});
+    let fontsIn = false;
+    fontsP.then(() => { fontsIn = true; });
+    const libIn = () => document.documentElement.classList.remove('wait');
+    // 中文款等楷书字体（最多到打开页面后 2 秒）；西文款是一笔笔写的，不用等字体
+    const start = Por.cjk(Por.brand) ? Promise.race([fontsP, new Promise(r => setTimeout(r, Math.max(0, 2000 - performance.now())))]) : Promise.resolve();
+
+    /* ---------- 没有 WebGL2：一张 2D 的静态画面 ---------- */
+    function paint2D(c, faceInk, baseInk) {
+      c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+      const g = c.getContext('2d');
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      const bg = g.createRadialGradient(W * .42, H * .38, 0, W * .5, H * .5, Math.hypot(W, H) * .7);
+      bg.addColorStop(0, '#2e1c10'); bg.addColorStop(.55, '#1d120a'); bg.addColorStop(1, '#0b0705');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, W, H);
+      for (const [Pl, dn, art] of [[B, true, baseInk], [A, false, faceInk]]) {
+        const z = Pl[2] * .06, c0 = project(Pl[0], Pl[1], z), ex = project(Pl[0] + Pl[2], Pl[1], z), ey = project(Pl[0], Pl[1] + Pl[2], z);
+        g.save();
+        g.setTransform(DPR * (ex[0] - c0[0]), DPR * (ex[1] - c0[1]), DPR * (ey[0] - c0[0]), DPR * (ey[1] - c0[1]), DPR * (c0[0] + W / 2), DPR * (c0[1] + H / 2));
+        g.fillStyle = 'rgb(0 0 0 / .5)';
+        g.beginPath(); g.ellipse(0, -.08, 1.03, 1.03, 0, 0, Por.TAU); g.fill();
+        const rg = g.createRadialGradient(-.3, .3, 0, 0, 0, 1);
+        rg.addColorStop(0, '#f4f2ec'); rg.addColorStop(.8, '#d9d8d2'); rg.addColorStop(1, '#a9a8a3');
+        g.fillStyle = rg;
+        g.beginPath(); g.arc(0, 0, 1, 0, Por.TAU); g.fill();
+        if (art) {
+          g.save();
+          g.scale(1, -1);
+          g.globalCompositeOperation = 'multiply';
+          g.beginPath(); g.arc(0, 0, 1, 0, Por.TAU); g.clip();
+          g.rotate(-Pl[3]);
+          g.drawImage(art, -1, -1, 2, 2);
+          g.restore();
+        }
+        if (dn) { g.strokeStyle = '#d9c7a6'; g.lineWidth = .058; g.beginPath(); g.arc(0, 0, .566, 0, Por.TAU); g.stroke(); }
+        g.restore();
+      }
+    }
+
+    /* ---------- WebGL ---------- */
+    let gl = null, par = null, P = null, U = {}, detail = 1, detailTo = 1;
+    const progs = [];   // [简版, 全的]，各自 { p, U, ok }
+    const T = {};
+    const aniso = () => gl.getExtension('EXT_texture_filter_anisotropic');
+    function upload(name, unit, canvas) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      if (!T[name]) T[name] = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, T[name]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const an = aniso();
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    }
+    // 一份程序编好了没有。查链接结果会让主线程等编译，所以先问 COMPLETION_STATUS
+    const done = x => {
+      if (x.ok || x.bad) return x.ok;
+      if (par && !gl.getProgramParameter(x.p, par.COMPLETION_STATUS_KHR)) return false;
+      if (!gl.getProgramParameter(x.p, gl.LINK_STATUS)) { console.error(gl.getShaderInfoLog(x.p.fs) || gl.getProgramInfoLog(x.p)); x.bad = true; return false; }
+      gl.useProgram(x.p);
+      ['uRes', 'uDpr', 'uF', 'uTilt', 'uLr', 'uLI', 'uMix', 'uClose', 'uDetail', 'uA', 'uB', 'uL', 'uLn', 'uFace', 'uBase', 'uBase2'].forEach(n => { x.U[n] = gl.getUniformLocation(x.p, n); });
+      gl.uniform1i(x.U.uFace, 0); gl.uniform1i(x.U.uBase, 1); gl.uniform1i(x.U.uBase2, 2);
+      return (x.ok = true);
+    };
+    // 先用编好的那份：全的好了就用全的（简版已经画过的话，细节在 0.6 秒里长出来）；全的还没好、简版好了就先用简版
+    const glReady = () => {
+      if (!gl) return false;
+      const [lite, full] = progs;
+      if (P !== full && done(full)) { if (P) { detail = 0; detailTo = 1; } P = full; U = full.U; gl.useProgram(P.p); return true; }
+      if (!P && done(lite)) { P = lite; U = lite.U; gl.useProgram(P.p); }
+      return !!P;
+    };
+    let mix = 0, mixTo = 0;
+    function draw() {
+      const w = Math.round(W * DPR), h = Math.round(H * DPR);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      gl.viewport(0, 0, w, h);
+      aimLight();
+      gl.uniform2f(U.uRes, W, H);
+      gl.uniform1f(U.uDpr, DPR);
+      gl.uniform1f(U.uF, F);
+      gl.uniform1f(U.uTilt, TILT);
+      gl.uniform4f(U.uA, ...A);
+      gl.uniform4f(U.uB, ...B);
+      gl.uniform3f(U.uL, ...U3.L);
+      gl.uniform3f(U.uLn, ...U3.Ln);
+      gl.uniform1f(U.uLr, U3.Lr);
+      gl.uniform1f(U.uLI, U3.LI);
+      gl.uniform1f(U.uMix, mix);
+      gl.uniform1f(U.uClose, Lt.close * Lt.close * (3 - 2 * Lt.close));
+      gl.uniform1f(U.uDetail, detail * detail * (3 - 2 * detail));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    if (HERO_GL) { gl = HERO_GL.gl; par = HERO_GL.par; progs.push({ p: HERO_GL.lite, U: {} }, { p: HERO_GL.prog, U: {} }); gl.bindVertexArray(gl.createVertexArray()); }
+    layout();
+    [Lt.tx, Lt.ty] = restAt();
+    Lt.x = Lt.tx; Lt.y = Lt.ty;
+    if (!gl) {
+      // 没有 WebGL2：画一张静态的。纹样一样，只是没有釉光
+      const pre = document.createElement('canvas');
+      pre.className = 'pre';
+      pre.setAttribute('aria-hidden', 'true');
+      stage.append(pre);
+      let fi = null, bi = null;
+      const re = () => paint2D(pre, fi, bi);
+      re();
+      // 纹样一段段画、一段段上色，不占住主线程；西文款是一笔笔写的，不用等字体再画一遍
+      const later = f => new Promise(r => setTimeout(r)).then(f);
+      later(async () => { fi = await Por.tintAsync(await Por.plateMap(1024, Por.face(), true)); re(); });
+      start.then(() => later(async () => { bi = await Por.tintAsync(await Por.plateMap(1024, Por.base(), true)); re(); libIn(); }));
+      if (Por.cjk(Por.brand)) fontsP.then(() => later(async () => { bi = await Por.tintAsync(await Por.plateMap(1024, Por.base(), true)); re(); }));
+      new ResizeObserver(() => { if (stage.clientWidth !== W || stage.clientHeight !== H) { layout(); re(); } }).observe(stage);
+      setTimeout(libIn, 3000);
+      return;
+    }
+    stage.classList.add('gl');
+    // 纹样贴图先在 2D 里画好（分几段画，每段之间让出主线程），等着色器编完再上传：编译时 GPU 那头忙着，
+    // 这时候往 WebGL 里传画布，主线程会干等它，一等好几秒
+    let faceOK = false, baseOK = false, faceC = null, baseC = null, base2C = null;
+    Por.plateMap(2048, Por.face()).then(m => { faceC = m; });
+    start.then(async () => {
+      baseFont = fontsIn;
+      baseC = await Por.plateMap(1536, Por.base());
+      // 字体比两秒还晚到：用新字体再写一遍款，在 0.6 秒里淡过去
+      if (!baseFont) fontsP.then(async () => { base2C = await Por.plateMap(1536, Por.base()); });
+    });
+
+    let moved = true, visible = true, shown = false, intro = null;
+    // 开场：灯从右边沿着一条缓的弧移到盘心左上；第一帧就画在起点上，画出来以后才开始走
+    if (!REDUCED) {
+      const [x1, y1] = restAt();
+      intro = { t: 0, x0: x1 + W * .32, y0: y1 + H * .1, x1, y1 };
+      Lt.x = Lt.tx = intro.x0; Lt.y = Lt.ty = intro.y0;
+    }
+    new ResizeObserver(() => {
+      if (stage.clientWidth === W && stage.clientHeight === H) return;
+      const ox = Lt.x / W, oy = Lt.y / H;
+      layout();
+      Lt.x = Lt.tx = ox * W; Lt.y = Lt.ty = oy * H;
+      moved = true;
+    }).observe(stage);
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; }), { rootMargin: '60px 0px' }).observe(stage);
+
+    /* 指针：移到哪灯就到哪（弹簧跟一下，快而不跳）；按住凑近 */
+    const ptr = { id: null };
+    const at = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    stage.addEventListener('pointermove', e => {
+      if (ptr.id !== null && e.pointerId !== ptr.id) return;
+      [Lt.tx, Lt.ty] = at(e);
+      intro = null;
+      moved = true;
+    });
+    stage.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      ptr.id = e.pointerId;
+      [Lt.tx, Lt.ty] = at(e);
+      Lt.ct = 1;
+      intro = null;
+      moved = true;
+    });
+    const up = e => { if (e.pointerId !== ptr.id) return; ptr.id = null; Lt.ct = 0; moved = true; };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    cv.addEventListener('keydown', e => {
+      const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (k) { e.preventDefault(); Lt.tx = Math.min(W, Math.max(0, Lt.tx + k[0] * W * .04)); Lt.ty = Math.min(H, Math.max(0, Lt.ty + k[1] * H * .05)); intro = null; moved = true; }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); Lt.ct = Lt.ct ? 0 : 1; moved = true; }
+    });
+
+    let last = performance.now();
+    const loop = now => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(.05, Math.max(0, now - last) / 1000);
+      last = now;
+      if (!visible || !glReady()) return;
+      if (faceC) { upload('face', 0, faceC); faceC.width = faceC.height = 1; faceC = null; faceOK = moved = true; }
+      if (baseC) { upload('base', 1, baseC); upload('base2', 2, baseC); baseC.width = baseC.height = 1; baseC = null; baseOK = moved = true; }
+      if (!faceOK || !baseOK) return;
+      if (base2C) { upload('base2', 2, base2C); base2C.width = base2C.height = 1; base2C = null; mixTo = 1; }
+      // 开场：灯从右边沿着一条缓的弧移到盘心左上，2.4 秒
+      if (intro && shown) {
+        intro.t = Math.min(1, intro.t + dt / 2.4);
+        const e = intro.t * intro.t * (3 - 2 * intro.t);
+        Lt.tx = Por.lerp(intro.x0, intro.x1, e);
+        Lt.ty = Por.lerp(intro.y0, intro.y1, e) - Math.sin(e * Math.PI) * H * .06;
+        if (intro.t >= 1) intro = null;
+        Lt.x = Lt.tx; Lt.y = Lt.ty;
+        moved = true;
+      }
+      // 弹簧：临界阻尼，约 70 毫秒跟上
+      const kS = 900, cS = 60;
+      let busy = false;
+      for (const [p, v, t] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty']]) {
+        Lt[v] += (kS * (Lt[t] - Lt[p]) - cS * Lt[v]) * dt;
+        Lt[p] += Lt[v] * dt;
+        if (Math.abs(Lt[t] - Lt[p]) > .05 || Math.abs(Lt[v]) > .5) busy = true; else { Lt[p] = Lt[t]; Lt[v] = 0; }
+      }
+      if (Lt.close !== Lt.ct) { Lt.close += Math.sign(Lt.ct - Lt.close) * Math.min(Math.abs(Lt.ct - Lt.close), dt / (REDUCED ? .05 : .28)); busy = true; }
+      if (detail !== detailTo) { detail = REDUCED ? 1 : Math.min(1, detail + dt / .6); busy = true; if (detail >= 1 && typeof Kiln !== 'undefined') setTimeout(() => { Kiln.hold = false; Kiln.warm(); }, 1200); }
+      if (mix !== mixTo) {
+        mix = Math.min(mixTo, mix + dt / .6);
+        busy = true;
+        if (mix >= 1) { const t2 = T.base; T.base = T.base2; T.base2 = t2; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.base); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.base2); mix = mixTo = 0; }
+      }
+      if (!busy && !moved) return;
+      moved = false;
+      draw();
+      if (!shown) {
+        shown = true;
+        // 第一帧画好了：画布淡进来（底下是同色的桌面，没有预览图，不会出双影）
+        requestAnimationFrame(() => stage.classList.add('on'));
+        libIn();
+        // 元素库的着色器编译在 GPU 那头一段要卡一两百毫秒：主图全的那份在用了、开场的灯走完以后再放行
+        setTimeout(() => { if (typeof Kiln !== 'undefined' && P === progs[1]) { Kiln.hold = false; Kiln.warm(); } }, REDUCED ? 300 : 2600);
+      }
+    };
+    requestAnimationFrame(loop);
+    // 着色器一直没编好（出错之类）：元素库不能跟着一直藏着
+    setTimeout(() => { libIn(); if (typeof Kiln !== 'undefined' && Kiln.hold) { Kiln.hold = false; Kiln.warm(); } }, 8000);
+  })();
+</script>
+</body>
+</html>
