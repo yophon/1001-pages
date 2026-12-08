@@ -1,0 +1,3127 @@
+<!doctype html>
+<html lang="zh-CN" class="wait">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>液晶电子宠物 · 一千零一页</title>
+<meta name="description" content="木桌上一只钥匙扣大小的电子宠物掌机：半透明的橘色外壳透出里面的电路板，挂着一截珠链。屏是反射式单色液晶，每个点在背后的反光板上投一个错开一点的影子，液晶响应慢，宠物走动时拖着残影，屏的一圈段码图标选中哪个哪个变黑。手指按三颗键喂它、陪它玩、关灯睡觉。下面把这套液晶拆成元素库：像素头像、状态条、像素对话框、成就弹窗、喂养打卡、段码图标、段码时钟、塑料按键。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：主图和液晶里的字都是自己的点阵，用不着等它 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #e8e4dc;
+    --panel: #f2efe9;
+    --line: #dcd5ca;
+    --text: #25211c;
+    --muted: #6b6358;
+    --faint: #9a9184;
+    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：木桌上的电子宠物 ---------- */
+  /* 页名压在主图左上角的桌面上：主图从页面最顶上开始，封面截出来是一整张，不带一条页面底色 */
+  .hero-head { position: absolute; top: 0; left: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--sans); letter-spacing: .08em; color: #2a2118; }
+  /* 高度在这里定死，编着色器的时候页面不跳。底色是桌面在窗光里的平均色，画布淡入以前透出来的也是一张桌子 */
+  .stage {
+    position: relative; overflow: hidden;
+    height: clamp(440px, 58vw, 900px); height: clamp(440px, min(58vw, 100svh), 900px);
+    background: radial-gradient(120% 90% at 30% 20%, #d2bea0, #b9a07f 55%, #9c8566);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  @media (max-width: 599px) {
+    .stage { height: clamp(480px, 136vw, 700px); height: clamp(480px, min(136vw, calc(100svh - 40px)), 700px); }
+  }
+  .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .45s ease-out; cursor: grab; }
+  .stage.grab canvas { cursor: grabbing; }
+  .stage canvas.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .stage canvas { transition: none; } }
+  /* 三颗键的真按钮：透明，叠在画出来的键上，手指、键盘和读屏都按得到 */
+  .stage .hk {
+    position: absolute; left: 0; top: 0; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+    background: none; cursor: pointer; transform: translate(-50%, -50%); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .stage .hk:focus-visible { outline: 2px solid #fff4e2; outline-offset: 3px; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 60px; }
+  .lib-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 28px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--sans); letter-spacing: .04em; }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #b8a48c; }
+  /* 标题一行：中文名 + 英文小字，行高定死，网页字体到没到标题都一样高；两个复制按钮钉在右上角 */
+  .spec header { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 72px 0 14px; container-type: inline-size; }
+  .spec h3 { flex: none; margin: 0; font: 700 13.5px/18px var(--sans); white-space: nowrap; }
+  .spec header > span:not(.acts) { white-space: nowrap; font: 10px/18px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  @container (max-width: 200px) { .spec header > .long { flex-basis: 100%; } }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 18px 16px; }
+  /* 开场：主图出来以前元素库先不露面（版面高度已经占好）；脚本出了岔子 3 秒后也会自己出来 */
+  html.wait .demo { opacity: 0; animation: lib-in .6s 3s forwards; }
+  @keyframes lib-in { to { opacity: 1; } }
+  .spec header .acts { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #e7e1d7; }
+  .cp:focus-visible { outline: 2px solid #c0622c; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #c0622c; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none !important; }
+    .spec { grid-area: auto !important; }
+    .demo { min-height: 0; }
+  }
+</style>
+<style>
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数一张不留空的版面。
+     同一行里的格子高度要差不多：方的头像、塑料键跟对话框放一行，扁的时钟、图标、打卡放一行，内容才能把格子撑满 */
+  .grid {
+    grid-template-areas:
+      "talk talk avatar trophy trophy keys"
+      "clock icons checkin checkin hearts hearts";
+  }
+  /* 六列时状态条跟时钟、图标、打卡一行：收窄一点，别把这一行撑得比它们高出一截 */
+  @media (min-width: 1500px) { .spec[data-part="hearts"] .hb { --hb-w: 420px; } }
+  .spec[data-part="talk"] { grid-area: talk; }
+  .spec[data-part="avatar"] { grid-area: avatar; }
+  .spec[data-part="keys"] { grid-area: keys; }
+  .spec[data-part="trophy"] { grid-area: trophy; }
+  .spec[data-part="hearts"] { grid-area: hearts; }
+  .spec[data-part="checkin"] { grid-area: checkin; }
+  .spec[data-part="icons"] { grid-area: icons; }
+  .spec[data-part="clock"] { grid-area: clock; }
+  .spec[data-part="keys"] .demo { align-items: stretch; padding: 14px; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "talk talk avatar keys"
+        "trophy trophy hearts hearts"
+        "clock icons checkin checkin";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "talk talk keys"
+        "trophy trophy avatar"
+        "hearts hearts icons"
+        "checkin checkin clock";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "talk talk"
+        "keys avatar"
+        "trophy trophy"
+        "clock icons"
+        "hearts hearts"
+        "checkin checkin";
+    }
+  }
+  @media (max-width: 559px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<style data-part="lcd">
+  /* 一块液晶：画布按液晶的长宽比占位，字和按钮叠在上面；.pr 是印在机身上的小字 */
+  .lcdw { --lcd-bg: #c4c8b0; --lcd-ink: #2f3d3c; --lcd-frame: #323538; --lcd-print: #9a7a68; position: relative; display: block; width: 100%; aspect-ratio: var(--ar, 2); }
+  .lcdw canvas.lcd { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .pr { margin: 0; font: 600 11px/1.5 "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace; letter-spacing: .14em; color: #5d554b; }
+  /* 叠在液晶上的真文字：看不见，但能选中、能改；选中时只露一层淡淡的底 */
+  .lcd-txt { color: transparent; caret-color: #24302e; outline: none; }
+  .lcd-txt::selection, .lcd-txt *::selection { color: transparent; background: rgb(36 52 50 / .2); }
+</style>
+<style data-part="talk">
+  .tk { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; max-width: var(--tk-w, 640px); }
+  .tk .tk-say {
+    position: absolute; left: 7.5%; top: 13%; width: 85%; height: 58%; margin: 0; overflow: hidden;
+    font: 400 calc(var(--u, 5px) * 12) / calc(var(--u, 5px) * 13) "Microsoft YaHei", "PingFang SC", sans-serif; letter-spacing: calc(var(--u, 5px) * 1);
+    color: transparent; caret-color: #24302e; outline: none; cursor: text; word-break: break-all;
+  }
+  .tk .tk-say::selection { color: transparent; background: rgb(36 52 50 / .2); }
+  .tk .pr { padding-left: 6%; }
+</style>
+<style data-part="avatar">
+  .pv { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(var(--pv-w, 300px), 100%); margin: 0; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  .pv:focus-visible .lcdw { outline: 2px solid #c0622c; outline-offset: 3px; border-radius: 8px; }
+  .pv figcaption { display: flex; gap: .9em; }
+  .pv .pv-m { color: #8a8174; }
+</style>
+<style data-part="keys">
+  /* 一块橘色半透明的塑料面板，三颗象牙白的键，键下面移印着字。画布铺满，按钮叠在画出来的键上 */
+  .ky { --ky-tint: #f2a35a; --ky-cap: #e8dfcf; position: relative; width: 100%; min-height: 230px; contain: inline-size; border-radius: 10px; overflow: hidden; background: #d0752e; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  .ky canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .ky .ky-k { position: absolute; left: 0; top: 0; width: 64px; height: 64px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transform: translate(-50%, -50%); touch-action: manipulation; }
+  .ky .ky-k:focus-visible { outline: 2px solid #fff3e0; outline-offset: 4px; }
+  .ky .ky-k span {
+    position: absolute; left: 50%; top: calc(100% + var(--k, 10px) * 1.9); transform: translateX(-50%); white-space: nowrap;
+    font: 700 max(11px, calc(var(--k, 10px) * 1.35))/1 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .3em; text-indent: .3em; color: #5b2a0c; opacity: .78; mix-blend-mode: multiply;
+  }
+  .ky[data-dir="col"] .ky-k span { left: calc(100% + var(--k, 10px) * 1.2); top: 50%; transform: translateY(-50%); }
+</style>
+<style data-part="trophy">
+  .tr { all: unset; display: block; width: 100%; max-width: var(--tr-w, 600px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .tr:focus-visible .lcdw { outline: 2px solid #c0622c; outline-offset: 3px; border-radius: 8px; }
+  .tr .tr-txt { position: absolute; left: 30%; top: 12%; right: 5%; bottom: 12%; display: flex; flex-direction: column; justify-content: space-around; color: transparent; font: 400 calc(var(--u, 5px) * 12) / 1 "Microsoft YaHei", sans-serif; user-select: text; -webkit-user-select: text; }
+  .tr .tr-txt::selection, .tr .tr-txt *::selection { color: transparent; background: rgb(36 52 50 / .2); }
+</style>
+<style data-part="hearts">
+  .hb { display: flex; align-items: center; gap: 12px; width: 100%; max-width: var(--hb-w, 600px); }
+  .hb .lcdw { flex: 1; }
+  .hb .hb-r { position: absolute; left: 22%; right: 4%; top: calc(13% + var(--r) * 38%); height: 36%; cursor: pointer; outline: none; border-radius: 4px; touch-action: none; }
+  .hb .hb-r:focus-visible { box-shadow: 0 0 0 2px #c0622c; }
+  .hb .hb-l { display: flex; flex-direction: column; justify-content: space-around; align-self: stretch; padding: 6% 0; writing-mode: horizontal-tb; }
+</style>
+<style data-part="checkin">
+  .ci { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: var(--ci-w, 720px); }
+  .ci .ci-days { position: absolute; left: 1.5%; right: 21%; top: 8%; bottom: 8%; display: flex; }
+  .ci .ci-days button { flex: 1; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
+  .ci .ci-days button:focus-visible { outline: 2px solid #c0622c; outline-offset: -2px; }
+  .ci .ci-l { display: flex; padding: 0 1.5%; }
+  .ci .ci-l span { flex: 1; text-align: center; }
+  .ci .ci-l .ci-n { flex: 0 0 26%; text-align: right; color: #8a8174; }
+  .ci .ci-l b { color: #2d2823; }
+</style>
+<style data-part="icons">
+  .sgi { width: 100%; max-width: var(--sgi-w, 760px); contain: inline-size; }
+  .sgi .lcdw { aspect-ratio: var(--ar, 46 / 30); }
+  /* 每个图标一颗透明按钮；名字印在液晶的黑边框上，浅色油墨 */
+  .sgi .sgi-b { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); padding: var(--pad, 0); }
+  .sgi .sgi-b button {
+    position: relative; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px;
+    font: 600 calc(var(--u, 5px) * 1.9) / 1 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .12em; color: #c9c5b6; -webkit-tap-highlight-color: transparent;
+    display: flex; justify-content: center; align-items: flex-end; padding: calc(var(--u, 5px) * .85) 0;
+  }
+  .sgi .sgi-b button:nth-child(-n + 4) { align-items: flex-start; }
+  .sgi[data-row="1"] .sgi-b button { align-items: flex-end; }
+  .sgi .sgi-b button:focus-visible { outline: 2px solid #c0622c; outline-offset: -3px; }
+</style>
+<style data-part="clock">
+  .ck { all: unset; display: block; width: 100%; max-width: var(--ck-w, 360px); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ck:focus-visible .lcdw { outline: 2px solid #c0622c; outline-offset: 3px; border-radius: 8px; }
+  .ck .ck-t { position: absolute; left: 8%; right: 18%; top: 12%; bottom: 40%; display: flex; align-items: center; justify-content: center; color: transparent; font: 400 calc(var(--u, 5px) * 13) / 1 ui-monospace, Consolas, monospace; user-select: text; -webkit-user-select: text; }
+  .ck .ck-t::selection { color: transparent; background: rgb(36 52 50 / .2); }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../index.html" title="回到目录">一千零一页 · 054</a>
+
+<header class="hero-head">
+  <h1>液晶电子宠物</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="hero" role="img" aria-label="木桌上一只半透明橘色外壳的电子宠物掌机，挂着一截珠链。反射式液晶屏里住着一只折耳小兽，名字就是品牌名。指针是手指：右边三颗键从上到下是选择、确定、取消"></canvas>
+  <button class="hk" type="button" data-k="0" aria-label="选择" hidden></button>
+  <button class="hk" type="button" data-k="1" aria-label="确定" hidden></button>
+  <button class="hk" type="button" data-k="2" aria-label="取消" hidden></button>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+  </div>
+  <div class="grid">
+    <section class="spec" id="talk" data-part="talk">
+      <header><h3>像素对话框</h3><span>Pixel dialog</span></header>
+      <div class="demo">
+        <div class="tk">
+          <div class="lcdw" style="--ar: 80 / 36">
+            <canvas class="lcd" role="img" aria-label="液晶上的一个点阵对话泡"></canvas>
+            <p class="tk-say" contenteditable="plaintext-only" spellcheck="false" aria-label="对话框里的字，可以改">肚子咕咕叫，喂我一口吧</p>
+          </div>
+          <p class="pr"><b class="bn">Lumen</b> 说</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="avatar" data-part="avatar">
+      <header><h3>像素头像</h3><span>Pixel avatar</span></header>
+      <div class="demo">
+        <figure class="pv" data-mood="happy" role="button" tabindex="0" aria-label="宠物头像，点一下换表情">
+          <div class="lcdw" style="--ar: 1"><canvas class="lcd"></canvas></div>
+          <figcaption class="pr"><b class="bn">Lumen</b><span class="pv-m">开心</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="spec" id="keys" data-part="keys">
+      <header><h3>三颗键</h3><span>Plastic keys</span></header>
+      <div class="demo">
+        <div class="ky">
+          <canvas class="ky-gl" aria-hidden="true"></canvas>
+          <button class="ky-k" type="button" style="--i:0" aria-label="选择"><span>选择</span></button>
+          <button class="ky-k" type="button" style="--i:1" aria-label="确定"><span>确定</span></button>
+          <button class="ky-k" type="button" style="--i:2" aria-label="取消"><span>取消</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="trophy" data-part="trophy">
+      <header><h3>成就弹窗</h3><span>Achievement</span></header>
+      <div class="demo">
+        <button class="tr" type="button" aria-label="成就弹窗，点一下再弹一次">
+          <span class="lcdw" style="--ar: 76 / 30"><canvas class="lcd"></canvas>
+            <span class="tr-txt"><span class="tr-a">成就解锁</span><span class="tr-b">连喂七天</span></span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section class="spec" id="hearts" data-part="hearts">
+      <header><h3>状态条</h3><span>Status hearts</span></header>
+      <div class="demo">
+        <div class="hb" data-full="3" data-joy="2">
+          <div class="lcdw" style="--ar: 46 / 20">
+            <canvas class="lcd" aria-hidden="true"></canvas>
+            <div class="hb-r" role="slider" tabindex="0" aria-label="饱腹" aria-valuemin="0" aria-valuemax="4" aria-valuenow="3" style="--r:0"></div>
+            <div class="hb-r" role="slider" tabindex="0" aria-label="心情" aria-valuemin="0" aria-valuemax="4" aria-valuenow="2" style="--r:1"></div>
+          </div>
+          <p class="pr hb-l"><span>饱腹</span><span>心情</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="checkin" data-part="checkin">
+      <header><h3>每日喂养打卡</h3><span class="long">Feeding streak</span></header>
+      <div class="demo">
+        <div class="ci" data-done="3">
+          <div class="lcdw" style="--ar: 84 / 22">
+            <canvas class="lcd" aria-hidden="true"></canvas>
+            <div class="ci-days" role="group" aria-label="这一周每天喂没喂">
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周一"></button>
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周二"></button>
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周三"></button>
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周四"></button>
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周五"></button>
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周六"></button>
+              <button type="button" role="checkbox" aria-checked="false" aria-label="周日"></button>
+            </div>
+          </div>
+          <p class="pr ci-l"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span><span class="ci-n">连续 <b>3</b> 天</span></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="icons" data-part="icons">
+      <header><h3>段码图标</h3><span>Segment icons</span></header>
+      <div class="demo">
+        <div class="sgi" role="radiogroup" aria-label="菜单">
+          <div class="lcdw"><canvas class="lcd" aria-hidden="true"></canvas>
+            <div class="sgi-b"><button type="button" role="radio" aria-checked="true">吃饭</button><button type="button" role="radio" aria-checked="false">关灯</button><button type="button" role="radio" aria-checked="false">玩</button><button type="button" role="radio" aria-checked="false">看病</button><button type="button" role="radio" aria-checked="false">洗澡</button><button type="button" role="radio" aria-checked="false">状态</button><button type="button" role="radio" aria-checked="false">奖杯</button><button type="button" role="radio" aria-checked="false">呼叫</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="clock" data-part="clock">
+      <header><h3>段码时钟</h3><span>Segment clock</span></header>
+      <div class="demo">
+        <button class="ck" type="button" aria-label="段码时钟，点一下切换 12 / 24 小时">
+          <span class="lcdw" style="--ar: 52 / 34"><canvas class="lcd"></canvas><time class="ck-t">--:--</time></span>
+        </button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>054 · 液晶电子宠物</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，粘进一张空页面就能跑）。
+  // 液晶的格子带上公用的点阵字、液晶光路和它的小渲染器；三颗键自带一个渲染器。HTML 取页面刚加载时的原样
+  (() => {
+    const ACTS = '<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span>';
+    document.querySelectorAll('.spec > header').forEach(h => h.insertAdjacentHTML('beforeend', ACTS));
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const fonts = document.getElementById('font-css').href;
+    const page = 'body { min-height: 100vh; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; box-sizing: border-box; background: #e8e4dc; color: #25211c; font: 15px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }\n.demo { width: min(560px, 100%); display: flex; justify-content: center; }\n.demo > .ky { height: 320px; }';
+    const code = (part, raw) => {
+      const lcd = part !== 'keys';
+      const css = pick('style', lcd ? ['lcd', part] : [part]);
+      const js = pick('script', lcd ? ['core', 'lcd-glsl', 'lcd-gl', 'lcd-ui', part] : [part]);
+      return `<link rel="stylesheet" href="${fonts}">\n\n<!-- HTML -->\n<div class="demo">\n${dedent(raw)}\n</div>\n\n<style>\n${page}\n\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._code = () => code(part, raw);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="core">
+  /* 公用的底子：宠物的名字（也就是品牌名）、减少动态、点阵字、宠物的精灵图、段码图标的形状、液晶的慢响应。
+     主图和元素库里每一块液晶都用这一套出内容 */
+  const Pix = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 品牌名默认 Lumen，网址加 ?name=星河 可以换；页面上 .bn 都换成它
+    const NAME = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+    document.querySelectorAll('.bn').forEach(b => { b.textContent = NAME; });
+    const isCJK = ch => /[⺀-鿿가-힯豈-﫿＀-￯　-〿]/.test(ch);
+
+    /* 5×7 点阵字，小写字母带一行下伸部。每行一个 5 位的数，最高位在左 */
+    const F = {
+      A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [28, 18, 17, 17, 17, 18, 28],
+      E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17],
+      I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31],
+      M: [17, 27, 21, 21, 17, 17, 17], N: [17, 17, 25, 21, 19, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16],
+      Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4],
+      U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
+      Y: [17, 17, 17, 10, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+      a: [0, 0, 14, 1, 15, 17, 15], b: [16, 16, 22, 25, 17, 17, 30], c: [0, 0, 14, 16, 16, 17, 14], d: [1, 1, 13, 19, 17, 17, 15],
+      e: [0, 0, 14, 17, 31, 16, 14], f: [6, 9, 8, 28, 8, 8, 8], g: [0, 0, 15, 17, 17, 15, 1, 14], h: [16, 16, 22, 25, 17, 17, 17],
+      i: [4, 0, 12, 4, 4, 4, 14], j: [2, 0, 6, 2, 2, 2, 18, 12], k: [16, 16, 18, 20, 24, 20, 18], l: [12, 4, 4, 4, 4, 4, 14],
+      m: [0, 0, 26, 21, 21, 17, 17], n: [0, 0, 22, 25, 17, 17, 17], o: [0, 0, 14, 17, 17, 17, 14], p: [0, 0, 30, 17, 17, 30, 16, 16],
+      q: [0, 0, 15, 17, 17, 15, 1, 1], r: [0, 0, 22, 25, 16, 16, 16], s: [0, 0, 15, 16, 14, 1, 30], t: [8, 8, 28, 8, 8, 9, 6],
+      u: [0, 0, 17, 17, 17, 19, 13], v: [0, 0, 17, 17, 17, 10, 4], w: [0, 0, 17, 17, 21, 21, 10], x: [0, 0, 17, 10, 4, 10, 17],
+      y: [0, 0, 17, 17, 17, 15, 1, 14], z: [0, 0, 31, 2, 4, 8, 31],
+      0: [14, 17, 19, 21, 25, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 2, 4, 8, 31], 3: [31, 2, 4, 2, 1, 17, 14],
+      4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8],
+      8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+      '.': [0, 0, 0, 0, 0, 0, 4], ',': [0, 0, 0, 0, 0, 4, 4, 8], '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4],
+      ':': [0, 0, 4, 0, 0, 4, 0], '-': [0, 0, 0, 14, 0, 0, 0], '+': [0, 4, 4, 31, 4, 4, 0], '/': [1, 1, 2, 4, 8, 16, 16],
+      "'": [4, 4, 0, 0, 0, 0, 0], '&': [12, 18, 20, 8, 21, 18, 13], '#': [10, 31, 10, 10, 31, 10, 0], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8],
+      '~': [0, 0, 8, 21, 2, 0, 0], '%': [24, 25, 2, 4, 8, 19, 3], '<': [2, 4, 8, 16, 8, 4, 2], '>': [8, 4, 2, 1, 2, 4, 8], '=': [0, 0, 31, 0, 31, 0, 0],
+    };
+    // 拉丁字母：标点和 i j l 1 只占用到的列，其余一律 5 列，读起来齐。字高 8 行（第 8 行是下伸部），基线在第 7 行下面
+    const ascii = ch => {
+      if (ch === ' ') return { w: 3, h: 8, base: 7, px: new Uint8Array(24) };
+      const rows = F[ch];
+      if (!rows) return null;
+      let lo = 5, hi = -1;
+      rows.forEach(r => { for (let x = 0; x < 5; x++) if ((r >> (4 - x)) & 1) { lo = Math.min(lo, x); hi = Math.max(hi, x); } });
+      const narrow = /[.,!:'()]/.test(ch) || 'ijl1'.includes(ch);
+      const x0 = narrow && hi >= 0 ? lo : 0, w = narrow && hi >= 0 ? hi - lo + 1 : 5;
+      const px = new Uint8Array(w * 8);
+      rows.forEach((r, y) => { for (let x = 0; x < w; x++) if ((r >> (4 - x - x0)) & 1) px[y * w + x] = 1; });
+      return { w, h: 8, base: 7, px };
+    };
+    /* 中文（和点阵表里没有的字）：12 点高的点阵字，每一笔只有一个点宽，跟拉丁字母的 5×7 一样。
+       按覆盖率二值化会断笔：一道细横正好骑在两行之间，两行各分一半，都掉到阈值下面就整段没了（“叫”的口没底、“肚”成了“肘”）。
+       所以换个做法：用系统字在 8 倍大的画布上写一遍，把每一笔细化成一像素宽的中线（Zhang-Suen），
+       中线落在哪一格哪一格就黑，一笔只会落在一行或一列上，不会断也不会变粗；
+       再试 8×8 种网格偏移，挑黑格最少、丢的中线最少的那种，横平竖直的笔画就落在格子正中，不会在两行之间来回跳 */
+    const cjkCache = new Map();
+    const thin = (B, N) => {
+      const nb = [-N, -N + 1, 1, N + 1, N, N - 1, -1, -N - 1], p = new Uint8Array(8), del = [];
+      for (let changed = true; changed;) {
+        changed = false;
+        for (let pass = 0; pass < 2; pass++) {
+          del.length = 0;
+          for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+            const i = y * N + x;
+            if (!B[i]) continue;
+            let b = 0, a = 0;
+            for (let k = 0; k < 8; k++) { p[k] = B[i + nb[k]]; b += p[k]; }
+            if (b < 2 || b > 6) continue;
+            for (let k = 0; k < 8; k++) if (!p[k] && p[(k + 1) & 7]) a++;
+            if (a !== 1) continue;
+            if (pass === 0 ? (p[0] & p[2] & p[4]) | (p[2] & p[4] & p[6]) : (p[0] & p[2] & p[6]) | (p[0] & p[4] & p[6])) continue;
+            del.push(i);
+          }
+          for (const i of del) B[i] = 0;
+          if (del.length) changed = true;
+        }
+      }
+    };
+    const cjk = (ch, n) => {
+      const key = ch + n;
+      if (cjkCache.has(key)) return cjkCache.get(key);
+      const S = 8, M = 2, N = (n + 2 * M) * S, c = document.createElement('canvas');
+      c.width = c.height = N;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = `400 ${n * S * .92}px DengXian, "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", sans-serif`;
+      g.fillText(ch, N / 2, N / 2 + n * S * .03);
+      const d = g.getImageData(0, 0, N, N).data, B = new Uint8Array(N * N);
+      for (let i = 0; i < N * N; i++) B[i] = d[i * 4 + 3] > 110 ? 1 : 0;
+      thin(B, N);
+      const sk = [];
+      for (let i = 0; i < N * N; i++) if (B[i]) sk.push(i % N, (i / N) | 0);
+      // 一格里至少 3 个中线像素才算黑：斜笔只蹭到格子一个角的不算，免得斜线变成锯齿状的粗线
+      const TH = 3;
+      let best = null;
+      for (let oy = 0; oy < S; oy++) for (let ox = 0; ox < S; ox++) {
+        const x0 = M * S - S / 2 + ox, y0 = M * S - S / 2 + oy, cnt = new Uint16Array(n * n);
+        let clip = 0, on = 0, lost = 0;
+        for (let k = 0; k < sk.length; k += 2) {
+          const cx = Math.floor((sk[k] - x0) / S), cy = Math.floor((sk[k + 1] - y0) / S);
+          if (cx < 0 || cy < 0 || cx >= n || cy >= n) clip++;
+          else cnt[cy * n + cx]++;
+        }
+        for (let i = 0; i < n * n; i++) if (cnt[i] >= TH) on++; else lost += cnt[i];
+        const score = on + lost * .3 + clip * 3 + (Math.abs(ox - S / 2) + Math.abs(oy - S / 2)) * .01;
+        if (!best || score < best.score) best = { score, cnt };
+      }
+      const px = new Uint8Array(n * n);
+      for (let i = 0; i < n * n; i++) px[i] = best.cnt[i] >= TH ? 1 : 0;
+      // 左右空着的列去掉，按实际字宽排
+      let lo = n, hi = -1;
+      for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (px[y * n + x]) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+      if (hi < 0) { lo = 0; hi = Math.floor(n / 2); }
+      const w = hi - lo + 1, out = new Uint8Array(w * n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < w; x++) out[y * w + x] = px[y * n + x + lo];
+      const r = { w, h: n, base: n - 1, px: out };
+      cjkCache.set(key, r);
+      return r;
+    };
+    /* 一行字排成点阵：拉丁字母用 5×7，其余按 n 点高栅格化。返回 {w, h, px}，各字基线对齐 */
+    const text = (str, n = 12) => {
+      const gs = [...str].map(ch => ascii(ch) || cjk(ch, n));
+      if (!gs.length) return { w: 1, h: 1, px: new Uint8Array(1) };
+      const base = Math.max(...gs.map(g => g.base)), below = Math.max(...gs.map(g => g.h - g.base));
+      const h = base + below;
+      let w = 0;
+      gs.forEach((g, i) => { w += g.w + (i ? 1 : 0); });
+      const px = new Uint8Array(Math.max(1, w) * h);
+      let x = 0;
+      gs.forEach((g, i) => {
+        if (i) x++;
+        const oy = base - g.base;
+        for (let yy = 0; yy < g.h; yy++) for (let xx = 0; xx < g.w; xx++) if (g.px[yy * g.w + xx]) px[(oy + yy) * w + x + xx] = 1;
+        x += g.w;
+      });
+      return { w, h, px };
+    };
+    // 按宽度折行：先按词（拉丁）或字（中文）切，放不下就换行
+    const wrap = (str, maxW, n = 12) => {
+      const toks = str.match(/[A-Za-z0-9'’]+|\s+|./gu) || [];
+      const lines = [];
+      let cur = '';
+      for (const t of toks) {
+        if (t === '\n') { lines.push(cur); cur = ''; continue; }
+        // 句读不放在行首：逗号句号这些跟着上一个字。挂在行尾超出两个点以内就挂着，超得多就把上一个字也带到下一行
+        if (cur && /^[，。、；：！？）」』】…,.;:!?)]$/.test(t)) {
+          if (text((cur + t).trimEnd(), n).w <= maxW + 2) { cur += t; continue; }
+          const cs = [...cur.trimEnd()], lastCh = cs.pop();
+          if (cs.length) { lines.push(cs.join('')); cur = lastCh + t; continue; }
+        }
+        const next = cur + t;
+        if (cur && text(next.trimEnd(), n).w > maxW) { lines.push(cur.trimEnd()); cur = t.trimStart(); }
+        else cur = next;
+      }
+      if (cur.trim()) lines.push(cur.trimEnd());
+      return lines.map(l => text(l, n));
+    };
+
+    /* 位图：# 是变黑的点 */
+    const S = rows => ({ w: rows[0].length, h: rows.length, px: Uint8Array.from([...rows.join('')].map(c => (c === '#' ? 1 : 0))) });
+    const swap = (rows, at, rep) => rows.map((r, i) => (i in rep ? rep[i] : r));
+    /* 宠物：圆滚滚的小兽，右耳尖折下来一截。脸朝右，往左走时左右翻过来 */
+    const BODY = [
+      '................',
+      '...##...........',
+      '..#..#....####..',
+      '..#..#...#....#.',
+      '..#..#...#..##..',
+      '..#..#...#..#...',
+      '.#....###...#...',
+      '#............#..',
+      '#.............#.',
+      '#....##....##..#',
+      '#....##....##..#',
+      '#.......##.....#',
+      '.#............#.',
+      '..#..........#..',
+      '...##########...',
+      '...##......##...',
+    ];
+    const PET = {
+      stand: S(BODY),
+      walk: S([...BODY.slice(1, 14), '...##########...', '....#......#....', '...##.......##..']),
+      blink: S(swap(BODY, 0, { 9: '#..............#', 10: '#....##....##..#' })),
+      eat: S(swap(BODY, 0, { 11: '#......####....#', 12: '.#.....#..#...#.', 13: '..#.....##...#..' })),
+      chew: S(swap(BODY, 0, { 9: '#...........#..#', 10: '#....##....##..#', 11: '#..............#', 12: '.#.....####...#.' })),
+      happy: S([
+        '..##............', '.#..#.....####..', '.#..#....#....#.', '..#..#...#..##..', '..#..#...#..#...', '.#....###...#...',
+        '#............#..', '#.....#.....#.#.', '#....#.#...#.#.#', '#..............#', '#......####....#', '#.......##.....#',
+        '.#............#.', '..#..........#..', '...##########...', '...#........#...',
+      ]),
+      // 开心时折耳抖一下：耳尖往下多折一点
+      twitch: S([
+        '..##............', '.#..#.....####..', '.#..#....#....#.', '..#..#...#...#..', '..#..#...#..##..', '.#....###...#...',
+        '#............#..', '#.....#.....#.#.', '#....#.#...#.#.#', '#..............#', '#......####....#', '#.......##.....#',
+        '.#............#.', '..#..........#..', '...##########...', '...#........#...',
+      ]),
+      sad: S(swap(BODY, 0, { 9: '#...##.....##..#', 10: '#....#.....#...#', 11: '#..............#', 12: '.#......##....#.', 13: '..#....#..#..#..' })),
+      sleep: S([
+        '................', '................', '................', '................', '................', '..####..........',
+        '.#....#..#####..', '#......##.....#.', '#..............#', '#..............#', '#...###....###.#', '#..............#',
+        '#.......##.....#', '.#............#.', '..############..', '................',
+      ]),
+      yawn: S(swap(BODY, 0, { 9: '#..............#', 10: '#...###....###.#', 11: '#.......##.....#', 12: '.#.....#..#...#.', 13: '..#.....##...#..' })),
+    };
+    // 小道具：饭团（三口吃完）、心（实心 / 空心）、睡觉的 z、球、药片、泡泡、奖杯、左右箭头、音符
+    const PROP = {
+      rice: [
+        S(['...#...', '..#.#..', '.#...#.', '#.###.#', '#.###.#', '#######']),
+        S(['...#...', '..#.#..', '.#...#.', '#.###..', '#.##...', '####...']),
+        S(['.......', '.......', '.#.....', '#.#....', '#.#....', '###....']),
+      ],
+      heart: S(['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']),
+      heart0: S(['.##.##.', '#..#..#', '#.....#', '.#...#.', '..#.#..', '...#...']),
+      z: S(['###', '..#', '.#.', '###']),
+      Z: S(['####', '...#', '..#.', '.#..', '####']),
+      ball: S(['.###.', '#.#.#', '##.##', '#.#.#', '.###.']),
+      pill: S(['.####.', '#..###', '#..###', '.####.']),
+      bubble: S(['.##.', '#..#', '#..#', '.##.']),
+      left: S(['...#...', '..##...', '.######', '#######', '.######', '..##...', '...#...']),
+      right: S(['...#...', '...##..', '######.', '#######', '######.', '...##..', '...#...']),
+      note: S(['..###', '..#.#', '..#.#', '###.#', '##..#', '...##', '...##']),
+      trophy: S([
+        '#########', '#.#####.#', '#.#####.#', '.#.###.#.', '..#####..', '...###...', '....#....', '...###...', '..#####..',
+      ]),
+    };
+
+    /* 段码图标：画在边长 2 的方框里（-1 到 1，y 朝下），只用实心块和镂空，像真液晶段那样粗、块面清楚。
+       主图那圈图标和元素库共用 */
+    const ICONS = [
+      ['饭', 'Meal', g => {   // 一碗饭，一双筷子
+        g.beginPath(); g.moveTo(-.95, .02); g.lineTo(.95, .02); g.bezierCurveTo(.9, .62, .5, .9, 0, .9); g.bezierCurveTo(-.5, .9, -.9, .62, -.95, .02); g.fill();
+        g.fillRect(-.36, .98, .72, .16);
+        g.beginPath(); g.ellipse(-.1, -.02, .7, .5, 0, Math.PI, 0); g.fill();
+        g.save(); g.translate(.42, -.5); g.rotate(-.7);
+        g.fillRect(-.07, -.62, .14, .98); g.fillRect(.2, -.56, .14, .92); g.restore();
+      }],
+      ['灯', 'Light', g => {   // 灯泡：圆泡，下面两道螺口
+        g.beginPath(); g.arc(0, -.28, .66, Math.PI * .78, Math.PI * .22); g.lineTo(.28, .42); g.lineTo(-.28, .42); g.closePath(); g.fill();
+        g.fillRect(-.3, .52, .6, .16); g.fillRect(-.24, .76, .48, .16);
+        g.globalCompositeOperation = 'destination-out';
+        g.beginPath(); g.arc(-.2, -.42, .2, 0, Math.PI * 2); g.fill();
+        g.globalCompositeOperation = 'source-over';
+      }],
+      ['玩', 'Play', g => {   // 球，中间一道缝
+        g.beginPath(); g.arc(0, 0, .86, 0, Math.PI * 2); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        g.lineWidth = .17;
+        g.beginPath(); g.arc(-.95, -.95, 1.25, -.05, Math.PI * .55); g.stroke();
+        g.beginPath(); g.arc(.95, .95, 1.25, Math.PI * .95, Math.PI * 1.55); g.stroke();
+        g.globalCompositeOperation = 'source-over';
+      }],
+      ['药', 'Medicine', g => {   // 胶囊：一半实心一半空心
+        g.save(); g.rotate(-Math.PI / 4);
+        g.beginPath(); g.roundRect(-1.02, -.42, 2.04, .84, .42); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        g.beginPath(); g.roundRect(.08, -.26, .78, .52, [0, .26, .26, 0]); g.fill();
+        g.fillRect(-.04, -.5, .1, 1);
+        g.restore();
+        g.globalCompositeOperation = 'source-over';
+      }],
+      ['洗', 'Bath', g => {   // 一滴水，旁边两个泡
+        g.beginPath(); g.moveTo(-.3, -.95); g.bezierCurveTo(-.1, -.5, .42, -.05, .42, .38); g.arc(-.3, .38, .72, 0, Math.PI); g.bezierCurveTo(-1.02, -.05, -.5, -.5, -.3, -.95); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        g.beginPath(); g.ellipse(-.52, .42, .14, .26, .3, 0, Math.PI * 2); g.fill();
+        g.globalCompositeOperation = 'source-over';
+        g.beginPath(); g.arc(.72, -.46, .26, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(.8, .32, .16, 0, Math.PI * 2); g.fill();
+      }],
+      ['心', 'Status', g => {   // 心形，右上角一道高光的镂空
+        g.beginPath(); g.moveTo(0, .92);
+        g.bezierCurveTo(-1.15, .12, -1.05, -.9, -.48, -.86); g.bezierCurveTo(-.2, -.84, 0, -.62, 0, -.42);
+        g.bezierCurveTo(0, -.62, .2, -.84, .48, -.86); g.bezierCurveTo(1.05, -.9, 1.15, .12, 0, .92); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        g.lineWidth = .13; g.lineCap = 'round';
+        g.beginPath(); g.arc(.42, -.4, .26, -Math.PI * .65, Math.PI * .05); g.stroke();
+        g.globalCompositeOperation = 'source-over';
+      }],
+      ['奖', 'Trophy', g => {   // 奖杯：杯身、两只耳、杯脚
+        g.beginPath(); g.moveTo(-.62, -.86); g.lineTo(.62, -.86); g.lineTo(.56, -.2); g.bezierCurveTo(.5, .2, .22, .34, 0, .34); g.bezierCurveTo(-.22, .34, -.5, .2, -.56, -.2); g.closePath(); g.fill();
+        g.lineWidth = .15;
+        g.beginPath(); g.arc(-.62, -.48, .3, Math.PI * .5, Math.PI * 1.5); g.stroke();
+        g.beginPath(); g.arc(.62, -.48, .3, -Math.PI * .5, Math.PI * .5); g.stroke();
+        g.fillRect(-.1, .3, .2, .32); g.fillRect(-.44, .62, .88, .22);
+      }],
+      ['呼', 'Call', g => {   // 对话泡里一个叹号（宠物要人理它时自己亮）
+        g.beginPath(); g.roundRect(-.95, -.88, 1.9, 1.36, .36); g.fill();
+        g.beginPath(); g.moveTo(-.42, .4); g.lineTo(-.6, .94); g.lineTo(.06, .44); g.fill();
+        g.globalCompositeOperation = 'destination-out';
+        g.fillRect(-.1, -.62, .2, .62); g.fillRect(-.1, .14, .2, .18);
+        g.globalCompositeOperation = 'source-over';
+      }],
+    ];
+
+    /* 一块液晶的“内容”：点阵（目标 0/1）和段码（目标 0/1），加上液晶的慢响应。
+       液晶分子转过去要时间：变黑快一点（约 70 毫秒），变回去慢（约 190 毫秒），宠物一走就拖出一串残影 */
+    class LCD {
+      constructor(w, h, nseg = 0) {
+        this.w = w; this.h = h;
+        this.fb = new Uint8Array(w * h);       // 这一帧想显示的
+        this.st = new Float32Array(w * h);     // 液晶实际的样子
+        this.seg = new Float32Array(Math.max(1, nseg + 1));   // 段码从 1 开始编号，0 是“没有段”
+        this.segSt = new Float32Array(this.seg.length);
+        this.bytes = new Uint8Array(w * h);
+        this.segBytes = new Uint8Array(128);
+        this.tOn = .07; this.tOff = .19;
+        this.v = 0;
+      }
+      clear(v = 0) { this.fb.fill(v); }
+      dot(x, y, v = 1) { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.fb[y * this.w + x] = v; }
+      rect(x, y, w, h, v = 1) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.dot(x + i, y + j, v); }
+      // 贴一张位图：flip 左右翻转；mode 0 画黑点，1 擦成亮的，2 反相
+      blit(b, x, y, flip = false, mode = 0) {
+        x = Math.round(x); y = Math.round(y);
+        for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) {
+          if (!b.px[j * b.w + (flip ? b.w - 1 - i : i)]) continue;
+          const X = x + i, Y = y + j;
+          if (X < 0 || Y < 0 || X >= this.w || Y >= this.h) continue;
+          const k = Y * this.w + X;
+          this.fb[k] = mode === 0 ? 1 : mode === 1 ? 0 : 1 - this.fb[k];
+        }
+      }
+      // 液晶往目标值走；返回这一帧有没有变化（没变就不用重画）
+      step(dt, instant = false) {
+        const kOn = instant ? 1 : 1 - Math.exp(-dt / this.tOn), kOff = instant ? 1 : 1 - Math.exp(-dt / this.tOff);
+        let ch = false;
+        const relax = (a, b) => {
+          for (let i = 0; i < a.length; i++) {
+            const d = b[i] - a[i];
+            if (d === 0) continue;
+            if (Math.abs(d) < .004) a[i] = b[i];
+            else a[i] += d * (d > 0 ? kOn : kOff);
+            ch = true;
+          }
+        };
+        relax(this.st, this.fb);
+        relax(this.segSt, this.seg);
+        if (ch) {
+          for (let i = 0; i < this.st.length; i++) this.bytes[i] = Math.round(this.st[i] * 255);
+          for (let i = 0; i < this.segSt.length && i < 128; i++) this.segBytes[i] = Math.round(this.segSt[i] * 255);
+          this.v++;
+        }
+        return ch;
+      }
+    }
+
+    /* 段码图：把一组段（每段一个画法）画成两张图——覆盖率（抗锯齿，取透明度）和编号（颜色里存 编号×2）。
+       边上很淡的点颜色精度不够，编号从旁边最实的点借，免得认错段。segs: [{ id, draw(g) }]，g 已经换算到单位坐标；单位 → 像素 ppu */
+    const segMaps = (wu, hu, ppu, segs, inkW = 0) => {
+      const W = Math.max(1, Math.round(wu * ppu)), H = Math.max(1, Math.round(hu * ppu));
+      const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d', { willReadFrequently: true }); };
+      const gc = mk(), gi = mk();
+      for (const s of segs) {
+        // 编号图的绿通道记“这一段要不要印线稿”（s.print）
+        for (const [g, col] of [[gc, '#fff'], [gi, `rgb(${s.id * 2},${s.print ? 255 : 0},0)`]]) {
+          g.save(); g.scale(ppu, ppu); g.fillStyle = g.strokeStyle = col; s.draw(g); g.restore();
+        }
+      }
+      const a = gc.getImageData(0, 0, W, H).data, b = gi.getImageData(0, 0, W, H).data;
+      const cov = new Uint8Array(W * H), id = new Uint8Array(W * H), al = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) {
+        cov[i] = a[i * 4 + 3];
+        al[i] = b[i * 4 + 3];
+        id[i] = al[i] >= 48 ? Math.min(127, Math.round(b[i * 4] / 2)) : 0;
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (id[i] || !al[i]) continue;
+          let best = 0, bid = 0;
+          for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+            const X = x + k, Y = y + j;
+            if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+            const n = Y * W + X;
+            if (id[n] && al[n] > best) { best = al[n]; bid = id[n]; }
+          }
+          if (bid) { id[i] = bid; al[i] = Math.max(al[i], 48); }
+        }
+      }
+      // 印刷的线稿：每块段往里量 inkW 单位的一圈。先算每个点离段外面多远（3-4 倒角距离，两遍扫完），
+      // 再取靠边的那一圈；里边缘按距离抗锯齿，外边缘沿用段本身的覆盖率
+      let ink = null;
+      if (inkW > 0) {
+        const D = new Float32Array(W * H), r = inkW * ppu, d1 = 1, d2 = Math.SQRT2;
+        const pc = new Uint8Array(W * H);
+        for (let i = 0; i < W * H; i++) pc[i] = b[i * 4 + 1] > 127 ? cov[i] : 0;
+        for (let i = 0; i < W * H; i++) D[i] = pc[i] > 127 ? 1e9 : 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (!D[i]) continue;
+          let v = D[i];
+          if (x > 0) v = Math.min(v, D[i - 1] + d1);
+          if (y > 0) { v = Math.min(v, D[i - W] + d1); if (x > 0) v = Math.min(v, D[i - W - 1] + d2); if (x < W - 1) v = Math.min(v, D[i - W + 1] + d2); }
+          D[i] = v;
+        }
+        for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+          const i = y * W + x;
+          if (!D[i]) continue;
+          let v = D[i];
+          if (x < W - 1) v = Math.min(v, D[i + 1] + d1);
+          if (y < H - 1) { v = Math.min(v, D[i + W] + d1); if (x < W - 1) v = Math.min(v, D[i + W + 1] + d2); if (x > 0) v = Math.min(v, D[i + W - 1] + d2); }
+          D[i] = v;
+        }
+        ink = new Uint8Array(W * H);
+        for (let i = 0; i < W * H; i++) if (pc[i]) ink[i] = Math.round(pc[i] * Math.min(1, Math.max(0, r + .5 - D[i])));
+      }
+      return { W, H, cov, id, ink };
+    };
+
+    /* 七段数码：第 k 段（0 上、1 右上、2 右下、3 下、4 左下、5 左上、6 中）画成两头尖的六边形条，整个数字往右斜一点 */
+    const DIGIT = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+    const seg7 = (g, x, y, w, h, k, t = w * .2) => {
+      const gp = t * .16, bar = (cx, cy, len, vert) => {
+        const a = len / 2, b = t / 2, P = vert ? [[0, -a], [b, -a + b], [b, a - b], [0, a], [-b, a - b], [-b, -a + b]] : [[-a, 0], [-a + b, -b], [a - b, -b], [a, 0], [a - b, b], [-a + b, b]];
+        g.beginPath(); P.forEach(([px, py], i) => (i ? g.lineTo(cx + px, cy + py) : g.moveTo(cx + px, cy + py))); g.closePath(); g.fill();
+      };
+      g.save(); g.translate(x, y + h); g.transform(1, 0, -.1, 1, 0, 0); g.translate(0, -h);
+      const hl = w - t - 2 * gp, vl = h / 2 - t / 2 - 2 * gp, yu = h / 4 + t / 4, yd = 3 * h / 4 - t / 4;
+      [() => bar(w / 2, t / 2, hl), () => bar(w - t / 2, yu, vl, 1), () => bar(w - t / 2, yd, vl, 1), () => bar(w / 2, h - t / 2, hl),
+        () => bar(t / 2, yd, vl, 1), () => bar(t / 2, yu, vl, 1), () => bar(w / 2, h / 2, hl)][k]();
+      g.restore();
+    };
+
+    return { REDUCED, NAME, isCJK, text, wrap, S, PET, PROP, ICONS, LCD, segMaps, DIGIT, seg7 };
+  })();
+</script>
+<script data-part="lcd-glsl">
+  /* 反射式液晶的光路，主图和元素库共用这一段 GLSL。
+     从上往下：液晶层（点阵和段码在这里变黑）→ 一层玻璃 → 反光板。光斜着进来，穿过液晶层的某一点照到反光板上，
+     反光板再把光散回去，穿过液晶层的另一点到眼睛里。所以每个黑点除了自己，还在反光板上投一个错开一点的影子；
+     两个点之间的细缝是透明的，露出底下的反光板。液晶坐标的单位随用的人定（主图是毫米，元素库是一个点的间距），y 朝下 */
+  const LCD_GLSL = `
+uniform highp sampler2D uDot;     // 点阵的实际状态（慢响应以后的），一个点一个像素，第 0 行在最上面
+uniform highp sampler2D uSegCov;  // 段码覆盖率（带 mipmap，算抗锯齿和影子的虚实）
+uniform highp sampler2D uSegId;   // 段码编号图，0 是没有段
+uniform highp sampler2D uSegSt;   // 段码状态：第 i 个像素是第 i 段
+uniform vec4 uDotGeo;   // 点阵左上角 x、y，点距，缝宽
+uniform vec2 uDotN;     // 列数、行数（0 表示没有点阵）
+uniform vec4 uSegGeo;   // 段码图覆盖的范围：左上角 x、y，宽、高（宽为 0 表示没有段码）
+uniform float uLcdT;    // 液晶层到反光板的距离（玻璃厚度）
+
+uniform vec3 uLcdRefl;  // 反光板的反射率：偏黄绿的灰
+uniform vec3 uLcdInk;   // 一个黑点单程的透过率：深灰偏蓝绿
+// 反光板上印着的图案：段码图标的线稿。印在液晶后面，所以液晶不亮的时候看得见，选中那一段变黑就把它盖住；
+// 斜着看时线稿和上面的黑块错开一点（隔着一层玻璃）。覆盖率图和段码图同一个范围
+uniform highp sampler2D uPrint;
+uniform vec3 uPrintC;   // 油墨把反光板的反射率乘多少
+uniform float uPrintOn;
+
+// 点阵在 p 处的暗度：每个点是一个方块（四边各让出半条缝），按屏幕像素的宽度 b 做方框滤波，边缘不起锯齿
+float lcdDots(vec2 p, float b) {
+  if (uDotN.x < .5) return 0.;
+  float P = uDotGeo.z;
+  vec2 q = (p - uDotGeo.xy) / P;
+  float bb = clamp(b / P, .004, .5), g = .5 * uDotGeo.w / P;
+  vec2 c0 = floor(q - bb);
+  float s = 0.;
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    vec2 c = c0 + vec2(i, j);
+    if (c.x < 0. || c.y < 0. || c.x >= uDotN.x || c.y >= uDotN.y) continue;
+    vec2 ov = clamp(min(q + bb, c + 1. - g) - max(q - bb, c + g), 0., 2. * bb);
+    s += texelFetch(uDot, ivec2(c), 0).r * ov.x * ov.y;
+  }
+  return s / (4. * bb * bb);
+}
+// 环境光从四面八方来，影子糊成一片：用点阵状态的双线性插值近似，乘上点占的面积
+float lcdDotsBlur(vec2 p) {
+  if (uDotN.x < .5) return 0.;
+  vec2 q = (p - uDotGeo.xy) / uDotGeo.z;
+  float fill = 1. - uDotGeo.w / uDotGeo.z;
+  vec2 e = min(q + .5, uDotN + .5 - q);
+  return texture(uDot, q / uDotN).r * fill * fill * clamp(min(e.x, e.y), 0., 1.);
+}
+// 段码：覆盖率 × 那一段的状态。关着的段只隐约看得见一丝（电极和取向层跟周围不完全一样），认图标靠的是反光板上的印刷
+float lcdSegAt(vec2 p, float lod, bool fixedLod, float offLevel) {
+  if (uSegGeo.z <= 0.) return 0.;
+  vec2 uv = (p - uSegGeo.xy) / uSegGeo.zw;
+  if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) return 0.;
+  float cov = fixedLod ? textureLod(uSegCov, uv, lod).r : texture(uSegCov, uv, lod).r;
+  if (cov < .003) return 0.;
+  int id = int(texture(uSegId, uv).r * 255. + .5);
+  return cov * mix(offLevel, 1., texelFetch(uSegSt, ivec2(id, 0), 0).r);
+}
+float lcdPrint(vec2 r) {
+  if (uPrintOn < .5 || uSegGeo.z <= 0.) return 0.;
+  vec2 uv = (r - uSegGeo.xy) / uSegGeo.zw;
+  if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) return 0.;
+  return texture(uPrint, uv).r;
+}
+// 斜着看对比度变低：扭曲向列的液晶有个“好看的方向”（屏的 6 点钟，这里是 +y），从那边斜看掉得慢，从反方向看掉得快
+float lcdContrast(vec3 d) {
+  float s = length(d.xy);
+  float from6 = d.y / max(s, 1e-4);
+  return clamp(1. - smoothstep(.3, 1., s) * (.62 - .22 * from6), .2, 1.);
+}
+vec3 lcdT(float d, float c) { return mix(vec3(1.), uLcdInk, clamp(d, 0., 1.) * c); }
+
+// p 液晶层上的点；V 指向观察者、L 指向主光（液晶坐标，z 朝外）；Ek、Ea 主光和环境光的照度；aa 一个屏幕像素在液晶上多宽。
+// kv(r) 由调用的人给：反光板上 r 点能不能被主光照到（外框、窗口边会挡）
+vec3 lcdShadeAt(vec2 p, vec3 V, vec3 L, vec3 Ek, vec3 Ea, float aa, float kvis) {
+  float t = uLcdT;
+  vec2 r = p - V.xy * t / sqrt(2.25 - dot(V.xy, V.xy));    // 视线折进玻璃，落到反光板上的点
+  vec2 q = r + L.xy * t / sqrt(2.25 - dot(L.xy, L.xy));    // 照亮 r 的那束光，是从液晶层的 q 点穿下来的
+  float cv = lcdContrast(V), cl = mix(1., lcdContrast(L), .4);   // 进来的光斜一点影响小一些
+  float dv = min(lcdDots(p, aa * .55) + lcdSegAt(p, 0., false, .035), 1.);
+  float soft = max(aa * .55, uDotGeo.z * .06 + t * .12);
+  float dk = min(lcdDots(q, soft) + lcdSegAt(q, 1.2, false, .035), 1.);
+  // 环境光的影子是糊开的一片：只算亮着的段，关着的段那一丝不再糊成一团团淡影
+  float da = min(lcdDotsBlur(r) + lcdSegAt(r, 4.5, true, 0.) * .8, 1.);
+  float lobe = 1. + .5 * pow(max(dot(reflect(-L, vec3(0., 0., 1.)), V), 0.), 5.);
+  vec3 ink = mix(uLcdInk, vec3(.44, .45, .52), (1. - cv) * .6);   // 斜看时黑点发灰、偏一点蓝
+  vec3 tv = mix(vec3(1.), ink, dv * cv);
+  // 反光板是一层拉过丝的铝箔：顺一个方向有很细的纹，像素盖不住就淡掉
+  vec2 gq = p / uDotGeo.z;
+  float grain = (fract(sin(dot(floor(gq * vec2(9., 2.2)), vec2(12.99, 78.23))) * 43758.55) - .5) * (1. - smoothstep(.04, .12, aa / uDotGeo.z));
+  // 反光板上 r 点（视线落下去的那一点）的印刷：油墨是哑光的，吃掉一部分光、带一点暖色
+  vec3 refl = uLcdRefl * mix(vec3(1.), uPrintC, lcdPrint(r));
+  vec3 col = refl * (1. + .05 * grain) * tv * (Ek * kvis * lobe * lcdT(dk, cl) + Ea * lcdT(da, .85));
+  return col + (Ek * .012 + Ea * .02) * vec3(.9, .95, 1.);   // 前偏光片表面一层雾面的漫反射
+}
+`;
+</script>
+<script data-part="lcd-gl">
+  /* 元素库的液晶都画在这里：整页只开一个不显示的 WebGL2 画布（浏览器同时能开的 WebGL 画布有上限），
+     每块液晶在自己的 <canvas class="lcd"> 里，每帧把看得见、有变化的那几块逐像素算好，再拷过去。
+     一块液晶 = Pix.LCD（点阵 + 段码的状态）+ 版面（单位是一个点的间距）：
+       LcdGL.add(canvas, { lcd, size: [宽, 高], frame: 边框宽, radius: 圆角, dots: [左, 上] 或 null, gap, segs: [{ id, draw(g) }], ink: 线稿宽, tick(dt) })
+     ink 不为 0 时，每块段的轮廓按这个宽度印在反光板上（颜色读 --lcd-print）
+     tick 每帧在算之前调一次，用来改屏上的内容 */
+  const LcdGL = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cv = document.createElement('canvas');
+    // 上下文和着色器等第一块液晶露出来（而且主图已经出来）才开：开场不跟主图抢主线程和显卡
+    let gl = null;
+    const FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uSize;     // 整块的大小（单位）
+uniform float uPPU;     // 一个单位多少设备像素
+uniform float uTop;
+uniform vec4 uFrame;    // 印刷边框宽、外圆角、印刷层到液晶层的高度、种子
+uniform vec3 uFrameC;   // 边框油墨的颜色（线性）
+${LCD_GLSL}
+float sdRR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// 盖板玻璃上零星几道细划痕和几粒灰：划痕顺着光的方向就暗，横过光才亮
+vec3 wear(vec2 p, vec3 L, float aa) {
+  vec3 s = vec3(0.);
+  vec2 cell = floor(p / 16.);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = cell + vec2(i, j) + uFrame.w;
+    float h = h21(c);
+    if (h < .55) continue;
+    vec2 a = (cell + vec2(i, j) + vec2(h21(c + 1.7), h21(c + 3.1))) * 16.;
+    float an = h21(c + 5.3) * 3.1416, len = 3. + 9. * h21(c + 7.9);
+    vec2 d = vec2(cos(an), sin(an));
+    vec2 w = p - a;
+    float t = clamp(dot(w, d), 0., len);
+    float dist = length(w - d * t);
+    float fade = sin(3.1416 * t / len);
+    float lit = .25 + .75 * abs(d.x * L.y - d.y * L.x) / length(L.xy);
+    s += vec3(.06) * fade * lit * exp(-pow(dist / max(.045, aa * .7), 2.));
+    float dust = length(p - a - vec2(h21(c + 9.1), h21(c + 2.2)) * 6.);
+    s += vec3(.045, .045, .042) * smoothstep(max(.09, aa), 0., dust) * step(.8, h);
+  }
+  return s;
+}
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, uTop - gl_FragCoord.y) / uPPU;
+  float aa = 1. / uPPU;
+  vec2 c = uSize * .5;
+  float dOut = sdRR(p - c, c, uFrame.y);
+  float alpha = clamp(.5 - dOut / aa, 0., 1.);
+  if (alpha <= 0.) { o = vec4(0.); return; }
+  float fw = uFrame.x, rIn = max(uFrame.y - fw, .35);
+  float dIn = sdRR(p - c, c - fw, rIn);
+  // 灯在左上方偏前：一盏大柔光箱。主光照度 Ek，环境光 Ea
+  vec3 L = normalize(vec3(-.33, -.41, .85)), V = vec3(0., 0., 1.);
+  vec3 Ek = vec3(1.04, 1., .93) * 1.15, Ea = vec3(.6, .65, .72) * .55;
+  // 印刷边框在盖板玻璃底面，比液晶层高 uFrame.z：边框在反光板上投一圈影子，左上两边宽
+  float hgt = uLcdT + uFrame.z;
+  vec2 q2 = p + L.xy * hgt / sqrt(2.25 - dot(L.xy, L.xy));
+  float pen = .12 + hgt * .14;
+  float kvis = smoothstep(-pen, pen, -sdRR(q2 - c, c - fw, rIn));
+  float amb = .72 + .28 * smoothstep(0., 2.4, -dIn);
+  vec3 lcd = lcdShadeAt(p, V, L, Ek, Ea * amb, aa, kvis);
+  // 边框：深灰的油墨，隔着一层玻璃看
+  vec3 ink = uFrameC * (Ek * .85 + Ea * 1.2);
+  vec3 col = mix(ink, lcd, clamp(.5 - dIn / aa, 0., 1.));
+  // 盖板玻璃的反光：左上方柔光箱的倒影，一大片很淡的亮，边上软；黑边框上最看得出来。再加划痕和灰
+  vec2 uv = p / uSize;
+  float box = smoothstep(1.05, .25, uv.x * .7 + uv.y * 1.1) * smoothstep(-.35, .2, uv.x * .7 + uv.y * 1.1);
+  col += vec3(.95, .97, 1.) * (.006 + .05 * box * box);
+  col += wear(p, L, aa) * Ek;
+  // 盖板和周围的接缝：最外一圈细暗线
+  col *= 1. - .55 * smoothstep(-max(aa * 1.5, .1), 0., dOut);
+  o = vec4(toSRGB(aces(col * .42)) * alpha, alpha);
+}`;
+    const VS = '#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }';
+    let P = null, U = {}, bad = false, PAR = null;
+    function init() {
+      gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
+      if (!gl) { bad = true; return; }
+      PAR = gl.getExtension('KHR_parallel_shader_compile');
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      const fs = sh(gl.FRAGMENT_SHADER, FS);
+      sh(gl.VERTEX_SHADER, VS);
+      gl.linkProgram(p);
+      P = { p, fs };
+      gl.bindVertexArray(gl.createVertexArray());
+    }
+    // 查链接结果会让主线程等编译：先问 COMPLETION_STATUS，编好了再取 uniform
+    const ready = () => {
+      if (bad) return false;
+      if (P.ok) return true;
+      if (PAR && !gl.getProgramParameter(P.p, PAR.COMPLETION_STATUS_KHR)) return false;
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { console.error(gl.getShaderInfoLog(P.fs) || gl.getProgramInfoLog(P.p)); bad = true; return false; }
+      gl.useProgram(P.p);
+      for (const n of ['uSize', 'uPPU', 'uTop', 'uFrame', 'uFrameC', 'uLcdRefl', 'uLcdInk', 'uDot', 'uSegCov', 'uSegId', 'uSegSt', 'uDotGeo', 'uDotN', 'uSegGeo', 'uLcdT', 'uPrint', 'uPrintC', 'uPrintOn']) U[n] = gl.getUniformLocation(P.p, n);
+      gl.uniform1i(U.uDot, 0); gl.uniform1i(U.uSegCov, 1); gl.uniform1i(U.uSegId, 2); gl.uniform1i(U.uSegSt, 3); gl.uniform1i(U.uPrint, 4);
+      P.ok = true;
+      return true;
+    };
+    const tex = (w, h, data, { mip = false, lin = true } = {}) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : lin ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, lin ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    /* 颜色从 CSS 变量读（写在 .lcdw 上）：--lcd-bg 液晶看上去的底色，--lcd-ink 黑点看上去的颜色，--lcd-frame 边框油墨。
+       换算成光路里的量：反光板反射率 ≈ 底色的线性值 × 0.87；黑点的光要来回穿两次液晶，单程透过率 = √(黑点 ÷ 底色) */
+    const lin = hex => { const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec((hex || '').trim()); if (!m) return null; return [1, 2, 3].map(i => { const c = parseInt(m[i], 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }); };
+    const colors = el => {
+      const cs = getComputedStyle(el), get = (n, d) => lin(cs.getPropertyValue(n)) || lin(d);
+      const bg = get('--lcd-bg', '#c4c8b0'), ink = get('--lcd-ink', '#2f3d3c'), fr = get('--lcd-frame', '#323538'), pr = get('--lcd-print', '#8f6f5e');
+      // 印刷油墨：--lcd-print 是印在反光板上看到的颜色，换算成“把反射率乘多少”
+      return { refl: bg.map(c => c * .87), ink: ink.map((c, i) => Math.min(1, Math.sqrt(c / Math.max(bg[i], 1e-3)))), frame: fr.map(c => c * 1.1), print: pr.map((c, i) => Math.min(1, c / Math.max(bg[i], 1e-3))) };
+    };
+    const panels = [], vis = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(e.target._lcd) : vis.delete(e.target._lcd))), { rootMargin: '60px' });
+    let seed = 0;
+    function add(canvas, o) {
+      const pn = {
+        canvas, ctx: canvas.getContext('2d'), lcd: o.lcd, size: o.size, frame: o.frame ?? 1.2, radius: o.radius ?? 1.6,
+        dots: o.dots || null, gap: o.gap ?? .1, segs: o.segs || [], ink: o.ink || 0, tick: o.tick || (() => {}), seed: (seed++ * 7.37) % 31,
+        key: '', v: -1, segKey: '', t: {}, drawn: false,
+      };
+      canvas._lcd = pn;
+      panels.push(pn);
+      io.observe(canvas);
+      return pn;
+    }
+    // 段码图按显示尺寸做：一个单位至少 12 像素，太大就封顶
+    function segUpload(pn, ppu) {
+      const k = Math.min(48, Math.max(12, Math.ceil(ppu * 2.2 / 4) * 4));
+      if (pn.segKey === String(k)) return;
+      pn.segKey = String(k);
+      const m = Pix.segMaps(pn.size[0], pn.size[1], k, pn.segs, pn.ink);
+      for (const n of ['cov', 'id', 'ink']) if (pn.t[n]) { gl.deleteTexture(pn.t[n]); pn.t[n] = null; }
+      pn.t.cov = tex(m.W, m.H, m.cov, { mip: true });
+      pn.t.id = tex(m.W, m.H, m.id, { lin: false });
+      if (m.ink) pn.t.ink = tex(m.W, m.H, m.ink, { mip: true });
+    }
+    function draw(pn, W, H, ppu) {
+      const L = pn.lcd;
+      if (!pn.t.dot) {
+        pn.t.dot = tex(Math.max(1, L.w), Math.max(1, L.h), L.bytes);
+        pn.t.st = tex(128, 1, L.segBytes, { lin: false });
+      }
+      if (pn.segs.length) segUpload(pn, ppu);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pn.t.dot);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, Math.max(1, L.w), Math.max(1, L.h), gl.RED, gl.UNSIGNED_BYTE, L.bytes);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, pn.t.st);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 1, gl.RED, gl.UNSIGNED_BYTE, L.segBytes);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pn.t.cov || pn.t.dot);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pn.t.id || pn.t.dot);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, pn.t.ink || pn.t.dot);
+      gl.uniform1f(U.uPrintOn, pn.t.ink ? 1 : 0);
+      gl.uniform2f(U.uSize, pn.size[0], pn.size[1]);
+      gl.uniform1f(U.uPPU, ppu);
+      gl.uniform1f(U.uTop, cv.height);
+      gl.uniform4f(U.uFrame, pn.frame, pn.radius, 1.1, pn.seed);
+      gl.uniform4f(U.uDotGeo, pn.dots ? pn.dots[0] : 0, pn.dots ? pn.dots[1] : 0, 1, pn.gap);
+      gl.uniform2f(U.uDotN, pn.dots ? L.w : 0, pn.dots ? L.h : 0);
+      gl.uniform4f(U.uSegGeo, 0, 0, pn.segs.length ? pn.size[0] : 0, pn.size[1]);
+      gl.uniform1f(U.uLcdT, .9);
+      const C = pn.col || (pn.col = colors(pn.canvas));
+      gl.uniform3fv(U.uLcdRefl, C.refl); gl.uniform3fv(U.uLcdInk, C.ink); gl.uniform3fv(U.uFrameC, C.frame); gl.uniform3fv(U.uPrintC, C.print);
+      gl.viewport(0, cv.height - H, W, H);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      pn.ctx.clearRect(0, 0, W, H);
+      pn.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+    }
+    // 没有 WebGL2：退成平面的点阵，影子用错开的浅色方块代替
+    function draw2d(pn, W, H, ppu) {
+      const g = pn.ctx, L = pn.lcd;
+      g.clearRect(0, 0, W, H);
+      g.fillStyle = '#26282a';
+      g.beginPath(); g.roundRect(0, 0, W, H, pn.radius * ppu); g.fill();
+      const f = pn.frame * ppu;
+      g.fillStyle = '#c9ccb4';
+      g.beginPath(); g.roundRect(f, f, W - 2 * f, H - 2 * f, Math.max(.35, pn.radius - pn.frame) * ppu); g.fill();
+      if (!pn.dots) return;
+      const [ox, oy] = pn.dots, s = (1 - pn.gap) * ppu;
+      for (const [col, d] of [['rgba(70,82,80,.32)', .3], ['#3b4847', 0]]) {
+        g.fillStyle = col;
+        for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+          const a = L.st[y * L.w + x];
+          if (a < .05) continue;
+          g.globalAlpha = a;
+          g.fillRect((ox + x + d + pn.gap / 2) * ppu, (oy + y + d + pn.gap / 2) * ppu, s, s);
+        }
+        g.globalAlpha = 1;
+      }
+    }
+    let last = performance.now();
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(.3, (now - last) / 1000);
+      last = now;
+      if (document.documentElement.classList.contains('wait') || !vis.size) return;   // 主图还没出来、或者一块液晶也看不见：先不画
+      if (!gl && !bad) init();
+      const glOK = ready();
+      if (!glOK && !bad) return;
+      const dpr = Math.min(devicePixelRatio || 1, 2), jobs = [];
+      for (const pn of vis) {
+        pn.tick(dt, now);
+        const ch = pn.lcd.step(dt, REDUCED);
+        const w = pn.canvas.clientWidth, h = pn.canvas.clientHeight;
+        if (!w || !h) continue;
+        const W = Math.round(w * dpr), H = Math.round(h * dpr);
+        const key = W + 'x' + H;
+        if (!ch && key === pn.key && pn.drawn) continue;
+        if (key !== pn.key) pn.col = null;   // 尺寸变了顺便重读一次颜色
+        jobs.push([pn, W, H, W / pn.size[0], key]);
+      }
+      if (!jobs.length) return;
+      if (glOK) {
+        let mw = cv.width, mh = cv.height;
+        for (const [, W, H] of jobs) { mw = Math.max(mw, W); mh = Math.max(mh, H); }
+        if (mw > cv.width || mh > cv.height) { cv.width = mw; cv.height = mh; }
+        gl.useProgram(P.p);
+      }
+      for (const [pn, W, H, ppu, key] of jobs) {
+        if (pn.canvas.width !== W || pn.canvas.height !== H) { pn.canvas.width = W; pn.canvas.height = H; }
+        pn.key = key;
+        pn.drawn = true;
+        glOK ? draw(pn, W, H, ppu) : draw2d(pn, W, H, ppu);
+      }
+    }
+    requestAnimationFrame(frame);
+    return { add };
+  })();
+</script>
+<script data-part="lcd-ui">
+  // 液晶格子公用：把“一个单位多少像素”写进 --u，叠在上面的真文字按它定字号
+  const lcdUnit = (wrap, unitsWide) => {
+    const set = () => wrap.style.setProperty('--u', (wrap.clientWidth / unitsWide) + 'px');
+    new ResizeObserver(set).observe(wrap);
+    set();
+  };
+</script>
+
+<script data-part="talk">
+  /* 像素对话框：液晶上的点阵对话泡。字从 .tk-say 读（真文字，叠在泡上看不见，能选中，点进去能改），
+     第一次露出来时一列一列打出来，打完右下角一个小三角在闪。最多两行，放不下的截掉 */
+  document.querySelectorAll('.tk').forEach(el => {
+    const W = 76, H = 32, L = new Pix.LCD(W, H);
+    const wrap = el.querySelector('.lcdw'), say = el.querySelector('.tk-say');
+    lcdUnit(wrap, 80);
+    let lines = null, total = 0, shown = 0, run = false, t = 0;
+    const layout = () => {
+      const s = say.textContent.replace(/\s+/g, ' ').trim();
+      lines = Pix.wrap(s, 68, 12).slice(0, 2);
+      total = lines.reduce((a, l) => a + l.w, 0);
+    };
+    // 泡：圆角的点阵框，左下角伸出一个尖
+    const bubble = () => {
+      for (let x = 3; x <= 72; x++) { L.dot(x, 0); if (x < 8 || x > 12) L.dot(x, 27); }
+      for (let y = 3; y <= 24; y++) { L.dot(0, y); L.dot(75, y); }
+      [[1, 2], [2, 1], [74, 2], [73, 1], [1, 25], [2, 26], [74, 25], [73, 26]].forEach(([x, y]) => L.dot(x, y));
+      [[8, 28], [8, 29], [8, 30], [8, 31], [12, 28], [11, 29], [10, 30], [9, 31]].forEach(([x, y]) => L.dot(x, y));
+    };
+    // 中文要现栅格化成点阵：等这一格第一次露出来再排，开场不做
+    LcdGL.add(el.querySelector('canvas'), {
+      lcd: L, size: [80, 36], frame: 1.4, radius: 2.4, dots: [2, 2], gap: .12,
+      tick(dt) {
+        if (!lines) layout();
+        t += dt;
+        if (run && shown < total) shown = Math.min(total, shown + dt * 90);
+        L.clear();
+        bubble();
+        let left = Math.floor(shown);
+        lines.forEach((ln, i) => {
+          const y0 = 2 + i * 13 + (12 - Math.min(12, ln.h)), cols = Math.min(ln.w, left);
+          left -= cols;
+          for (let y = 0; y < ln.h; y++) for (let x = 0; x < cols; x++) if (ln.px[y * ln.w + x]) L.dot(4 + x, y0 + y);
+        });
+        // 打完了：右下角的小三角一闪一闪，表示还有下一句
+        if (shown >= total && (Pix.REDUCED || t % 1 < .6)) { for (let i = 0; i < 3; i++) for (let x = 68 + i; x <= 72 - i; x++) L.dot(x, 23 + i); }
+      },
+    });
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !run) { run = true; if (Pix.REDUCED) { if (!lines) layout(); shown = total; } io.disconnect(); } }), { threshold: .25 });
+    io.observe(el);
+    // 改了字就马上整句换上（不再逐列打）
+    const redo = () => { layout(); shown = total; };
+    say.addEventListener('input', redo);
+    new MutationObserver(redo).observe(say, { characterData: true, childList: true, subtree: true });
+  });
+</script>
+
+<script data-part="avatar">
+  /* 像素头像：16×16 的点阵，宠物的样子跟着 data-mood 变：happy 开心、hungry 饿了、sleepy 困了、sad 难过。点一下换下一个 */
+  document.querySelectorAll('.pv').forEach(el => {
+    const L = new Pix.LCD(16, 16), P = Pix.PET, PR = Pix.PROP;
+    const NAMES = { happy: '开心', hungry: '饿了', sleepy: '困了', sad: '难过' }, ORDER = Object.keys(NAMES);
+    const mood = () => (NAMES[el.dataset.mood] ? el.dataset.mood : 'happy');
+    let t = 0;
+    LcdGL.add(el.querySelector('canvas'), {
+      lcd: L, size: [20, 20], frame: 1.4, radius: 2.8, dots: [2, 2], gap: .1,
+      tick(dt) {
+        t += dt;
+        L.clear();
+        const m = mood(), still = Pix.REDUCED;
+        // 开心：不整张跳（液晶慢，一跳整张头像糊好一阵），隔几秒折下来的耳尖抖一下，只动三颗点
+        if (m === 'happy') L.blit(!still && t % 3.4 > 3.1 ? P.twitch : P.happy, 0, 0);
+        else if (m === 'hungry') L.blit(still || t % 1.1 < .55 ? P.eat : P.chew, 0, 0);
+        else if (m === 'sleepy') { L.blit(P.sleep, 0, 0); const k = still ? 1 : Math.floor(t * 1.3) % 3; L.blit(k === 2 ? PR.Z : PR.z, 11 + k, 3 - k); }
+        else L.blit(t % 3.2 > 3 && !still ? P.blink : P.sad, 0, 0);
+      },
+    });
+    const label = el.querySelector('.pv-m');
+    const sync = () => { label.textContent = NAMES[mood()]; };
+    el.addEventListener('click', () => { el.dataset.mood = ORDER[(ORDER.indexOf(mood()) + 1) % ORDER.length]; });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['data-mood'] });
+    sync();
+  });
+</script>
+
+<script data-part="trophy">
+  /* 成就弹窗：奖杯和两行字从右边滑进来（一格一格地跳，液晶慢，拖出一串残影），停稳以后杯口闪一下。
+     字读的是 .tr-a / .tr-b（真文字，叠在上面），第一次露出来时自己弹一次，点一下再弹 */
+  document.querySelectorAll('.tr').forEach(el => {
+    const W = 72, H = 26, L = new Pix.LCD(W, H);
+    const wrap = el.querySelector('.lcdw'), a = el.querySelector('.tr-a'), b = el.querySelector('.tr-b');
+    lcdUnit(wrap, 76);
+    // 奖杯：杯身、两只耳、杯脚，杯身上留一道竖着的高光
+    const cup = { w: 17, h: 18, px: new Uint8Array(17 * 18) };
+    for (let y = 0; y < 18; y++) for (let x = 0; x < 17; x++) {
+      const cx = x - 8, on =
+        (y <= 9 && Math.abs(cx) <= 6 - Math.max(0, y - 5) * 1.1 && !(cx === -3 && y >= 1 && y <= 6)) ||
+        ((y >= 1 && y <= 5) && (Math.abs(cx) === 8 || (Math.abs(cx) === 7 && (y === 1 || y === 5)))) ||
+        (y >= 10 && y <= 12 && Math.abs(cx) <= 1) || (y >= 13 && y <= 14 && Math.abs(cx) <= 3) || (y >= 15 && y <= 16 && Math.abs(cx) <= 5);
+      cup.px[y * 17 + x] = on ? 1 : 0;
+    }
+    let ta = null, tb, t = -1;
+    const layout = () => { ta = Pix.text(a.textContent.trim(), 12); tb = Pix.text(b.textContent.trim(), 12); };
+    LcdGL.add(el.querySelector('canvas'), {
+      lcd: L, size: [76, 30], frame: 1.4, radius: 2.4, dots: [2, 2], gap: .1,
+      tick(dt) {
+        if (!ta) layout();
+        L.clear();
+        if (t < 0) return;
+        t += dt;
+        const k = Math.min(1, t / .6), off = Pix.REDUCED ? 0 : Math.round(W * (1 - k) ** 3);
+        L.blit(cup, 1 + off, 4);
+        L.blit(ta, 22 + off, 0);
+        L.blit(tb, 22 + off, 13);
+        // 停稳以后杯口上一颗四角星闪两下
+        if (t > .9 && t < 2.1 && ((t - .9) % .6) < .35) { const sx = 13 + off, sy = 2; L.dot(sx, sy - 2); L.dot(sx, sy - 1); L.dot(sx - 2, sy); L.dot(sx - 1, sy); L.dot(sx, sy); L.dot(sx + 1, sy); L.dot(sx + 2, sy); L.dot(sx, sy + 1); L.dot(sx, sy + 2); }
+      },
+    });
+    const play = () => { t = 0; };
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { play(); io.disconnect(); } }), { threshold: .3 });
+    io.observe(el);
+    el.addEventListener('click', play);
+    new MutationObserver(() => { layout(); }).observe(el.querySelector('.tr-txt'), { characterData: true, childList: true, subtree: true });
+  });
+</script>
+
+<script data-part="hearts">
+  /* 状态条：两行像素心，上面饱腹、下面心情，数值在 data-full / data-joy（0–4）。在一行心上点或拖改数值，方向键也行 */
+  document.querySelectorAll('.hb').forEach(el => {
+    const L = new Pix.LCD(42, 16), PR = Pix.PROP;
+    const rows = [...el.querySelectorAll('.hb-r')], keys = ['full', 'joy'], cvs = el.querySelector('canvas');
+    const val = i => Math.max(0, Math.min(4, Math.round(+el.dataset[keys[i]] || 0)));
+    const set = (i, v) => { v = Math.max(0, Math.min(4, v)); el.dataset[keys[i]] = v; rows[i].setAttribute('aria-valuenow', v); };
+    LcdGL.add(cvs, {
+      lcd: L, size: [46, 20], frame: 1.3, radius: 2.2, dots: [2, 2], gap: .1,
+      tick() {
+        L.clear();
+        L.blit(PR.rice[0], 0, 1);
+        L.blit(PR.note, 1, 9);
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) L.blit(i < val(r) ? PR.heart : PR.heart0, 10 + i * 8, 1 + r * 8);
+      },
+    });
+    rows.forEach((row, i) => {
+      // 指针在第几颗心上：按画布宽度换算成点阵里的列
+      const pick = e => { const r = cvs.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 46 - 2; set(i, u < 9 ? 0 : Math.ceil((u - 9.5) / 8)); };
+      row.addEventListener('pointerdown', e => { row.setPointerCapture(e.pointerId); pick(e); });
+      row.addEventListener('pointermove', e => { if (row.hasPointerCapture(e.pointerId)) pick(e); });
+      row.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+        if (d) { e.preventDefault(); set(i, val(i) + d); }
+      });
+      row.setAttribute('aria-valuenow', val(i));
+    });
+  });
+</script>
+
+<script data-part="checkin">
+  /* 每日喂养打卡：一周七只碗是七块段码，碗的线稿印在反光板上，喂过的那天碗变黑；今天那只碗底下的小三角一闪一闪等着。
+     右边两位七段数码是连续喂了几天（打头的零不亮）。data-done 是一周里已经连着喂了几天，点碗打卡或取消 */
+  document.querySelectorAll('.ci').forEach(el => {
+    const L = new Pix.LCD(1, 1, 28), btns = [...el.querySelectorAll('.ci-days button')], num = el.querySelector('.ci-n b');
+    const done = btns.map((_, i) => i < (+el.dataset.done || 0));
+    const BX = i => 4.6 + i * 8.6;
+    const segs = btns.map((_, i) => ({ id: i + 1, print: true, draw: g => { g.save(); g.translate(BX(i), 10.6); g.scale(2.55, 2.55); Pix.ICONS[0][2](g); g.restore(); } }));
+    for (let d = 0; d < 2; d++) for (let k = 0; k < 7; k++) segs.push({ id: 8 + d * 7 + k, draw: g => Pix.seg7(g, 66.2 + d * 7.6, 5, 6, 12, k, 1.35) });
+    // 今天的记号：碗底下一个朝上的小三角
+    btns.forEach((_, i) => segs.push({ id: 22 + i, draw: g => { const x = BX(i); g.beginPath(); g.moveTo(x, 16.3); g.lineTo(x + 1.3, 18.1); g.lineTo(x - 1.3, 18.1); g.closePath(); g.fill(); } }));
+    const streak = () => { let n = 0; while (n < 7 && done[n]) n++; return n; };
+    let t = 0;
+    LcdGL.add(el.querySelector('canvas'), {
+      lcd: L, size: [84, 22], frame: 1.3, radius: 2.2, segs, ink: .28,
+      tick(dt) {
+        t += dt;
+        const s = streak(), today = done.indexOf(false);
+        done.forEach((v, i) => { L.seg[i + 1] = v ? 1 : 0; L.seg[22 + i] = i === today && (Pix.REDUCED || t % 1.2 < .7) ? 1 : 0; });
+        const tens = Math.floor(s / 10), ones = s % 10;
+        for (let k = 0; k < 7; k++) { L.seg[8 + k] = tens && (Pix.DIGIT[tens] >> k & 1) ? 1 : 0; L.seg[15 + k] = Pix.DIGIT[ones] >> k & 1; }
+      },
+    });
+    const sync = () => { btns.forEach((b, i) => b.setAttribute('aria-checked', done[i])); num.textContent = streak(); el.dataset.done = streak(); };
+    btns.forEach((b, i) => b.addEventListener('click', () => { done[i] = !done[i]; sync(); }));
+    sync();
+  });
+</script>
+
+<script data-part="icons">
+  /* 段码图标：八个图标是液晶上的八块段，选中哪个哪个变黑。窄的时候排两行四个，宽了排一行八个；名字用浅色油墨印在液晶的黑边框上 */
+  document.querySelectorAll('.sgi').forEach(el => {
+    const L = new Pix.LCD(1, 1, 8), wrap = el.querySelector('.lcdw'), box = el.querySelector('.sgi-b'), btns = [...box.children];
+    const lay = wide => wide
+      ? { size: [86, 19], at: i => [8.75 + i * 9.6, 9.5], cols: 8 }
+      : { size: [46, 31], at: i => [8.75 + (i % 4) * 9.5, i < 4 ? 10.2 : 20.8], cols: 4 };
+    let cur = null, pn = null;
+    const apply = () => {
+      const wide = el.clientWidth >= 430;
+      if (cur && cur.wide === wide) return;
+      cur = { wide, ...lay(wide) };
+      const segs = Pix.ICONS.map(([, , draw], i) => ({ id: i + 1, print: true, draw: g => { g.save(); g.translate(...cur.at(i)); g.scale(2.9, 2.9); draw(g); g.restore(); } }));
+      wrap.style.setProperty('--ar', cur.size[0] + ' / ' + cur.size[1]);
+      box.style.setProperty('--cols', cur.cols);
+      box.style.setProperty('--pad', `0 ${4 / cur.size[0] * 100}%`);
+      el.dataset.row = wide ? 1 : 2;
+      if (!pn) pn = LcdGL.add(el.querySelector('canvas'), { lcd: L, size: cur.size, frame: 4, radius: 2.6, segs, ink: .3, tick: () => { btns.forEach((b, i) => { L.seg[i + 1] = b.getAttribute('aria-checked') === 'true' ? 1 : 0; }); } });
+      else { pn.size = cur.size; pn.segs = segs; pn.segKey = ''; pn.key = ''; }
+    };
+    new ResizeObserver(() => { apply(); wrap.style.setProperty('--u', wrap.clientWidth / cur.size[0] + 'px'); }).observe(el);
+    apply();
+    const pickIt = i => btns.forEach((b, j) => b.setAttribute('aria-checked', i === j));
+    btns.forEach((b, i) => {
+      b.addEventListener('click', () => pickIt(i));
+      b.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (d) { e.preventDefault(); const j = (i + d + 8) % 8; pickIt(j); btns[j].focus(); }
+      });
+    });
+  });
+</script>
+
+<script data-part="clock">
+  /* 段码时钟：四位七段数码，中间两点一秒闪一下，右边小字是上午/下午。显示本机时间；点一下在 12 / 24 小时之间换。
+     时间同时写进 <time>（看不见，能选中） */
+  document.querySelectorAll('.ck').forEach(el => {
+    const L = new Pix.LCD(1, 1, 67), wrap = el.querySelector('.lcdw'), tm = el.querySelector('.ck-t');
+    lcdUnit(wrap, 52);
+    /* 数字往右斜 0.1：同一个数字顶上比底下靠右 1.3。冒号的两颗点跟着斜，放在小时和分钟两组正中，
+       离两边各一点七个单位，比数字之间的空（一个单位）宽得多——冒号灭的那半秒“1 01”也不会读成“101” */
+    const DX = [3.6, 11.6, 23.6, 31.6], segs = [];
+    DX.forEach((x, d) => { for (let k = 0; k < 7; k++) segs.push({ id: 1 + d * 7 + k, draw: g => Pix.seg7(g, x, 4.6, 7, 12.8, k, 1.55) }); });
+    segs.push({ id: 29, draw: g => { g.fillRect(21.25, 7.6, 1.5, 1.5); g.fillRect(20.7, 13.2, 1.5, 1.5); } });
+    const word = (s, y) => g => { g.font = '700 3.1px "IBM Plex Mono", Consolas, monospace'; g.fillText(s, 42.4, y); };
+    segs.push({ id: 30, draw: word('AM', 9.4) }, { id: 31, draw: word('PM', 15.4) });
+    // 底下一行：星期（今天那个字亮）和月-日（小七段）
+    // 星期七个字收紧一点，跟右边的月-日之间留出一个字宽的空
+    '日一二三四五六'.split('').forEach((c, i) => segs.push({ id: 32 + i, draw: g => { g.font = '700 3.2px "Microsoft YaHei", "PingFang SC", sans-serif'; g.textAlign = 'center'; g.fillText(c, 4.6 + i * 3.85, 29.4); } }));
+    [32.8, 36.4, 42.2, 45.8].forEach((x, d) => { for (let k = 0; k < 7; k++) segs.push({ id: 39 + d * 7 + k, draw: g => Pix.seg7(g, x, 25.6, 3, 5.2, k, .75) }); });
+    segs.push({ id: 67, draw: g => g.fillRect(39.9, 28, 1.3, .7) });
+    let h24 = false, last = '';
+    LcdGL.add(el.querySelector('canvas'), {
+      lcd: L, size: [52, 34], frame: 1.3, radius: 2.2, segs,
+      tick() {
+        const now = new Date(), h = now.getHours(), m = now.getMinutes();
+        for (let i = 0; i < 7; i++) L.seg[32 + i] = i === now.getDay() ? 1 : 0;
+        const mo = now.getMonth() + 1, da = now.getDate();
+        [Math.floor(mo / 10), mo % 10, Math.floor(da / 10), da % 10].forEach((v, d) => { for (let k = 0; k < 7; k++) L.seg[39 + d * 7 + k] = d === 0 && v === 0 ? 0 : Pix.DIGIT[v] >> k & 1; });
+        L.seg[67] = 1;
+        const hh = h24 ? h : (h % 12 || 12);
+        const dig = [Math.floor(hh / 10), hh % 10, Math.floor(m / 10), m % 10];
+        dig.forEach((v, d) => { for (let k = 0; k < 7; k++) L.seg[1 + d * 7 + k] = d === 0 && v === 0 ? 0 : Pix.DIGIT[v] >> k & 1; });
+        L.seg[29] = Pix.REDUCED || now.getMilliseconds() < 500 ? 1 : 0;
+        L.seg[30] = !h24 && h < 12 ? 1 : 0;
+        L.seg[31] = !h24 && h >= 12 ? 1 : 0;
+        const s = `${hh}:${String(m).padStart(2, '0')}${h24 ? '' : h < 12 ? ' AM' : ' PM'}`;
+        if (s !== last) { last = s; tm.textContent = s; tm.dateTime = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
+      },
+    });
+    el.addEventListener('click', () => { h24 = !h24; });
+  });
+</script>
+
+<script data-part="keys">
+  /* 三颗键：橘色半透明塑料面板上开三个孔，象牙白的键帽从孔里冒出 1.5 毫米，按下去沉 1.1 毫米，松手有一点回弹。
+     自己一个小 WebGL2 渲染器：每个像素朝面板打四条略斜的平行光线（固定的旋转网格，不出噪点），跟键帽（圆柱 + 球面顶）、
+     带孔的面板、孔壁、下面的电路板求交；影子和缝里的暗是解析算的。只在尺寸变了、键在动的时候重画。
+     按下时在 .ky 上发一个 keypress 事件，detail.key 是 0 选择 / 1 确定 / 2 取消 */
+  document.querySelectorAll('.ky').forEach(el => {
+    const cv = el.querySelector('canvas'), btns = [...el.querySelectorAll('.ky-k')];
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // WebGL 上下文等这一格快露出来、主图也已经出来了再开（开场不跟主图抢）；开不了就留着 CSS 的橘色底
+    let gl = null, p = null, fs = null, PAR = null, near = false, noGL = false;
+    const FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes, uC;
+uniform float uK;
+uniform vec4 uKey[3];   // 键的 x、y（毫米），按下程度 0–1
+uniform int uSS;
+const float TH = .4;
+const vec3 SUN = vec3(-.3965, .4461, .8023);
+const vec3 SUNC = vec3(1., .86, .7) * 2.9, SKYC = vec3(.52, .58, .7) * .5;
+uniform vec3 uSig, uCap;   // 塑料每毫米吸收多少、键帽的颜色（都从 CSS 变量换算）
+const float R = 3.5, RH = 3.95, KUP = 1.5, TRAV = 1.1, PLT = 1.6, PCB = 4.6, SAG = .26;
+vec3 env(vec3 r, float rough) {
+  vec3 c = mix(vec3(.2, .18, .16), vec3(.42, .41, .39), smoothstep(-.05, .8, r.z));
+  float k = dot(r, SUN);
+  if (k > .12) {
+    vec3 wx = normalize(cross(vec3(0., 0., 1.), SUN)), wy = cross(SUN, wx);
+    vec2 w = vec2(dot(r, wx), dot(r, wy)) / k;
+    float e = .01 + rough * .75;
+    float box = smoothstep(.38 + e, .38 - e, abs(w.x)) * smoothstep(.27 + e, .27 - e, abs(w.y));
+    float bar = min(smoothstep(0., .014 + e * .6, abs(w.x)), smoothstep(0., .014 + e * .6, abs(w.y - .07)));
+    c = mix(c, vec3(5.6, 5.5, 5.2) * (.1026 / ((.38 + e) * (.27 + e))) * mix(.1, 1., bar), box);
+  }
+  return c;
+}
+// 键帽投下的影子：把这一点沿光线投到键帽顶和底两层，看落没落在圆里
+float keyVis(vec3 p, int skip) {
+  float v = 1.;
+  for (int i = 0; i < 3; i++) {
+    if (i == skip) continue;
+    vec4 k = uKey[i];
+    float zt = KUP - k.z * TRAV;
+    for (int j = 0; j < 2; j++) {
+      float z = j == 0 ? zt : max(p.z + .05, -1.);
+      if (z <= p.z) continue;
+      float t = (z - p.z) / SUN.z, pen = .03 + t * .06;
+      v = min(v, smoothstep(R - pen, R + pen, length(p.xy + SUN.xy * t - k.xy)));
+    }
+  }
+  return v;
+}
+// 面板下面的白色电路板：键下面一圈镀金的梳状触点，几根走线；隔着雾面塑料，边都是虚的
+float line(vec2 q, vec2 a, vec2 b, float w, float blur) { vec2 pa = q - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return smoothstep(w + blur, w - blur, length(pa - ba * h)); }
+vec3 pcb(vec2 q, float blur) {
+  vec3 c = vec3(.74, .72, .65);
+  float tr = 0.;
+  for (int i = 0; i < 3; i++) {
+    vec2 k = uKey[i].xy, d = q - k;
+    float r = length(d);
+    // 键下面的触点：外圈一道镀金环（比孔大，从孔边透出来），里面两把交叉的梳子
+    float ring = smoothstep(4.7 + blur, 4.7 - blur, r) * smoothstep(3.7 - blur, 3.7 + blur, r);
+    float comb = smoothstep(3. + blur, 3. - blur, r) * smoothstep(.35, .35 + blur * 2., abs(fract(d.y * 1.7) - .5) * 2.);
+    c = mix(c, vec3(.80, .60, .27), max(ring, comb));
+    // 每颗键拉出两根线
+    tr += line(q, k + vec2(-3., -3.5), k + vec2(-5.5, -7.5), .17, blur) + line(q, k + vec2(-5.5, -7.5), k + vec2(-5.5, -30.), .17, blur);
+    tr += line(q, k + vec2(3.4, 2.4), k + vec2(6., 5.5), .15, blur) + line(q, k + vec2(6., 5.5), k + vec2(6., 30.), .15, blur);
+  }
+  tr += line(q, uKey[0].xy + vec2(-14., -9.), uKey[2].xy + vec2(14., -9.), .3, blur);
+  c = mix(c, vec3(.62, .58, .48), clamp(tr, 0., 1.) * .85);
+  // 两颗贴片电阻：黑身子两头银
+  for (int i = 0; i < 2; i++) {
+    vec2 rc = uKey[i].xy + vec2(6., -6.), dd = abs(q - rc);
+    float body = smoothstep(.05 + blur, -blur, max(dd.x - .75, dd.y - .4));
+    float cap = smoothstep(.05 + blur, -blur, max(dd.x - 1.15, dd.y - .42)) * (1. - body);
+    c = mix(c, vec3(.06), body); c = mix(c, vec3(.75, .74, .72), cap);
+  }
+  return c;
+}
+vec3 shade(vec2 fc) {
+  vec2 s = (fc - uRes * .5 - uC) / uK;
+  vec3 D = vec3(0., sin(TH), -cos(TH));
+  vec3 P0 = vec3(s.x, s.y / cos(TH), 0.);
+  // 光在桌上不是均匀的：左上亮，右下暗一点
+  float pool = .78 + .32 * smoothstep(30., -20., P0.x - P0.y);
+  float tBest = 1e9; int kind = -1, id = -1; vec3 nB = vec3(0., 0., 1.);
+  for (int i = 0; i < 3; i++) {
+    vec2 k = uKey[i].xy;
+    float zt = KUP - uKey[i].z * TRAV, zEdge = zt - SAG;
+    vec2 oc = P0.xy - k;
+    float a = dot(D.xy, D.xy), b = dot(oc, D.xy), c = dot(oc, oc) - R * R, disc = b * b - a * c;
+    if (disc > 0.) {
+      float t1 = (-b - sqrt(disc)) / a, z1 = P0.z + D.z * t1;
+      if (z1 < zEdge && z1 > -4. && t1 < tBest) {
+        vec2 hp = oc + D.xy * t1;
+        tBest = t1; kind = 1; id = i;
+        nB = normalize(mix(vec3(normalize(hp), 0.), vec3(0., 0., 1.), smoothstep(zEdge - .55, zEdge, z1) * .7));
+      }
+    }
+    float Rs = (R * R + SAG * SAG) / (2. * SAG);
+    vec3 Cs = vec3(k, zt - Rs), o2 = P0 - Cs;
+    float b2 = dot(o2, D), c2 = dot(o2, o2) - Rs * Rs, d2 = b2 * b2 - c2;
+    if (d2 > 0.) {
+      float t2 = -b2 - sqrt(d2);
+      vec3 H = P0 + D * t2;
+      float r = length(H.xy - k);
+      if (r <= R && t2 < tBest) {
+        tBest = t2; kind = 1; id = i;
+        nB = normalize(mix(normalize(H - Cs), vec3(normalize(H.xy - k), 0.), smoothstep(R - .55, R, r) * .7));
+      }
+    }
+  }
+  // 面板顶面在 z = 0；落在孔里就继续往下：孔壁、或者穿过去看到电路板
+  int hole = -1;
+  for (int i = 0; i < 3; i++) if (length(P0.xy - uKey[i].xy) < RH) hole = i;
+  if (hole < 0 && 0. < tBest) { tBest = 0.; kind = 0; nB = vec3(0., 0., 1.); }
+  if (hole >= 0 && kind != 1) {
+    vec2 oc = P0.xy - uKey[hole].xy;
+    float a = dot(D.xy, D.xy), b = dot(oc, D.xy), c = dot(oc, oc) - RH * RH;
+    float t3 = (-b + sqrt(max(b * b - a * c, 0.))) / a, z3 = D.z * t3;
+    if (z3 > -PLT) { tBest = t3; kind = 2; nB = vec3(-normalize(oc + D.xy * t3), 0.); }
+    else { tBest = PCB / cos(TH); kind = 3; nB = vec3(0., 0., 1.); }
+  }
+  vec3 P = P0 + D * tBest, V = -D, col;
+  // 反光按透视算：相机在四十来厘米外，面板上各处看过去方向略有不同，平面上的窗影才有边
+  vec3 Dp = normalize(D + vec3(P0.xy, 0.) * .02);
+  vec3 R3 = reflect(Dp, nB);
+  float NV = max(dot(nB, V), 0.), F = .04 + .96 * pow(1. - NV, 5.);
+  if (kind == 1) {
+    // 键帽：象牙白，半光；顶上移印符号；一半在孔里，越往下越暗
+    vec2 kp = P.xy - uKey[id].xy;
+    float zt = KUP - uKey[id].z * TRAV;
+    float aa = .06, g = 0.;
+    if (id == 0) { vec2 q = kp + vec2(.05, 0.); g = smoothstep(aa, -aa, max(-q.x - .45, .502 * q.x + .865 * abs(q.y) - .276)); }
+    if (id == 1) g = smoothstep(aa, -aa, abs(length(kp) - .62) - .13);
+    if (id == 2) { vec2 q = abs(mat2(.7071, -.7071, .7071, .7071) * kp); g = smoothstep(aa, -aa, max(min(q.x, q.y) - .12, max(q.x, q.y) - .68)); }
+    g *= step(zt - SAG - .2, P.z);
+    vec3 alb = mix(uCap, vec3(.09, .085, .08), g);
+    float inHole = smoothstep(-2.2, .1, P.z);
+    float sv = keyVis(P, id) * smoothstep(-.15, .3, dot(nB, SUN));
+    vec3 E = SUNC * max(dot(nB, SUN) * .8 + .2, 0.) * sv * pool + SKYC * (.55 + .45 * nB.z);
+    col = alb * E * mix(.1, 1., inHole) + F * env(R3, .16 + g * .2) * mix(.12, 1., inHole);
+  } else if (kind == 0 || kind == 2) {
+    // 面板：透明的橘色塑料，透过去看见电路板；顶面反着窗
+    vec3 Dr = refract(D, nB, 1. / 1.49);
+    vec2 q = P.xy + Dr.xy / max(-Dr.z, .2) * PLT + D.xy / -D.z * (PCB - PLT);
+    float path = PLT / max(NV, .26) + (kind == 2 ? 4. : 0.);
+    vec3 pq = vec3(q, -PCB);
+    float hv = 1.;
+    for (int i = 0; i < 3; i++) hv *= mix(1., .5, smoothstep(RH + .3, RH - .3, length(q - uKey[i].xy)));   // 孔底下的板子：从斜上方来的光被孔壁挡掉一半
+    vec3 Ein = SUNC * SUN.z * mix(.35, 1., keyVis(pq, -1)) * exp(-uSig * PLT / SUN.z) * .9 * pool * hv + SKYC * 1.1 * exp(-uSig * 2.);
+    vec3 bg = pcb(q, .13) * Ein;
+    vec3 Tr = exp(-uSig * path);
+    float kv = kind == 0 ? keyVis(P, -1) : 1.;
+    vec3 glow = (SUNC * max(dot(nB, SUN), 0.) * kv * pool + SKYC * 1.2) * (1. - exp(-.2 * min(path, 5.))) * vec3(1., .42, .1) * (kind == 2 ? .12 : .38);
+    float ao = 1.;
+    if (kind == 0) for (int i = 0; i < 3; i++) ao *= 1. - .3 * exp(-(length(P.xy - uKey[i].xy) - RH) / .5);
+    // 面上的瑕疵：键周围一层手指摸出来的油（反光发糊），零星几粒灰
+    float oil = 0., dust = 0.;
+    if (kind == 0) {
+      float kd = min(min(length(P.xy - uKey[0].xy), length(P.xy - uKey[1].xy)), length(P.xy - uKey[2].xy));
+      oil = smoothstep(7., 4.2, kd) * .5;
+      vec2 cl = floor(P.xy * .7);
+      float h = fract(sin(dot(cl, vec2(41.3, 17.9))) * 43758.5);
+      vec2 dp = (cl + vec2(fract(h * 13.1), fract(h * 71.7))) / .7;
+      dust = step(.9, h) * smoothstep(.07, .02, length(P.xy - dp));
+    }
+    col = (bg * Tr * (1. - F) + glow) * ao + F * env(R3, .012 + .2 * oil) + dust * SKYC * .5;
+    if (kind == 2) col *= .35 + .65 * smoothstep(-PLT, 0., P.z);
+  } else {
+    // 从缝里直接看到的电路板：又暗又糊
+    col = pcb(P.xy, .3) * SKYC * .18;
+  }
+  return col;
+}
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+void main() {
+  vec3 c = vec3(0.);
+  // 旋转网格上的四个采样点：圆边和孔边不起锯齿，也不出颗粒。循环次数用 uniform：D3D 上不会把 shade() 展开四遍、编很久
+  for (int i = 0; i < uSS; i++) {
+    float a = float(i) * 1.5708 + .4636;
+    c += shade(gl_FragCoord.xy + vec2(cos(a), sin(a)) * .395);
+  }
+  c = aces(c / float(uSS) * .62);
+  o = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), 1.);
+}`;
+    const VS = '#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }';
+    function init() {
+      gl = cv.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false });
+      if (!gl) { noGL = true; return; }
+      p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      fs = sh(gl.FRAGMENT_SHADER, FS);
+      sh(gl.VERTEX_SHADER, VS);
+      gl.linkProgram(p);
+      PAR = gl.getExtension('KHR_parallel_shader_compile');
+      gl.bindVertexArray(gl.createVertexArray());
+    }
+    let U = null, k = 1, cx0 = 0, cy0 = 0, dirty = true, raf = 0, last = 0;
+    let K = [[-12, 0], [0, 0], [12, 0]];
+    const st = K.map(() => ({ held: false, p: 0, v: 0 }));
+    const TH = .4;
+    // 尺寸：格子高就竖排成一道弧（跟主图上一样，字印在右边），扁就横排（字印在下面）。键距 12 毫米
+    const resize = () => {
+      const d = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+      const tall = h > w * .8;
+      el.dataset.dir = tall ? 'col' : 'row';
+      // 竖排：键和右边的字一起算宽（键 11 毫米 + 字约 6 毫米），整组左右居中；横排：键加底下的字一起算高，整组上下居中
+      if (tall) { K = [[-2, 9.2], [2, 0], [-2, -9.2]]; k = Math.min(h * .8 / (25.4 * Math.cos(TH)), w * .8 / 17); cx0 = -2.6 * k; cy0 = 0; }
+      else { K = [[-12, 0], [0, 0], [12, 0]]; k = Math.min(w * .72 / 32, h * .62 / 11.5); cx0 = 0; cy0 = 1.17 * k; }
+      el.style.setProperty('--k', k + 'px');
+      btns.forEach((b, i) => {
+        const z = 1.5 - st[i].p * 1.1;
+        const x = w / 2 + cx0 + K[i][0] * k, y = h / 2 - cy0 - (K[i][1] * Math.cos(TH) + z * Math.sin(TH)) * k;
+        Object.assign(b.style, { left: x + 'px', top: y + 'px', width: 7 * k * 1.15 + 'px', height: 7 * k * 1.15 + 'px' });
+      });
+      dirty = true; kick();
+    };
+    const draw = () => {
+      if (noGL) return true;
+      if (!gl) {
+        if (document.documentElement.classList.contains('wait')) return false;
+        init();
+        if (noGL) return true;
+      }
+      if (!U) {
+        if (PAR && !gl.getProgramParameter(p, PAR.COMPLETION_STATUS_KHR)) return false;
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(gl.getShaderInfoLog(fs)); return true; }
+        U = {}; for (const n of ['uRes', 'uC', 'uK', 'uKey', 'uSS', 'uSig', 'uCap']) U[n] = gl.getUniformLocation(p, n);
+      }
+      const d = cv.width / cv.clientWidth;
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.useProgram(p);
+      gl.uniform2f(U.uRes, cv.width, cv.height);
+      gl.uniform2f(U.uC, cx0 * d, cy0 * d);
+      gl.uniform1f(U.uK, k * d);
+      gl.uniform4fv(U.uKey, K.flatMap(([x, y], i) => [x, y, st[i].p, 0]));
+      gl.uniform1i(U.uSS, 4);
+      // 颜色：--ky-tint 是这层塑料盖在白纸上看到的颜色（1.75 毫米厚），反推每毫米吸收多少；--ky-cap 是键帽
+      const cs = getComputedStyle(el), rx = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i;
+      const lin = (h, d) => { const m = rx.exec((h || '').trim()) || rx.exec(d); return [1, 2, 3].map(i => { const c = parseInt(m[i], 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }); };
+      gl.uniform3fv(U.uSig, lin(cs.getPropertyValue('--ky-tint'), '#f2a35a').map(c => -Math.log(Math.max(c, .005)) / 1.75));
+      gl.uniform3fv(U.uCap, lin(cs.getPropertyValue('--ky-cap'), '#e8dfcf'));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      return true;
+    };
+    // 弹簧：按下很快到底，松开带一点回弹
+    const tick = now => {
+      raf = 0;
+      const dt = Math.min(.05, (now - (last || now)) / 1000 || .016);
+      last = now;
+      let moving = false;
+      for (const s of st) {
+        const target = s.held ? 1 : 0;
+        if (REDUCED) { if (s.p !== target) { s.p = target; dirty = true; } continue; }
+        s.v += ((target - s.p) * (s.held ? 900 : 520) - s.v * (s.held ? 48 : 22)) * dt;
+        s.p += s.v * dt;
+        if (s.held && s.p > 1) { s.p = 1; s.v = 0; }
+        if (Math.abs(s.p - target) > 1e-4 || Math.abs(s.v) > 1e-3) { moving = true; dirty = true; } else if (s.p !== target) { s.p = target; s.v = 0; dirty = true; }
+      }
+      if (dirty && near && draw()) dirty = false;
+      if (moving || (dirty && near)) kick(); else last = 0;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    btns.forEach((b, i) => {
+      const down = () => { if (st[i].held) return; st[i].held = true; kick(); el.dispatchEvent(new CustomEvent('keypress', { detail: { key: i } })); };
+      const up = () => { st[i].held = false; kick(); };
+      b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); down(); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, up));
+      b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); down(); } });
+      b.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') up(); });
+      b.addEventListener('click', e => { if (e.detail === 0 && !st[i].held) { down(); setTimeout(up, 120); } });
+    });
+    new ResizeObserver(resize).observe(el);
+    new IntersectionObserver(es => es.forEach(e => { near = e.isIntersecting; if (near) kick(); }), { rootMargin: '200px' }).observe(el);
+    resize();
+  });
+</script>
+<script>
+  /* ---------- 主图：木桌上的电子宠物 ----------
+     网格光栅化 + 4 倍多重采样。不透明的东西（桌面、电路板、液晶、键帽、珠链）先画，解出来一张图；
+     再画半透明的外壳：它从那张图里按法线偏一点取后面的东西（折射），按穿过塑料的路程染色，再盖上反光；最后是屏上的盖板。
+     影子全是解析算的（机芯、外壳、珠子、键帽都是简单形状），没有阴影贴图，边缘没有颗粒、没有锯齿。
+     场景大多时候是静的：整张只在开场、改尺寸时算一遍，平时只重算屏和按键那几块（剪裁矩形），再整张拷到画布上。
+     单位是毫米：桌面 z = 0，x 朝右、y 朝里、z 朝上；机身有自己的坐标，原点在底面中心 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('hero');
+    const btns = [...stage.querySelectorAll('.hk')];
+    const REDUCED = Pix.REDUCED;
+    const reveal = (c = cv) => { c.classList.add('on'); document.documentElement.classList.remove('wait'); };
+
+    /* ---------- 机身尺寸 ---------- */
+    const HX = 25, HY = 19, RC = 12, RB = 2.5, RT = 4.5, ZW = 9.5, TOP = 14, DOME = .45, WALL = 1.6;
+    const LENS = { cx: -5.5, cy: .5, hx: 12.5, hy: 12, r: 3, z: 13.75 };
+    const AP = { hx: 10.9, hy: 10.4, r: 1.3 };            // 盖板上没印油墨的窗口
+    const LCDZ = 12.9, PCBZ = 9;
+    const KEYS = [[13, 8.5], [17, 0], [13, -8.5]], KR = 3.5, KHOLE = 3.95, KUP = 1.5, KTRAVEL = 1.15;
+    const BOSS = [[-19.6, 12.4], [-19.6, -12.4], [19.8, 12.9], [19.8, -12.9]];
+    const LUG = [-22.6, 16.6, 8.2];
+    const YAW = 18 * Math.PI / 180;
+    const sdRR = (x, y, hx, hy, r) => { const qx = Math.abs(x) - hx + r, qy = Math.abs(y) - hy + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; };
+    const domeAt = d => { const s = Math.min(1, Math.max(0, (d - RT) / (HY - RT))); return DOME * s * s * (3 - 2 * s); };
+    const topZ = (x, y) => { const d = -sdRR(x, y, HX, HY, RC); return d >= RT ? TOP + domeAt(d) : ZW + Math.sqrt(Math.max(0, RT * RT - (RT - d) ** 2)); };
+    // 机身坐标 ↔ 世界坐标：绕 z 转 YAW
+    const cy = Math.cos(YAW), sy = Math.sin(YAW);
+    const toW = p => [cy * p[0] - sy * p[1], sy * p[0] + cy * p[1], p[2]];
+    const toL = p => [cy * p[0] + sy * p[1], -sy * p[0] + cy * p[1], p[2]];
+    const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const SUN = nrm([-.55, .6, .52]);
+    const SUNL = toL(SUN);
+    const WX = nrm(cross([0, 0, 1], SUN)), WY = cross(SUN, WX);
+
+    /* ---------- 2D 退路：开不了 WebGL2 时画一张静的 ---------- */
+    let dead = false;
+    function fallback() {
+      dead = true;
+      // 画布上已经开过 WebGL（后来才发现缺扩展或编不过）就拿不到 2D 了：换一块新的画布
+      let c = cv, g = c.getContext('2d');
+      if (!g) { c = cv.cloneNode(); cv.replaceWith(c); g = c.getContext('2d'); }
+      const w = c.clientWidth, h = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+      c.width = w * d; c.height = h * d;
+      g.scale(d, d);
+      const s = Math.min(w / 120, h / 80), cx = w * .55, cyy = h * .5;
+      g.fillStyle = 'rgba(70,40,20,.25)';
+      g.beginPath(); g.roundRect(cx - 25 * s + 6, cyy - 19 * s + 10, 50 * s, 38 * s, 12 * s); g.fill();
+      const gr = g.createLinearGradient(0, cyy - 19 * s, 0, cyy + 19 * s);
+      gr.addColorStop(0, '#f29a52'); gr.addColorStop(1, '#c4521c');
+      g.fillStyle = gr;
+      g.beginPath(); g.roundRect(cx - 25 * s, cyy - 19 * s, 50 * s, 38 * s, 12 * s); g.fill();
+      g.fillStyle = '#2b2d2f';
+      g.beginPath(); g.roundRect(cx - 18 * s, cyy - 11.5 * s, 25 * s, 24 * s, 3 * s); g.fill();
+      g.fillStyle = '#b9bea6';
+      g.beginPath(); g.roundRect(cx - 16.4 * s, cyy - 9.9 * s, 21.8 * s, 20.8 * s, 1.3 * s); g.fill();
+      const t = Pix.text(Pix.NAME, 12), p = Math.min(.5, 19 / Math.max(t.w, 1)) * s;
+      g.fillStyle = '#34403f';
+      for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if (t.px[y * t.w + x]) g.fillRect(cx - 5.5 * s - t.w * p / 2 + x * p, cyy - t.h * p / 2 + y * p, p * .88, p * .88);
+      g.fillStyle = '#efe7d8';
+      for (const [kx, ky] of KEYS) { g.beginPath(); g.arc(cx + kx * s, cyy - ky * s, KR * s, 0, Math.PI * 2); g.fill(); }
+      reveal(c);
+    }
+
+    const gl = !/[?&]nogl\b/.test(location.search) && cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+    if (!gl || !gl.getExtension('EXT_color_buffer_float')) { fallback(); return; }
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    const ANISO = gl.getExtension('EXT_texture_filter_anisotropic');
+    const f3 = v => `vec3(${v.map(x => x.toFixed(5)).join(', ')})`;
+
+    /* ---------- 着色器 ---------- */
+    const VS = `#version 300 es
+layout(location = 0) in vec3 aP;
+layout(location = 1) in vec3 aN;
+layout(location = 2) in vec4 aI;   // 实例：球心和半径（不用实例时是常量 0,0,0,1）
+layout(location = 3) in vec4 aJ;   // 杆子的另一头和粗细
+uniform mat4 uVP;
+uniform mat3 uR;
+uniform vec3 uT;
+uniform int uKind;                 // 0 机身坐标的网格；1 世界坐标的实例球；2 世界坐标的杆；3 键帽（机身坐标，第几个实例就是第几颗键）
+uniform vec4 uKey[3];
+out vec3 vW, vN, vL;
+flat out int vId;
+void main() {
+  vec3 p = aP, n = aN;
+  vId = gl_InstanceID;
+  if (uKind == 0 || uKind == 3) {
+    if (uKind == 3) p += vec3(uKey[gl_InstanceID].xy, uKey[gl_InstanceID].z);
+    vL = p; vW = uR * p + uT; vN = uR * n;
+  } else if (uKind == 1) {
+    vW = aI.xyz + p * aI.w; vN = n; vL = vW;
+  } else {
+    vec3 d = aJ.xyz - aI.xyz;
+    float len = length(d);
+    vec3 z = d / len, x = normalize(cross(abs(z.z) < .9 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), z)), y = cross(z, x);
+    vW = aI.xyz + (x * p.x + y * p.y) * aJ.w + z * p.z * len;
+    vN = x * n.x + y * n.y + z * n.z; vL = vW;
+  }
+  gl_Position = uVP * vec4(vW, 1.);
+}`;
+    const VSQ = '#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }';
+
+    // 所有场景着色器共用：光、环境、机身形状、解析的影子
+    const COMMON = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec3 uEye;
+uniform mat3 uR;
+uniform vec3 uT;
+uniform vec3 uSunL;     // 机身坐标里的主光方向
+uniform vec3 uEyeL;     // 机身坐标里的眼睛
+uniform vec4 uBall[64]; // 世界坐标的珠子、钥匙圈、挂耳（xyz 球心，w 半径，负的是半透明塑料）
+uniform int uBallN;
+uniform vec4 uKey[3];   // 机身坐标 x、y，键帽基准高度（顶面 - 按下的深度），按下程度
+uniform vec2 uRes;
+in vec3 vW, vN, vL;
+flat in int vId;
+layout(location = 0) out vec4 o;
+const vec3 SUN = ${f3(SUN)};
+const vec3 WX = ${f3(WX)};
+const vec3 WY = ${f3(WY)};
+const vec3 SUNC = vec3(1., .84, .66) * 3.1;     // 傍晚偏暖的窗光
+const vec3 SKYC = vec3(.5, .57, .7) * .38;      // 屋里的漫射光，偏冷
+const vec3 SIG = vec3(.05, .42, 1.1);          // 橘色塑料每毫米吸收多少（红、绿、蓝）
+const vec3 DESKR = vec3(.36, .28, .19);         // 反光里看到的桌面
+const vec2 LENS_C = vec2(${LENS.cx.toFixed(2)}, ${LENS.cy.toFixed(2)});
+float sdRR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float sdBody(vec2 p) { return sdRR(p, vec2(${HX}., ${HY}.), ${RC}.); }
+// 窗光是平行投下来的：沿光线方向看，桌上每一点对应窗上的一点。窗格的影子是两道很虚的暗带，窗框外面只剩屋里的漫射光
+float winMask(vec3 p) {
+  vec2 w = vec2(dot(p, WX), dot(p, WY));
+  float bars = (1. - .6 * exp(-pow((w.x - 64.) / 6.5, 2.))) * (1. - .55 * exp(-pow((w.y + 40.) / 6.5, 2.)));
+  return bars * mix(.2, 1., smoothstep(140., 55., length(w * vec2(1., 1.3) - vec2(-6., 4.))));
+}
+// 房间：左后方一扇带窗格的大窗（主光），墙和天花板是暖灰，地平线以下是桌面。粗糙的面看到的是糊开的窗，总亮度不变
+vec3 env(vec3 r, float rough) {
+  vec3 room = mix(vec3(.2, .18, .16), vec3(.42, .41, .39), smoothstep(-.05, .8, r.z));
+  vec3 c = mix(DESKR, room, smoothstep(-.08 - rough * .5, .04 + rough * .5, r.z));
+  float k = dot(r, SUN);
+  if (k > .12) {
+    vec2 w = vec2(dot(r, WX), dot(r, WY)) / k;
+    float e = .01 + rough * .75;
+    float box = smoothstep(.38 + e, .38 - e, abs(w.x)) * smoothstep(.27 + e, .27 - e, abs(w.y + .02));
+    float bar = min(smoothstep(.0, .014 + e * .6, abs(w.x)), smoothstep(.0, .014 + e * .6, abs(w.y - .07)));
+    vec3 sky = mix(vec3(3.9, 4.3, 4.9), vec3(6.4, 6.2, 5.7), smoothstep(-.3, .32, w.y));
+    float norm = .1026 / ((.38 + e) * (.27 + e));
+    c = mix(c, sky * norm * mix(.1, 1., bar), box);
+  }
+  return c;
+}
+// 机芯（电路板、液晶、电池）不透光：在几个高度上把这一点沿光线投过去，看落没落在那一层的轮廓里。离得越远影子越虚（窗有大小）
+float coreVis(vec3 p) {
+  vec3 l = uSunL;
+  float v = 1.;
+  for (int i = 0; i < 5; i++) {
+    float z = i == 0 ? 8. : i == 1 ? 9. : i == 2 ? 10.8 : i == 3 ? 12.9 : 4.;
+    if (z <= p.z + .05) continue;
+    float t = (z - p.z) / l.z;
+    vec2 q = p.xy + l.xy * t;
+    float d = i < 2 ? sdRR(q, vec2(22.6, 16.6), 9.6) : i < 4 ? sdRR(q - LENS_C, vec2(12., 11.6), .8) : length(q - vec2(-4., 0.)) - 10.2;
+    float pen = .05 + t * .07;
+    v = min(v, smoothstep(-pen, pen, d));
+  }
+  return v;
+}
+// 键帽挡光（落在外壳顶面和电路板上）：键帽是一根圆柱，取顶和底两个截面
+float keyVis(vec3 p, int skip) {
+  float v = 1.;
+  for (int i = 0; i < 3; i++) {
+    if (i == skip) continue;
+    vec4 k = uKey[i];
+    float zt = k.z + ${KUP.toFixed(2)};
+    if (zt <= p.z + .05) continue;
+    for (int j = 0; j < 2; j++) {
+      float z = j == 0 ? zt : max(p.z + .1, k.z - 2.5);
+      float t = (z - p.z) / uSunL.z;
+      float d = length(p.xy + uSunL.xy * t - k.xy) - ${KR.toFixed(2)};
+      float pen = .03 + t * .045;
+      v = min(v, smoothstep(-pen, pen, d));
+    }
+  }
+  return v;
+}
+// 光穿过外壳落到外面的东西上（桌面、珠子）：被塑料染成橘色；弯的顶边像一圈透镜，把光往影子外沿里面一点聚
+vec3 shellLight(vec3 p) {
+  vec3 l = uSunL;
+  float cov = 0., dTop = 9.;
+  for (int i = 0; i < 4; i++) {
+    float z = i == 0 ? 1. : i == 1 ? 5. : i == 2 ? 9.5 : 12.6;
+    float ins = i == 0 ? .5 : i == 3 ? 1.15 : 0.;
+    if (z <= p.z) continue;
+    float t = (z - p.z) / l.z;
+    vec2 q = p.xy + l.xy * t;
+    float d = sdRR(q, vec2(${HX}. - ins, ${HY}. - ins), ${RC}. - ins);
+    float pen = .05 + t * .07;
+    cov = max(cov, smoothstep(pen, -pen, d));
+    if (i == 3) dTop = d;
+  }
+  vec3 T = exp(-SIG * 3.6) * .86;
+  float caus = exp(-pow((dTop + 1.6) / 1.2, 2.)) * cov;
+  return mix(vec3(1.), T, cov) * (1. + 1.3 * caus);
+}
+// 珠子挡窗光：窗是一块面光，从桌上这一点看过去是一个角半径约 0.17 的圆盘，珠子是角半径 asin(r/距离) 的圆盘，
+// 挡掉的比例按两个圆盘重叠的面积近似。珠子贴着桌面，影子芯还是实的，但边上虚得多，不再一颗颗黑得发硬
+float ballVis(vec3 p) {
+  float v = 1.;
+  for (int i = 0; i < uBallN; i++) {
+    vec4 b = uBall[i];
+    vec3 d = b.xyz - p;
+    float t = dot(d, SUN);
+    if (t <= 0. || t > 40.) continue;
+    float r = abs(b.w);
+    if (length(d - SUN * t) > r + t * .2 + .05) continue;   // 离影子还远：不用算三角函数
+    float dl = length(d);
+    float as = asin(min(r / dl, .999)), al = .17;
+    float c = acos(clamp(t / dl, -1., 1.));
+    float ov = clamp((al + as - c) / (2. * min(al, as)), 0., 1.);
+    float occ = ov * ov * (3. - 2. * ov) * min(1., as * as / (al * al));
+    v *= 1. - occ * (b.w > 0. ? .92 : .5);
+  }
+  return v;
+}
+float ballAO(vec3 p, vec3 n) {
+  float a = 1.;
+  for (int i = 0; i < uBallN; i++) {
+    vec4 b = uBall[i];
+    vec3 d = b.xyz - p;
+    float l2 = dot(d, d), r = abs(b.w);
+    if (l2 > 49. || l2 < r * r * .9) continue;
+    a *= 1. - clamp(r * r / l2 * max(dot(n, d) * inversesqrt(l2), 0.) * .8, 0., .7);
+  }
+  return a;
+}
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1., 0.)), u.x), mix(h12(i + vec2(0., 1.)), h12(i + vec2(1., 1.)), u.x), u.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
+`;
+
+    /* 桌面：几块白蜡木板拼起来的台面，顺纹方向斜 11°。
+       每块板是从原木上锯下来的，年轮是一层层同心的圆筒，板面切过这些圆筒：髓心离板面远，切出来是一道道几乎平行的直纹；
+       离得近、原木又稍微斜着锯，就切出一个个“山纹”。树长得不圆，年轮宽窄每圈不一样，所以每道纹的间距都在变。
+       白蜡木是环孔材：每圈开头的早材里有一串粗导管，上了清漆以后是一道道颗粒状的深色纹；晚材致密，越到圈尾越深。
+       板与板之间颜色深浅不同，拼缝是一道细胶线，两边各倒了一点点角 */
+    const FS_DESK = COMMON + `
+float h11(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+vec3 wood(vec2 p, float fw, out float rough, out vec2 nq) {
+  float a = .2;
+  vec2 q = vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y);
+  float bw = 96., yb = q.y + 52.;
+  float bi = floor(yb / bw), by = yb - bi * bw;
+  float s1 = h11(bi + .37), s2 = h11(bi * 1.7 + 4.1), s3 = h11(bi * 2.9 + 8.3), s4 = h11(bi * 4.3 + 1.3), s5 = h11(bi * 6.1 + 2.9);
+  // 髓心在板面下 D 毫米、横向偏 yp；原木轴线跟板面不完全平行，顺着板长慢慢变深变浅
+  float D = 9. + 50. * s1;
+  float zp = D + q.x * (s3 - .5) * .12 + 5. * sin(q.x * .021 + s4 * 6.) + 2.5 * sin(q.x * .053 + s5 * 5.);
+  float dy = by - bw * .5 - (s2 - .5) * 110. - q.x * (s5 - .5) * .07;
+  float r = sqrt(dy * dy + zp * zp);
+  // 年轮不圆：半径上叠两层低频起伏
+  r += (fbm(vec2(q.x * .005, r * .045) + bi * 7.3) - .5) * 16. + (vnoise(vec2(q.x * .03, r * .25) + bi) - .5) * 1.6;
+  // 年轮间距随半径慢慢变（好年景宽、坏年景窄），同一圈上处处一样
+  float g = r / (2.7 + 2.3 * s4) + (fbm(vec2(r * .09, bi * 3.3)) - .5) * 5.;
+  float ri = floor(g), f = fract(g);
+  float hr = h11(ri * 1.31 + bi * 17.7);
+  float ew = .16 + .16 * hr;                                  // 这一圈早材带有多宽
+  // 早材紧接着上一圈的晚材开始（中间没有亮线），往外慢慢过渡成晚材
+  float early = smoothstep(ew + .14, ew - .04, f);
+  float late = smoothstep(.4, .98, f);
+  float lodF = 1. - smoothstep(.05, .14, fw);
+  // 导管：顺着木纤维（原木轴向，也就是 x'）的短划，零点一毫米粗、半毫米多长，按毫米算大小，只长在早材带里。
+  // 像素盖不住的时候换成它的平均：早材带整体暗一点
+  float pv = vnoise(vec2(q.x * 1.8, q.y * 9.5) + bi * 3.1) * .65 + vnoise(vec2(q.x * 3.1, q.y * 17.) + 7.) * .35;
+  float pores = mix(.28, smoothstep(.55, .72, pv), lodF) * early;
+  // 纤维：顺纹的细丝（远处看不清就淡掉）和长一点的明暗条
+  float fib = (vnoise(vec2(q.x * .16, q.y * 13.)) - .5) * mix(.2, 1., lodF) + (vnoise(vec2(q.x * .035, q.y * 2.6) + 9.) - .5) * .9;
+  // 颜色：每块板深浅、黄红不同；板里还有顺纹的大片色带
+  vec3 c = mix(vec3(.64, .5, .35), vec3(.55, .4, .26), s2) * (.88 + .2 * s5);
+  c *= .88 + .24 * fbm(vec2(q.x * .0035, by * .035) + bi * 5.1);
+  c *= (1. - .1 * early * (.7 + .6 * hr) - .15 * late) * (1. - .42 * pores) * (1. + .09 * fib);
+  // 拼缝
+  float db = min(by, bw - by);
+  float seam = smoothstep(.2 + fw, .04, db);
+  float bevel = smoothstep(1.1, .25, db) * (1. - seam);
+  c *= 1. - .6 * seam;
+  nq = vec2(0., (by < bw * .5 ? -1. : 1.) * bevel * .3);
+  rough = .3 + .08 * late + .18 * pores + .2 * seam;
+  return c;
+}
+void main() {
+  vec3 p = vW, V = normalize(uEye - p);
+  float fw = max(length(fwidth(p.xy)), 1e-4), rough;
+  vec2 nq;
+  vec3 alb = wood(p.xy, fw, rough, nq);
+  vec3 N = normalize(vec3(cos(.2) * nq.x - sin(.2) * nq.y, sin(.2) * nq.x + cos(.2) * nq.y, 1.));
+  vec3 pl = transpose(uR) * (p - uT);
+  float sv = coreVis(pl) * ballVis(p);
+  vec3 sl = shellLight(pl);
+  float dd = sdBody(pl.xy);
+  float ao = (1. - .82 * exp(-max(dd + .5, 0.) / 2.3)) * ballAO(p, vec3(0., 0., 1.));
+  vec3 ambT = mix(vec3(1.), exp(-SIG * 2.4), .55 * exp(-max(dd, 0.) / 3.5));
+  // 外壳被照亮以后自己也往桌上散一点橘光
+  vec3 bounce = vec3(1., .45, .14) * .16 * exp(-max(dd, 0.) / 4.5) * smoothstep(-2., 1., dd);
+  vec3 E = SUNC * max(dot(N, SUN), 0.) * sv * sl * winMask(p) + SKYC * ao * ambT + SUNC * bounce;
+  vec3 col = alb * E;
+  vec3 R = reflect(-V, N);
+  float F = .03 + .97 * pow(1. - max(dot(N, V), 0.), 5.);
+  col += F * env(R, rough) * mix(.35, 1., sv) * ao;
+  o = vec4(col, 1.);
+}`;
+
+    // 不透明的零件：1 电路板，3 键帽，4 镍色金属（珠链、钥匙圈、扣）
+    const FS_OBJ = COMMON + `
+uniform int uMat;
+uniform sampler2D uPCB;
+void main() {
+  vec3 n = normalize(vN);
+  vec3 V = normalize(uEye - vW);
+  if (dot(n, V) < 0. && uMat != 4) n = -n;
+  vec3 col;
+  if (uMat == 1) {
+    // 电路板：光先穿过外壳顶（染一层橘）再落到板上；液晶和键帽投影子
+    vec3 nl = transpose(uR) * n;
+    vec4 tx = nl.z > .5 ? texture(uPCB, vec2((vL.x + 23.) / 46., (17.5 - vL.y) / 35.)) : vec4(.33, .30, .2, .1);
+    vec3 tin = exp(-SIG * ${WALL.toFixed(2)} / max(uSunL.z, .3)) * .9;
+    float sv = coreVis(vL) * keyVis(vL, -1);
+    vec3 E = SUNC * max(dot(n, SUN), 0.) * sv * tin + SKYC * .45 * exp(-SIG * 2.2);
+    col = tx.rgb * E;
+    vec3 R = reflect(-V, n);
+    col += tx.a * env(R, .3) * tin * mix(vec3(.05), vec3(.9, .75, .45), step(.5, tx.a)) * (.3 + .7 * sv);
+  } else if (uMat == 3) {
+    // 键帽：象牙白的硬塑料，半光；顶上移印一个小符号。键帽一半在孔里：越往下越暗
+    vec2 kp = vL.xy - uKey[vId].xy;
+    float hz = vL.z - uKey[vId].z;
+    float aa = length(fwidth(kp)) * .8;
+    float glyph = 0.;
+    if (vId == 0) { vec2 q = kp + vec2(.05, 0.); glyph = smoothstep(aa, -aa, max(-q.x - .45, .502 * q.x + .865 * abs(q.y) - .276)); }
+    if (vId == 1) glyph = smoothstep(aa, -aa, abs(length(kp) - .62) - .13);
+    if (vId == 2) { vec2 q = abs(mat2(.7071, -.7071, .7071, .7071) * kp); glyph = smoothstep(aa, -aa, max(min(q.x, q.y) - .12, max(q.x, q.y) - .68)); }
+    glyph *= step(${(KUP - .25).toFixed(2)}, hz);
+    vec3 alb = mix(vec3(.80, .74, .62), vec3(.09, .085, .08), glyph);
+    float inHole = smoothstep(-2.2, .1, vL.z - uKey[vId].z - uKey[vId].w * ${KTRAVEL.toFixed(2)});
+    float sv = keyVis(vL, vId) * coreVis(vL) * smoothstep(-.15, .3, dot(n, SUN));
+    float wrap = max(dot(n, SUN) * .8 + .2, 0.);
+    vec3 E = SUNC * wrap * sv + SKYC * (.55 + .45 * n.z);
+    col = alb * E * mix(.12, 1., inHole);
+    vec3 R = reflect(-V, n);
+    float F = .04 + .96 * pow(1. - max(dot(n, V), 0.), 5.);
+    col += F * env(R, .16 + glyph * .2) * mix(.15, 1., inHole);
+  } else {
+    // 镀镍的钢：反着窗、屋子和底下的桌面
+    vec3 pl = transpose(uR) * (vW - uT);
+    float sv = coreVis(pl) * ballVis(vW + n * .05) * smoothstep(-.2, .35, dot(n, SUN));
+    vec3 sl = shellLight(pl);
+    vec3 R = reflect(-V, n);
+    vec3 F0 = vec3(.66, .63, .58);
+    float NV = max(dot(n, V), 0.);
+    vec3 F = F0 + (1. - F0) * pow(1. - NV, 5.);
+    float ao = mix(.35, 1., smoothstep(.0, 1.6, vW.z + n.z * .6)) * ballAO(vW + n * .3, n);
+    vec3 spec = env(R, .12);
+    // 窗的那一块反光被别的东西挡住时也该暗：用主光的可见度近似
+    float win = smoothstep(.12, .5, dot(R, SUN));
+    spec = mix(spec, spec * sv * sl, win);
+    col = F * spec * ao + F0 * .06 * (SUNC * max(dot(n, SUN), 0.) * sv + SKYC) * ao;
+  }
+  o = vec4(col, 1.);
+}`;
+
+    // 屏：反射式液晶。液晶坐标单位是毫米，原点在窗口左上角，y 朝下
+    const FS_LCD = COMMON + LCD_GLSL + `
+void main() {
+  vec2 p = vec2(vL.x - ${(LENS.cx - AP.hx).toFixed(2)}, ${(LENS.cy + AP.hy).toFixed(2)} - vL.y);
+  vec3 Vl = normalize(uEyeL - vL);
+  vec3 V = vec3(Vl.x, -Vl.y, Vl.z), L = vec3(uSunL.x, -uSunL.y, uSunL.z);
+  float aa = max(length(fwidth(p)), 1e-4);
+  // 盖板底面印的油墨框在液晶上面 1 毫米多：主光从左后方斜下来，框在反光板上投一道影子
+  float s2 = dot(L.xy, L.xy);
+  vec2 q2 = p + L.xy * (.35 / L.z + 1.12 / sqrt(2.25 - s2));
+  vec2 c = vec2(${AP.hx.toFixed(2)}, ${AP.hy.toFixed(2)});
+  float kv = smoothstep(-.3, .3, -sdRR(q2 - c, c, ${AP.r.toFixed(2)}));
+  float edge = -sdRR(p - c, c, ${AP.r.toFixed(2)});
+  // 两层偏光片吃掉一大半光：反射式液晶的底色比白纸暗得多
+  vec3 Ek = SUNC * L.z * .62 * keyVis(vL, -1);
+  vec3 Ea = SKYC * .7 * (.82 + .18 * smoothstep(0., 2., edge));
+  vec3 col = lcdShadeAt(p, V, L, Ek, Ea, aa, kv);
+  o = vec4(col, 1.);
+}`;
+
+    // 半透明外壳：0 壳身，1 开孔的内壁，2 挂耳
+    const FS_SHELL = COMMON + `
+uniform int uMat;
+uniform sampler2D uOpaque;
+uniform mat3 uViewR;
+void main() {
+  vec3 pl = vL;
+  // 顶面上开的屏窗和三个键孔：形状是这里算的，不是网格的边，多重采样管不到。按离孔边多远（换成屏幕像素）算覆盖率，
+  // 交给 alpha-to-coverage 换成四个采样点里盖住几个，孔边就跟网格的边一样平滑。导数要在分支外面求
+  float eL = sdRR(pl.xy - LENS_C, vec2(${(LENS.hx + .15).toFixed(2)}, ${(LENS.hy + .15).toFixed(2)}), ${(LENS.r + .15).toFixed(2)});
+  float eK = 1e3;
+  for (int i = 0; i < 3; i++) eK = min(eK, length(pl.xy - uKey[i].xy) - ${KHOLE.toFixed(2)});
+  float eH = min(eL, eK);
+  float cover = clamp(.5 + eH / max(fwidth(eH), 1e-4), 0., 1.);
+  if (uMat != 0 || pl.z <= 12.) cover = 1.;
+  if (cover <= 0.) discard;
+  vec3 n = normalize(vN), V = normalize(uEye - vW);
+  if (dot(n, V) < 0.) n = -n;
+  float NV = max(dot(n, V), 0.);
+  float F = .04 + .96 * pow(1. - NV, 5.);
+  float rough = .05;
+  // 上下两半壳在 z = 5.6 合起来：一圈细槽，下沿吃一点光
+  float aaz = max(fwidth(pl.z), 1e-4);
+  float seam = uMat == 0 ? smoothstep(.13 + aaz, .13 - aaz, abs(pl.z - 5.6)) : 0.;
+  float lip = uMat == 0 ? smoothstep(.07 + aaz, .07 - aaz, abs(pl.z - 5.42)) : 0.;
+  // 光在塑料里走多远：越斜越长；顶面靠边那一圈，视线顺着侧壁往下走，一圈更深的橘
+  float d = -sdBody(pl.xy);
+  float path = ${WALL.toFixed(2)} / max(NV, .26);
+  if (uMat == 0) path += 5.5 * smoothstep(4.9, 2.1, d) * smoothstep(9.5, 12.8, pl.z);
+  if (uMat == 1) path += 4.;   // 孔壁：视线横着钻进 1.6 毫米厚的顶板，走得很长
+  if (uMat == 2) path = 2.6 / max(NV, .3);
+  // 四根螺丝柱：顶壳往下长出来的实心塑料柱，中间一颗螺丝尖
+  float boss = 99.;
+  ${BOSS.map(b => `boss = min(boss, length(pl.xy - vec2(${b[0].toFixed(2)}, ${b[1].toFixed(2)})));`).join(' ')}
+  float onTop = uMat == 0 ? step(12.5, pl.z) : 0.;
+  float aab = max(fwidth(boss), 1e-4);
+  float bossIn = smoothstep(2.2 + aab, 2.2 - aab, boss) * onTop;
+  path += 2.6 * bossIn;
+  vec3 Tr = exp(-SIG * path);
+  // 折射：按视空间法线把后面那张图偏一点取；塑料有一点雾，取糊一点的那层
+  vec3 nv = uViewR * n;
+  vec2 uv = gl_FragCoord.xy / uRes - nv.xy * vec2(uRes.y / uRes.x, 1.) * (.012 + .03 * (1. - NV));
+  vec3 bg = textureLod(uOpaque, uv, .9 + 2.2 * (1. - NV)).rgb;
+  bg = mix(bg, vec3(.05, .048, .045), smoothstep(.62, .45, boss) * onTop);
+  // 塑料自己也散一点光（不是完全清透）；顶面被键帽挡住的地方少一些
+  float kv = uMat == 0 ? keyVis(pl, -1) : 1.;
+  vec3 Ein = SUNC * max(dot(n, SUN), 0.) * kv * winMask(vW) + SKYC * 1.2;
+  vec3 glow = Ein * (1. - exp(-.2 * min(path, 5.))) * vec3(1., .42, .1) * .38 * (1. - .6 * bossIn) * (uMat == 1 ? .3 : 1.);
+  // 背光：光从另一面进来穿透塑料，背着光的壁也微微发亮
+  glow += SUNC * vec3(1., .36, .07) * (uMat == 1 ? .05 : .12) * pow(max(-dot(n, SUN), 0.), 1.4) * (1. - exp(-.3 * path));
+  vec3 col = bg * Tr * (1. - F) + glow;
+  col *= 1. - .55 * seam;
+  // 瑕疵：键周围常被手指摸，一层油让反光发糊；面上落着几粒灰
+  if (uMat == 0 && pl.z > 11.) {
+    float kd = min(min(length(pl.xy - uKey[0].xy), length(pl.xy - uKey[1].xy)), length(pl.xy - uKey[2].xy));
+    float oil = smoothstep(9., 4.5, kd) * smoothstep(.35, .7, fbm(pl.xy * .55 + 4.));
+    rough += .22 * oil;
+    vec2 cell = floor(pl.xy * .8);
+    float h = h12(cell + 31.);
+    vec2 dp = (cell + vec2(h12(cell + 7.), h12(cell + 13.))) / .8;
+    float aad = max(length(fwidth(pl.xy)), 1e-4);
+    float rr = .03 + .03 * h12(cell + 3.);
+    float dust = step(.965, h) * smoothstep(rr + aad, max(rr - aad, 0.), length(pl.xy - dp));
+    col += dust * (SKYC * .35 + SUNC * .06);
+  }
+  vec3 R = reflect(-V, n);
+  col += F * env(R, rough) * (1. - seam * .6) + lip * .05 * SKYC;
+  o = vec4(col, cover);
+}`;
+
+    // 盖板：透明亚克力，底面印一圈深灰油墨框；面上有细划痕、几粒灰和一块指纹油
+    const FS_LENS = COMMON + `
+uniform sampler2D uScr;
+void main() {
+  vec2 lp = vL.xy - LENS_C;
+  if (sdRR(lp, vec2(${LENS.hx.toFixed(2)}, ${LENS.hy.toFixed(2)}), ${LENS.r.toFixed(2)}) > 0.) discard;
+  vec3 n = uR * vec3(0., 0., 1.), V = normalize(uEye - vW);
+  float NV = max(dot(n, V), 0.);
+  float F = .04 + .96 * pow(1. - NV, 5.);
+  float aa = max(length(fwidth(lp)), 1e-4);
+  float inAp = clamp(.5 - sdRR(lp, vec2(${AP.hx.toFixed(2)}, ${AP.hy.toFixed(2)}), ${AP.r.toFixed(2)}) / aa, 0., 1.);
+  vec4 sc = texture(uScr, vec2((lp.x + ${LENS.hx.toFixed(2)}) / ${(2 * LENS.hx).toFixed(2)}, (${LENS.hy.toFixed(2)} - lp.y) / ${(2 * LENS.hy).toFixed(2)}));
+  vec3 R = reflect(-V, n);
+  vec3 refl = env(R, .015 + .3 * sc.a);
+  // 划痕的微小法线垂直于划痕：半程向量横过划痕方向时才亮
+  vec3 Vl = normalize(uEyeL - vL);
+  vec3 H = normalize(uSunL + Vl);
+  float ang = atan(sc.b * 2. - 1., sc.g * 2. - 1.) * .5;
+  vec2 dir = vec2(cos(ang), -sin(ang));
+  float g = exp(-pow(dot(H.xy, dir) / .09, 2.));
+  vec3 glint = sc.r * (SUNC * g * .45 + SKYC * .07);
+  vec3 ink = vec3(.026, .028, .03) * (SUNC * max(dot(n, SUN), 0.) * .8 + SKYC);
+  vec3 col = F * refl * (1. + sc.a * .4) + glint + (1. - inAp) * ink * (1. - F);
+  o = vec4(col, mix(1., F, inAp));
+}`;
+
+    // 后期：景深（近处和远处的桌面虚掉）、曝光、色调映射、暗角
+    const FS_POST = `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform highp sampler2D uDepth;   // 多重采样的深度解出来的一张（非线性），按近远平面换回到相机前多远
+uniform vec2 uRes;
+uniform float uFocus, uCoc, uMaxCoc;
+uniform int uTaps;
+out vec4 o;
+float viewZ(vec2 uv) { float d = texture(uDepth, uv).r * 2. - 1.; return ${(2 * 20 * 2000).toFixed(1)} / (${(2000 + 20).toFixed(1)} - d * ${(2000 - 20).toFixed(1)}); }
+float coc(float z) { return min(uCoc * abs(z - uFocus) / max(z, 1.), uMaxCoc); }
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec4 c0 = texture(uScene, uv);
+  float r0 = coc(viewZ(uv));
+  vec3 sum = c0.rgb;
+  float ws = 1.;
+  if (r0 > .5) {
+    for (int i = 0; i < uTaps; i++) {
+      float fi = float(i) + .5;
+      float r = sqrt(fi / float(uTaps)) * r0, a = fi * 2.39996;
+      vec2 su = uv + vec2(cos(a), sin(a)) * r / uRes;
+      vec4 s = texture(uScene, su);
+      float w = clamp(coc(viewZ(su)) - r + 1., 0., 1.);
+      sum += s.rgb * w; ws += w;
+    }
+  }
+  vec3 col = sum / ws;
+  vec2 q = uv - .5;
+  col *= 1. - .22 * dot(q, q) * 2.2;
+  col = aces(col * .62);
+  o = vec4(toSRGB(col) + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.);
+}`;
+
+    /* ---------- 编译：KHR_parallel_shader_compile 在后台编，每帧只问一声编好没有 ---------- */
+    const progs = {};
+    function mk(name, vs, fs) {
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      const P = { p, vs: sh(gl.VERTEX_SHADER, vs), fs: sh(gl.FRAGMENT_SHADER, fs), U: null, bad: false };
+      gl.linkProgram(p);
+      progs[name] = P;
+    }
+    mk('desk', VS, FS_DESK); mk('obj', VS, FS_OBJ); mk('lcd', VS, FS_LCD); mk('shell', VS, FS_SHELL); mk('lens', VS, FS_LENS); mk('post', VSQ, FS_POST);
+    const allReady = () => {
+      for (const k in progs) {
+        const P = progs[k];
+        if (P.U) continue;
+        if (PAR && !gl.getProgramParameter(P.p, PAR.COMPLETION_STATUS_KHR)) return false;
+        if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { P.bad = true; console.error(k, gl.getShaderInfoLog(P.fs) || gl.getShaderInfoLog(P.vs) || gl.getProgramInfoLog(P.p)); throw new Error('shader ' + k); }
+        P.U = {};
+        const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(P.p, i).name.replace(/\[0\]$/, ''); P.U[nm] = gl.getUniformLocation(P.p, nm); }
+      }
+      return true;
+    };
+
+    /* ---------- 网格 ---------- */
+    // 圆角矩形一圈：九段（右边上半、右上弧、上边、左上弧、左边、左下弧、下边、右下弧、右边下半），每圈参数一样，内外圈的点一一对应
+    function rrRing(hx, hy, r) {
+      const pts = [], ex = hx - r, ey = hy - r;
+      const arc = (cx, cy0, a0, n) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * Math.PI / 2; pts.push([cx + r * Math.cos(a), cy0 + r * Math.sin(a), Math.cos(a), Math.sin(a)]); } };
+      const line = (x0, y0, x1, y1, nx, ny, n) => { for (let i = 0; i < n; i++) { const t = i / n; pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, nx, ny]); } };
+      line(hx, 0, hx, ey, 1, 0, 6); arc(ex, ey, 0, 22);
+      line(ex, hy, -ex, hy, 0, 1, 16); arc(-ex, ey, Math.PI / 2, 22);
+      line(-hx, ey, -hx, -ey, -1, 0, 12); arc(-ex, -ey, Math.PI, 22);
+      line(-ex, -hy, ex, -hy, 0, -1, 16); arc(ex, -ey, Math.PI * 1.5, 22);
+      line(hx, -ey, hx, 0, 1, 0, 6);
+      return pts;
+    }
+    const meshes = {};
+    function upload(name, P, N, I, inst) {
+      const old = meshes[name];
+      if (old) { gl.deleteVertexArray(old.vao); old.bufs.forEach(b => gl.deleteBuffer(b)); }
+      const vao = gl.createVertexArray(), bufs = [];
+      gl.bindVertexArray(vao);
+      const buf = (loc, data, size) => { const b = gl.createBuffer(); bufs.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); return b; };
+      buf(0, new Float32Array(P), 3); buf(1, new Float32Array(N), 3);
+      const m = { vao, n: I.length, inst: 0, bufs };
+      if (inst) {
+        m.ib = buf(2, new Float32Array(inst.a), 4); gl.vertexAttribDivisor(2, 1);
+        m.jb = buf(3, new Float32Array(inst.b || inst.a.length), 4); gl.vertexAttribDivisor(3, 1);
+        m.inst = inst.a.length / 4;
+      }
+      const ib = gl.createBuffer();
+      bufs.push(ib);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      meshes[name] = m;
+    }
+    // 一圈圈的环连成面：rings 是 [圈里的点数组]，点是 [x, y, z, nx, ny, nz]
+    function loft(rings, closed = true) {
+      const P = [], N = [], I = [], m = rings[0].length;
+      for (const r of rings) for (const v of r) { P.push(v[0], v[1], v[2]); N.push(v[3], v[4], v[5]); }
+      for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < (closed ? m : m - 1); j++) {
+        const j1 = (j + 1) % m, a = i * m + j, b = i * m + j1, c = (i + 1) * m + j, d = (i + 1) * m + j1;
+        I.push(a, b, d, a, d, c);
+      }
+      return [P, N, I];
+    }
+    function buildShell() {
+      const prof = [];   // [往里缩多少, 高度, 法线的水平分量, 竖直分量]
+      for (let i = 0; i <= 8; i++) { const t = -Math.PI / 2 + i / 8 * Math.PI / 2; prof.push([RB - RB * Math.cos(t), RB + RB * Math.sin(t), Math.cos(t), Math.sin(t)]); }
+      prof.push([0, 5.3, 1, 0], [0, 5.9, 1, 0], [0, ZW, 1, 0]);
+      for (let i = 1; i <= 18; i++) { const t = i / 18 * Math.PI / 2; prof.push([RT - RT * Math.cos(t), ZW + RT * Math.sin(t), Math.cos(t), Math.sin(t)]); }
+      for (let i = 1; i <= 18; i++) {
+        const d = RT + (HY - RT) * i / 18, s = (d - RT) / (HY - RT);
+        const dz = DOME * 6 * s * (1 - s) / (HY - RT), l = Math.hypot(dz, 1);
+        prof.push([d, TOP + domeAt(d), dz / l, 1 / l]);
+      }
+      const rings = prof.map(([d, z, nr, nz]) => rrRing(HX - d, HY - d, Math.max(RC - d, 0)).map(([x, y, nx, ny]) => [x, y, z, nx * nr, ny * nr, nz]));
+      upload('shell', ...loft(rings));
+    }
+    // 竖着的筒（开孔的内壁），pts 是一圈 [x, y, nx, ny]，从顶面往下 depth
+    function tube(name, pts, depth, zBot) {
+      const top = pts.map(([x, y, nx, ny]) => [x, y, topZ(x, y), -nx, -ny, 0]);
+      const bot = pts.map(([x, y, nx, ny]) => [x, y, zBot ?? topZ(x, y) - depth, -nx, -ny, 0]);
+      return loft([top, bot]);
+    }
+    function buildWalls() {
+      const P = [], N = [], I = [];
+      const add = ([p, n, i]) => { const o = P.length / 3; P.push(...p); N.push(...n); I.push(...i.map(k => k + o)); };
+      add(tube('', rrRing(LENS.hx + .15, LENS.hy + .15, LENS.r + .15).map(([x, y, nx, ny]) => [x + LENS.cx, y + LENS.cy, nx, ny]), 0, LENS.z - .1));
+      for (const [kx, ky] of KEYS) {
+        const pts = [];
+        for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; pts.push([kx + KHOLE * Math.cos(a), ky + KHOLE * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+        add(tube('', pts, 2.));
+      }
+      upload('walls', P, N, I);
+    }
+    // 平板：圆角矩形，从中心扇出去
+    function plate(name, cx, cy0, hx, hy, r, z) {
+      const ring = rrRing(hx, hy, r), P = [cx, cy0, z], N = [0, 0, 1], I = [];
+      ring.forEach(([x, y]) => { P.push(x + cx, y + cy0, z); N.push(0, 0, 1); });
+      for (let i = 0; i < ring.length; i++) I.push(0, 1 + i, 1 + (i + 1) % ring.length);
+      upload(name, P, N, I);
+    }
+    function buildPCB() {
+      const ring = rrRing(22.6, 16.6, 9.6);
+      const top = [[0, 0, PCBZ, 0, 0, 1]], P = [0, 0, PCBZ], N = [0, 0, 1], I = [];
+      ring.forEach(([x, y]) => { P.push(x, y, PCBZ); N.push(0, 0, 1); });
+      for (let i = 0; i < ring.length; i++) I.push(0, 1 + i, 1 + (i + 1) % ring.length);
+      const [p2, n2, i2] = loft([ring.map(([x, y, nx, ny]) => [x, y, PCBZ, nx, ny, 0]), ring.map(([x, y, nx, ny]) => [x, y, PCBZ - 1, nx, ny, 0])]);
+      const o = P.length / 3;
+      P.push(...p2); N.push(...n2); I.push(...i2.map(k => k + o));
+      upload('pcb', P, N, I);
+    }
+    // 旋转体（键帽）：prof 是 [半径, 高度] 从轴心往外
+    function lathe(prof, seg) {
+      const rings = [];
+      for (let k = 0; k < prof.length; k++) {
+        const [r, z] = prof[k], [ra, za] = prof[Math.max(0, k - 1)], [rb, zb] = prof[Math.min(prof.length - 1, k + 1)];
+        let tx = rb - ra, tz = zb - za; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+        const nr = tz, nz = -tx;   // 切线顺时针转 90°：朝外
+        const ring = [];
+        for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); ring.push([r * c, r * s, z, nr * c, nr * s, nz]); }
+        rings.push(ring);
+      }
+      return loft(rings);
+    }
+    function buildKey() {
+      const prof = [];
+      for (let i = 0; i <= 10; i++) { const r = (KR - .6) * i / 10; prof.push([r, KUP - .22 * (r / (KR - .6)) ** 2]); }
+      for (let i = 1; i <= 8; i++) { const a = i / 8 * Math.PI / 2; prof.push([KR - .6 + .6 * Math.sin(a), KUP - .22 - .6 + .6 * Math.cos(a)]); }
+      prof.push([KR, -3]);
+      const [P, N, I] = lathe(prof, 56);
+      // 法线方向：lathe 从轴往外、从上往下走，切线 (dr, dz) 转出来的 (dz, -dr) 指向外上方
+      upload('key', P, N, I);
+    }
+    function sphere(seg = 26, rings = 16) {
+      const R = [];
+      for (let j = 0; j <= rings; j++) {
+        const t = j / rings * Math.PI, ring = [];
+        for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, x = Math.sin(t) * Math.cos(a), y = Math.sin(t) * Math.sin(a), z = Math.cos(t); ring.push([x, y, z, x, y, z]); }
+        R.push(ring);
+      }
+      return loft(R);
+    }
+    function cylinder(seg = 14) {
+      const a = [], b = [];
+      for (let i = 0; i < seg; i++) { const t = i / seg * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); a.push([c, s, 0, c, s, 0]); b.push([c, s, 1, c, s, 0]); }
+      const [P, N, I] = loft([b, a]);
+      // 两头封口
+      for (const z of [0, 1]) {
+        const o = P.length / 3;
+        P.push(0, 0, z); N.push(0, 0, z ? 1 : -1);
+        for (let i = 0; i < seg; i++) { const t = i / seg * Math.PI * 2; P.push(Math.cos(t), Math.sin(t), z); N.push(0, 0, z ? 1 : -1); }
+        for (let i = 0; i < seg; i++) I.push(o, o + 1 + i, o + 1 + (i + 1) % seg);
+      }
+      return [P, N, I];
+    }
+    function torus(R, r, segU, segV, frame) {
+      const rings = [];
+      for (let i = 0; i <= segU; i++) {
+        const u = i / segU * Math.PI * 2, ring = [];
+        for (let j = 0; j < segV; j++) {
+          const v = j / segV * Math.PI * 2;
+          const rad = [Math.cos(u), Math.sin(u), 0], nn = [Math.cos(v) * rad[0], Math.cos(v) * rad[1], Math.sin(v)];
+          const p = [rad[0] * R + nn[0] * r, rad[1] * R + nn[1] * r, nn[2] * r];
+          const [pp, pn] = frame(p, nn);
+          ring.push([...pp, ...pn]);
+        }
+        rings.push(ring);
+      }
+      return loft(rings);
+    }
+
+    /* ---------- 珠链和钥匙圈（世界坐标，开场算一次） ---------- */
+    const BR = 1.18, PITCH = 3.1;
+    let balls = [], rods = [], casters = [];
+    /* 珠链的两种摆法：横的画幅，钥匙圈朝左后方，链子在机身左边摊成一圈；竖的画幅（手机）左右没地方，
+       钥匙圈朝正后方，链子往右绕到机身后面摊成一圈（一半被机身挡住），不会只在画面左边缘露几颗半截珠子 */
+    const CHAIN = {
+      wide: { ang: 135, ctl: [[1.6, 0], [6.5, 5], [10, 14], [9, 25], [2, 33], [-9, 35], [-19, 29], [-23, 18], [-19, 8], [-11, 2.4], [-4.5, -.2], [-1.6, 0]] },
+      tall: { ang: 84, ctl: [[1.6, 0], [6, 3.2], [13, 6.2], [21, 8], [28, 10.5], [32.5, 15.5], [32, 21.5], [26, 26], [17, 27], [9, 24], [3, 17.5], [-.4, 10], [-1.9, 4.2], [-1.6, 0]] },
+    };
+    function buildChain(mode) {
+      balls = []; rods = []; casters = [];
+      const lugW = toW(LUG), A = CHAIN[mode].ang * Math.PI / 180;
+      const out = nrm(toW([Math.cos(A), Math.sin(A), 0])), tan = nrm(toW([Math.sin(A), -Math.cos(A), 0]));
+      const up = [0, 0, 1];
+      const e2 = nrm([up[0] * .82 - out[0] * .57, up[1] * .82 - out[1] * .57, up[2] * .82 - out[2] * .57]);
+      const C = [lugW[0] + out[0] * 3.3, lugW[1] + out[1] * 3.3, 3.95];
+      const RR = 4;
+      // 钥匙圈：一根 1.1 毫米粗的钢丝绕成的圈，斜靠在挂耳上
+      const ringMesh = torus(RR, .55, 64, 12, (p, n) => [
+        [C[0] + tan[0] * p[0] + e2[0] * p[1] + out[0] * 0 + cross(tan, e2)[0] * p[2], C[1] + tan[1] * p[0] + e2[1] * p[1] + cross(tan, e2)[1] * p[2], C[2] + tan[2] * p[0] + e2[2] * p[1] + cross(tan, e2)[2] * p[2]],
+        nrm([tan[0] * n[0] + e2[0] * n[1] + cross(tan, e2)[0] * n[2], tan[1] * n[0] + e2[1] * n[1] + cross(tan, e2)[1] * n[2], tan[2] * n[0] + e2[2] * n[1] + cross(tan, e2)[2] * n[2]]),
+      ]);
+      upload('ring', ...ringMesh);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; casters.push([C[0] + (tan[0] * Math.cos(a) + e2[0] * Math.sin(a)) * RR, C[1] + (tan[1] * Math.cos(a) + e2[1] * Math.sin(a)) * RR, C[2] + (tan[2] * Math.cos(a) + e2[2] * Math.sin(a)) * RR, .55]); }
+      // 珠链：一圈，穿过钥匙圈的最低点，散在桌上。控制点在以那一点为原点的（顺着圈、往外）坐标里
+      const B = [C[0] - e2[0] * RR, C[1] - e2[1] * RR];
+      const side = [tan[0], tan[1]], fwd = [out[0], out[1]];
+      const ctl = CHAIN[mode].ctl.map(([s, f]) => [B[0] + side[0] * s + fwd[0] * f, B[1] + side[1] * s + fwd[1] * f]);
+      const curve = [], n = ctl.length;
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = ctl[Math.max(0, i - 1)], p1 = ctl[i], p2 = ctl[i + 1], p3 = ctl[Math.min(n - 1, i + 2)];
+        for (let k = 0; k < 24; k++) {
+          const t = k / 24, t2 = t * t, t3 = t2 * t;
+          curve.push([0, 1].map(c => .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+        }
+      }
+      curve.push(ctl[n - 1]);
+      const pts = [curve[0]];
+      let acc = 0, next = PITCH;
+      for (let i = 1; i < curve.length; i++) {
+        const d = Math.hypot(curve[i][0] - curve[i - 1][0], curve[i][1] - curve[i - 1][1]);
+        while (acc + d >= next) { const t = (next - acc) / d; pts.push([curve[i - 1][0] + (curve[i][0] - curve[i - 1][0]) * t, curve[i - 1][1] + (curve[i][1] - curve[i - 1][1]) * t]); next += PITCH; }
+        acc += d;
+      }
+      // 中间那一节换成扣：一截小圆筒，两头的珠子卡在里面
+      const clasp = Math.floor(pts.length * .55);
+      pts.forEach((p, i) => { if (i !== clasp && i !== clasp + 1) balls.push([p[0], p[1], BR, BR]); });
+      for (let i = 0; i + 1 < pts.length; i++) {
+        if (i === clasp - 1 || i === clasp || i === clasp + 1) continue;
+        rods.push([pts[i][0], pts[i][1], BR, 0, pts[i + 1][0], pts[i + 1][1], BR, .26]);
+      }
+      const a = pts[clasp - 1], b = pts[clasp + 2] || pts[clasp + 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+      const ca = [a[0] + dx / l * 1.4, a[1] + dy / l * 1.4], cb = [b[0] - dx / l * 1.4, b[1] - dy / l * 1.4];
+      rods.push([ca[0], ca[1], 1.02, 0, cb[0], cb[1], 1.02, 1.02]);
+      for (let k = 0; k < 3; k++) casters.push([ca[0] + (cb[0] - ca[0]) * k / 2, ca[1] + (cb[1] - ca[1]) * k / 2, 1.02, 1.02]);
+      // 两头穿过钥匙圈的那一截杆
+      rods.push([pts[pts.length - 1][0], pts[pts.length - 1][1], BR, 0, pts[0][0], pts[0][1], BR, .26]);
+      const S = sphere();
+      upload('balls', ...S, { a: balls.flat() });
+      const Cy = cylinder();
+      upload('rods', ...Cy, { a: rods.map(r => [r[0], r[1], r[2], 0]).flat(), b: rods.map(r => [r[4], r[5], r[6], r[7]]).flat() });
+      // 挂耳：顶壳在角上伸出来的一个小环，横着
+      const lug = torus(2.5, 1.2, 40, 14, (p, nn) => [[p[0] + LUG[0], p[1] + LUG[1], p[2] * .85 + LUG[2]], nrm([nn[0], nn[1], nn[2] / .85])]);
+      upload('lug', ...lug);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, w = toW([LUG[0] + 2.5 * Math.cos(a), LUG[1] + 2.5 * Math.sin(a), LUG[2]]); casters.push([w[0], w[1], w[2], -1.2]); }
+      const all = casters.concat(balls.map(b => [...b]));
+      ballU.fill(0);
+      all.slice(0, 64).forEach((b, i) => ballU.set(b, i * 4));
+      ballU._n = Math.min(64, all.length);
+    }
+    const ballU = new Float32Array(64 * 4);
+
+    /* ---------- 贴图：电路板、盖板的划痕 ---------- */
+    function texFrom(canvasOrData, w, h, { srgb = false, mip = true, wrap = false } = {}) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      if (canvasOrData instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvasOrData);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvasOrData);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      if (ANISO && mip) gl.texParameterf(gl.TEXTURE_2D, ANISO.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+      return t;
+    }
+    function rnd(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+    // 电路板：绿色阻焊、走线、镀金的按键触点、黑色的邦定胶、几颗贴片元件、白色丝印。透明度通道是“金属/亮面”遮罩
+    function pcbTex() {
+      const K = 24, W = 46 * K, H = 35 * K;
+      const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(K, 0, 0, -K, 23 * K, 17.5 * K); return [c, g]; };
+      const [ca, g] = mk(), [cm, m] = mk();
+      const both = f => { f(g, 0); f(m, 1); };
+      const r = rnd(7);
+      g.fillStyle = '#d8d4c4'; g.fillRect(-23, -17.5, 46, 35);
+      m.fillStyle = '#2a2a2a'; m.fillRect(-23, -17.5, 46, 35);
+      // 走线（铜在阻焊下面，颜色浅一点）
+      g.lineCap = m.lineCap = 'round'; g.lineJoin = m.lineJoin = 'round';
+      const trace = (pts, w = .22) => both((c, k) => { c.strokeStyle = k ? '#3a3a3a' : '#c2b99c'; c.lineWidth = w; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); });
+      for (let i = 0; i < 14; i++) { const y = -10 + i * 1.5; trace([[7.6, y], [8.6 + (i % 3) * .5, y + .6], [8.6 + (i % 3) * .5, -11 + (i % 5) * .3], [8.2, -13.6]], .2); }
+      for (let i = 0; i < 9; i++) { const y = 11.8 - i * .5; trace([[-18.6, y], [-20 + i * .1, y - 1], [-20 + i * .1, -13 + i * .4], [-12 + i * 1.2, -14.8], [5.5, -14.8 + i * .14]], .18); }
+      for (const [kx, ky] of KEYS) trace([[kx - 2.5, ky - 2.2], [kx - 4.2, ky - 4], [9.5, ky - 4]]);
+      trace([[17, -4], [17, -14.2], [10.8, -14.2]], .3);
+      trace([[-21.4, 8], [-21.4, -8]], .5);
+      // 按键触点：两把交叉的镀金梳子
+      for (const [kx, ky] of KEYS) both((c, k) => {
+        c.save(); c.translate(kx, ky);
+        c.fillStyle = k ? '#f0f0f0' : '#c9a24e';
+        c.beginPath(); c.arc(0, 0, 3.05, 0, Math.PI * 2); c.fill();
+        c.fillStyle = k ? '#202020' : '#cfcab8';
+        for (let i = -5; i <= 5; i++) c.fillRect(-2.8, i * .5 - .1, 5.6, .14);
+        c.fillRect(-.1, -3, .2, 6);
+        c.restore();
+      });
+      // 邦定胶：一滴黑色环氧盖住芯片，表面亮
+      both((c, k) => { c.fillStyle = k ? '#b8b8b8' : '#0c0c0d'; c.beginPath(); c.ellipse(8.4, -13.5, 2.5, 2.25, .2, 0, Math.PI * 2); c.fill(); });
+      // 贴片：电阻（黑身两头银）、电容（棕身）
+      const smd = (x, y, rot, body) => both((c, k) => {
+        c.save(); c.translate(x, y); c.rotate(rot);
+        c.fillStyle = k ? '#ffffff' : '#cfcfcf'; c.fillRect(-.8, -.4, 1.6, .8);
+        c.fillStyle = k ? '#555' : body; c.fillRect(-.48, -.4, .96, .8);
+        c.restore();
+      });
+      smd(3.2, -15.2, 0, '#18181a'); smd(4.9, -15.2, 0, '#8a6a43'); smd(12.2, -12.2, Math.PI / 2, '#18181a'); smd(-14.5, 14.6, 0, '#8a6a43'); smd(-12.4, 14.6, 0, '#18181a'); smd(20.6, 4.2, Math.PI / 2, '#8a6a43');
+      // 螺丝孔：镀锡的圈
+      for (const [bx, by] of BOSS) both((c, k) => { c.fillStyle = k ? '#e8e8e8' : '#b9b6ad'; c.beginPath(); c.arc(bx, by, 1.6, 0, Math.PI * 2); c.fill(); c.fillStyle = '#050505'; c.beginPath(); c.arc(bx, by, .9, 0, Math.PI * 2); c.fill(); });
+      // 丝印
+      const label = (t, x, y, sz = 1.05) => { g.save(); g.translate(x, y); g.scale(1, -1); g.fillStyle = '#2a2826'; g.font = `600 ${sz}px "IBM Plex Mono", Consolas, monospace`; g.fillText(t, 0, 0); g.restore(); };
+      label('KP-03 REV.B', -12, -14.9); label('S1', 9.3, 12.9); label('S2', 20.4, 4.2, .9); label('S3', 9.3, -13.4); label('U1', 10.9, -11.4);
+      label('+', 14.6, 14.4); label('BT1', -16.5, 13.6);
+      g.strokeStyle = '#2a2826'; g.lineWidth = .14;
+      g.strokeRect(2.2, -15.9, 3.8, 1.4);
+      // 阻焊表面的一点不均匀
+      const id = g.getImageData(0, 0, W, H), d = id.data, md = m.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < W * H; i++) { const n = (r() - .5) * 6; d[i * 4] += n; d[i * 4 + 1] += n; d[i * 4 + 2] += n; d[i * 4 + 3] = md[i * 4]; }
+      return texFrom(d instanceof Uint8ClampedArray ? new Uint8Array(d.buffer) : d, W, H, { srgb: true });
+    }
+    // 盖板：细划痕（r 强度，g/b 方向的 cos2θ、sin2θ），透明度通道是指纹油和灰
+    function scratchTex() {
+      const K = 44, W = Math.round(2 * LENS.hx * K), H = Math.round(2 * LENS.hy * K);
+      const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d', { willReadFrequently: true }); };
+      const a = mk(), b = mk();
+      const r = rnd(20261207);
+      for (let i = 0; i < 46; i++) {
+        const x = r() * W, y = r() * H;
+        const ang = r() < .65 ? .5 + (r() - .5) * .5 : r() * Math.PI, len = (.4 + r() * r() * 7) * K, bend = (r() - .5) * .4;
+        const c2 = Math.cos(2 * ang), s2 = Math.sin(2 * ang);
+        a.strokeStyle = `rgba(255,${Math.round(127.5 + 127 * c2)},${Math.round(127.5 + 127 * s2)},${.25 + r() * .6})`;
+        a.lineWidth = .55 + r() * .5;
+        a.beginPath(); a.moveTo(x, y);
+        a.quadraticCurveTo(x + Math.cos(ang + bend) * len * .5, y + Math.sin(ang + bend) * len * .5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        a.stroke();
+      }
+      // 灰：几粒小点
+      for (let i = 0; i < 26; i++) { a.fillStyle = 'rgba(255,128,128,.9)'; a.beginPath(); a.arc(r() * W, r() * H, .6 + r() * 1.4, 0, Math.PI * 2); a.fill(); }
+      // 指纹油：右下角一块，一圈圈弧线
+      b.translate(W * .78, H * .8); b.rotate(.5);
+      for (let k = 0; k < 34; k++) { b.strokeStyle = `rgba(255,255,255,${.35 * (1 - k / 34)})`; b.lineWidth = 3.4; b.beginPath(); b.ellipse(0, 0, 10 + k * 6.2, 14 + k * 7.4, 0, -2.2 + Math.sin(k) * .3, 1.9 + Math.cos(k * 1.7) * .4); b.stroke(); }
+      const A = a.getImageData(0, 0, W, H).data, Bd = b.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 4);
+      for (let i = 0; i < W * H; i++) { out[i * 4] = A[i * 4 + 3]; out[i * 4 + 1] = A[i * 4 + 1]; out[i * 4 + 2] = A[i * 4 + 2]; out[i * 4 + 3] = Bd[i * 4 + 3]; }
+      return texFrom(out, W, H);
+    }
+
+    /* ---------- 液晶：点阵 40×24（0.5 毫米一点），上下两排各四个段码图标 ---------- */
+    const LW = 2 * AP.hx, LH = 2 * AP.hy;
+    const DOT = { x: (LW - 20) / 2, y: (LH - 12) / 2, pitch: .5, gap: .055 };
+    const ICON_AT = [0, 1, 2, 3].map(i => [2.85 + i * 5.37, 2.2]).concat([0, 1, 2, 3].map(i => [2.85 + i * 5.37, LH - 2.2]));
+    const lcdT = {};
+    function lcdTex() {
+      // 图标的线稿印在反光板上（0.13 毫米宽的线），平时就看得出四周一圈图标；选中的那一段液晶变黑把它盖住
+      const m = Pix.segMaps(LW, LH, 40, Pix.ICONS.map(([, , draw], i) => ({ id: i + 1, print: true, draw: g => { g.save(); g.translate(...ICON_AT[i]); g.scale(1.3, 1.3); draw(g); g.restore(); } })), .13);
+      const r8 = (w, h, data, lin, mip) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+        if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : lin ? gl.LINEAR : gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, lin ? gl.LINEAR : gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return t;
+      };
+      lcdT.cov = r8(m.W, m.H, m.cov, true, true);
+      lcdT.id = r8(m.W, m.H, m.id, false, false);
+      lcdT.print = r8(m.W, m.H, m.ink, true, true);
+      lcdT.dot = r8(40, 24, Pet.L.bytes, true, false);
+      lcdT.st = r8(128, 1, Pet.L.segBytes, false, false);
+    }
+
+    /* ---------- 宠物：开机、走动、眨眼、打瞌睡；三颗键喂食、玩、关灯 ---------- */
+    const Pet = (() => {
+      const W = 40, H = 24, L = new Pix.LCD(W, H, 8);
+      const P = Pix.PET, PR = Pix.PROP;
+      const name = Pix.text(Pix.NAME, 14);
+      const S = { mode: 'off', t: 0, x: 12, dir: 1, tx: 12, walkT: 0, frame: 0, pause: 1.2, blinkAt: 2.6, idle: 0, hunger: 2, joy: 3, sel: -1, light: true, wins: 0 };
+      const ground = 7;   // 宠物脚底在第 23 行
+      const set = (m) => { S.mode = m; S.t = 0; };
+      function drawPet(spr, x = S.x, y = ground, flip = S.dir < 0, mode = 0) { L.blit(spr, x, y, flip, mode); }
+      function draw() {
+        L.clear(0);
+        L.seg.fill(0);
+        const t = S.t;
+        if (S.mode === 'off') return;
+        if (S.mode === 'boot') {
+          if (t < .55) { L.clear(1); L.seg.fill(1); return; }
+          if (t < .85) return;
+          const wide = name.w > W - 2;
+          const nx = wide ? Math.round(W - (t - .85) * 13) : Math.round((W - name.w) / 2);
+          L.blit(name, nx, Math.round((H - name.h) / 2));
+          return;
+        }
+        if (S.sel >= 0) L.seg[S.sel + 1] = 1;
+        if (S.hunger <= 0 && S.light) L.seg[8] = REDUCED || (performance.now() / 1000 % 1) < .55 ? 1 : 0;
+        if (!S.light) {
+          // 关了灯：整屏变黑，宠物用亮着的点画出来，睡着
+          L.clear(1);
+          drawPet(P.sleep, 12, ground, false, 1);
+          const k = REDUCED ? 0 : Math.floor(t * 1.6) % 3;
+          L.blit(PR.z, 30 + k, 8 - k * 2, false, 1);
+          if (S.sel >= 0) L.seg[S.sel + 1] = 1;
+          return;
+        }
+        switch (S.mode) {
+          case 'hello': drawPet(P.happy, S.x, ground - (t % .5 < .25 && t < 1.5 ? 2 : 0)); break;
+          case 'idle': {
+            const blink = !REDUCED && t > S.blinkAt && t < S.blinkAt + .16;
+            drawPet(blink ? P.blink : S.frame ? P.walk : P.stand);
+            break;
+          }
+          case 'yawn': drawPet(t < 1.1 ? P.yawn : P.sleep); break;
+          case 'sleep': {
+            drawPet(P.sleep);
+            const k = REDUCED ? 1 : Math.floor(t * 1.4) % 3;
+            L.blit(k === 2 ? PR.Z : PR.z, S.x + 15 + k, 9 - k * 3);
+            break;
+          }
+          case 'eat': {
+            const fx = S.x + 17;
+            if (t < .35) { L.blit(PR.rice[0], fx, Math.round(-6 + t / .35 * 22)); drawPet(P.stand, S.x, ground, false); break; }
+            const k = Math.min(2, Math.floor((t - .35) / .55));
+            const chew = ((t - .35) % .55) > .3;
+            if (t < 2.3) L.blit(PR.rice[k], fx, 16);
+            drawPet(t > 2.3 ? P.happy : chew ? P.chew : P.eat, S.x, ground, false);
+            if (t > 2.3) L.blit(PR.heart, S.x + 17, 6 - Math.min(3, Math.floor((t - 2.3) * 6)));
+            break;
+          }
+          case 'game': {
+            const g = S.game;
+            for (let i = 0; i < 3; i++) L.blit(i < g.round ? (g.res[i] ? PR.heart : PR.heart0) : PR.heart0, 10 + i * 8, 0, false, 0);
+            if (g.phase === 'ask') {
+              drawPet(P.stand, 12, ground, false);
+              const on = REDUCED || (t % .8) < .55;
+              if (on) { L.blit(PR.left, 1, 13); L.blit(PR.right, 32, 13); }
+            } else {
+              const ok = g.res[g.round - 1];
+              const look = g.look;
+              drawPet(t < .3 ? P.stand : ok ? P.happy : P.sad, 12 + look * 3, ground - (ok && t > .3 && t % .4 < .2 ? 1 : 0), look < 0);
+            }
+            break;
+          }
+          case 'score': {
+            const g = S.game, won = g.res.filter(Boolean).length;
+            drawPet(won >= 2 ? P.happy : won ? P.stand : P.sad, 4, ground, false);
+            for (let i = 0; i < 3; i++) L.blit(i < won ? PR.heart : PR.heart0, 22 + (i % 2) * 8, 6 + Math.floor(i / 2) * 8);
+            break;
+          }
+          case 'med': {
+            if (t < .4) L.blit(PR.pill, S.x + 18, Math.round(t / .4 * 14));
+            const shake = t > .4 && t < 1.3 ? (Math.floor(t * 18) % 2 ? 1 : -1) : 0;
+            drawPet(t < 1.3 ? P.sad : P.happy, S.x + shake, ground, false);
+            break;
+          }
+          case 'bath': {
+            drawPet(P.stand, S.x, ground, false);
+            const wx = Math.round(W - t * 30);
+            for (let y = 0; y < H; y++) { const xx = wx + Math.round(Math.sin(y * .9) * 1.5); L.dot(xx, y); L.dot(xx + 1, y); }
+            for (let i = 0; i < 4; i++) L.blit(PR.bubble, wx + 3 + (i % 2) * 4, 3 + i * 5);
+            break;
+          }
+          case 'status': {
+            L.blit(PR.rice[0], 4, 3);
+            L.blit(PR.note, 4, 14);
+            for (let i = 0; i < 4; i++) { L.blit(i < S.hunger ? PR.heart : PR.heart0, 14 + i * 6.5, 3); L.blit(i < S.joy ? PR.heart : PR.heart0, 14 + i * 6.5, 14); }
+            break;
+          }
+          case 'trophy': {
+            L.blit(PR.trophy, 8, 7);
+            const n = Pix.text(String(S.wins), 12);
+            L.blit(n, 22, 8);
+            break;
+          }
+        }
+      }
+      function wander(dt) {
+        if (REDUCED) return;
+        S.walkT += dt;
+        if (S.pause > 0) { S.pause -= dt; S.frame = 0; return; }
+        if (S.walkT < .3) return;
+        S.walkT = 0;
+        if (S.x === S.tx) { S.pause = .6 + Math.random() * 1.8; S.tx = Math.round(1 + Math.random() * 22); return; }
+        S.dir = S.tx > S.x ? 1 : -1;
+        S.x += S.dir;
+        S.frame ^= 1;
+      }
+      function tick(dt) {
+        S.t += dt;
+        const t = S.t;
+        if (S.mode === 'boot') { const dur = name.w > W - 2 ? (W + name.w) / 13 + .9 : 2.4; if (t > .85 + dur) { S.x = 12; set('hello'); } }
+        else if (S.mode === 'hello' && t > 1.2) set('idle');
+        else if (S.mode === 'idle') {
+          wander(dt);
+          if (t > S.blinkAt + .16) S.blinkAt = t + 2 + Math.random() * 3.5;
+          S.idle += dt;
+          if (S.idle > 34) { S.idle = 0; set('yawn'); }
+          S.hungerT = (S.hungerT || 0) + dt;
+          if (S.hungerT > 45) { S.hungerT = 0; S.hunger = Math.max(0, S.hunger - 1); }
+        } else if (S.mode === 'yawn' && t > 1.8) set('sleep');
+        else if (S.mode === 'eat' && t > 3) set('idle');
+        else if (S.mode === 'med' && t > 2.2) set('idle');
+        else if (S.mode === 'bath' && t > 1.9) set('idle');
+        else if (S.mode === 'game' && S.game.phase === 'show' && t > 1.4) {
+          if (S.game.round >= 3) { S.joy = Math.min(4, S.joy + S.game.res.filter(Boolean).length); S.wins += S.game.res.filter(Boolean).length; set('score'); }
+          else { S.game.phase = 'ask'; S.t = 0; }
+        } else if (S.mode === 'score' && t > 3) set('idle');
+        draw();
+      }
+      // 三颗键：0 选择（在一圈图标里往下挑）、1 确定（做选中的那件事）、2 取消
+      function press(k) {
+        S.idle = 0;
+        if (S.mode === 'off') return;
+        // 开机画面和打招呼时按键：直接跳过，接着把这一下当正常按键处理（一进来就按的人不会以为坏了）
+        if (S.mode === 'boot' || S.mode === 'hello') { S.x = 12; S.dir = 1; set('idle'); }
+        if (S.mode === 'game') {
+          const g = S.game;
+          if (k === 2) { set('idle'); S.sel = -1; return; }
+          if (g.phase !== 'ask') return;
+          const guess = k === 0 ? -1 : 1;
+          g.look = Math.random() < .5 ? -1 : 1;
+          g.res[g.round++] = guess === g.look;
+          g.phase = 'show'; S.t = 0;
+          return;
+        }
+        if (['yawn', 'sleep'].includes(S.mode) && S.light) { set('idle'); S.x = Math.max(1, Math.min(23, S.x)); return; }
+        if (k === 0) { S.sel = (S.sel + 1) % 7; if (['status', 'trophy', 'score'].includes(S.mode)) set('idle'); return; }
+        if (k === 2) { S.sel = -1; if (['status', 'trophy', 'score'].includes(S.mode)) set('idle'); return; }
+        if (S.sel < 0) return;
+        if (!S.light && S.sel !== 1) return;
+        switch (S.sel) {
+          case 0: S.x = 4; S.dir = 1; S.hunger = Math.min(4, S.hunger + 1); set('eat'); break;
+          case 1: S.light = !S.light; S.x = 12; set(S.light ? 'idle' : 'sleep'); break;
+          case 2: S.game = { round: 0, res: [], phase: 'ask', look: 1 }; set('game'); break;
+          case 3: S.x = 6; set('med'); break;
+          case 4: S.x = 8; set('bath'); break;
+          case 5: set('status'); break;
+          case 6: set('trophy'); break;
+        }
+      }
+      return { L, S, tick, press, boot: () => set('boot') };
+    })();
+
+    /* ---------- 帧缓冲 ---------- */
+    let W = 0, H = 0, scale = 1;
+    const fb = {};
+    function makeTargets(w, h) {
+      for (const k in fb) { const o = fb[k]; if (o.fbo) gl.deleteFramebuffer(o.fbo); (o.rbs || []).forEach(r => gl.deleteRenderbuffer(r)); if (o.tex) gl.deleteTexture(o.tex); }
+      const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+      const rb = (fmt) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, fmt, w, h); return r; };
+      const ms = { fbo: gl.createFramebuffer(), rbs: [rb(gl.RGBA16F), rb(gl.DEPTH_COMPONENT24)] };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fbo);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, ms.rbs[0]);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, ms.rbs[1]);
+      const texT = (ifmt, fmt, type, mip) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        const levels = mip ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1;
+        gl.texStorage2D(gl.TEXTURE_2D, levels, ifmt, w, h);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+        return { fbo: f, tex: t };
+      };
+      fb.ms = ms;
+      // 深度解出来一张给景深用（颜色的透明度通道要留给外壳孔边的覆盖率）
+      {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+        fb.dz = { fbo: f, tex: t };
+      }
+      fb.op = texT(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true);
+      fb.sc = texT(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false);
+      fb.fi = texT(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, false);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    /* ---------- 相机 ---------- */
+    const cam = {};
+    const DEG = Math.PI / 180;
+    // 手指在桌上拖：换个角度看（左右绕着转，上下压低或抬高视线）。压低以后液晶斜着看，对比度掉下去、黑点发灰
+    const view = { az: 0, el: 0 };
+    function camFor(w, h) {
+      const asp = w / h, k = Math.min(1, Math.max(0, (asp - .8) / .9));
+      const lerp = (a, b) => a + (b - a) * k;
+      const tgt = [lerp(0, -9), lerp(-3, 3.5), lerp(6, 5)];
+      const el = (50 + view.el) * DEG, az = (lerp(4, 11) + view.az) * DEG, fovy = 20 * DEG;
+      const tv = Math.tan(fovy / 2), th = tv * asp;
+      const wideW = 120 - 14 * Math.min(1, Math.max(0, (asp - 1.75) / .5));   // 特别扁的画幅（封面）再推近一点
+      const D = Math.max(lerp(60, wideW) / 2 / th, lerp(64, 58) / 2 / tv);
+      const eye = [tgt[0] + D * Math.sin(az) * Math.cos(el), tgt[1] - D * Math.cos(az) * Math.cos(el), tgt[2] + D * Math.sin(el)];
+      const f = nrm([tgt[0] - eye[0], tgt[1] - eye[1], tgt[2] - eye[2]]), r = nrm(cross(f, [0, 0, 1])), u = cross(r, f);
+      const n = 20, fa = 2000, ff = 1 / tv;
+      // 列主序：投影 × 视图
+      const V = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -(r[0] * eye[0] + r[1] * eye[1] + r[2] * eye[2]), -(u[0] * eye[0] + u[1] * eye[1] + u[2] * eye[2]), f[0] * eye[0] + f[1] * eye[1] + f[2] * eye[2], 1];
+      const Pm = [ff / asp, 0, 0, 0, 0, ff, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+      const VP = new Float32Array(16);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k2 = 0; k2 < 4; k2++) s += Pm[k2 * 4 + j] * V[i * 4 + k2]; VP[i * 4 + j] = s; }
+      const fp = toW([LENS.cx, LENS.cy, 13]);
+      Object.assign(cam, { eye, VP, viewR: new Float32Array([r[0], u[0], -f[0], r[1], u[1], -f[1], r[2], u[2], -f[2]]), focus: f[0] * (fp[0] - eye[0]) + f[1] * (fp[1] - eye[1]) + f[2] * (fp[2] - eye[2]), D });
+    }
+    // 世界坐标 → 画布上的 CSS 像素
+    function proj(p) {
+      const m = cam.VP, x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+      return [(x / w * .5 + .5) * cv.clientWidth, (.5 - y / w * .5) * cv.clientHeight];
+    }
+    // 一块机身坐标里的盒子在画布上占的矩形（设备像素，GL 的原点在左下）
+    function boxRect(x0, y0, x1, y1, z0, z1, pad) {
+      let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+      for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { const [px, py] = proj(toW([x, y, z])); a = Math.min(a, px); b = Math.min(b, py); c = Math.max(c, px); d = Math.max(d, py); }
+      const s = W / cv.clientWidth;
+      const X0 = Math.max(0, Math.floor(a * s - pad)), X1 = Math.min(W, Math.ceil(c * s + pad)), Y0 = Math.max(0, Math.floor(H - d * s - pad)), Y1 = Math.min(H, Math.ceil(H - b * s + pad));
+      return [X0, Y0, Math.max(0, X1 - X0), Math.max(0, Y1 - Y0)];
+    }
+
+    /* ---------- 画 ---------- */
+    const keyState = KEYS.map(() => ({ held: false, p: 0, v: 0 }));
+    const keyU = new Float32Array(12);
+    function setKeyU() { KEYS.forEach(([x, y], i) => { keyU.set([x, y, topZ(x, y) - keyState[i].p * KTRAVEL, keyState[i].p], i * 4); }); }
+    const R3 = new Float32Array([cy, sy, 0, -sy, cy, 0, 0, 0, 1]);
+    function common(P) {
+      const U = P.U;
+      gl.useProgram(P.p);
+      if (U.uVP) gl.uniformMatrix4fv(U.uVP, false, cam.VP);
+      if (U.uR) gl.uniformMatrix3fv(U.uR, false, R3);
+      if (U.uT) gl.uniform3f(U.uT, 0, 0, 0);
+      if (U.uEye) gl.uniform3fv(U.uEye, cam.eye);
+      if (U.uEyeL) gl.uniform3fv(U.uEyeL, toL(cam.eye));
+      if (U.uSunL) gl.uniform3fv(U.uSunL, SUNL);
+      if (U.uBall) gl.uniform4fv(U.uBall, ballU);
+      if (U.uBallN) gl.uniform1i(U.uBallN, ballU._n);
+      if (U.uKey) gl.uniform4fv(U.uKey, keyU);
+      if (U.uRes) gl.uniform2f(U.uRes, W, H);
+      return U;
+    }
+    function drawMesh(name, kind, inst) {
+      const m = meshes[name];
+      gl.bindVertexArray(m.vao);
+      if (inst) gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0, inst);
+      else gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0);
+    }
+    let texPCB, texScr;
+    function render(rect) {
+      const [rx, ry, rw, rh] = rect || [0, 0, W, H];
+      if (rw <= 0 || rh <= 0) return;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(rx, ry, rw, rh);
+      gl.viewport(0, 0, W, H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb.ms.fbo);
+      gl.clearColor(0, 0, 0, 1e4);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.BLEND);
+      // 不透明的
+      let U = common(progs.desk);
+      gl.uniform1i(U.uKind, 0);
+      drawMesh('desk');
+      const PO = progs.obj;
+      U = common(PO);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texPCB); gl.uniform1i(U.uPCB, 0);
+      gl.uniform1i(U.uMat, 1); gl.uniform1i(U.uKind, 0); drawMesh('pcb');
+      gl.uniform1i(U.uMat, 4); gl.uniform1i(U.uKind, 1); drawMesh('balls', 1, meshes.balls.inst);
+      drawMesh('ring');
+      gl.uniform1i(U.uKind, 2); drawMesh('rods', 2, meshes.rods.inst);
+      U = common(progs.lcd);
+      gl.uniform1i(U.uKind, 0);
+      [['uDot', lcdT.dot], ['uSegCov', lcdT.cov], ['uSegId', lcdT.id], ['uSegSt', lcdT.st], ['uPrint', lcdT.print]].forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(U[n], i); });
+      gl.uniform1f(U.uPrintOn, 1);
+      gl.uniform3f(U.uPrintC, .66, .5, .43);
+      gl.uniform4f(U.uDotGeo, DOT.x, DOT.y, DOT.pitch, DOT.gap);
+      gl.uniform2f(U.uDotN, 40, 24);
+      gl.uniform4f(U.uSegGeo, 0, 0, LW, LH);
+      gl.uniform1f(U.uLcdT, .32);
+      gl.uniform3f(U.uLcdRefl, .47, .51, .39);
+      gl.uniform3f(U.uLcdInk, .2, .27, .29);
+      drawMesh('lcd');
+      // 解出来一张，给外壳折射用
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb.ms.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb.op.fbo);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      if (!rect) { gl.bindTexture(gl.TEXTURE_2D, fb.op.tex); gl.generateMipmap(gl.TEXTURE_2D); }
+      // 键帽在拷贝之后才画：外壳折射时取的是“后面”的东西，键帽在外壳前面，不该被取进去
+      // （之前取进去了，模糊一层以后在每颗键四周渗出一圈黄色的光晕）
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb.ms.fbo);
+      U = common(PO);
+      gl.uniform1i(U.uMat, 3); gl.uniform1i(U.uKind, 3); drawMesh('key', 3, 3);
+      // 半透明的外壳
+      const PS = progs.shell;
+      U = common(PS);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.op.tex); gl.uniform1i(U.uOpaque, 0);
+      gl.uniformMatrix3fv(U.uViewR, false, cam.viewR);
+      gl.uniform1i(U.uKind, 0);
+      gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      gl.enable(gl.CULL_FACE);
+      gl.uniform1i(U.uMat, 0); drawMesh('shell');
+      gl.disable(gl.CULL_FACE);
+      gl.uniform1i(U.uMat, 1); drawMesh('walls');
+      gl.uniform1i(U.uMat, 2); drawMesh('lug');
+      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+      // 盖板
+      U = common(progs.lens);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texScr); gl.uniform1i(U.uScr, 0);
+      gl.uniform1i(U.uKind, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      drawMesh('lens');
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb.ms.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb.sc.fbo);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb.dz.fbo);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      // 后期
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb.fi.fbo);
+      U = common(progs.post);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fb.sc.tex); gl.uniform1i(U.uScene, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fb.dz.tex); gl.uniform1i(U.uDepth, 1);
+      gl.uniform1f(U.uFocus, cam.focus);
+      gl.uniform1f(U.uCoc, W * .012);
+      gl.uniform1f(U.uMaxCoc, Math.max(2, W * .006));
+      gl.uniform1i(U.uTaps, 28);
+      gl.bindVertexArray(emptyVAO);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb.fi.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
+    const emptyVAO = gl.createVertexArray();
+
+    /* ---------- 尺寸 ---------- */
+    let needFull = true, sized = false, chainMode = '';
+    function resize() {
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h || steps.length) return;
+      const mode = w / h < .9 ? 'tall' : 'wide';
+      if (mode !== chainMode) { chainMode = mode; buildChain(mode); }
+      // 多重采样的浮点缓冲很吃显存：总像素封顶 260 万
+      let d = Math.min(devicePixelRatio || 1, 2);
+      d = Math.min(d, Math.sqrt(2.6e6 / (w * h)));
+      const nw = Math.round(w * d), nh = Math.round(h * d);
+      if (nw !== W || nh !== H) { W = nw; H = nh; cv.width = W; cv.height = H; makeTargets(W, H); }
+      camFor(w, h);
+      placeButtons();
+      needFull = true; sized = true;
+    }
+    function placeButtons() {
+      KEYS.forEach(([x, y], i) => {
+        const z = topZ(x, y) + KUP;
+        const c = proj(toW([x, y, z])), e = proj(toW([x + KR, y, z]));
+        const s = Math.max(40, Math.hypot(e[0] - c[0], e[1] - c[1]) * 1.75);
+        Object.assign(btns[i].style, { left: c[0] + 'px', top: c[1] + 'px', width: s + 'px', height: s + 'px' });
+        btns[i].hidden = false;
+      });
+    }
+    new ResizeObserver(resize).observe(stage);
+    let camDirty = false, drag = null;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    cv.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !ready) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, az: view.az, el: view.el, touch: e.pointerType !== 'mouse' };
+      cv.setPointerCapture(e.pointerId);
+      stage.classList.add('grab');
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const s = 90 / Math.max(320, cv.clientWidth);   // 拖过整个画面宽转九十来度
+      view.az = clamp(drag.az - (e.clientX - drag.x) * s, -40, 40);
+      // 触屏上下拖留给翻页（stage 上是 touch-action: pan-y），只有鼠标能压低视线
+      if (!drag.touch) view.el = clamp(drag.el + (e.clientY - drag.y) * s, -30, 12);
+      camDirty = true;
+    });
+    const endDrag = e => { if (drag && e.pointerId === drag.id) { drag = null; stage.classList.remove('grab'); } };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, endDrag));
+
+    /* ---------- 按键：按住下沉，松开弹回（有一点过冲）；按下去那一下宠物就有反应 ---------- */
+    function down(i) {
+      const k = keyState[i];
+      if (k.held) return;
+      k.held = true;
+      Pet.press(i);
+    }
+    function up(i) { keyState[i].held = false; }
+    btns.forEach((b, i) => {
+      b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); down(i); });
+      b.addEventListener('pointerup', () => up(i));
+      b.addEventListener('pointercancel', () => up(i));
+      b.addEventListener('lostpointercapture', () => up(i));
+      b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); down(i); } });
+      b.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') up(i); });
+      b.addEventListener('click', e => { if (e.detail === 0 && !keyState[i].held) { down(i); setTimeout(() => up(i), 120); } });
+    });
+    // 弹簧：按下很快到底（硅胶垫塌下去），松开有一点回弹
+    function stepKeys(dt) {
+      // 弹簧要小步算才稳：一帧跨得大就拆成几步
+      const n = Math.ceil(dt / .016);
+      if (n > 1) { let m = false; for (let i = 0; i < n; i++) m = stepKeys(dt / n) || m; return m; }
+      let moving = false;
+      for (const k of keyState) {
+        const target = k.held ? 1 : 0;
+        if (REDUCED) { if (k.p !== target) { k.p = target; moving = true; } continue; }
+        const stiff = k.held ? 900 : 520, damp = k.held ? 48 : 22;
+        k.v += ((target - k.p) * stiff - k.v * damp) * dt;
+        k.p += k.v * dt;
+        if (k.held && k.p > 1) { k.p = 1; k.v = 0; }
+        if (Math.abs(k.p - target) > 1e-4 || Math.abs(k.v) > 1e-3) moving = true;
+        else if (k.p !== target) { k.p = target; k.v = 0; moving = true; }
+      }
+      return moving;
+    }
+
+    /* ---------- 开场 ---------- */
+    let ready = false, visible = true, last = performance.now(), booted = false;
+    /* 着色器在后台编（KHR_parallel_shader_compile），这段时间主线程把网格和贴图一样一样做出来：
+       每帧最多做 10 毫秒，不攒成一个几百毫秒的长任务卡住页面 */
+    const steps = [
+      () => {
+        upload('desk', [-500, -500, 0, 500, -500, 0, 500, 500, 0, -500, 500, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2, 0, 2, 3]);
+        plate('lens', LENS.cx, LENS.cy, LENS.hx, LENS.hy, LENS.r, LENS.z);
+        plate('lcd', LENS.cx, LENS.cy, LENS.hx - .3, LENS.hy - .3, 1, LCDZ);
+        gl.vertexAttrib4f(2, 0, 0, 0, 1);
+        gl.vertexAttrib4f(3, 0, 0, 0, 0);
+        setKeyU();
+      },
+      buildShell, buildWalls, buildPCB, buildKey,
+      () => { texPCB = pcbTex(); },
+      () => { texScr = scratchTex(); },
+      lcdTex,
+    ];
+    function buildSome() {
+      const t0 = performance.now();
+      while (steps.length && performance.now() - t0 < 10) steps.shift()();
+      return !steps.length;
+    }
+    function upLcd() {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, lcdT.dot);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 40, 24, gl.RED, gl.UNSIGNED_BYTE, Pet.L.bytes);
+      gl.bindTexture(gl.TEXTURE_2D, lcdT.st);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 1, gl.RED, gl.UNSIGNED_BYTE, Pet.L.segBytes);
+    }
+    function frame(now) {
+      if (dead) return;
+      requestAnimationFrame(frame);
+      // 宠物和液晶按真实时间走：掉帧的时候一步跨大一点，不会整个变慢（切到后台再回来时最多跨 0.3 秒）
+      const dt = Math.min(.3, (now - last) / 1000);
+      last = now;
+      if (!ready) {
+        try { if (!buildSome() || !allReady()) return; } catch (err) { console.error(err); fallback(); return; }
+        ready = true;
+      }
+      if (!sized) resize();
+      if (!sized || !visible) return;
+      if (camDirty) { camDirty = false; camFor(cv.clientWidth, cv.clientHeight); placeButtons(); needFull = true; }
+      Pet.tick(dt);
+      const lcdCh = Pet.L.step(dt, false);
+      const keyCh = stepKeys(dt);
+      if (lcdCh) upLcd();
+      if (keyCh) setKeyU();
+      if (needFull) {
+        needFull = false;
+        render(null);
+        if (!booted) {
+          booted = true;
+          // 先把这一帧交出去再淡入：画布亮出来的那一刻已经是画好的
+          requestAnimationFrame(() => { reveal(); setTimeout(() => Pet.boot(), 350); });
+        }
+        return;
+      }
+      if (!lcdCh && !keyCh) return;
+      // 只重算屏（和动着的键）那几块
+      const pad = Math.ceil(W * .006) + 4;
+      const rs = [boxRect(LENS.cx - LENS.hx, LENS.cy - LENS.hy, LENS.cx + LENS.hx, LENS.cy + LENS.hy, LCDZ - .5, TOP + .6, pad)];
+      if (keyCh) KEYS.forEach(([x, y]) => rs.push(boxRect(x - 6.5, y - 6.5, x + 6.5, y + 6.5, PCBZ, TOP + KUP + .2, pad)));
+      let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+      for (const [x, y, w, h] of rs) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x + w); d = Math.max(d, y + h); }
+      render([a, b, c - a, d - b]);
+    }
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; if (visible) last = performance.now(); })).observe(stage);
+    requestAnimationFrame(frame);
+  })();
+</script>
+</body>
+</html>
