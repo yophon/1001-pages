@@ -18,7 +18,7 @@
    - 有页尾的话写成 `000 · 名字`，回目录同样链 `../index.html`；
    - 元素库的每一格写成 `<section class="spec" id="英文短名">`，开头紧跟 `<header><h3>中文名</h3><span>English</span>`。目录页的卡片按这个列出元素、链到这一格，也拿来搜索。
 2. 在 `pages.json` 里放到想要的位置，填上 `slug`、`name`、`intro`、`acts`、`cover`、`coverAlt`、`summary`。各字段的意思见 `build.mjs` 开头的注释。
-3. `node tools/look.mjs <slug>`，再加上 `390 844`、`760 900` 这些窄屏宽度，挨个看截图。
+3. `node tools/look.mjs <slug>`，再加上 `390 844`、`760 900` 这些窄屏宽度，挨个看截图。再设 `DPR=2` 按高清屏截一遍，放大看有没有锯齿、方块、色带。
 4. `node tools/cover.mjs <slug>`，然后 `node tools/build.mjs`。
 5. `node tools/scan.mjs`，最后自己再看一眼 diff。
 

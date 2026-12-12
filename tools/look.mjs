@@ -1,5 +1,6 @@
 // 按正常路径看一页：打开、等一会儿、往下滚，存截图并报页面高度和控制台报错。
 //   node tools/look.mjs <slug> [宽 高] [网址参数]      例：node tools/look.mjs terminal 390 844 "?name=星河"
+//   设 DPR=2 按高清屏截（看锯齿、方块、色带），截图文件名带 @2x
 // 截图放在系统临时目录的 1001-pages/look/<slug>/ 下：t300、t1500、t4000、t8000 是开场几个时刻，lib0、lib1… 是元素库一屏一屏往下滚。
 // 高度在开场几个时刻要一样（页面不跳）；报错一栏要是空的。
 import { launch } from './cdp.mjs';
@@ -13,8 +14,9 @@ if (!slug) { console.log('用法：node tools/look.mjs <slug> [宽 高] [网址�
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(tmpdir(), '1001-pages', 'look', slug);
 mkdirSync(out, { recursive: true });
-const tag = `${W}x${H}`;
-const b = await launch({ port: +(process.env.PORT || 9410), width: +W, height: +H });
+const dpr = +(process.env.DPR || 1);
+const tag = `${W}x${H}` + (dpr > 1 ? `@${dpr}x` : '');
+const b = await launch({ port: +(process.env.PORT || 9410), width: +W, height: +H, dpr });
 try {
   const p = await b.open(pathToFileURL(join(root, slug, 'index.html')).href + qs);
   const hs = [];
