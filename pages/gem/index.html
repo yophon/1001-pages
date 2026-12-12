@@ -1,0 +1,2808 @@
+<!doctype html>
+<html lang="zh-CN" class="wait">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宝石 · 一千零一页</title>
+<meta name="description" content="一颗标准圆钻型的粉钻在珠宝转台上来回慢慢转，品牌名激光内雕在钻石里。逐像素光线追踪：按折射率折射、在里面多次全反射，每个样本一个波长算出色散的火彩，光程越长颜色越深；转台上的彩色焦散是从灯往宝石里追光子算出来的。指针就是灯，按住换成小聚光灯。下面拆成段位、宝石余额、稀有度名牌、镶宝石的进度条、镶嵌头像框、宝石色板、印石与火漆，都用同一套光学着色器渲染，能复制代码。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@600;900&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0b0d;
+    --panel: #131316;
+    --line: #232328;
+    --text: #ece8e3;
+    --muted: #a19c97;
+    --faint: #69655f;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  .hero-head { display: flex; align-items: baseline; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--serif); letter-spacing: .1em; }
+  .stage {
+    position: relative; margin-top: 14px; overflow: hidden;
+    height: clamp(380px, 54vw, 860px); height: clamp(380px, min(54vw, calc(100svh - 62px)), 860px);
+    background: radial-gradient(60% 62% at 50% 54%, #17171a, #0d0d0f 70%, #08080a);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  /* 竖着的手机：舞台占满首屏，转台铺满宽，上下露出台布 */
+  @media (max-width: 599px) {
+    .stage { height: clamp(440px, 190vw, 780px); height: clamp(440px, min(190vw, calc(100svh - 62px)), 780px); }
+  }
+  .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; opacity: 0; transition: opacity .7s ease-out; }
+  .stage canvas[data-on] { opacity: 1; }
+  /* 指针就是灯：舞台上的光标换成一个小圈（灯的位置），按住收成一个小点（聚光）。圈外面描一道半透明的黑边，亮的台面上也看得见 */
+  .stage.live { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='6.5' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='3'/%3E%3Ccircle cx='12' cy='12' r='6.5' fill='none' stroke='%23f3ece6' stroke-width='1.3'/%3E%3Ccircle cx='12' cy='12' r='1.2' fill='%23f3ece6'/%3E%3C/svg%3E") 12 12, crosshair; }
+  .stage.live.held { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='3.2' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='3'/%3E%3Ccircle cx='12' cy='12' r='3.2' fill='%23f3ece6' fill-opacity='.35' stroke='%23f3ece6' stroke-width='1.3'/%3E%3C/svg%3E") 12 12, crosshair; }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #8f8378; }
+  @media (prefers-reduced-motion: reduce) { .stage canvas { transition: none; } }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib h2 { margin: 0 0 28px; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .04em; }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面；同一行放天然高度差不多的格子 */
+  .grid {
+    grid-template-areas:
+      "tiers tiers tiers tiers wallet wallet"
+      "avatar avatar progress progress rarity rarity"
+      "seal seal swatch swatch swatch swatch";
+  }
+  .spec[data-part="tiers"] { grid-area: tiers; }
+  .spec[data-part="wallet"] { grid-area: wallet; }
+  .spec[data-part="rarity"] { grid-area: rarity; }
+  .spec[data-part="progress"] { grid-area: progress; }
+  .spec[data-part="avatar"] { grid-area: avatar; }
+  .spec[data-part="swatch"] { grid-area: swatch; }
+  .spec[data-part="seal"] { grid-area: seal; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "tiers tiers tiers tiers"
+        "wallet wallet avatar avatar"
+        "progress progress rarity rarity"
+        "seal seal swatch swatch";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "tiers tiers tiers"
+        "wallet wallet rarity"
+        "seal seal swatch"
+        "avatar avatar avatar"
+        "progress progress progress";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "tiers tiers"
+        "wallet rarity"
+        "avatar avatar"
+        "progress progress"
+        "seal seal"
+        "swatch swatch";
+    }
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #4d4650; }
+  /* 标题一行：中文名 + 英文小字，行高定死；两个复制按钮钉在右上角 */
+  .spec header { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 72px 0 14px; container-type: inline-size; }
+  .spec h3 { flex: none; margin: 0; font: 600 13.5px/18px var(--sans); white-space: nowrap; }
+  .spec header > span:not(.acts) { white-space: nowrap; font: 10px/18px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  .spec header .acts { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; }
+  .cp { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s; }
+  .cp:hover { color: var(--text); background: #1f1e23; }
+  .cp:focus-visible { outline: 2px solid #c9a7b4; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #e3b8c6; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 16px; container-type: inline-size; }
+  @container (max-width: 200px) { .spec header > .long { flex-basis: 100%; } }
+  /* 开场：主图出来以前格子先不露面（高度已经占好）；脚本出了岔子 3 秒后也会自己出来 */
+  html.wait .demo { opacity: 0; animation: lib-in .6s 3s forwards; }
+  @keyframes lib-in { to { opacity: 1; } }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none !important; }
+    .spec { grid-area: auto !important; }
+    .demo { min-height: 0; }
+  }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+</style>
+<style data-part="gem-ui">
+  /* 元素库共用的底子：字体、宝石画布（铺满零件、不接指针） */
+  :root {
+    --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+    --cap: Cinzel, "Noto Serif SC", Georgia, serif;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  canvas.gx { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* 开不了 WebGL2：每个放宝石的位置画一粒不动的宝石——八瓣明暗交替的刻面（锥形渐变）加一点高光，颜色（--g）按那一格、那一级的宝石；
+     镶座画成一道金属色的边。没到的段位、空着的座看得出来 */
+  html.nogl :is(.tiers, .wallet, .prog .seats, .swatch) i, html.nogl .seal .stone {
+    --l: color-mix(in srgb, var(--g, #c58fa3) 50%, #fff); --d: color-mix(in srgb, var(--g, #c58fa3) 55%, #000);
+    background: radial-gradient(circle at 38% 32%, rgb(255 255 255 / .75) 0 5%, transparent 6%),
+      conic-gradient(from 22.5deg, var(--l), var(--g, #c58fa3), var(--d), var(--g, #c58fa3), var(--l), var(--g, #c58fa3), var(--d), var(--g, #c58fa3), var(--l));
+    clip-path: circle(36%);
+  }
+  html.nogl .tiers button:nth-of-type(1) { --g: #d9d6d2; }
+  html.nogl .tiers button:nth-of-type(2) { --g: #8f2128; }
+  html.nogl .tiers button:nth-of-type(3) { --g: #d98a1f; }
+  html.nogl .tiers button:nth-of-type(4) { --g: #138a5e; }
+  html.nogl .tiers button:nth-of-type(5) { --g: #2547b0; }
+  html.nogl .tiers button:nth-of-type(6) { --g: #b5173f; }
+  html.nogl .tiers button:nth-of-type(7) { --g: #e6e6ea; }
+  html.nogl .tiers button:not(.got) i { opacity: .3; filter: grayscale(.6); }
+  html.nogl .wallet { --g: #8fc3ee; }
+  html.nogl .prog { --g: #e3a2b7; }
+  html.nogl .prog .seats i:not(.on) { background: radial-gradient(circle, #0b0b0d 0 18%, #b89a55 20% 34%, transparent 36%); clip-path: none; }
+  html.nogl .seal .stone { --g: #b4521c; clip-path: ellipse(42% 36%); }
+  html.nogl .swatch [aria-checked="true"] { box-shadow: inset 0 0 0 3px #c9a650; }
+  html.nogl .seal .wax { background: radial-gradient(circle at 40% 36%, #c8323f, #7d0f18 62%, transparent 64%); }
+  html.nogl .rarity .plate { box-shadow: inset 0 0 0 3px var(--m, #6b6a68), inset 0 2px 10px rgb(0 0 0 / .55); }
+  html.nogl .rarity .plate:nth-child(3) { --m: #c8ccd2; }
+  html.nogl .rarity .plate:nth-child(4) { --m: #c9a650; }
+  html.nogl .rarity .plate:nth-child(5) { --m: #dcdfe4; box-shadow: inset 0 0 0 4px var(--m), inset 0 2px 10px rgb(0 0 0 / .55); }
+  html.nogl .ava .face { box-shadow: 0 0 0 calc(var(--size) * .09) #c9a650, 0 4px 10px rgb(0 0 0 / .5); }
+  html.nogl .ava[data-set="prong"] .face { box-shadow: 0 0 0 calc(var(--size) * .04) #d6d9de, 0 4px 10px rgb(0 0 0 / .5); }
+  html.nogl .ava[data-set="halo"] .face { box-shadow: 0 0 0 calc(var(--size) * .05) #d9a894, 0 0 0 calc(var(--size) * .15) #f1ece8, 0 4px 10px rgb(0 0 0 / .5); }
+</style>
+
+<style data-part="tiers">
+  /* 段位：七级，从水晶到钻石。到过的段位是切好的宝石，没到的还是原石；当前那一级大一号、慢慢转。宝石随格子宽度变大，一排铺满 */
+  .tiers {
+    --ink: #d9d2cc; --dim: #6f6971; --gem: clamp(72px, 9.5cqi, 128px);
+    position: relative; display: flex; flex-wrap: wrap; justify-content: center; row-gap: 8px; width: 100%;
+  }
+  .tiers button {
+    flex: 0 0 calc(100% / 7); display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 0 0 4px; border: 0; border-radius: 10px;
+    background: none; color: var(--dim); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent;
+  }
+  .tiers button:focus-visible { outline: 2px solid #c9a7b4; outline-offset: -2px; }
+  .tiers i { display: block; width: 100%; max-width: var(--gem); aspect-ratio: 1; }
+  @container (max-width: 459px) { .tiers button { flex-basis: 25%; } }
+  .tiers b { height: 18px; font: 600 13px/18px var(--serif); letter-spacing: .06em; white-space: nowrap; transition: color .3s; }
+  .tiers small { height: 10px; font: 500 10px/10px var(--cap); letter-spacing: .1em; }
+  .tiers .got { color: var(--ink); }
+  .tiers [aria-checked="true"] b { color: #fff; }
+  .tiers [aria-checked="true"] small { color: #e3b8c6; }
+  @media (max-width: 420px) { .tiers b { font-size: 11.5px; letter-spacing: 0; } }
+</style>
+<style data-part="wallet">
+  /* 宝石余额：应用内货币。上面是余额（data-value 传数，加载后改它也跟着滚），下面三档充值：
+     每档是一张打开的宝石包装纸（行里装散钻的那种折纸，白色外纸、深蓝衬纸），越贵的那档纸上倒的宝石越多 */
+  .wallet {
+    --ink: #ece6e0; --dim: #87818a; --up: #9cc4ff; --line: #26242b;
+    position: relative; display: grid; justify-items: center; gap: 14px; width: 100%; max-width: 440px;
+  }
+  .wallet .bal {
+    position: relative; display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 18px 0 4px; border-radius: 999px;
+    background: #0b0b0d; box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgb(255 255 255 / .04);
+    color: var(--ink); font: 650 19px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  }
+  .wallet .bal i { width: 36px; height: 36px; }
+  .wallet .bal em { position: absolute; left: 100%; top: 50%; margin-left: 8px; font: 600 13px/1 var(--sans); font-style: normal; color: var(--up); opacity: 0; white-space: nowrap; pointer-events: none; }
+  .wallet .bal em.on { animation: wal-up 1.2s ease-out; }
+  @keyframes wal-up { 0% { opacity: 0; transform: translateY(-20%); } 15% { opacity: 1; } 100% { opacity: 0; transform: translateY(-130%); } }
+  .wallet .packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .wallet .packs button {
+    display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 0 0 4px; border: 0; border-radius: 8px;
+    background: none; color: var(--ink); cursor: pointer; font: inherit; transition: transform .15s;
+  }
+  .wallet .packs button:active { transform: scale(.97); }
+  .wallet .packs button:focus-visible { outline: 2px solid #c9a7b4; outline-offset: 2px; }
+  .wallet .packs i { width: 100%; aspect-ratio: 1.45; margin-bottom: 5px; }
+  .wallet .packs b { font: 650 15px/1.2 var(--sans); font-variant-numeric: tabular-nums; }
+  .wallet .packs span { font: 500 12px/1.2 var(--mono); color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) { .wallet .bal em.on { animation-duration: .01s; } }
+</style>
+<style data-part="rarity">
+  /* 稀有度：四块名牌，稀有度体现在镶工上——素铁框钉四颗铆钉；银框，一角包镶一粒蓝宝石弧面；
+     金框，两个对角四爪镶紫水晶；铂金框，四角都是四爪镶的钻石。框和铆钉、爪往牌面上投影子 */
+  .rarity { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 148px)); gap: 16px 18px; justify-content: center; padding: 10px 12px; }
+  @container (min-width: 600px) { .rarity { grid-template-columns: repeat(4, minmax(0, 132px)); gap: 16px 14px; } }
+  .rarity .plate {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 68px; border-radius: 12px;
+    background: linear-gradient(#1a191d, #0f0f12); box-shadow: inset 0 2px 10px rgb(0 0 0 / .55);
+  }
+  .rarity b { font: 700 15px/1 var(--serif); letter-spacing: .16em; color: var(--c); }
+  .rarity small { font: 600 9px/1 var(--cap); letter-spacing: .18em; text-transform: uppercase; color: color-mix(in srgb, var(--c) 55%, #6b6670); }
+</style>
+<style data-part="progress">
+  /* 镶宝石的进度条：一根金条上一排空座，完成一段镶上一颗。点一下往前走一格（走满了从头来） */
+  .prog { --ink: #ece6e0; --dim: #7d7780; position: relative; display: grid; gap: 10px; width: 100%; max-width: 520px; padding: 4px 0; cursor: pointer; outline: none; }
+  .prog:focus-visible { border-radius: 12px; box-shadow: 0 0 0 2px #c9a7b4; }
+  .prog .seats { display: flex; justify-content: space-between; height: 56px; }
+  .prog .seats i { width: 56px; height: 56px; }
+  .prog .cap { display: flex; align-items: baseline; justify-content: center; gap: 6px; height: 24px; color: var(--dim); font: 500 12px/1 var(--mono); letter-spacing: .08em; }
+  .prog .cap b { color: var(--ink); font: 650 22px/1 var(--sans); font-variant-numeric: tabular-nums; }
+  @media (max-width: 420px) { .prog .seats { height: 44px; } .prog .seats i { width: 44px; height: 44px; } }
+</style>
+<style data-part="avatar">
+  /* 镶嵌头像框：头像当成一颗宝石来镶。金包镶（底下嵌一粒粉钻）、铂金六爪、玫瑰金一圈碎钻。头像用 data-src 传，没传就是品牌名的首字 */
+  .avatars { --size: 104px; position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px; padding: 6px 4px; }
+  .ava { position: relative; display: grid; place-items: center; width: calc(var(--size) * 1.3); aspect-ratio: 1; }
+  .ava .face {
+    width: var(--size); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(120% 90% at 30% 20%, #f1d7c9, #c98d86 45%, #6c3c48); background-size: cover; background-position: center;
+    color: #fff8f2; font: 700 calc(var(--size) * .4)/1 var(--cap); text-shadow: 0 1px 2px rgb(60 20 30 / .35);
+  }
+  .ava[data-set="prong"] .face { background: radial-gradient(120% 90% at 30% 20%, #d7e3f2, #8aa0c4 45%, #3c4766); }
+  .ava[data-set="halo"] .face { background: radial-gradient(120% 90% at 30% 20%, #f3e3c6, #c3a070 45%, #5f4630); }
+  @container (max-width: 539px) { .avatars { --size: 94px; gap: 14px; } }
+  @container (max-width: 449px) { .avatars { --size: 76px; gap: 12px; } }
+</style>
+<style data-part="swatch">
+  /* 宝石色板：选主题色。每个色块是一颗那种颜色的宝石，选中的那颗镶进金圈里；选中后整格的 --theme 跟着变，下面写出名字和色值 */
+  /* 宝石跟着格子宽度变大（一颗最大 100px）：窄的格子一排四颗、两排，宽的一排八颗 */
+  .swatch { --theme: #B5173F; position: relative; display: grid; justify-items: center; gap: 12px; width: 100%; }
+  .swatch .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 12px; width: 100%; max-width: 436px; }
+  @container (min-width: 560px) { .swatch .row { grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 884px; } }
+  /* 四列的版面里色板和印石并排、同一行高：色板排成两排四颗，和印石一样高 */
+  @media (min-width: 1080px) and (max-width: 1499px) { .swatch .row { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 436px; } }
+  .swatch button { width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .swatch button:focus-visible { outline: 2px solid #c9a7b4; outline-offset: -4px; }
+  .swatch i { display: block; width: 100%; height: 100%; }
+  .swatch output { display: flex; align-items: baseline; gap: 10px; height: 24px; padding-bottom: 6px; border-bottom: 2px solid var(--theme); transition: border-color .3s; }
+  .swatch output b { font: 700 15px/1 var(--serif); letter-spacing: .08em; color: #ece6e0; }
+  .swatch output code { font: 500 12px/1 var(--mono); letter-spacing: .06em; color: color-mix(in srgb, var(--theme) 55%, #f4eee8); }
+</style>
+<style data-part="seal">
+  /* 印石与火漆：封缄、签收、认证用的章。字（data-text，空着就用品牌名）反着刻在一块平顶的光玉髓上（古代宝石印章的做法），金包镶；
+     旁边是盖出来的火漆，字是正的、凸起来的。点一下火漆重新盖一次，下面记下封缄的时间 */
+  /* 印石和火漆跟着格子宽度变大（--s 是印石的宽），火漆比印石略小一号 */
+  .seal { --s: clamp(110px, 36cqi, 220px); position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(16px, 6cqi, 48px); width: 100%; padding: 6px 0; }
+  .seal .stone { display: block; width: var(--s); aspect-ratio: 1.3; }
+  .seal .wx { display: grid; justify-items: center; gap: 4px; }
+  .seal .wax { display: block; width: calc(var(--s) * .92); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .seal .wax:focus-visible { outline: 2px solid #c9a7b4; outline-offset: -6px; }
+  .seal output { position: relative; z-index: 3; font: 500 11px/16px var(--mono); letter-spacing: .1em; color: #8d8790; white-space: nowrap; }
+</style>
+</head>
+<body>
+<a class="folio" href="../../index.html">一千零一页 · 045</a>
+<header class="hero-head"><h1>宝石</h1></header>
+<div class="stage" id="stage"><canvas id="hero" tabindex="0" aria-label="转台上的一颗切割宝石，品牌名激光内雕在宝石里。移动指针就是移动灯，按住换成聚光"></canvas></div>
+<main class="lib">
+  <h2>元素库</h2>
+  <div class="grid">
+    <section class="spec" id="tiers" data-part="tiers">
+      <header><h3>段位</h3><span>League tiers</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tiers" data-level="4" role="radiogroup" aria-label="段位">
+          <canvas class="gx" aria-hidden="true"></canvas>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>水晶</b><small>I</small></button>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>石榴石</b><small>II</small></button>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>托帕石</b><small>III</small></button>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>祖母绿</b><small>IV</small></button>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>蓝宝石</b><small>V</small></button>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>红宝石</b><small>VI</small></button>
+          <button type="button" role="radio" aria-checked="false"><i></i><b>钻石</b><small>VII</small></button>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="wallet" data-part="wallet">
+      <header><h3>宝石余额</h3><span>Gem wallet</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="wallet" data-value="1280">
+          <canvas class="gx" aria-hidden="true"></canvas>
+          <div class="bal"><i></i><b aria-live="polite">1,280</b><em aria-hidden="true"></em></div>
+          <div class="packs">
+            <button type="button" data-add="120" data-n="1"><i></i><b>120</b><span>¥6</span></button>
+            <button type="button" data-add="680" data-n="4"><i></i><b>680</b><span>¥30</span></button>
+            <button type="button" data-add="1480" data-n="9"><i></i><b>1,480</b><span>¥68</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="rarity" data-part="rarity">
+      <header><h3>稀有度</h3><span>Rarity</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="rarity">
+          <canvas class="gx" aria-hidden="true"></canvas>
+          <span class="plate" style="--c: #b4afa8"><b>普通</b><small>Common</small></span>
+          <span class="plate" style="--c: #a9bdf5"><b>稀有</b><small>Rare</small></span>
+          <span class="plate" style="--c: #cfa9f2"><b>史诗</b><small>Epic</small></span>
+          <span class="plate" style="--c: #f2dcc0"><b>传说</b><small>Legendary</small></span>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="progress" data-part="progress">
+      <header><h3>镶宝石的进度条</h3><span class="long">Gem-set progress</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="prog" data-value="4" data-max="6" role="progressbar" aria-label="本周打卡" aria-valuemin="0" aria-valuemax="6" aria-valuenow="4" tabindex="0">
+          <canvas class="gx" aria-hidden="true"></canvas>
+          <div class="seats"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="cap"><b>4</b><span>/ 6 天</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="avatar" data-part="avatar">
+      <header><h3>镶嵌头像框</h3><span class="long">Set avatar frames</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="avatars">
+          <span class="ava" data-set="bezel"><span class="face" data-src=""></span></span>
+          <span class="ava" data-set="prong"><span class="face" data-src=""></span></span>
+          <span class="ava" data-set="halo"><span class="face" data-src=""></span></span>
+          <canvas class="gx" aria-hidden="true"></canvas>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="swatch" data-part="swatch">
+      <header><h3>宝石色板</h3><span>Gem swatches</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="swatch" role="radiogroup" aria-label="主题色">
+          <canvas class="gx" aria-hidden="true"></canvas>
+          <div class="row">
+            <button type="button" role="radio" aria-checked="true" aria-label="红宝石" data-stone="ruby" data-hex="#B5173F"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="蓝宝石" data-stone="sapphire" data-hex="#2547B0"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="祖母绿" data-stone="emerald" data-hex="#138A5E"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="紫水晶" data-stone="amethyst" data-hex="#7D44AE"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="托帕石" data-stone="topaz" data-hex="#D98A1F"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="海蓝宝" data-stone="aqua" data-hex="#6DB6D4"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="粉钻" data-stone="pink" data-hex="#E3A2B7"><i></i></button>
+            <button type="button" role="radio" aria-checked="false" aria-label="石榴石" data-stone="garnet" data-hex="#7E1726"><i></i></button>
+          </div>
+          <output><b>红宝石</b><code>#B5173F</code></output>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="seal" data-part="seal">
+      <header><h3>印石与火漆</h3><span class="long">Signet &amp; wax</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="seal" data-text="">
+          <canvas class="gx" aria-hidden="true"></canvas>
+          <i class="stone"></i>
+          <span class="wx"><button class="wax" type="button" aria-label="盖章"></button><output>已封缄</output></span>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>045 · 宝石</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，粘进一张空页面就能跑）。
+  // 代码里带着整套小渲染器：切工、材料、宝石光学那段着色器、共用的 WebGL 渲染器和镶座；HTML 取页面刚加载时的原样
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const fonts = document.getElementById('font-css').href;
+    const page = '* { box-sizing: border-box; }\nbody { min-height: 100vh; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; background: #131316; color: #ece8e3; font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; container-type: inline-size; }';
+    const code = (part, raw) => {
+      const css = pick('style', ['gem-ui', part]);
+      const js = pick('script', ['core', 'gem-glsl', 'gem-gl', 'gem-metal', part]);
+      return `<meta charset="utf-8">\n<link rel="stylesheet" href="${fonts}">\n\n<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${page}\n\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._code = () => code(part, raw);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="core">
+  // 公用的底子：品牌名、减少动态、一个 rAF 时钟；切工（刻面怎么排）和宝石材料（折射率、色散、体色）
+  const Gem = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const brand = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+    const cjk = s => /[⺀-鿿가-힯豈-﫿＀-￯]/.test(s);
+    document.querySelectorAll('.bn').forEach(b => { b.textContent = brand; });
+    const ticks = [];
+    let last = performance.now();
+    const loop = now => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(.05, Math.max(0, now - last) / 1000);
+      last = now;
+      for (const f of ticks) f(dt, now);
+    };
+    requestAnimationFrame(loop);
+
+    /* ---------- 切工：宝石是一组半空间 n·p ≤ d 的交（凸多面体），腰的半径算 1，z 朝上，腰的中线在 z = 0 ---------- */
+    const D2R = Math.PI / 180, C8 = Math.cos(Math.PI / 8);
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const unit = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
+    const pol = (r, f, z) => [r * Math.cos(f), r * Math.sin(f), z];
+    // 过三点的平面，法线朝外（原点在宝石里面，所以 d > 0）
+    const plane3 = (a, b, c) => { let n = unit(cross(sub(b, a), sub(c, a))), d = dot(n, a); if (d < 0) { n = n.map(x => -x); d = -d; } return [...n, d]; };
+    const planeN = (n, p) => { n = unit(n); return [...n, dot(n, p)]; };
+
+    // 标准圆钻型 57 面：台面 1、星刻面 8、风筝面 8、上腰面 16、亭部主刻面 8、下腰面 16，腰是圆柱。
+    // 比例照常见的“理想切工”：台面 57%、冠角 34.5°、亭角 40.75°、星刻面 50%、下腰面 77%、腰厚 3%
+    function brilliant({ table = .57, crown = 34.5, pav = 40.75, star = .5, lower = .77, girdle = .03, culet = 0 } = {}) {
+      const ca = crown * D2R, pa = pav * D2R, g = girdle, rt = table / C8;   // rt：台面八边形角上的半径（台面百分比按对边量）
+      const zt = g + Math.tan(ca) * (1 - rt);
+      const P = [[0, 0, 1, zt]];
+      for (let k = 0; k < 8; k++) {
+        const f = k * Math.PI / 4, s = f + Math.PI / 8, f2 = f + Math.PI / 4;
+        const kite = planeN([Math.sin(ca) * Math.cos(f), Math.sin(ca) * Math.sin(f), Math.cos(ca)], pol(1, f, g));
+        P.push(kite);
+        // 星刻面的尖：落在两块风筝面的交线上，伸出台面边到腰之间的一半
+        const re = rt * C8, rs = re + star * (1 - re);
+        const S = pol(rs, s, (kite[3] - Math.sin(ca) * rs * C8) / Math.cos(ca));
+        P.push(plane3(pol(rt, f, zt), pol(rt, f2, zt), S));
+        P.push(plane3(pol(1, f, g), S, pol(1, s, g)));
+        P.push(plane3(pol(1, f2, g), S, pol(1, s, g)));
+        const main = planeN([Math.sin(pa) * Math.cos(f), Math.sin(pa) * Math.sin(f), -Math.cos(pa)], pol(1, f, -g));
+        P.push(main);
+        // 下腰面的尖：在两块亭部主刻面的交线上，从腰往底尖走 77%
+        const rl = 1 - lower, L = pol(rl, s, (Math.sin(pa) * rl * C8 - main[3]) / Math.cos(pa));
+        P.push(plane3(pol(1, f, -g), pol(1, s, -g), L));
+        P.push(plane3(pol(1, f2, -g), pol(1, s, -g), L));
+      }
+      const bottom = -(Math.tan(pa) + g);
+      if (culet > 0) P.push([0, 0, -1, -bottom - culet * Math.tan(pa)]);
+      return { P, gird: [1, 1, g], gf: P.length, top: zt, bottom, table: [rt * C8, rt * C8], ext: 1 };
+    }
+
+    // 阶梯切（祖母绿型）：八边形的轮廓一圈圈往里收，冠部三阶、亭部三阶收成一道龙骨。腰是八块竖直的面
+    function step({ len = 1.42, wid = 1, corner = .3, girdle = .025, crown = [[.12, 42], [.12, 33], [.11, 25]], pav = [[.3, 52], [.36, 45], [.4, 38]] } = {}) {
+      const q = Math.SQRT1_2, sides = [[1, 0, len], [0, 1, wid], [-1, 0, len], [0, -1, wid]];
+      for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) sides.push([x * q, y * q, (len + wid - corner) * q]);
+      const P = [], g = girdle;
+      let z = g, ins = 0;
+      for (const [di, ang] of crown) {
+        const dz = di * Math.tan(ang * D2R);
+        for (const [x, y, h] of sides) P.push(planeN([x * dz, y * dz, di], [x * (h - ins), y * (h - ins), z]));
+        ins += di; z += dz;
+      }
+      const top = z, tb = [len - ins, wid - ins];
+      z = g; ins = 0;
+      for (const [di, ang] of pav) {
+        const dz = di * Math.tan(ang * D2R);
+        for (const [x, y, h] of sides) P.push(planeN([x * dz, y * dz, -di], [x * (h - ins), y * (h - ins), -z]));
+        ins += di; z += dz;
+      }
+      P.unshift([0, 0, 1, top]);
+      const gf = P.length;
+      for (const [x, y, h] of sides) P.push([x, y, 0, h]);
+      return { P, gird: [0, 0, g], gf, top, bottom: -z, table: tb, ext: Math.hypot(len, wid * .55) };
+    }
+
+    // 按轴缩放（椭圆形、垫形之类从圆钻拉出来）：平面法线按缩放的逆转置变换
+    function scale(c, sx, sy, sz = 1) {
+      const P = c.P.map(([x, y, z, d]) => { const n = [x / sx, y / sy, z / sz], l = Math.hypot(...n); return [n[0] / l, n[1] / l, n[2] / l, d / l]; });
+      return { ...c, P, gird: [c.gird[0] * sx, c.gird[1] * sy, c.gird[2] * sz], top: c.top * sz, bottom: c.bottom * sz, table: [c.table[0] * sx, c.table[1] * sy], ext: c.ext * Math.max(sx, sy) };
+    }
+
+    // 圆顶上一圈圈的切面，每块都和一个扁球面相切：玫瑰切（平底、尖顶）和弧面（再把法线换成球面的，就是光滑的蛋面）都这么拼。
+    // rings：[块数, 仰角°]；h：顶高；girdle：腰厚
+    function dome({ rings = [[12, 16], [12, 36], [6, 64]], h = .55, girdle = .03, top = 0, smooth = 0 } = {}) {
+      const P = [];
+      rings.forEach(([n, el], j) => {
+        const t = el * D2R;
+        for (let k = 0; k < n; k++) {
+          const f = (k + (j % 2) * .5) / n * Math.PI * 2;
+          const p = [Math.cos(t) * Math.cos(f), Math.cos(t) * Math.sin(f), girdle + h * Math.sin(t)];
+          P.push(planeN([p[0], p[1], (p[2] - girdle) / (h * h)], p));
+        }
+      });
+      if (top) P.unshift([0, 0, 1, girdle + h * top]);   // 平台面放第一个：刻字只认 0 号面
+      P.push([0, 0, -1, girdle]);
+      return { P, gird: [1, 1, girdle], gf: P.length, top: girdle + h, bottom: -girdle, table: [0, 0], smooth: smooth ? [1, 1, h, girdle] : null, ext: 1 };
+    }
+    // 垫形：圆钻再用四块竖面把圆腰削成圆角方形（这四块算腰，磨砂）
+    function cushion(o) {
+      const c = brilliant(o), q = .93, r = 1.04 * Math.SQRT1_2;
+      const P = [...c.P, [1, 0, 0, q], [-1, 0, 0, q], [0, 1, 0, q], [0, -1, 0, q]];
+      return { ...c, P, gird: [1.06, 1.06, c.gird[2]], ext: 1.06 };
+    }
+    // 原石：几种矿物的晶形（八面体的钻石、菱形十二面体的石榴石、六方柱的绿柱石……），每块面的远近随机挪一点，不那么规整
+    function rough(kind, seed = 1) {
+      let x = seed * 9301 + 49297;
+      const rnd = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
+      const P = [], add = (n, d) => { n = unit(n); P.push([...n, d * (1 + (rnd() - .5) * .14)]); };
+      const hex = (d, a, z) => { for (let k = 0; k < 6; k++) { const f = k * Math.PI / 3 + a; add([Math.cos(f), Math.sin(f), z], d); } };
+      if (kind === 'oct') {   // 钻石：八面体，棱被溶蚀得圆一点
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) add([sx, sy, sz], .62);
+        for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) { const n = [0, 0, 0]; n[a] = s1; n[b] = s2; add(n, .74); }
+      } else if (kind === 'dodeca') {   // 石榴石：菱形十二面体
+        for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) { const n = [0, 0, 0]; n[a] = s1; n[b] = s2; add(n, .72); }
+      } else if (kind === 'quartz') {   // 石英：六方柱，两头是菱面体的尖
+        hex(.42, 0, 0); hex(.8, Math.PI / 6, .78); hex(.8, Math.PI / 6, -.78);
+      } else if (kind === 'beryl') {    // 绿柱石（祖母绿）：六方柱，两头平
+        hex(.55, 0, 0); add([0, 0, 1], .78); add([0, 0, -1], .78); hex(.9, 0, .9); hex(.9, 0, -.9);
+      } else if (kind === 'barrel') {   // 刚玉（蓝宝石）：陡的六方双锥，像个桶
+        hex(.62, 0, .16); hex(.62, 0, -.16); add([0, 0, 1], .7); add([0, 0, -1], .7);
+      } else if (kind === 'tabular') {  // 刚玉（红宝石）：扁平的六方板
+        hex(.8, 0, 0); add([0, 0, 1], .36); add([0, 0, -1], .36); hex(.92, Math.PI / 6, .55); hex(.92, Math.PI / 6, -.55);
+      } else {                          // 托帕石：斜方柱加锥顶，底下是解理面，平的
+        for (const f of [28, 152, 208, 332]) add([Math.cos(f * D2R), Math.sin(f * D2R), 0], .5);
+        for (const f of [0, 90, 180, 270]) add([Math.cos(f * D2R), Math.sin(f * D2R), 1], .78);
+        add([0, 0, 1], .72); add([0, 0, -1], .62);
+      }
+      return { P, gird: [0, 0, 0], gf: P.length, top: 1, bottom: -1, table: [0, 0], rough: true, ext: 1.05 };
+    }
+
+    /* ---------- 材料：折射率（D 线）、色散（G 线和 B 线的折射率差）、体吸收（每单位腰半径光程，长/中/短波三段） ---------- */
+    const STONES = {
+      diamond:  { n: 2.417, disp: .044, abs: [.004, .006, .012] },
+      pink:     { n: 2.417, disp: .044, abs: [.012, .27, .1] },
+      sapphire: { n: 1.766, disp: .018, abs: [1.5, .62, .07] },
+      ruby:     { n: 1.766, disp: .018, abs: [.06, 2.6, .75] },
+      emerald:  { n: 1.577, disp: .014, abs: [1.1, .12, .7] },
+      amethyst: { n: 1.544, disp: .013, abs: [.28, .9, .1] },
+      topaz:    { n: 1.619, disp: .014, abs: [.03, .48, 1.5] },
+      garnet:   { n: 1.79,  disp: .024, abs: [.4, 3.4, 2.4] },
+      quartz:   { n: 1.544, disp: .013, abs: [.012, .012, .016] },
+      carnelian:{ n: 1.544, disp: .013, abs: [.14, 1.25, 2.3] },
+      aqua:     { n: 1.577, disp: .014, abs: [.6, .12, .06] },
+      sky:      { n: 1.619, disp: .014, abs: [.95, .2, .03] },
+    };
+
+    // 体吸收折成 R、G、B 三个通道各自的吸收系数（着色器里体色按通道走比尔定律）：每个通道收一段波长（和着色器里的 specW 同一组钟形），
+    // 按它在这段波长上的平均透过率（光程取 1 个腰半径）反推。这样体色和按波长逐个算的结果对得上，又不随每帧抽到的波长跳
+    const absC = new WeakMap();
+    const absRGB = A => {
+      let r = absC.get(A);
+      if (r) return r;
+      const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+      const at = l => (l < .53 ? A[2] + (A[1] - A[2]) * ss(.45, .53, l) : A[1] + (A[0] - A[1]) * ss(.53, .62, l));
+      const o = [0, 0, 0], w = [0, 0, 0];
+      for (let n = 400; n <= 700; n += 2) {
+        const R = (n - 600) / 35, V = (n - 440) / 15, G = (n - 545) / 35, B = (n - 450) / 25;
+        const c = [Math.exp(-.5 * R * R) + .15 * Math.exp(-.5 * V * V), Math.exp(-.5 * G * G), Math.exp(-.5 * B * B)], tr = Math.exp(-at(n / 1000));
+        for (let i = 0; i < 3; i++) { o[i] += c[i] * tr; w[i] += c[i]; }
+      }
+      r = new Float32Array(o.map((x, i) => -Math.log(x / w[i])));
+      absC.set(A, r);
+      return r;
+    };
+
+    // 刻在台面上的字：白字画进画布，再做两遍盒式模糊。模糊后的灰度就是刻槽的深浅：笔画中间深、两边浅，像砣子磨出来的圆底槽。
+    // a 通道另存没模糊的字形（只有画字时的抗锯齿）：激光内雕是一粒粒点打出来的，轮廓就是字形本身，不能糊——
+    // 中文笔画密，糊过再取阈值，笔画会粘成团
+    function carveTex(text, w = 1024, h = 512) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      const fam = cjk(text) ? '"Noto Serif SC", "Songti SC", SimSun, serif' : 'Cinzel, "Noto Serif SC", Georgia, serif';
+      const wt = cjk(text) ? 900 : 700;
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      // 方块字比大写拉丁字母高、笔画密：同一个字框里放大一些（两个字还宽得下），小屏、斜着看也认得出
+      let size = h * (cjk(text) ? .8 : .62);
+      g.font = `${wt} ${size}px ${fam}`;
+      let m = g.measureText(text);
+      size = Math.min(size, size * w * .9 / Math.max(1, m.width));
+      g.font = `${wt} ${size}px ${fam}`;
+      m = g.measureText(text);
+      const asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent;
+      g.fillText(text, w / 2, h / 2 + (asc - desc) / 2);
+      const img = g.getImageData(0, 0, w, h).data, a = new Float32Array(w * h), b = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) a[i] = img[i * 4] / 255;
+      // 槽有多宽跟着笔画走：拉丁字母笔画粗、间隔大；中文笔画细、挨得近，砣子要小一号，不然相邻的笔画磨成一片
+      const r = Math.max(2, Math.round(size * (cjk(text) ? .018 : .035)));
+      const blur = (src, dst, horiz) => {
+        const n = horiz ? w : h, m2 = horiz ? h : w;
+        for (let j = 0; j < m2; j++) {
+          let acc = 0;
+          const at = i => (horiz ? src[j * w + i] : src[i * w + j]);
+          for (let i = -r; i <= r; i++) acc += at(Math.min(n - 1, Math.max(0, i)));
+          for (let i = 0; i < n; i++) {
+            (horiz ? (dst[j * w + i] = acc / (2 * r + 1)) : (dst[i * w + j] = acc / (2 * r + 1)));
+            acc += at(Math.min(n - 1, i + r + 1)) - at(Math.max(0, i - r));
+          }
+        }
+      };
+      for (let k = 0; k < 2; k++) { blur(a, b, true); blur(b, a, false); }
+      // r：深浅（两头压平一点，槽底圆、槽口利落）；g、b：坡度，每格的变化 ×6 存进 0–1
+      const sm = x => { x = Math.min(1, Math.max(0, (x - .06) / .74)); return x * x * (3 - 2 * x); };
+      for (let i = 0; i < w * h; i++) b[i] = sm(a[i]);
+      const out = new Uint8Array(w * h * 4), G = 6;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, gx = (b[y * w + Math.min(w - 1, x + 1)] - b[y * w + Math.max(0, x - 1)]) / 2, gy = (b[Math.min(h - 1, y + 1) * w + x] - b[Math.max(0, y - 1) * w + x]) / 2;
+        out[i * 4] = Math.round(b[i] * 255);
+        out[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, .5 + gx * G)) * 255);
+        out[i * 4 + 2] = Math.round(Math.min(1, Math.max(0, .5 - gy * G)) * 255);
+        out[i * 4 + 3] = img[i * 4];
+      }
+      return { data: out, w, h, G };
+    }
+
+    return { REDUCED, brand, cjk, tick: f => ticks.push(f), brilliant, step, scale, dome, cushion, rough, STONES, absRGB, carveTex };
+  })();
+</script>
+
+<script data-part="gem-glsl">
+  // 宝石的光学（主图和元素库共用的一段着色器）：凸多面体求交，按折射率折射，里面一次次全反射或部分反射。
+  // 每个样本一个波长，折射率随波长变（色散），按三条钟形权重折回 RGB；体色按 R、G、B 三个通道各走一遍比尔定律（光程越长吸收越多）
+  const GEM_BASE = `
+uniform vec4 uPl[64];   // 刻面：xyz 外法线，w 到中心的距离
+uniform int uNp;        // 刻面数
+uniform int uGf;        // 从这个编号起是腰上的面（磨砂）
+uniform vec4 uGd;       // xy 圆腰的两个半径（0 = 腰也是平面）；z 腰的半高
+uniform vec4 uOpt;      // x 折射率 nD；y 色散 nG−nB；z 表面磨砂 0–1；w 内反射最多几次
+uniform vec3 uAbs;      // 体吸收：620nm、530nm、450nm 一带，每单位腰半径光程（焦散的光子按波长用）
+uniform vec3 uAbsC;     // 同一份体吸收折成 R、G、B 通道（相机射线用，见 Gem.absRGB）
+uniform sampler2D uTxt; // 字形贴图：模糊过的字形，凹雕当刻槽深浅，内雕取一道阈值当字的轮廓
+uniform vec4 uTxtBox;   // 字在台面上的中心、半宽半高
+uniform float uCarve;   // 刻槽深度，0 = 不刻
+uniform vec2 uTxtG;     // 贴图里的坡度换算成台面上的坡度
+uniform vec2 uEng;      // 激光内雕：x 那一层字在宝石里的高度，y 浓淡（0 = 没有）
+uniform float uTop;     // 台面高度
+uniform vec4 uSmooth;   // 弧面：xyz 球面的三个半径，w 底面高度；x = 0 就是刻面
+uniform float uFrostN;  // 换段位时那层磨砂的颗粒有多细（颗粒贴在宝石表面上，跟着宝石转）
+uniform float uFoil;    // 平底衬银箔：箔的反射率（0 = 不衬）
+
+vec3 sceneOut(vec3 p, vec3 d);                          // 宝石外面的世界：给位置和方向，返回那边来的光
+bool gPrim;                                             // 这一条是相机直接射出来、没碰过宝石的
+bool gMiss;                                             // 相机射线什么都没打到
+float sceneHit(vec3 ro, vec3 rd);                       // 挡在宝石前面的东西（爪子）有多远，-1 = 没有
+vec3 sceneLight(int i, vec3 p, out vec3 L);             // 两盏主灯（0 指针那盏、1 主柔光箱）正对着照在 p 上的照度，L 朝灯
+vec3 sceneAmb(vec3 n);                                  // 其余的散光（磨砂面、刻槽用）
+
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 hash32(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .103, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+
+// 柯西公式 n = A + B/λ²（λ 用微米）：B 由 G 线（430.8nm）和 B 线（686.7nm）的折射率差定，A 由 D 线（589.3nm）定
+float iorAt(float lam) { float B = uOpt.y / 3.2675; return uOpt.x + B * (1. / (lam * lam) - 2.8796); }
+float absAt(float lam) { return lam < .53 ? mix(uAbs.z, uAbs.y, smoothstep(.45, .53, lam)) : mix(uAbs.y, uAbs.x, smoothstep(.53, .62, lam)); }
+// 一个波长落进 R、G、B 各多少：三条不为负的钟形（红 600nm、绿 545nm、蓝 450nm，红在紫端还有一个小峰），按通道归一后白光还是白的。
+// 不用 CIE 配色函数折 sRGB：它在绿区有负的红瓣，只打三个波长时会把蓝宝石算成紫的
+vec3 specW(float lam) {
+  float l = lam * 1000., r = (l - 600.) / 35., v = (l - 440.) / 15., g = (l - 545.) / 35., b = (l - 450.) / 25.;
+  return vec3(exp(-.5 * r * r) + .15 * exp(-.5 * v * v), exp(-.5 * g * g), exp(-.5 * b * b));
+}
+// 菲涅耳（不偏振）：从折射率 a 射向 b，ci 是入射角余弦
+float fres(float ci, float a, float b) {
+  float s = a / b * sqrt(max(0., 1. - ci * ci));
+  if (s >= 1.) return 1.;
+  float ct = sqrt(1. - s * s);
+  float rs = (a * ci - b * ct) / (a * ci + b * ct), rp = (a * ct - b * ci) / (a * ct + b * ci);
+  return .5 * (rs * rs + rp * rp);
+}
+// 射线和凸多面体（再和椭圆柱的腰取交）：返回 (进入 t, 离开 t)，以及进入面、离开面的编号，-1 是圆腰
+vec2 gemSpan(vec3 o, vec3 d, out int iN, out int iF) {
+  // 循环里不写 return：D3D 的编译器碰到循环里提前返回，展开出来的代码会多出好几倍
+  float tN = -1e9, tF = 1e9; iN = -2; iF = -2;
+  for (int i = 0; i < uNp; i++) {
+    vec4 P = uPl[i];
+    float dn = dot(P.xyz, d), h = P.w - dot(P.xyz, o), t = h / (abs(dn) > 1e-9 ? dn : 1e-9);
+    if (dn < 0. && t > tN) { tN = t; iN = i; }
+    if (dn > 0. && t < tF) { tF = t; iF = i; }
+    if (dn == 0. && h < 0.) tF = -1e9;
+  }
+  if (uGd.x > 0.) {
+    vec2 od = o.xy / uGd.xy, dd = d.xy / uGd.xy;
+    float a = max(dot(dd, dd), 1e-9), b = dot(od, dd), c = dot(od, od) - 1., h = b * b - a * c;
+    if (h < 0.) tF = -1e9;
+    else {
+      h = sqrt(h);
+      float t1 = (-b - h) / a, t2 = (-b + h) / a;
+      if (t1 > tN) { tN = t1; iN = -1; }
+      if (t2 < tF) { tF = t2; iF = -1; }
+    }
+  }
+  return vec2(tN, tF);
+}
+// 贴在表面上的值噪声：同一点各个波长看到的颗粒一样（不出彩虹），宝石转起来颗粒跟着转
+vec3 vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  vec3 a = mix(mix(hash32(i.xy + i.z * 17.1), hash32(i.xy + vec2(1, 0) + i.z * 17.1), f.x), mix(hash32(i.xy + vec2(0, 1) + i.z * 17.1), hash32(i.xy + 1. + i.z * 17.1), f.x), f.y);
+  vec3 b = mix(mix(hash32(i.xy + (i.z + 1.) * 17.1), hash32(i.xy + vec2(1, 0) + (i.z + 1.) * 17.1), f.x), mix(hash32(i.xy + vec2(0, 1) + (i.z + 1.) * 17.1), hash32(i.xy + 1. + (i.z + 1.) * 17.1), f.x), f.y);
+  return mix(a, b, f.z);
+}
+vec3 gemNormal(int i, vec3 p) {
+  if (i < 0) return normalize(vec3(p.xy / (uGd.xy * uGd.xy), 0));
+  vec3 n = uPl[i].xyz;
+  // 弧面：顶上用球面的法线，看上去是光滑的蛋面；平底照旧
+  if (uSmooth.x > 0. && n.z > -.9 && n.z < .999) n = normalize(vec3(p.xy, p.z - uSmooth.w) / (uSmooth.xyz * uSmooth.xyz));
+  return n;
+}
+bool gemFrost(int i) { return i == -1 || i >= uGf; }
+// 刻槽：贴图的 r 是深浅（0–1），g、b 是坡度（JS 里先算好），一次取样就有高度和法线
+vec4 carveT(vec2 xy) {
+  vec2 uv = (xy - uTxtBox.xy) / uTxtBox.zw * .5 + .5;
+  if (uCarve <= 0. || uv.x <= 0. || uv.y <= 0. || uv.x >= 1. || uv.y >= 1.) return vec4(0, .5, .5, 0);
+  return textureLod(uTxt, vec2(uv.x, 1. - uv.y), 0.);
+}
+float carveH(vec2 xy) { return uCarve * carveT(xy).r; }
+vec3 carveN(vec2 xy) { vec4 t = carveT(xy); return normalize(vec3((t.gb - .5) * uTxtG, 1)); }
+// 内雕的字：贴图 a 通道是没模糊的字形，取半灰那一道就是字的轮廓。字是激光在石头里打出的一个个小爆点排成的：按一张细格子撒点
+// （每格一个，位置、大小各错开一点），远看是一片发白的雾，凑近了是一粒粒的点
+float engMask(vec2 xy) {
+  vec2 uv = (xy - uTxtBox.xy) / uTxtBox.zw * .5 + .5;
+  if (uv.x <= 0. || uv.y <= 0. || uv.x >= 1. || uv.y >= 1.) return 0.;
+  float m = smoothstep(.25, .75, textureLod(uTxt, vec2(uv.x, 1. - uv.y), 0.).a);
+  if (m <= 0.) return 0.;
+  vec2 g = xy * 115.;
+  vec3 h = hash32(floor(g) + 5.1);
+  return m * (.32 + 1.15 * smoothstep(.34, .12, length(fract(g) - .25 - .5 * h.xy)) * (.5 + .5 * h.z));
+}
+`;
+  const GEM_TRACE = `
+// 槽里一点往灯那边看，槽口挡不挡：顺着光在高度场里走几步，有一步落到石头表面以下就是在影子里。
+// 迎光那一侧的槽底被槽口遮暗、背光那一侧的槽壁亮，字才是凹进去的，不是浮在上面
+#ifdef GEM_CARVE
+float grooveSh(vec3 p, vec3 L) {
+  float sh = 1., st = uCarve * .32 / max(L.z, .3);
+  for (int k = 1; k <= 4; k++) {
+    vec3 x = p + L * st * float(k);
+    sh = min(sh, smoothstep(-.1, .12, (x.z - uTop + carveH(x.xy)) / uCarve));
+  }
+  return sh;
+}
+#endif
+// 照在一点上的光：两盏主灯（可以算上槽口的遮挡）加散光
+vec3 irrAt(vec3 p, vec3 n, bool groove) {
+  vec3 E = sceneAmb(n), L;
+  for (int i = 0; i < 2; i++) {
+    vec3 e = sceneLight(i, p, L);
+    float c = max(dot(n, L), 0.);
+#ifdef GEM_CARVE
+    if (groove) c *= grooveSh(p, L);
+#endif
+    E += e * c;
+  }
+  return E;
+}
+// 一条相机射线：折射方向按这个样本的波长算（色散），体吸收按长、中、短波三段一起算（RGB 各走一遍比尔定律）。
+// 体色就不随这一帧抽到哪几个波长变：灯挪得快、叠帧只剩一两帧的时候颜色也是稳的，只有真被色散分开的火彩带颜色。
+// 打到宝石就折进去，在里面一次次反射；每碰一次刻面按菲涅耳分出一份折射出去，看那个方向的世界。
+// 只在循环里留一处 sceneOut 调用：D3D 的编译器会把每个调用点都展开一遍，调用点多了编译要几十秒。
+// 全程不用随机数：同一个像素、同一个波长，每帧算出来都一样，画面里没有颗粒
+float mx3(vec3 v) { return max(v.x, max(v.y, v.z)); }
+vec3 gemRender(vec3 ro, vec3 rd, float lam) {
+  int iN, iF;
+  vec2 s = gemSpan(ro, rd, iN, iF);
+  float tb = sceneHit(ro, rd);
+  bool g = s.x < s.y && s.x > 0. && (tb < 0. || s.x < tb);
+  // 没打到宝石：相机射线直接交给循环里那一处 sceneOut（gPrim 标着这是相机射线）
+  gPrim = !g;
+  float n = iorAt(lam);
+  vec3 ab = uAbsC, thr = vec3(0), eW = vec3(1);
+  vec3 col = vec3(0), eP = ro, eD = rd, p = ro, d = rd;
+  int nb = 0;
+  if (g) {
+    p = ro + rd * s.x;
+    vec3 nr = gemNormal(iN, p);
+    float mat = gemFrost(iN) ? 1. : 0.;   // 这一点磨砂到什么程度：腰是磨砂的
+#ifdef GEM_CARVE
+    // 台面凹雕（印石那一格）：顺着视线往下找槽底（三步视差），找到的那一点换成刻槽的法线
+    if (iN == 0 && uCarve > 0. && carveH(p.xy) > 0.) {
+      vec3 q = p;
+      for (int k = 0; k < 3; k++) q = p + d * carveH(q.xy) / max(.3, -d.z);
+      float dep = carveH(q.xy) / uCarve;
+      if (dep > .03) {
+        p = q; nr = carveN(q.xy);
+        // 槽壁、槽底都是砣子磨出来的砂面（不是抛光面），只是磨得不透：还透得出三成里面的光，看得到底下的刻面错开了
+        mat = smoothstep(.02, .3, dep) * .72;
+        // 砂面不成像：照在上面的光一部分漫反回来，一部分透进石头里、带着体色再散出来，看上去是一层发乳白的粉。
+        // 朝着灯的那面槽壁亮、背着的暗，槽口挡住的那一侧槽底在影子里（grooveSh），字就是凹下去的；砂眼的颗粒贴在宝石上
+        float grit = .8 + .4 * vnoise(vec3(q.xy * 140., 3.)).x;
+        col += irrAt(p, nr, true) * mat * .11 * grit * (.2 + .8 * exp(-ab * .5));
+      }
+    }
+#endif
+    if (uOpt.z > 0.) nr = normalize(nr + uOpt.z * (vnoise(p * uFrostN) * .6 + vnoise(p * uFrostN * 2.7) * .4 - .5) * 1.4);
+    float F = fres(max(1e-3, -dot(d, nr)), 1., n);
+    eP = p; eD = reflect(d, nr); eW = vec3(F * (1. - mat * .8));
+    if (gemFrost(iN)) {
+      // 腰：一圈磨砂的窄边，透着一点体色，不往里追
+      col += irrAt(p, nr, false) * .09 * exp(-ab * .3);
+    } else {
+      vec3 r = refract(d, nr, 1. / n);
+      if (dot(r, r) > .5) { d = r; thr = vec3((1. - F) * (1. - mat * .75)); p -= nr * 2e-4; nb = int(uOpt.w); }
+    }
+  }
+  for (int b = 0; b <= nb; b++) {
+    if (mx3(eW) > 1e-4) col += eW * sceneOut(eP, eD);
+    eW = vec3(0); gPrim = false;
+    if (b == nb || mx3(thr) < .003) break;
+    int jN, jF;
+    float t = gemSpan(p, d, jN, jF).y;
+    // 这一段穿过内雕那一层：落在字上就是一片小爆点。它们是白的小裂隙，把照进石头里的光往各个方向散，
+    // 看过去是一粒粒发亮的白；也挡掉一点后面的光。每一段都算，所以亭部的倒影、冠部折过来的地方也有一个个字
+#ifdef GEM_ENG
+    if (uEng.y > 0. && abs(d.z) > 1e-4) {
+      float se = (uEng.x - p.z) / d.z;
+      if (se > 0. && se < t) {
+        vec3 x = p + d * se;
+        float m = engMask(x.xy);
+        if (m > 0.) {
+          col += thr * exp(-ab * se) * m * uEng.y * (irrAt(x, vec3(0, 0, 1), false) + .6);
+          thr *= 1. - m * .3;
+        }
+      }
+    }
+#endif
+    p += d * t;
+    thr *= exp(-ab * t);
+    vec3 nr = gemNormal(jF, p);
+    // 从里面碰到磨砂面（腰、刻槽）：外面的光透过它散进石头里，看上去是一块透着光的毛玻璃——亭部的倒影里就是一个个发亮的字。
+    // 不随机乱散，只按它磨砂的程度把光分掉一些，剩下的照常反射
+    float mat = 0.;
+    if (gemFrost(jF)) mat = .9;
+#ifdef GEM_CARVE
+    else if (jF == 0 && uCarve > 0.) { mat = smoothstep(.02, .3, carveH(p.xy) / uCarve) * .72; if (mat > 0.) nr = carveN(p.xy); }
+#endif
+    if (mat > 0.) {
+      col += thr * mat * irrAt(p, jF == 0 ? vec3(0, 0, 1) : nr, false) * (jF == 0 ? .2 : .12);
+      thr *= 1. - mat * .6;
+    }
+    vec3 dt = refract(d, -nr, n);
+    float Fi = dot(dt, dt) < .5 ? 1. : fres(dot(d, nr), n, 1.);
+    // 衬箔：平底贴着一片擦亮的银箔（老首饰里玫瑰切、钻石薄片底下的做法），射到底面的光不出去，按银的反射率反回石头里，
+    // 再从顶上的刻面折出去——透明的石头因此又亮又有一块块明暗分明的刻面，而不是一块灰
+    if (uFoil > 0. && jF >= 0 && uPl[jF].z < -.99) { Fi = 1.; thr *= uFoil; }
+    eP = p; eD = dt; eW = thr * (1. - Fi) * (1. - mat);
+    thr *= Fi;
+    d = reflect(d, nr);
+    p -= nr * 2e-4;
+  }
+  return col;
+}
+`;
+</script>
+
+<script data-part="gem-gl">
+  /* 元素库的渲染器：整页只开一个不显示的 WebGL2 画布（浏览器同时能开的 WebGL 画布有上限），
+     每个零件放一块 <canvas class="gx">，用 GemGL.add(画布, 画法) 登记；每帧把看得见的零件在大画布上画好，再拷进它自己的画布。
+     画法里调 R.gem(…) 画一颗宝石（和主图同一段光学着色器），调 R.metal(名字, …) 画一块金属（高度场，各格自己写那一小段形状）。
+     指针就是灯：指针在哪个零件上，灯就悬在指针上方；离开了回到左上方 */
+  const GemGL = (() => {
+    if (/[?&]nogl\b/.test(location.search)) return null;
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+    if (!gl) return null;
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    // 看零件的摄影棚（视线空间：x 右、y 上、z 朝着看的人）：左上一块柔光箱，右边一条冷色灯条，左下一条窄灯条，
+    // 镜头下方一块小顶灯，天顶一片小灯；镜头自己挡在正上方。指针那盏灯另算
+    const STUDIO = `
+uniform vec4 uBoxD[4], uBoxU[4], uBoxC[4];
+uniform vec3 uLampV;    // 指针那盏灯的方向（金属那段用 uLampP 的位置）
+uniform float uLampI, uExpo;
+const float PI = 3.14159265;
+float hashV(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 hashV3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .103, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+float boxV(vec3 d, vec3 c, vec3 u, vec2 hs, float rough, float grid) {
+  float k = dot(d, c);
+  if (k <= 0.) return 0.;
+  vec3 v = cross(c, u);
+  vec2 hr = hs + rough, q = vec2(dot(d, u), dot(d, v)) / k / hr;
+  vec2 e = smoothstep(1.03 + rough * 1.2, .97 - rough * 1.2, abs(q));
+  float m = 1. - .5 * dot(q, q);
+  if (grid > 0. && rough < .05) { vec2 gq = abs(fract(q * grid * .5 + .5) - .5) * 2.; m *= 1. - .55 * smoothstep(.06, .0, min(gq.x, gq.y)); }
+  return e.x * e.y * m * hs.x * hs.y / (hr.x * hr.y);
+}
+vec3 studioV(vec3 d, float rough) {
+  // 拍首饰用的柔光棚：上半边一圈亮的白布，按方位亮暗交替（棚里挂着几块黑旗板），宝石里才有黑白分明的刻面
+  float az = atan(d.y, d.x), up = smoothstep(-.15, .75, d.z);
+  float flag = .2 + .8 * smoothstep(-.3, .3, sin(az * 3. + 1.1)) * smoothstep(-.4, .4, sin(az * 2. - .4 + d.z * 3.));
+  vec3 c = vec3(.012, .012, .013) + vec3(.36, .355, .35) * up * mix(1., flag, smoothstep(.02, 0., rough) * .9 + .1);
+  for (int i = 0; i < 4; i++) c += uBoxC[i].rgb * boxV(d, uBoxD[i].xyz, uBoxU[i].xyz, vec2(uBoxD[i].w, uBoxU[i].w), rough, uBoxC[i].w);
+  // 天顶一片小灯：比主图里的大一号、暗一号，宝石小的时候不至于一闪一闪地跳像素
+  float th = acos(clamp(d.z, -1., 1.)), band = smoothstep(.3, .45, th) * smoothstep(1.35, 1.2, th);
+  if (rough > .02) c += .12 / max(sin(th), .3) * band;
+  else if (band > 0.) {
+    vec2 g = vec2(atan(d.y, d.x) * 2.546, th * 7.);
+    vec3 h = hashV3(floor(g) + 5.3);
+    vec2 dd = (fract(g) - .2 - .6 * h.xy) * vec2(sin(th) / 2.546, 1. / 7.);
+    if (h.z < .35) c += 45. * smoothstep(.018, .008, length(dd)) * (.6 + h.z) * band;
+  }
+  // 指针那盏灯：一粒磨砂灯泡
+  float r = .035 + rough * .5;
+  c += vec3(1., .95, .88) * uLampI * (.035 * .035) / (r * r) * smoothstep(cos(r * 1.6), cos(r * .3), dot(d, uLampV)) * 1.6;
+  // 镜头挡在正上方：光滑的刻面里是一块暗影；糙一点的金属上糊开了，只暗一点
+  return c * mix(1., mix(.4, .85, smoothstep(.05, .2, rough)), smoothstep(cos(.26), cos(.17), d.z));
+}
+vec3 finishV(vec3 c) {
+  c = clamp(c * uExpo * (2.51 * c * uExpo + .03) / (c * uExpo * (2.43 * c * uExpo + .59) + .14), 0., 1.);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
+}`;
+    const GEM_FS = `#version 300 es
+precision highp float;
+precision highp int;
+#define GEM_CARVE
+out vec4 o;
+${GEM_BASE}
+${GEM_TRACE}
+${STUDIO}
+uniform vec4 uVp;       // 这颗宝石的视口（设备像素）
+uniform mat3 uRotM;     // 宝石坐标 → 视线坐标
+uniform float uZoom;    // 视口半宽是几个腰半径
+uniform float uFade;    // 出现、消失时的透明度
+uniform int uSpp;
+uniform vec3 uBack;     // 宝石背后是什么：默认深色托盘；玫瑰切的水晶背后衬着银箔
+uniform float uBlur;    // 宝石在屏幕上越小，棚里的灯越要糊开看：不然一颗小宝石上全是一闪一闪、跳像素的亮点
+// 宝石外面：往上是摄影棚，往下（宝石背后）是零件底下深色的托盘
+vec3 sceneOut(vec3 p, vec3 d) {
+  if (gPrim) { gMiss = true; return vec3(0); }
+  vec3 dv = uRotM * d;
+  return dv.z > -.05 ? studioV(dv, uBlur) : uBack;
+}
+float sceneHit(vec3 ro, vec3 rd) { return -1.; }
+// 两盏主灯：0 指针那盏，1 左上那块柔光箱（视线坐标里的方向，乘 uRotM 的转置换回宝石坐标）
+vec3 sceneLight(int i, vec3 p, out vec3 L) {
+  L = (i == 0 ? uLampV : uBoxD[0].xyz) * uRotM;
+  return i == 0 ? vec3(uLampI * .03) : vec3(.9);
+}
+vec3 sceneAmb(vec3 n) { return vec3(.35) * max((uRotM * n).z, 0.) + .12; }
+void main() {
+  vec2 px = gl_FragCoord.xy - uVp.xy;
+  vec3 acc = vec3(0), ws = vec3(0), cov = vec3(0);
+  for (int k = 0; k < uSpp; k++) {
+    // 零件上的宝石小：样本三个一组，同一个像素位置上打短、中、长三段波长，每个像素都用同一组位置（不按像素打乱）。
+    // 这样一盏小灯只被一个样本看见时，亮起来的是白点而不是彩色噪点；真正的色散还在，火彩是一道道干净的色边
+    int pi = k / 3, bi = k - pi * 3;
+    vec2 off = fract(vec2(.7548776662, .5698402910) * (float(pi) + .5)) - .5;
+    float lam = .40 + .10 * (float(bi) + fract(.5 + float(pi) * .618));
+    vec3 w = specW(lam);
+    vec2 q = ((px + off) / uVp.zw * 2. - 1.) * uZoom;
+    gMiss = false;
+    vec3 c = gemRender(vec3(q, 6.) * uRotM, vec3(0, 0, -1) * uRotM, lam);
+    if (!gMiss) { acc += c * w; cov += w; }
+    ws += w;
+  }
+  float a = clamp(dot(cov, vec3(1)) / dot(ws, vec3(1)), 0., 1.) * uFade;
+  vec3 c = a > 0. ? acc / max(cov, vec3(1e-3)) : vec3(0);
+  o = vec4(finishV(max(c, 0.)) * a, a);
+}`;
+    // 金属：各格给一段高度场（mH 高度、mA 覆盖、mF0 金属的颜色、mR 粗糙度，单位都是 CSS 像素），这里统一算法线和打光
+    const METAL_HEAD = `#version 300 es
+precision highp float;
+out vec4 o;
+${STUDIO}
+uniform vec4 uVp;
+uniform float uDpr, uT;
+uniform vec2 uSize;
+uniform vec3 uLampP;    // 指针那盏灯（这块画布里的 CSS 像素，z 是离画面多高）
+uniform vec4 uP[4];
+uniform sampler2D uTex;
+float ggxV(vec3 n, vec3 v, vec3 l, float rough) {
+  vec3 h = normalize(l + v);
+  float a2 = rough * rough * rough * rough, nh = max(dot(n, h), 0.), nl = max(dot(n, l), 0.), nv = max(dot(n, v), 1e-3);
+  return a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.)) * .25 / max(nv * nl, .04) * nl;
+}
+float sdRound(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+// 非金属（火漆）上指针那盏灯的高光：灯泡半径 4 像素，照在光滑的面上就是一粒灯泡大小的亮点，按表面糙度糊开、亮度按面积摊薄。
+// 不用 GGX：它的长尾巴在灯离得近（悬在指针上方 200 像素）的时候会铺满整块平面，压平的印面一下就整块泛白
+// aa：法线在一个像素里转过多少（弧度）。窄的漆边上法线转得快，亮线比一个像素还细，不按它糊开就断成一串点
+float bulbV(vec3 n, vec3 v, vec3 l, float rough, float dl, float aa) {
+  float r = 4. / dl + rough * .22 + aa;
+  return 16. / (dl * dl) / (r * r) * smoothstep(cos(r * 1.6), cos(r * .3), dot(reflect(-v, n), l));
+}
+`;
+    const METAL_MAIN = `
+// 金属（火漆）投在底下的影子：顺着往灯那边走几步，哪一步的高度场高过光线，这一点就在影子里。
+// 盖在头像、卡面、托盘上，镶座才是立起来的，不是贴上去的一圈线
+float castSh(vec2 p) {
+  vec2 dl = uLampP.xy - p;
+  float D = max(length(dl), 1.), slope = uLampP.z / D, s = 0.;
+  vec2 dir = dl / D;
+  for (int k = 1; k <= 6; k++) { float st = float(k) * 2.6; s = max(s, smoothstep(0., 2.5, mH(p + dir * st) - st * slope)); }
+  return s;
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x - uVp.x, uVp.y + uVp.w - gl_FragCoord.y) / uDpr;
+  float a = mA(p);
+  if (a <= 0.) {
+    float sh = castSh(p);
+    if (sh <= .01) discard;
+    o = vec4(0, 0, 0, sh * .5);
+    return;
+  }
+  float e = .5, hc = mH(p);
+  float hx = mH(p + vec2(e, 0)) - mH(p - vec2(e, 0)), hy = mH(p + vec2(0, e)) - mH(p - vec2(0, e));
+  vec3 n = normalize(vec3(-hx, hy, 2. * e)), v = vec3(0, 0, 1);
+  vec3 F0 = mF0(p);
+  float rough = mR(p), nv = max(n.z, 1e-3);
+  vec3 F = F0 + (1. - F0) * pow(1. - nv, 5.);
+  vec3 lp = vec3(uLampP.x - p.x, p.y - uLampP.y, uLampP.z - hc);
+  float dl = length(lp);
+  vec3 l = lp / dl;
+  // 非金属（火漆）：有一层漫反射，按灯和棚里的散光照；镜面那一份只有 4% 上下，灯的高光是一粒亮点
+  vec3 kd = mD(p);
+  float spec = dot(kd, vec3(1)) > 0. ? bulbV(n, v, l, rough, dl, length(fwidth(n))) * 110. : ggxV(n, v, l, rough) * 9.;
+  vec3 c = F * (studioV(reflect(-v, n), rough) + spec * uLampI);
+  c += kd * (uLampI * 1.8 * max(dot(n, l), 0.) + .5 * (.6 + .4 * n.z));
+  // 缝里、凹处暗一点：周围一圈比自己高多少，就挡掉多少散光
+  float cav = 0.;
+  for (int i = 0; i < 6; i++) { float an = float(i) * 1.047; cav += max(0., mH(p + vec2(cos(an), sin(an)) * 2.5) - hc); }
+  c *= 1. - min(.6, cav * .06);
+  o = vec4(finishV(c) * a, a);
+}`;
+    const SRC = { gem: GEM_FS }, progs = {};
+    const build = name => {
+      const p = gl.createProgram();
+      const sh = [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, SRC[name]]].map(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; });
+      gl.linkProgram(p);
+      return { p, sh, U: null, bad: false };
+    };
+    const get = name => {
+      let P = progs[name];
+      if (!P) { if (!SRC[name]) return null; P = progs[name] = build(name); }
+      if (P.U) return P;
+      if (P.bad || (PAR && !gl.getProgramParameter(P.p, PAR.COMPLETION_STATUS_KHR))) return null;
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { console.error(name, P.sh.map(x => gl.getShaderInfoLog(x)).join('\n')); P.bad = true; return null; }
+      const U = {}, n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(P.p, i).name.replace(/\[0\]$/, ''); U[nm] = gl.getUniformLocation(P.p, nm); }
+      P.U = U;
+      return P;
+    };
+    gl.bindVertexArray(gl.createVertexArray());
+    const n3 = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
+    const BOX = [
+      [[-.5, .55, .67], .4, [.74, .67, 0], .28, [1.9, 1.86, 1.8], 2],
+      [[.85, -.05, .5], .05, [.05, -1, .1], .45, [2, 2.2, 2.5], 0],
+      [[-.6, -.7, .35], .04, [.76, -.65, 0], .3, [1.2, 1.15, 1.1], 0],
+      [[.05, -.45, .89], .35, [1, 0, 0], .22, [.55, .54, .52], 3],
+    ];
+    const BD = new Float32Array(16), BU = new Float32Array(16), BC = new Float32Array(16);
+    BOX.forEach(([d, w, u, h, c, g], i) => { BD.set([...n3(d), w], i * 4); BU.set([...n3(u), h], i * 4); BC.set([...c, g], i * 4); });
+    const studio = U => { gl.uniform4fv(U.uBoxD, BD); gl.uniform4fv(U.uBoxU, BU); gl.uniform4fv(U.uBoxC, BC); gl.uniform1f(U.uExpo, 1.45); };
+    // 每种切工的刻面数组只摊平一次
+    const flat = new WeakMap();
+    const planes = c => { let f = flat.get(c); if (!f) { f = new Float32Array(256); f.set(c.P.flat().slice(0, 256)); flat.set(c, f); } return f; };
+    // 刻字贴图（印章那一格用）：按文字缓存
+    const txts = new Map();
+    const txtTex = (text, fontsV) => {
+      const key = text + '|' + fontsV;
+      let t = txts.get(key);
+      if (!t) {
+        const d = Gem.carveTex(text);
+        const tex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, d.w, d.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, d.data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        t = { tex, w: d.w, h: d.h, G: d.G };
+        txts.set(key, t);
+      }
+      return t;
+    };
+    let fontsV = 0;
+    document.fonts.addEventListener('loadingdone', () => { fontsV++; });
+    const blank = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, blank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 128, 128, 0]));
+
+    const scenes = [], vis = new Set(), near = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))), { rootMargin: '60px' });
+    const io2 = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? near.add(e.target) : near.delete(e.target))), { rootMargin: '1200px 0px' });
+    const api = {
+      metal: (name, snippet) => { SRC[name] = METAL_HEAD + snippet + METAL_MAIN; },
+      // 登记一块画布：fn(R) 每帧画；host 是接指针的那个元素（指针在上面时灯跟着指针）
+      add(el, fn, host = el) {
+        const S = { el, fn, ctx: el.getContext('2d'), lamp: null, tgt: null, live: false };
+        scenes.push(S);
+        el._gx = S;
+        io.observe(el); io2.observe(el);
+        host.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); S.tgt = [e.clientX - r.left, e.clientY - r.top]; });
+        host.addEventListener('pointerleave', () => { S.tgt = null; });
+        return S;
+      },
+    };
+    const VP = new Float32Array(4);
+    // 一帧：看得见的画布逐块画。R 是给画法用的小工具箱
+    Gem.tick((dt, now) => {
+      if (document.documentElement.classList.contains('wait')) return;   // 主图还没出来：先不编不画，别和主图抢
+      for (const S of scenes) if (near.has(S.el)) { get('gem'); for (const m of S.mats || []) get(m); }
+      if (!vis.size) return;
+      const dpr = Math.min(devicePixelRatio || 1, 2), t = Gem.REDUCED ? 2 : now / 1000;
+      const jobs = [];
+      for (const S of scenes) if (vis.has(S.el)) { const w = S.el.clientWidth, h = S.el.clientHeight; if (w && h) jobs.push([S, w, h]); }
+      let mw = cv.width, mh = cv.height;
+      for (const [, w, h] of jobs) { mw = Math.max(mw, Math.ceil(w * dpr)); mh = Math.max(mh, Math.ceil(h * dpr)); }
+      if (mw > cv.width || mh > cv.height) { cv.width = mw; cv.height = mh; }
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enable(gl.SCISSOR_TEST);
+      for (const [S, w, h] of jobs) {
+        const W = Math.round(w * dpr), H = Math.round(h * dpr);
+        // 灯：默认在左上方；指针来了跟着指针（一阶跟随，快但不跳）
+        const def = [w * .12, -h * .25, 260], tg = S.tgt ? [S.tgt[0], S.tgt[1], 200] : def;
+        if (!S.lamp) S.lamp = tg.slice();
+        const k = Math.min(1, dt * 14);
+        for (let i = 0; i < 3; i++) S.lamp[i] += (tg[i] - S.lamp[i]) * k;
+        let ok = true;
+        gl.scissor(0, cv.height - H, W, H);
+        gl.viewport(0, cv.height - H, W, H);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        const R = {
+          w, h, dpr, t, dt,
+          // 一颗宝石：x、y 圆心（CSS 像素），r 腰半径，cut 切工，stone 材料，rot 宝石坐标到视线坐标的 3×3（按列），fade 透明度
+          gem({ x, y, r, cut, stone, rot, fade = 1, spp = 6, frost = 0, carve = null, bounces = 8, back = [.02, .0195, .021], foil = 0 }) {
+            const P = get('gem');
+            if (!P) { ok = false; return; }
+            const U = P.U, half = r * cut.ext * 1.12;
+            gl.useProgram(P.p);
+            studio(U);
+            VP.set([Math.round((x - half) * dpr), Math.round(cv.height - (y + half) * dpr), Math.round(half * 2 * dpr), Math.round(half * 2 * dpr)]);
+            gl.viewport(VP[0], VP[1], VP[2], VP[3]);
+            gl.uniform4fv(U.uVp, VP);
+            gl.uniformMatrix3fv(U.uRotM, false, rot);
+            gl.uniform1f(U.uZoom, half / r);
+            gl.uniform1f(U.uFade, fade);
+            gl.uniform3fv(U.uBack, back);
+            gl.uniform1i(U.uSpp, spp);
+            // 半径不到 40 个设备像素的宝石，棚里的小灯按大小糊开（越小越糊）
+            gl.uniform1f(U.uBlur, Math.min(.06, Math.max(0, (40 - r * dpr) / 40 * .07)));
+            const L = n3([S.lamp[0] - x, y - S.lamp[1], S.lamp[2]]);
+            gl.uniform3fv(U.uLampV, L);
+            gl.uniform1f(U.uLampI, 60);
+            gl.uniform4fv(U.uPl, planes(cut));
+            gl.uniform1i(U.uNp, cut.P.length);
+            gl.uniform1i(U.uGf, cut.gf);
+            gl.uniform4f(U.uGd, cut.gird[0], cut.gird[1], cut.gird[2], 0);
+            gl.uniform4f(U.uOpt, stone.n, stone.disp, frost, bounces);
+            gl.uniform3fv(U.uAbs, stone.abs);
+            gl.uniform3fv(U.uAbsC, Gem.absRGB(stone.abs));
+            gl.uniform4fv(U.uSmooth, cut.smooth || [0, 0, 0, 0]);
+            gl.uniform1f(U.uTop, cut.top);
+            gl.uniform1f(U.uFrostN, 9);
+            gl.uniform1f(U.uFoil, foil);
+            gl.uniform2f(U.uEng, 0, 0);
+            gl.activeTexture(gl.TEXTURE0);
+            if (carve) {
+              const T = txtTex(carve.text, fontsV);
+              gl.bindTexture(gl.TEXTURE_2D, T.tex);
+              gl.uniform4fv(U.uTxtBox, carve.box);
+              gl.uniform1f(U.uCarve, carve.depth);
+              gl.uniform2f(U.uTxtG, T.w / T.G / (2 * carve.box[2]) * carve.depth, T.h / T.G / (2 * carve.box[3]) * carve.depth);
+            } else { gl.bindTexture(gl.TEXTURE_2D, blank); gl.uniform1f(U.uCarve, 0); }
+            gl.uniform1i(U.uTxt, 0);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            gl.viewport(0, cv.height - H, W, H);
+          },
+          // 一块金属：整块画布都交给那段高度场（看不见的地方它自己 discard）；p 是传给 uP 的 16 个数
+          metal(name, p, tex, extra) {
+            const P = get(name);
+            if (!P) { ok = false; return; }
+            const U = P.U;
+            gl.useProgram(P.p);
+            studio(U);
+            VP.set([0, cv.height - H, W, H]);
+            gl.uniform4fv(U.uVp, VP);
+            gl.uniform1f(U.uDpr, W / w);
+            gl.uniform2f(U.uSize, w, h);
+            gl.uniform1f(U.uT, t);
+            gl.uniform3fv(U.uLampP, S.lamp);
+            gl.uniform1f(U.uLampI, 1);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, tex ? txtTex(tex, fontsV).tex : blank);
+            gl.uniform1i(U.uTex, 0);
+            gl.uniform3fv(U.uLampV, n3([S.lamp[0] - w / 2, h / 2 - S.lamp[1], S.lamp[2]]));
+            const PV = new Float32Array(16); if (p) PV.set(p.slice(0, 16));
+            gl.uniform4fv(U.uP, PV);
+            if (extra) extra(gl, U);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          },
+        };
+        S.fn(R);
+        if (!ok && !S.live) continue;   // 着色器还没编好：这一格先空着，下一帧再来
+        if (S.el.width !== W || S.el.height !== H) { S.el.width = W; S.el.height = H; }
+        S.ctx.clearRect(0, 0, W, H);
+        S.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+        if (ok && !S.live) { S.live = true; S.el.setAttribute('data-on', ''); }
+      }
+      gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
+    });
+    // 方向小工具：宝石先绕自己的轴转 spin，再往看的人这边倒 tilt（弧度），roll 是侧倾；返回按列排的 3×3
+    api.orient = (tilt, spin, roll = 0) => {
+      const cs = Math.cos(spin), ss = Math.sin(spin), ct = Math.cos(tilt), st = Math.sin(tilt), cr = Math.cos(roll), sr = Math.sin(roll);
+      // R = Rz(roll) · Rx(-tilt) · Rz(spin)
+      const A = [[cs, -ss, 0], [ss, cs, 0], [0, 0, 1]];
+      const B = [[1, 0, 0], [0, ct, st], [0, -st, ct]];
+      const C = [[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]];
+      const mul = (X, Y) => X.map((r, i) => [0, 1, 2].map(j => r[0] * Y[0][j] + r[1] * Y[1][j] + r[2] * Y[2][j]));
+      const M = mul(C, mul(B, A));
+      return new Float32Array([M[0][0], M[1][0], M[2][0], M[0][1], M[1][1], M[2][1], M[0][2], M[1][2], M[2][2]]);
+    };
+    return api;
+  })();
+  if (!GemGL) document.documentElement.classList.add('nogl');
+</script>
+
+
+
+<script data-part="gem-metal">
+  // 镶座：几格共用的一段金属高度场——包镶的圈、爪、密钉镶的小珠、卡片的框、空座和横条。
+  // 法线、打光（擦亮的金属按 GGX 加柔光棚）和往底下投的影子都在共用的那段里算；爪和珠压在宝石上面，单独第二遍画（layer 1）
+  GemGL && GemGL.metal('setting', `
+// 一组零件，每个三个 vec4：A、B 是形状参数，C = (种类, 金属, 高度, 第几层)。
+// 种类：0 圈（A = 圆心 xy、内半径、圈宽；B = 椭圆扁度、要不要座底、截面 0 圆线 1 包镶壁）
+//       1 爪（A = 爪尖 xy、朝外的方向 xy；B = 长、宽）  2 珠（A = 圆心 xy、半径）
+//       3 框（A = 中心 xy、半宽、半高；B = 圆角、框宽、截面）  4 横条（A = 起点 x、终点 x、中线 y、半宽）
+// 金属：0 黄金、1 铂金、2 玫瑰金、3 银、4 素铁；+10 是没抛光的座底。第 0 层画在宝石底下，第 1 层（爪、珠）压在宝石上面
+uniform vec4 uA[40], uB[40], uC[40];
+uniform int uN;
+uniform float uLayer;
+// 截面：圆线是半圆；包镶壁内侧几乎直上直下、顶上一道圆角、外侧斜着下来
+float prof(float t, float H, float bz) {
+  t = clamp(t, 0., 1.);
+  if (bz < .5) { float u = 2. * t - 1.; return H * sqrt(max(0., 1. - u * u)); }
+  return H * sqrt(smoothstep(0., .24, t)) * (1. - .45 * smoothstep(.4, 1., t));
+}
+// 锻打的锤印：一个个浅的圆坑，按格子撒，每格一个（位置、大小错开）。返回离最近那个坑心多远（0 是坑底）
+float hammer(vec2 p) {
+  vec2 g = p / 3.4, i = floor(g), f = fract(g);
+  float d = 1.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(x, y);
+    vec3 hs = hashV3(i + o + 7.);
+    d = min(d, length(o + hs.xy - f) * (.75 + .5 * hs.z));
+  }
+  return d;
+}
+// 返回 (高度, 覆盖, 金属, 这一点在它那个零件里有多高 0–1)：最后一项用来找磨亮的高处
+vec4 setting(vec2 p) {
+  float h = -1., a = 0., m = 0., inner = 0., top = 0.;
+  for (int i = 0; i < uN; i++) {
+    vec4 A = uA[i], B = uB[i], C = uC[i];
+    if (abs(C.w - uLayer) > .5) continue;
+    int ty = int(C.x + .5);
+    float H = C.z, hh = -1., cov = 0., mt = C.y;
+    if (ty == 0) {
+      vec2 q = p - A.xy; q.y /= max(B.x, .2);
+      float d = length(q);
+      if (d > A.z + A.w + 2.) continue;
+      cov = smoothstep(A.z - .6, A.z + .6, d) * smoothstep(A.z + A.w + .6, A.z + A.w - .6, d);
+      hh = prof((d - A.z) / A.w, H, B.z);
+      inner = max(inner, smoothstep(A.z + .6, A.z - .6, d));
+      // 空座：圈里一圈托台，中间留个透光的孔（底下暗）；和圈同一种金属，只是没抛光
+      float ac = B.y * smoothstep(A.z + .6, A.z - .6, d) * smoothstep(A.z * .42 - .6, A.z * .42 + .6, d);
+      if (ac > .5 && hh * cov < H * .3) { hh = H * .3 * smoothstep(A.z * .38, A.z * .52, d); mt += 10.; cov = 1.; }
+    } else if (ty == 1) {
+      // 爪：从外面伸过来扣住边，根部粗、尖上细，越往根部越高（爪是折过来压下去的）
+      vec2 q = p - A.xy, dir = A.zw;
+      float s = clamp(dot(q, dir) / B.x, 0., 1.), w = B.y * mix(.62, 1., s);
+      float d = length(q - dir * s * B.x);
+      if (d > w + 1.) continue;
+      cov = smoothstep(w + .6, w - .6, d);
+      hh = H * mix(.75, 1., s) * pow(max(0., 1. - d * d / (w * w)), .3);
+    } else if (ty == 2) {
+      float d = length(p - A.xy);
+      if (d > A.z + 1.) continue;
+      cov = smoothstep(A.z + .6, A.z - .6, d);
+      hh = H * max(0., 1. - d * d / (A.z * A.z));
+    } else if (ty == 3) {
+      float d = sdRound(p - A.xy, A.zw, B.x);
+      if (d > 1. || d < -B.y - 1.) { if (d < -B.y) inner = 1.; continue; }
+      cov = smoothstep(.6, -.6, d) * smoothstep(-B.y - .6, -B.y + .6, d);
+      hh = prof((d + B.y) / B.y, H, B.z);
+      inner = max(inner, smoothstep(-B.y + .6, -B.y - .6, d));
+    } else {
+      float d = length(p - vec2(clamp(p.x, A.x, A.y), A.z)), t = min(d / A.w, 1.);
+      cov = smoothstep(A.w + .6, A.w - .6, d) * (1. - inner);
+      hh = H * sqrt(1. - t * t);
+    }
+    if (cov > .5 && hh > h) { h = hh; m = mt; top = hh / max(H, 1e-3); }
+    a = max(a, cov);
+  }
+  // 素铁：打出来的，表面一个个浅浅的锤印（高光碎成一片片，不是一道连着的镜面）
+  if (abs(m - 4.) < .5 && h > 0.) h -= .42 * pow(1. - smoothstep(0., .85, hammer(p)), 2.);
+  return vec4(max(h, 0.), a, m, top);
+}
+float mH(vec2 p) { return setting(p).x; }
+float mA(vec2 p) { return setting(p).y; }
+// 素铁表面是一层发黑的氧化皮（反射只有一成上下、糙），只在最高的那道脊和铆钉头上被手磨亮，露出钢的本色
+float worn(vec4 s) { return smoothstep(.92, .995, s.w); }
+vec3 mF0(vec2 p) {
+  vec4 s = setting(p);
+  float m = mod(s.z, 10.);
+  if (m > 3.5) return mix(vec3(.09, .088, .086), vec3(.48, .48, .49), worn(s));
+  return m < .5 ? vec3(1., .76, .34) : m < 1.5 ? vec3(.76, .74, .71) : m < 2.5 ? vec3(.97, .67, .54) : vec3(.96, .94, .9);
+}
+float mR(vec2 p) { vec4 s = setting(p); return s.z > 9.5 ? .3 : s.z > 3.5 ? mix(.55, .3, worn(s)) : .14; }
+vec3 mD(vec2 p) { return vec3(0); }
+`);
+  // 把一组零件打包成 uniform。parts 里每个是下面几个小函数之一的返回值
+  const Part = {
+    ring: ({ x, y, r, w, metal = 0, h = 3, e = 1, cup = 0, bezel = 0, layer = 0 }) => [[x, y, r, w], [e, cup, bezel, 0], [0, metal, h, layer]],
+    claw: ({ x, y, dx, dy, len, w, metal = 0, h = 3, layer = 1 }) => [[x, y, dx, dy], [len, w, 0, 0], [1, metal, h, layer]],
+    bead: ({ x, y, r, metal = 0, h = 2, layer = 1 }) => [[x, y, r, 0], [0, 0, 0, 0], [2, metal, h, layer]],
+    frame: ({ x, y, hw, hh, cr, w, metal = 0, h = 3, bezel = 1, layer = 0 }) => [[x, y, hw, hh], [cr, w, bezel, 0], [3, metal, h, layer]],
+    bar: ({ x0, x1, y, hw, metal = 0, h = 2, layer = 0 }) => [[x0, x1, y, hw], [0, 0, 0, 0], [4, metal, h, layer]],
+  };
+  const Setting = (parts, layer = 0) => (gl, U) => {
+    const A = new Float32Array(160), B = new Float32Array(160), C = new Float32Array(160);
+    parts.slice(0, 40).forEach(([a, b, c], i) => { A.set(a, i * 4); B.set(b, i * 4); C.set(c, i * 4); });
+    gl.uniform4fv(U.uA, A); gl.uniform4fv(U.uB, B); gl.uniform4fv(U.uC, C);
+    gl.uniform1i(U.uN, Math.min(40, parts.length));
+    gl.uniform1f(U.uLayer, layer);
+  };
+</script>
+
+<script data-part="tiers">
+  // 段位：每级一种宝石、一种切法。data-level 是当前第几级（0 起）；到过的是切好的，没到的还是那种矿物的原石。
+  // 换级的时候，那颗先缩小、蒙上一层磨砂退下去，换成另一个样子再长回来
+  (() => {
+    const B = Gem.brilliant();
+    const TIERS = [
+      ['quartz',   Gem.dome({ rings: [[12, 16], [12, 40], [6, 68]], h: .85 }),  'quartz', .05],   // 水晶：玫瑰切（荷兰式，高约直径的四成），平底尖顶，底下衬银箔
+      ['garnet',   Gem.dome({ rings: [[16, 8], [16, 28], [16, 50], [8, 74]], h: .62, top: 1, smooth: 1 }), 'dodeca', .25],   // 石榴石：素面弧面
+      ['topaz',    Gem.scale(B, 1.3, 1),                                         'topaz', .08],    // 托帕石：椭圆形
+      ['emerald',  Gem.step(),                                                   'beryl', .12],    // 祖母绿：阶梯切
+      ['sapphire', Gem.step({ len: 1, wid: 1, corner: .42 }),                    'barrel', .35],   // 蓝宝石：方形阶梯切
+      ['ruby',     Gem.cushion(),                                                'tabular', .35],  // 红宝石：垫形
+      ['diamond',  B,                                                            'oct', .45],      // 钻石：标准圆钻型
+    ].map(([st, cut, kind, fr], i) => ({ stone: Gem.STONES[st], cut, rough: Gem.rough(kind, i + 3), fr }));
+    // 玫瑰切的水晶平底朝下：老首饰里这种石头底下衬一片擦亮的银箔，光从箔上反回来再从刻面出去，透明的水晶才是亮的（不衬就是一块黑玻璃）
+    TIERS[0].foil = .88;
+    document.querySelectorAll('.tiers').forEach(el => {
+      const cv = el.querySelector('canvas'), btns = [...el.querySelectorAll('button')];
+      let level = Math.max(0, Math.min(6, +el.dataset.level || 0));
+      const S = TIERS.map((T, i) => ({ cut: i <= level, k: 1 }));
+      const sync = () => btns.forEach((b, i) => { b.setAttribute('aria-checked', String(i === level)); b.classList.toggle('got', i <= level); b.tabIndex = i === level ? 0 : -1; });
+      sync();
+      const pick = i => { level = i; el.dataset.level = i; sync(); };
+      btns.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+      el.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (d) { e.preventDefault(); pick(Math.max(0, Math.min(6, level + d))); btns[level].focus(); }
+      });
+      if (!GemGL) return;
+      GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect();
+        btns.forEach((b, i) => {
+          const ir = b.firstElementChild.getBoundingClientRect(), T = TIERS[i], s = S[i];
+          // 换样子：k 降到 0（缩小、磨砂、淡出），换形，再升回 1
+          const want = i <= level;
+          if (want !== s.cut) { s.k -= R.dt * 5; if (s.k <= 0) { s.k = 0; s.cut = want; } }
+          else s.k = Math.min(1, s.k + R.dt * 4);
+          const e = s.k * s.k * (3 - 2 * s.k), cur = i === level;
+          const r = ir.width * (cur ? .44 : .34) * (s.cut ? 1 : .92) * (.75 + .25 * e);
+          const spin = R.t * (cur ? .35 : .12) + i * 1.7;
+          R.gem({
+            x: ir.left - cr.left + ir.width / 2, y: ir.top - cr.top + ir.height / 2, r,
+            cut: s.cut ? T.cut : T.rough, stone: T.stone,
+            rot: s.cut ? GemGL.orient(.62, spin) : GemGL.orient(1.1 + i * .2, spin * .7, .5 + i),
+            frost: s.cut ? (1 - e) * .5 : T.fr + (1 - e) * .3, fade: .25 + .75 * e, foil: s.cut && T.foil ? T.foil : 0,
+            spp: cur ? 9 : 6,
+          });
+        });
+      }, el);
+    });
+  })();
+</script>
+<script data-part="wallet">
+  // 宝石余额：data-value 是余额；点一档充值，数字滚上去，旁边飘一个 +多少，图标那颗宝石转快一下
+  (() => {
+    // 包装纸：行里装散钻用的折纸，外面一层白纸，里面衬一层深蓝的衬纸（四边露出一线白）。先顺着长边折成三折、两头再折回来，
+    // 打开以后折痕还在：中间一块平的，宝石倒在这儿；四周翻开的纸沿着折痕翘起来，迎着灯的那几片亮、背着的暗。
+    // 三张纸随手放的，各歪一点。uP[0..2]：三张纸的中心和半宽、半高（CSS 像素）；uG：纸上每颗宝石（中心、半径、离纸多高），
+    // 按指针那盏灯的位置往纸上投影子
+    GemGL && GemGL.metal('parcel', `
+uniform vec4 uG[16];
+uniform int uNg;
+vec4 paper(vec2 p) {   // (高度, 覆盖, 衬纸 0–1, 第几张)
+  for (int i = 0; i < 3; i++) {
+    vec4 R = uP[i];
+    float an = i == 0 ? -.045 : i == 1 ? .03 : -.02, ca = cos(an), sa = sin(an);
+    vec2 q = mat2(ca, sa, -sa, ca) * (p - R.xy);
+    float d = sdRound(q, R.zw, 2.);
+    if (d > 1.) continue;
+    // 折痕：横的两道把纸分成三折，竖的两道是两头折回来的地方。折痕外面的纸往上翘，每过一道折痕再翘一截；
+    // 折痕本身是一道细的凹线（纸被压过）
+    vec2 c = vec2(R.z * .58, R.w / 3.), e = abs(q) - c;
+    float h = max(0., e.x) * .12 + max(0., e.y) * .16;
+    h -= .22 * (exp(-e.x * e.x * .3) * step(abs(q.y), R.w) + exp(-e.y * e.y * .3) * step(abs(q.x), R.z));
+    h += .6 * smoothstep(-5., 0., d);                                              // 纸边卷起一点
+    h += .035 * (hashV(floor(p * .9)) + hashV(floor(p * .37) + 9.) - 1.);         // 纤维：深浅不一的细小起伏
+    return vec4(h, smoothstep(.6, -.6, d), smoothstep(-2.2, -3., d), float(i));
+  }
+  return vec4(0, 0, 0, -1);
+}
+float mH(vec2 p) { return paper(p).x; }
+float mA(vec2 p) { return paper(p).y; }
+vec3 mF0(vec2 p) { return vec3(.035); }
+float mR(vec2 p) { return .62; }
+// 纸上宝石的影子：每颗宝石离纸有一点高度，影子按灯的方向错开，离得越远边越软；正底下再暗一圈（贴着纸的那一点挡掉了散光）
+float gemSh(vec2 p) {
+  float sh = 0.;
+  for (int i = 0; i < uNg; i++) {
+    vec4 g = uG[i];
+    vec2 o = (g.xy - uLampP.xy) * g.w / max(uLampP.z - g.w, 20.);
+    float soft = g.z * .35 + length(o) * .4;
+    sh = max(sh, .75 * smoothstep(g.z * .9 + soft, g.z * .9 - soft, length(p - g.xy - o)));
+    sh = max(sh, .5 * smoothstep(g.z * .8, g.z * .2, length(p - g.xy)));
+  }
+  return sh;
+}
+vec3 mD(vec2 p) {
+  vec4 s = paper(p);
+  if (s.w < 0.) return vec3(0);
+  vec3 c = mix(vec3(.46, .45, .41), vec3(.007, .011, .03), s.z);
+  return c * (.94 + .12 * hashV(floor(p * .8) + 3.)) * (1. - gemSh(p));
+}
+`);
+    const CUT = Gem.brilliant(), STONE = Gem.STONES.sky;
+    // 一小堆宝石：每颗 [x, y（相对格子中心，按半宽算）, 大小, 倾角, 转角]；按 y 从后往前画
+    const PILES = {
+      1: [[0, .02, .36, .5, .3]],
+      4: [[-.24, -.12, .22, .62, 1], [.25, -.14, .21, .5, 2.1], [-.04, .14, .25, .3, .4], [.3, .18, .2, .7, 3]],
+      9: [[-.38, -.22, .17, .7, .5], [-.02, -.26, .18, .55, 2.4], [.36, -.2, .17, .66, 4], [-.24, -.02, .2, .42, 1.3],
+          [.14, -.04, .21, .72, 5.1], [.44, .06, .18, .35, .9], [-.4, .22, .19, .6, 3.3], [-.02, .2, .23, .25, 2], [.34, .26, .2, .5, 4.4]],
+    };
+    const fmt = n => Math.round(n).toLocaleString('en-US');
+    document.querySelectorAll('.wallet').forEach(el => {
+      const cv = el.querySelector('canvas'), icon = el.querySelector('.bal i'), num = el.querySelector('.bal b'), em = el.querySelector('.bal em');
+      const packs = [...el.querySelectorAll('.packs button')];
+      let val = +el.dataset.value || 0, shown = val, from = val, k = 1, boost = 0, spin = 0;
+      num.textContent = fmt(val);
+      // 滚到新的余额；涨了的话旁边飘一个 +多少，图标那颗宝石转快一下
+      const go = v => {
+        const add = v - val;
+        from = shown; val = v; k = 0;
+        if (add > 0) { boost = 1; em.textContent = '+' + fmt(add); em.classList.remove('on'); void em.offsetWidth; em.classList.add('on'); }
+      };
+      packs.forEach(b => b.addEventListener('click', () => { go(val + (+b.dataset.add || 0)); el.dataset.value = val; }));
+      // 外面改 data-value（比如服务器回来了新余额）：一样滚过去
+      new MutationObserver(() => { const v = +el.dataset.value; if (Number.isFinite(v) && v !== val) go(v); }).observe(el, { attributes: true, attributeFilter: ['data-value'] });
+      Gem.tick(dt => {
+        if (k < 1) { k = Math.min(1, k + dt / .9); const e = 1 - Math.pow(1 - k, 3); shown = from + (val - from) * e; num.textContent = fmt(shown); }
+        boost = Math.max(0, boost - dt * .9);
+        spin += dt * (.35 + boost * boost * 9);
+      });
+      if (!GemGL) return;
+      const S = GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+        R.gem({ x: ir.left - cr.left + ir.width / 2, y: ir.top - cr.top + ir.height / 2, r: ir.width * .4, cut: CUT, stone: STONE, rot: GemGL.orient(.5, Gem.REDUCED ? 0 : spin), spp: 6 });
+        // 先铺三张包装纸，再把宝石倒上去
+        const at = packs.map(b => { const br = b.firstElementChild.getBoundingClientRect(); return [br.left - cr.left + br.width / 2, br.top - cr.top + br.height / 2, br.width / 2, br.height / 2]; });
+        const P = new Array(16).fill(0), G = new Float32Array(64), gems = [];
+        at.forEach(([x, y, hw, hh], j) => P.splice(j * 4, 4, x, y, hw - 3, hh - 3));
+        packs.forEach((b, j) => {
+          const [cx, cy, hw] = at[j];
+          for (const [x, y, s, tilt, sp] of PILES[b.dataset.n] || PILES[1]) gems.push({ x: cx + x * hw, y: cy + y * hw, r: s * hw, tilt, sp });
+        });
+        gems.slice(0, 16).forEach((g, i) => G.set([g.x, g.y, g.r, g.r * .55], i * 4));
+        R.metal('parcel', P, null, (gl, U) => { gl.uniform4fv(U.uG, G); gl.uniform1i(U.uNg, Math.min(16, gems.length)); });
+        for (const g of gems) R.gem({ x: g.x, y: g.y, r: g.r, cut: CUT, stone: STONE, rot: GemGL.orient(g.tilt, g.sp + R.t * .05, g.sp * 2) });
+      }, el);
+      S.mats = ['parcel'];
+    });
+  })();
+</script>
+<script data-part="rarity">
+  // 稀有度：每块名牌一个金属框（框的截面是包镶壁那样的，内侧立着），四个角按稀有度镶东西。
+  // 框、铆钉、包镶的圈画在宝石底下，爪单独再画一遍压在宝石上面
+  (() => {
+    const ST = Gem.STONES, B = Gem.brilliant(), OV = Gem.scale(B, 1.25, 1);
+    const cab = Gem.dome({ rings: [[16, 8], [16, 28], [16, 50], [8, 74]], h: .62, top: 1, smooth: 1 });
+    // 每档：金属（0 黄金、1 铂金、3 银、4 素铁）、框宽、框高；gems：[第几个角（左上、右上、左下、右下）, 怎么镶, 切工, 宝石]
+    const TIER = [
+      { metal: 4, w: 4.5, h: 3.6, gems: [] },
+      { metal: 3, w: 5, h: 4.2, gems: [[0, 'bezel', cab, ST.sapphire]] },
+      { metal: 0, w: 5.5, h: 4.6, gems: [[0, 'claw', OV, ST.amethyst], [3, 'claw', OV, ST.amethyst]] },
+      { metal: 1, w: 6, h: 5, gems: [0, 1, 2, 3].map(k => [k, 'claw', B, ST.diamond]) },
+    ];
+    document.querySelectorAll('.rarity').forEach(el => {
+      const cv = el.querySelector('canvas'), plates = [...el.querySelectorAll('.plate')];
+      if (!GemGL) return;
+      const S = GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect(), parts = [], gems = [];
+        plates.forEach((pl, i) => {
+          const r = pl.getBoundingClientRect(), T = TIER[i] || TIER[0];
+          const x = r.left - cr.left + r.width / 2, y = r.top - cr.top + r.height / 2, hw = r.width / 2, hh = r.height / 2;
+          parts.push(Part.frame({ x, y, hw, hh, cr: 12, w: T.w, metal: T.metal, h: T.h }));
+          // ins：宝石放在角上离边多远；ib：铆钉、小珠压在圆角那段框的正中（框的圆角半径 12）
+          const g = 9.5, ins = 6, ib = 12 - (12 - T.w / 2) / Math.SQRT2;
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy], k) => {
+            const px = x + sx * (hw - ins), py = y + sy * (hh - ins), G = T.gems.find(q => q[0] === k);
+            // 没镶宝石的角：钉一颗圆头铆钉（素铁）或一粒小珠，顶上高出框一截，才看得出是钉上去的
+            if (!G) { const iron = T.metal === 4; parts.push(Part.bead({ x: x + sx * (hw - ib), y: y + sy * (hh - ib), r: iron ? 4.4 : 3.6, metal: T.metal, h: T.h + (iron ? 1.9 : 1.3), layer: 0 })); return; }
+            const [, how, cut, stone] = G;
+            if (how === 'bezel') parts.push(Part.ring({ x: px, y: py, r: g * .9, w: 3, metal: T.metal, h: 4.4, bezel: 1 }));
+            else for (let j = 0; j < 4; j++) {
+              const an = Math.PI / 4 + j * Math.PI / 2, dx = Math.cos(an), dy = Math.sin(an);
+              parts.push(Part.claw({ x: px + dx * g * .82, y: py + dy * g * .82, dx, dy, len: g * .3, w: g * .26, metal: T.metal, h: 3.6 }));
+            }
+            gems.push({ x: px, y: py, r: g * (cut === OV ? .78 : cut === cab ? .9 : .88), cut, stone, rot: GemGL.orient(.14, R.t * (i === 3 ? .3 : .08) + k * 1.3 + i), spp: 6 });
+          });
+        });
+        R.metal('setting', [0], null, Setting(parts, 0));
+        gems.forEach(g => R.gem(g));
+        R.metal('setting', [0], null, Setting(parts, 1));
+      }, el);
+      S.mats = ['setting'];
+    });
+  })();
+</script>
+<script data-part="progress">
+  // 进度条：data-value / data-max。新镶上的那颗从上面落进座里（大一点、淡入），满了以后一道光从左扫到右
+  (() => {
+    const CUT = Gem.brilliant(), STONE = Gem.STONES.pink;
+    document.querySelectorAll('.prog').forEach(el => {
+      const cv = el.querySelector('canvas'), seats = [...el.querySelectorAll('.seats i')], cap = el.querySelector('.cap b');
+      const max = seats.length;
+      let val = Math.max(0, Math.min(max, +el.dataset.value || 0)), sweep = -1;
+      const drop = seats.map((_, i) => (i < val ? 1 : 0));
+      seats.forEach((s, i) => s.classList.toggle('on', i < val));
+      const set = v => {
+        val = v; el.dataset.value = v; el.setAttribute('aria-valuenow', v); cap.textContent = v;
+        seats.forEach((s, i) => s.classList.toggle('on', i < v));
+        if (v === max) sweep = 0;
+        drop.forEach((d, i) => { if (i >= v) drop[i] = 0; });
+      };
+      el.addEventListener('click', () => set(val >= max ? 0 : val + 1));
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); set(val >= max ? 0 : val + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); set(Math.max(0, val - 1)); } });
+      if (!GemGL) return;
+      const S = GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect();
+        const at = seats.map(s => { const r = s.getBoundingClientRect(); return [r.left - cr.left + r.width / 2, r.top - cr.top + r.height / 2, r.width / 2]; });
+        const h = at[0][2], ring = h * .62;
+        const parts = at.map(([x, y]) => Part.ring({ x, y, r: ring, w: h * .22, metal: 0, h: h * .2, cup: 1, bezel: 1 }));
+        parts.push(Part.bar({ x0: at[0][0], x1: at[max - 1][0], y: at[0][1], hw: h * .13, metal: 0, h: h * .06 }));
+        R.metal('setting', [0], null, Setting(parts));
+        // 满了：灯从左边扫到右边一趟
+        if (sweep >= 0) { sweep += R.dt * .9; if (sweep > 1.2) sweep = -1; }
+        at.forEach(([x, y], i) => {
+          if (i >= val) return;
+          drop[i] = Gem.REDUCED ? 1 : Math.min(1, drop[i] + R.dt * 3.2);
+          const e = 1 - Math.pow(1 - drop[i], 3);
+          R.gem({ x, y: y - (1 - e) * h * .5, r: ring * (1.25 - .25 * e), cut: CUT, stone: STONE, fade: e, rot: GemGL.orient(.16, i * 1.3 + R.t * .1), spp: 6 });
+        });
+        if (sweep >= 0) S.tgt = [at[0][0] + (at[max - 1][0] - at[0][0]) * sweep, at[0][1]];
+      }, el);
+      S.mats = ['setting'];
+    });
+  })();
+</script>
+<script data-part="avatar">
+  // 头像框：脸是普通的 DOM（图片或首字），框画在上面的画布里。爪和碎钻的爪单独第二遍画，压在脸和宝石上面
+  (() => {
+    const B = Gem.brilliant(), PINK = Gem.STONES.pink, DIA = Gem.STONES.diamond;
+    document.querySelectorAll('.avatars').forEach(el => {
+      const cv = el.querySelector('canvas'), avs = [...el.querySelectorAll('.ava')];
+      avs.forEach(a => {
+        const f = a.querySelector('.face'), src = f.dataset.src;
+        if (src) { f.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`; f.textContent = ''; }
+        else f.textContent = [...Gem.brand][0].toUpperCase();
+      });
+      if (!GemGL) return;
+      const S = GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect(), parts = [], gems = [];
+        avs.forEach(a => {
+          const fr = a.querySelector('.face').getBoundingClientRect();
+          const x = fr.left - cr.left + fr.width / 2, y = fr.top - cr.top + fr.height / 2, r = fr.width / 2, kind = a.dataset.set;
+          if (kind === 'bezel') {
+            // 金包镶：一圈高高的金壁把头像围住，往头像上投一圈影子；底下再包镶一粒粉钻
+            parts.push(Part.ring({ x, y, r: r * .96, w: r * .2, metal: 0, h: r * .2, bezel: 1 }));
+            const gy = y + r * 1.07, gr = r * .15;
+            parts.push(Part.ring({ x, y: gy, r: gr, w: r * .06, metal: 0, h: r * .1, bezel: 1 }));
+            gems.push({ x, y: gy, r: gr, cut: B, stone: PINK, rot: GemGL.orient(.15, R.t * .25) });
+          } else if (kind === 'prong') {
+            // 铂金六爪：底下一圈细托圈，六个爪从外面伸过来、扣住头像的边
+            parts.push(Part.ring({ x, y, r: r * .97, w: r * .09, metal: 1, h: r * .08 }));
+            for (let k = 0; k < 6; k++) {
+              const an = Math.PI / 6 + k * Math.PI / 3, dx = Math.cos(an), dy = Math.sin(an);
+              parts.push(Part.claw({ x: x + dx * r * .9, y: y + dy * r * .9, dx, dy, len: r * .13, w: r * .115, metal: 1, h: r * .13 }));
+            }
+          } else {
+            // 玫瑰金密钉镶：一圈宽的金台上一圈碎钻，每两粒之间一颗小金珠，同时压住两边的钻（共用的爪）
+            parts.push(Part.ring({ x, y, r: r * .97, w: r * .34, metal: 2, h: r * .1, bezel: 1 }));
+            const n = 18, rr = r * 1.14;
+            for (let k = 0; k < n; k++) {
+              const an = k / n * Math.PI * 2 + .17, bn = an + Math.PI / n;
+              gems.push({ x: x + Math.cos(an) * rr, y: y + Math.sin(an) * rr, r: r * .105, cut: B, stone: DIA, rot: GemGL.orient(.12, k * 2.1 + R.t * .15) });
+              parts.push(Part.bead({ x: x + Math.cos(bn) * rr, y: y + Math.sin(bn) * rr, r: r * .066, metal: 2, h: r * .035 }));
+            }
+          }
+        });
+        R.metal('setting', [0], null, Setting(parts, 0));
+        gems.forEach(g => R.gem(g));
+        R.metal('setting', [0], null, Setting(parts, 1));
+      }, el);
+      S.mats = ['setting'];
+    });
+  })();
+</script>
+<script data-part="swatch">
+  // 宝石色板：点一颗选它。选中那颗镶进金圈、转起来；色值写到整格的 --theme 上，再发一个 change 事件
+  (() => {
+    const CUT = Gem.brilliant();
+    document.querySelectorAll('.swatch').forEach(el => {
+      const cv = el.querySelector('canvas'), btns = [...el.querySelectorAll('[role="radio"]')], out = el.querySelector('output');
+      let cur = Math.max(0, btns.findIndex(b => b.getAttribute('aria-checked') === 'true'));
+      btns.forEach(b => b.style.setProperty('--g', b.dataset.hex));
+      const lift = btns.map((_, i) => (i === cur ? 1 : 0));
+      const pick = i => {
+        cur = i;
+        btns.forEach((b, j) => { b.setAttribute('aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+        const b = btns[i];
+        el.style.setProperty('--theme', b.dataset.hex);
+        out.innerHTML = `<b>${b.getAttribute('aria-label')}</b><code>${b.dataset.hex}</code>`;
+        el.dispatchEvent(new CustomEvent('change', { detail: { stone: b.dataset.stone, hex: b.dataset.hex } }));
+      };
+      btns.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+      el.addEventListener('keydown', e => {
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (d) { e.preventDefault(); pick((cur + d + btns.length) % btns.length); btns[cur].focus(); }
+      });
+      pick(cur);
+      if (!GemGL) return;
+      const S = GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect();
+        const at = btns.map(b => { const r = b.getBoundingClientRect(); return [r.left - cr.left + r.width / 2, r.top - cr.top + r.height / 2, r.width / 2]; });
+        btns.forEach((_, i) => { lift[i] += ((i === cur ? 1 : 0) - lift[i]) * Math.min(1, R.dt * 9); });
+        const [x, y, h] = at[cur];
+        R.metal('setting', [0], null, Setting([Part.ring({ x, y, r: h * .7, w: h * .2, metal: 0, h: h * .2, bezel: 1 })]));
+        at.forEach(([x, y, h], i) => R.gem({
+          x, y, r: h * (.6 + .1 * lift[i]), cut: CUT, stone: Gem.STONES[btns[i].dataset.stone],
+          // 选中的那颗几乎正对着看（倾角 0.08）：台面是一块平镜，倾角 θ 时整块台面都反射 2θ 那个方向，
+          // 0.15 上下正好对上左上方那盏灯，整块台面会一直白着；放平以后台面里是看的人自己挡出来的那块暗影
+          rot: GemGL.orient(.35 - .27 * lift[i], i * 1.9 + R.t * (.06 + .3 * lift[i])), spp: lift[i] > .5 ? 9 : 6,
+        }));
+      }, el);
+      S.mats = ['setting'];
+    });
+  })();
+</script>
+<script data-part="seal">
+  // 印石：平顶的椭圆弧面（顶上一块平台面，四周是光滑的弧），字镜像刻在台面上；火漆：一滩红漆，中间被印石压平，字凸起来，压出来的边上鼓起一圈。
+  // data-text 换字；点火漆重盖一次，发一个 seal 事件
+  (() => {
+    GemGL && GemGL.metal('wax', `
+float waxH(vec2 p) {
+  vec2 q = p - uP[0].xy;
+  float d = length(q), an = atan(q.y, q.x), R = uP[0].z * mix(.86, 1., uP[2].x), k = uP[0].w;
+  float Rr = R * (1. + .045 * sin(an * 5. + 1.3) + .025 * sin(an * 11. + 4.) + .015 * sin(an * 19. + .7));
+  float H = R * .16;
+  // 漆滩：边上圆圆地塌下去；中间也不是平的，表面张力让整滩微微鼓起来
+  float t = clamp((d - Rr * .7) / (Rr * .3), 0., 1.), h = H * sqrt(1. - t * t) * (1. - .22 * d * d / (Rr * Rr));
+  // 压痕：和印石一样的椭圆，里面压平、字凸起来；压痕边上被挤起一圈
+  vec2 e = q / uP[1].zw;
+  float de = length(e);
+  // k：印石压下去的程度（盖章时从 0 到 1）——压平、字、挤起来的那一圈都跟着它出来
+  float press = smoothstep(1.02, .96, de) * k;
+  float ridge = exp(-pow((de - 1.06) / .07, 2.)) * H * .35 * k;
+  vec2 uv = q / uP[1].xy * .5 + .5;
+  float rel = (uv.x > 0. && uv.y > 0. && uv.x < 1. && uv.y < 1.) ? textureLod(uTex, vec2(uv.x, uv.y), 0.).r : 0.;
+  h = mix(h, H * .55 + rel * H * .28, press) + ridge;
+  // 漆里的小气泡
+  vec2 g = p * .22;
+  vec3 hb = hashV3(floor(g) + 2.);
+  float bub = hb.z > .8 ? smoothstep(.16, .05, length(fract(g) - hb.xy * .6 - .2)) : 0.;
+  return h - bub * H * .08 * (1. - press);
+}
+float mH(vec2 p) { return waxH(p); }
+float mA(vec2 p) {
+  vec2 q = p - uP[0].xy;
+  float d = length(q), an = atan(q.y, q.x), R = uP[0].z * mix(.86, 1., uP[2].x);
+  float Rr = R * (1. + .045 * sin(an * 5. + 1.3) + .025 * sin(an * 11. + 4.) + .015 * sin(an * 19. + .7));
+  return smoothstep(Rr + .7, Rr - .7, d);
+}
+// 火漆不是金属：F0 只有 0.045，颜色在漫反射里。没压过的漆是缎面的（糙一点）；压平的印面贴过抛光的印石，光一些
+vec3 mF0(vec2 p) { return vec3(.045); }
+float mR(vec2 p) { return mix(.26, .1, smoothstep(1.1, .9, length((p - uP[0].xy) / uP[1].zw)) * uP[0].w); }
+vec3 mD(vec2 p) { return vec3(.2, .011, .016) * (.9 + .2 * hashV(floor(p * .5))); }
+`);
+    const CUT = Gem.scale(Gem.dome({ rings: [[16, 10], [16, 30], [16, 52]], h: .5, top: .72, smooth: 1 }), 1.3, 1);
+    const CARNELIAN = { n: 1.544, disp: .013, abs: [.12, 2.4, 3.8] };
+    document.querySelectorAll('.seal').forEach(el => {
+      const cv = el.querySelector('canvas'), stone = el.querySelector('.stone'), wax = el.querySelector('.wax'), out = el.querySelector('output');
+      const text = (el.dataset.text || '').trim() || Gem.brand;
+      // 点火漆重盖一次：旧的印子先化开（0–0.25 秒，字和压痕慢慢塌平，漆收一点），漆再淌开（到 0.55 秒），
+      // 最后印石压下去（到 1 秒）。全程按一根时间轴走，每一段首尾接得上；记下封缄的时间
+      let st = 9;
+      const stamp = () => {
+        const d = new Date(), pad = n => String(n).padStart(2, '0');
+        out.textContent = `已封缄 · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+      stamp();
+      wax.addEventListener('click', () => { st = Gem.REDUCED ? 9 : 0; stamp(); el.dispatchEvent(new CustomEvent('seal', { detail: { text } })); });
+      Gem.tick(dt => { st = Math.min(9, st + dt); });
+      const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+      // k：压痕有几成；spread：漆滩的大小（0.86–1 倍）
+      const phase = () => {
+        const melt = ease(st / .25);
+        if (st < .25) return [1 - melt, 1 - .5 * melt];
+        return [ease((st - .55) / .45), .5 + .5 * ease((st - .25) / .3)];
+      };
+      if (!GemGL) return;
+      const S = GemGL.add(cv, R => {
+        const cr = cv.getBoundingClientRect(), a = stone.getBoundingClientRect(), b = wax.getBoundingClientRect();
+        const x = a.left - cr.left + a.width / 2, y = a.top - cr.top + a.height / 2, r = a.width / 2 / 1.3 * .82;
+        R.metal('setting', [0], null, Setting([Part.ring({ x, y, r: r * 1.3, w: r * .17, metal: 0, h: r * .16, e: 1 / 1.3, bezel: 1 })]));
+        // 印石上的字是反的（盖出来才是正的）：字框的宽给负数，贴图左右翻过来
+        R.gem({ x, y, r, cut: CUT, stone: CARNELIAN, frost: .06, rot: GemGL.orient(.1, 0), spp: 6, back: [.1, .035, .012], carve: { text, box: [0, 0, -.8, .4], depth: .05 } });
+        const wx = b.left - cr.left + b.width / 2, wy = b.top - cr.top + b.height / 2, wr = b.width / 2 * .96;
+        const sx = r * 1.3 * .92, sy = r * .92;
+        const [k, spread] = phase();
+        R.metal('wax', [wx, wy, wr, k, sx * .78, sy * .78, sx, sy, spread], text);
+      }, el);
+      S.mats = ['setting', 'wax'];
+    });
+  })();
+</script>
+<script>
+  /* ---------- 主图：珠宝转台上的一颗圆钻型粉钻，品牌名激光内雕在钻石里 ----------
+     整幅画逐像素光线追踪：相机射线先找宝石、爪子和转台；打到宝石就按折射率折进去，在里面一次次反射，
+     每次碰到刻面按菲涅耳分出一部分折射出去，看那个方向的世界（灯、柔光箱、转台、爪子）。
+     宝石区域每个像素打 uSpp 个样本，每个样本是一个波长、一个像素内的位置：色散和抗锯齿一起做了。
+     样本的位置和波长每帧整体换一组（所有像素同一组，画面里没有颗粒），几帧叠起来就是满光谱的火彩。
+     指针就是灯：灯悬在指针指着的那块台面正上方，灯头对着宝石，影子和焦散跟着转向；按住收成小聚光灯（光源变小，火彩、焦散更利落） */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('hero');
+    const { REDUCED } = Gem;
+    const gl = /[?&]nogl\b/.test(location.search) ? null : cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    const libIn = () => document.documentElement.classList.remove('wait');
+    // 刻在宝石上的字：拉丁字母一律大写（刻字用的 Cinzel 只有大写字形，网页字体没到时用别的衬线体刻，大小写也对得上）
+    const carveText = Gem.cjk(Gem.brand) ? Gem.brand : Gem.brand.toUpperCase();
+    if (!gl) {
+      // 开不了 WebGL2：画一张不动的退路画面——黑转台上一颗圆钻的冠部线图，台面下透出品牌名
+      const g2 = cv.getContext('2d');
+      const paint = () => {
+        const r = stage.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+        cv.width = r.width * d; cv.height = r.height * d;
+        g2.setTransform(d, 0, 0, d, 0, 0);
+        const W = r.width, H = r.height, cx = W / 2, cy = H * .47, R = Math.min(W * .3, H * .36);
+        const bg = g2.createRadialGradient(cx, cy + R * .4, R * .3, cx, cy + R * .4, Math.max(W, H) * .7);
+        bg.addColorStop(0, '#1a191c'); bg.addColorStop(1, '#070708');
+        g2.fillStyle = bg; g2.fillRect(0, 0, W, H);
+        g2.save(); g2.translate(cx, cy); g2.scale(1, .72);
+        const gr = g2.createRadialGradient(-R * .3, -R * .3, R * .1, 0, 0, R);
+        gr.addColorStop(0, '#f4d6df'); gr.addColorStop(.55, '#b7708a'); gr.addColorStop(1, '#4a1f30');
+        g2.fillStyle = gr; g2.beginPath(); g2.arc(0, 0, R, 0, 7); g2.fill();
+        g2.strokeStyle = 'rgb(255 240 245 / .35)'; g2.lineWidth = 1;
+        const T = R * .6;
+        g2.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4, b = a + Math.PI / 8;
+          g2.moveTo(Math.cos(a) * T, Math.sin(a) * T); g2.lineTo(Math.cos(a + Math.PI / 4) * T, Math.sin(a + Math.PI / 4) * T);
+          g2.moveTo(Math.cos(a) * T, Math.sin(a) * T); g2.lineTo(Math.cos(b) * R * .8, Math.sin(b) * R * .8); g2.lineTo(Math.cos(a + Math.PI / 4) * T, Math.sin(a + Math.PI / 4) * T);
+          g2.moveTo(Math.cos(a) * T, Math.sin(a) * T); g2.lineTo(Math.cos(a) * R, Math.sin(a) * R);
+        }
+        g2.stroke();
+        g2.fillStyle = 'rgb(255 255 255 / .75)'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+        g2.font = `700 ${R * .22}px Cinzel, "Noto Serif SC", serif`;
+        g2.fillText(carveText, 0, 0, T * 1.6);
+        g2.restore();
+      };
+      paint(); cv.dataset.on = ''; libIn();
+      new ResizeObserver(paint).observe(stage);
+      return;
+    }
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+
+    const CUT = Gem.brilliant();
+    const STONE = Gem.STONES.pink;
+    const PZ = -1.32;          // 转台面（宝石坐标：腰的中心在原点）
+    const PR = 3.5, PH = .32, CH = .045;   // 转台半径、厚度、倒角
+    const NCAP = 17;
+
+    // 着色器拆成几段：转台背景、宝石（只画宝石外接圆里那块，叠在背景上）、和前几帧叠起来、最后调色。
+    // 合成一段的话 D3D 的编译器要编 5–9 秒（代码量上去以后编译时间不是线性涨的），拆开各编一两秒，还能并行编
+    const COMMON = `
+uniform vec2 uRes;
+uniform vec3 uEye, uCx, uCy, uCz;
+uniform float uFoc;
+uniform vec2 uRot;      // 转台转角的 cos、sin：转台坐标 → 世界
+uniform vec3 uLamp;     // 灯的位置（转台坐标）
+uniform vec4 uLampK;    // x 灯泡半径；y 发光强度；z、w 整个光束内外沿的余弦
+uniform vec3 uLampS;    // 光束中间那圈亮的：x 亮圈外面还剩几成；y、z 亮圈内外沿的余弦
+uniform vec3 uLampD;    // 灯头对着的方向（对着宝石）
+uniform vec4 uKey;      // 左上那块大柔光箱（转台坐标）：xyz 朝它的方向，w 正对它时的照度
+uniform vec3 uBnd;      // 宝石和爪子在屏幕上的外接圆（像素）
+uniform int uSpp;
+uniform vec4 uCapA[${NCAP}], uCapB[${NCAP}];   // 爪子、托架和立柱：两头的位置，w 是那一头的半径
+uniform int uNcap;
+uniform sampler2D uCau;   // 焦散贴图（转台坐标，宝石四周 ±uCauW）
+uniform float uCauW, uCauK, uCauL;
+uniform float uGemIn;   // 宝石淡入到几成：宝石的影子、它挡掉的散光、焦散都跟着它一起出来（转台先画好时台面上什么都不挡）
+uniform vec4 uBoxD[4], uBoxU[4], uBoxC[4];   // 柔光箱和灯条：方向（w 半宽）、横轴（w 半高）、颜色（w 撑杆格数）
+uniform int uNbox;
+uniform vec3 uMetal;    // 金属的 F0
+uniform float uExpo;
+
+const float PI = 3.14159265;
+const float PZ = ${PZ.toFixed(3)}, PR = ${PR.toFixed(3)}, PH = ${PH.toFixed(3)}, CH = ${CH.toFixed(3)};
+const vec3 ALB = vec3(.06, .06, .066);   // 深色阳极氧化铝的漫反射
+
+// 柔光箱照到转台上的那一份：它装着蜂巢格栅、对着宝石打，落到台面上的只剩三成
+const float KEYP = .3;
+// 棚里的散光：头顶的柔光布、四周低处的白布照到台面上的那一份（照度）。宝石连镶座当一个球（中心在腰下 0.3、半径 1.05），
+// 按这个球对一块朝上的小面挡掉的立体角（球的形状因子 R²/d² · cosθ）算：正下方挡得最多，越远越少。
+// 这就是贴着宝石的那圈软影子；灯的影子里也有它照着，不是死黑一块
+const float FILL = .4;
+float fillVis(vec3 p) {
+  vec3 c = vec3(0, 0, -.3) - p;
+  float d2 = dot(c, c);
+  return 1. - uGemIn * min(.92, 1.1 / d2 * max(c.z * inversesqrt(d2), 0.));
+}
+
+vec3 toWorld(vec3 d) { return vec3(uRot.x * d.x - uRot.y * d.y, uRot.y * d.x + uRot.x * d.y, d.z); }
+
+// 柔光箱：方向空间里的一块长方形，中间略亮、边缘软一点。看它的面糙（rough）时影子糊开，亮度按面积摊薄
+float box(vec3 d, vec3 c, vec3 u, vec2 hs, float rough, float grid) {
+  float k = dot(d, c);
+  if (k <= 0.) return 0.;
+  vec3 v = cross(c, u);
+  vec2 hr = hs + rough, q = vec2(dot(d, u), dot(d, v)) / k / hr;
+  float sf = .03 + rough * 1.2;
+  vec2 e = smoothstep(1. + sf, 1. - sf, abs(q));
+  // 柔光布中间亮、往四边暗下去；大柔光箱里还有几道撑杆的影子，反射在刻面上才认得出是一盏灯，不是一块白
+  float m = 1. - .5 * dot(q, q);
+  if (grid > 0. && rough < .05) { vec2 gq = abs(fract(q * grid * .5 + .5) - .5) * 2.; m *= 1. - .55 * smoothstep(.06, .0, min(gq.x, gq.y)); }
+  return e.x * e.y * m * hs.x * hs.y / (hr.x * hr.y);
+}
+// 天花板上远远的一片小灯：方向空间里按格子撒，每格至多一盏，只看自己这一格。转台一转，刻面一闪一闪的主要就是它们
+float spots(vec3 d, float rough) {
+  float th = acos(clamp(d.z, -1., 1.));
+  float band = smoothstep(.1, .22, th) * smoothstep(1.28, 1.15, th);
+  // 看的面糙了，一盏盏的灯糊成一片：直接给平均亮度，不然格子的边会显出来
+  float avg = .17 / max(sin(th), .2) * band;
+  if (rough > .02) return avg;
+  if (band <= 0.) return 0.;
+  vec2 g = vec2(atan(d.y, d.x) * 2.546, th * 7.);
+  vec3 h = hash32(floor(g) + 11.7);
+  if (h.z > .55) return 0.;
+  vec2 dd = (fract(g) - .2 - .6 * h.xy) * vec2(sin(th) / 2.546, 1. / 7.);
+  float r = .0045 + rough * .4;
+  return 420. * (.0045 * .0045) / (r * r) * smoothstep(r * 1.5, r * .8, length(dd)) * (.5 + h.z) * band;
+}
+// 摄影棚：很暗的房间，左上一大块柔光箱，右边一条灯条，左前低处一条窄灯条，天花板一片小灯；
+// 相机和拍照的人挡在镜头那个方向，宝石里就有那块暗影（钻石照片里的“箭头”就是这么来的）
+vec3 studio(vec3 dt, float rough) {
+  vec3 d = toWorld(dt);
+  vec3 c = vec3(.004, .0042, .005) + vec3(.01, .0095, .009) * smoothstep(-.1, .8, d.z);
+  // 几盏灯写成数组走一个循环：着色器里只留一份 box 的代码（每个调用点都会被展开）
+  for (int i = 0; i < uNbox; i++) c += uBoxC[i].rgb * box(d, uBoxD[i].xyz, uBoxU[i].xyz, vec2(uBoxD[i].w, uBoxU[i].w), rough, uBoxC[i].w);
+  c += vec3(1., .96, .9) * spots(d, rough);
+  // 头顶一大片柔光布（拍首饰的柔光棚），被几块黑旗板隔成几瓣：宝石里大片的刻面是亮的，中间夹着黑的，明暗分明
+  float az0 = atan(d.y, d.x), sf0 = .15 + rough;
+  c += vec3(.11, .108, .105) * smoothstep(.3, .75, d.z) * (.35 + .65 * smoothstep(-sf0, sf0, sin(az0 * 4. - .3) + .25));
+  // 棚四周低处一圈白布，中间隔着三块黑旗板：转台的倒角、侧壁靠它勾出一道边，宝石里的明暗也更分明
+  float az = atan(d.y, d.x), sf = .12 + rough;
+  c += vec3(.3, .29, .28) * smoothstep(-.02, .08, d.z) * smoothstep(.42, .2, d.z) * smoothstep(-sf, sf, sin(az * 3. + .8) - .1);
+  c *= mix(1., mix(.05, .5, smoothstep(0., .1, rough)), smoothstep(cos(.3), cos(.2), dot(dt, normalize(uEye))));
+  return c;
+}
+// 指针那盏灯：一颗发光的小球，亮度按半径摊（半径小了更亮、更尖）。光束中间一圈亮、外面一圈淡，台面上看得到一圈光跟着指针走
+float lampCone(vec3 L) {
+  float c = dot(-L, uLampD);
+  return smoothstep(uLampK.w, uLampK.z, c) * mix(uLampS.x, 1., smoothstep(uLampS.z, uLampS.y, c));
+}
+vec3 lampSeen(vec3 p, vec3 d, float rough) {
+  vec3 l = uLamp - p;
+  float dl = length(l), r0 = uLampK.x / dl, ang = r0 + rough * .6;
+  // 灯头是一颗磨砂泡：中间亮、往边上暗，反射在刻面上是一粒光点，不是一块白圆片
+  float k = smoothstep(cos(ang * 1.6), cos(ang * .3), dot(d, l / dl)) * 1.6;
+  return vec3(1., .95, .88) * uLampK.y / (PI * uLampK.x * uLampK.x) * (r0 * r0) / (ang * ang) * k * lampCone(l / dl);
+}
+vec3 lampIrr(vec3 p, vec3 n) {
+  vec3 l = uLamp - p;
+  float dl = length(l);
+  return vec3(1., .95, .88) * uLampK.y / (dl * dl) * max(dot(n, l / dl), 0.) * lampCone(l / dl);
+}
+// GGX 高光（各向同性）
+float ggx(vec3 n, vec3 v, vec3 l, float rough) {
+  vec3 h = normalize(l + v);
+  float a2 = rough * rough * rough * rough, nh = max(dot(n, h), 0.), nl = max(dot(n, l), 0.), nv = max(dot(n, v), 1e-3);
+  return a2 / (PI * pow(nh * nh * (a2 - 1.) + 1., 2.)) * .25 / max(nv * nl, .04) * nl;
+}
+
+// ---- 爪子、托架和立柱：两头半径不一样的胶囊（圆台加两个球头），爪尖可以收细 ----
+// 求交照 Inigo Quilez 的解析解：返回 (t, 法线)，没打到 t = -1
+vec4 rconeHit(vec3 ro, vec3 rd, vec3 pa, vec3 pb, float ra, float rb) {
+  vec3 ba = pb - pa, oa = ro - pa, ob = ro - pb;
+  float rr = ra - rb, m0 = dot(ba, ba), m1 = dot(ba, oa), m2 = dot(ba, rd), m3 = dot(rd, oa), m5 = dot(oa, oa), m6 = dot(ob, rd), m7 = dot(ob, ob);
+  float d2 = m0 - rr * rr, k2 = d2 - m2 * m2, k1 = d2 * m3 - m1 * m2 + m2 * rr * ra, k0 = d2 * m5 - m1 * m1 + m1 * rr * ra * 2. - m0 * ra * ra;
+  float h = k1 * k1 - k0 * k2;
+  if (h < 0.) return vec4(-1);
+  float t = (-sqrt(h) - k1) / k2, y = m1 - ra * rr + t * m2;
+  if (y > 0. && y < d2) return vec4(t, normalize(d2 * (oa + t * rd) - ba * y));
+  float h1 = m3 * m3 - m5 + ra * ra, h2 = m6 * m6 - m7 + rb * rb;
+  if (max(h1, h2) < 0.) return vec4(-1);
+  vec4 r = vec4(1e20, 0, 0, 1);
+  if (h1 > 0.) { t = -m3 - sqrt(h1); r = vec4(t, (oa + t * rd) / ra); }
+  if (h2 > 0.) { t = -m6 - sqrt(h2); if (t < r.x) r = vec4(t, (ob + t * rd) / rb); }
+  return r;
+}
+float metalHit(vec3 ro, vec3 rd, out vec3 nrm) {
+  float tm = 1e9;
+  nrm = vec3(0, 0, 1);
+  for (int i = 0; i < uNcap; i++) {
+    vec4 h = rconeHit(ro, rd, uCapA[i].xyz, uCapB[i].xyz, uCapA[i].w, uCapB[i].w);
+    if (h.x > 1e-4 && h.x < tm) { tm = h.x; nrm = h.yzw; }
+  }
+  return tm < 1e8 ? tm : -1.;
+}
+float sceneHit(vec3 ro, vec3 rd) { vec3 n; return metalHit(ro, rd, n); }
+// 转台上一点的漫反射（便宜的版本：影子按宝石的外接圆估，没有车纹）——透过宝石、在爪子上看到的转台用它
+vec3 platterDiff(vec3 p) {
+  vec3 l = uLamp - p;
+  float dl = length(l);
+  l /= dl;
+  float vis = mix(1., smoothstep(.8, 1.1, length(p.xy + l.xy * (-.25 - p.z) / l.z)), uGemIn);
+  vec3 E = vec3(1., .95, .88) * uLampK.y / (dl * dl) * l.z * lampCone(l) * vis;
+  E += uKey.w * KEYP * uKey.z * mix(1., smoothstep(.45, 1.45, length(p.xy + uKey.xy * (-.3 - p.z) / uKey.z)), uGemIn) + FILL * fillVis(p);
+  vec3 col = ALB / PI * E;
+  vec2 cu = p.xy / (2. * uCauW) + .5;
+  if (uCauK > 0. && cu.x > 0. && cu.y > 0. && cu.x < 1. && cu.y < 1.) col += textureLod(uCau, cu, uCauL).rgb * uCauK * ALB / PI;
+  return length(p.xy) > PR ? col * .7 : col;
+}
+`;
+    const HDR_OUT = `
+uniform int uTone;      // 1 = 没有浮点缓冲，直接在这一段调色输出
+// 胶片式的色调曲线（ACES 拟合）。它的趾部把最暗的那一截压到两成上下，影子里的车纹、焦散全被压成死黑；
+// 最暗那一截换成六成的直线（像相机留着暗部层次），到 0.05 以上和 ACES 接上，亮部不变
+vec3 aces(vec3 x) { vec3 a = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); return mix(x * .6, a, smoothstep(0., .05, x)); }
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+vec3 finish(vec3 c, vec2 px) { return toSRGB(aces(max(c, 0.) * uExpo)) + (hash12(px + 71.3) - .5) / 255.; }
+`;
+    const FS_BG = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 o;
+${GEM_BASE}
+${COMMON}
+${HDR_OUT}
+// ---- 转台 ----
+// 宝石和爪子挡住灯的部分。灯有大小：灯泡外面套着一只反光碗，照到台面上的光是从整个碗口出来的（uLampR，按住收成针尖），
+// 在碗口上取四个点，各朝它看一次挡不挡，影子边上就有一圈半影——离挡光的东西越远半影越宽，贴着立柱的地方是利落的。
+// 四个点按圈层分开（半径 √((k+u)/4)），每帧整体转一个角度、换一组 u，几帧叠起来半影是匀的。
+// 宝石按真的刻面求交：灯光穿过宝石的那一路全被挡下（穿过去、折出来的光另算，就是焦散贴图）；爪子按到轴线的距离算
+uniform float uLampA, uLampR;
+float shadowAt(vec3 p) {
+  vec3 lc = uLamp - p;
+  float vis = 0., b = dot(p, normalize(lc)), c = dot(p, p) - 1.6;
+  bool near = b < 0. && b * b - c > 0.;
+  for (int k = 0; k < 4; k++) {
+    float a = uLampA + float(k) * 1.5708, ra = uLampR * sqrt((float(k) + fract(uLampA * .1591)) * .25);
+    vec3 l = normalize(lc + vec3(cos(a), sin(a), 0) * ra);
+    float sh = 0.;
+    if (near) {
+      int iN, iF;
+      vec2 s = gemSpan(p, l, iN, iF);
+      if (s.x < s.y && s.y > 0.) sh = 1.;
+    }
+    for (int i = 0; i < uNcap; i++) {
+      if (sh >= 1.) break;
+      vec3 a0 = uCapA[i].xyz, ba = uCapB[i].xyz - a0, w = p - a0;
+      float bl = dot(ba, l), bb = dot(ba, ba), den = bb - bl * bl;
+      float tt = den > 1e-6 ? clamp((dot(w, ba) - dot(w, l) * bl) / den, 0., 1.) : 0.;
+      vec3 q = a0 + ba * tt - p;
+      float along = dot(q, l);
+      if (along <= 0.) continue;
+      float dist = length(q - l * along), ra = mix(uCapA[i].w, uCapB[i].w, tt);
+      sh = max(sh, smoothstep(ra + .004, ra - .004, dist));
+    }
+    vis += (1. - sh) * .25;
+  }
+  return mix(1., vis, uGemIn);
+}
+// 车纹面的高光：横着刀路方向是糙的、顺着是光的（各向异性 GGX）。返回 BRDF × cosθ（不含菲涅耳），乘上照度就是亮度
+float turnSpec(vec3 l, vec3 v, vec3 n, vec3 T, vec3 B, float rb, float nv) {
+  vec3 h = normalize(l + v);
+  float ax = .05, ay = .15 + .08 * rb;
+  float hx = dot(h, T) / ax, hy = dot(h, B) / ay, hz = dot(h, n);
+  float D = 1. / (PI * ax * ay * pow(hx * hx + hy * hy + hz * hz, 2.));
+  float nl = max(dot(n, l), 0.), aa = .2;
+  float Vis = .5 / (nl * sqrt(nv * nv * (1. - aa * aa) + aa * aa) + nv * sqrt(nl * nl * (1. - aa * aa) + aa * aa) + 1e-4);
+  return D * Vis * nl * (.08 + .2 * rb);
+}
+// 一维的值噪声：车纹每一圈的深浅
+float rn(float x) { float i = floor(x), f = fract(x); return mix(hash12(vec2(i, 7.1)), hash12(vec2(i + 1., 7.1)), f * f * (3. - 2. * f)); }
+// 转台面：黑色阳极氧化铝，车床车出来的一圈圈细纹。车纹横着刀路方向是糙的、顺着是光的，
+// 所以灯和柔光箱的高光都沿半径拉成一道（各向异性 GGX），一道高光里又分成一圈圈明暗。灰尘、划痕和刻度跟着转台转
+vec3 platterTop(vec3 p, vec3 v, float foot) {
+  float r = length(p.xy);
+  vec2 rad = r > 1e-4 ? p.xy / r : vec2(1, 0);
+  vec3 T = vec3(-rad.y, rad.x, 0), B = vec3(rad, 0);
+  // 三层疏密的车纹，比像素还细的那两层按像素大小淡掉，免得出摩尔纹
+  float w2 = 1. - smoothstep(.25, .7, foot * 70.), w3 = 1. - smoothstep(.25, .7, foot * 230.);
+  float ring = (rn(r * 8. + 3.) - .5) * .25 + (rn(r * 70.) - .5) * w2 * .7 + (rn(r * 230. + 5.) - .5) * w3 * .6;
+  float rb = clamp(.5 + ring * .75, 0., 1.);
+  vec3 n = normalize(vec3(rad * ring * .03, 1));
+  float nv = max(dot(n, v), 1e-3);
+  vec3 F0 = vec3(.032, .033, .036), Fv = F0 + (1. - F0) * pow(1. - nv, 5.);
+  // 灯：漫反射加沿半径拉长的高光
+  vec3 l = uLamp - p; float dl = length(l); l /= dl;
+  vec3 E = vec3(1., .97, .92) * uLampK.y / (dl * dl) * lampCone(l) * shadowAt(p);
+  vec3 h = normalize(l + v);
+  float nl = max(dot(n, l), 0.);
+  vec3 col = Fv * E * turnSpec(l, v, n, T, B, rb, nv) + ALB / PI * E * nl;
+  // 柔光箱：漫反射（宝石在它那边投下一块很软的影子），镜面这一份沿半径方向取三处平均，也是拉长的一道
+  col += ALB / PI * uKey.w * KEYP * max(dot(n, uKey.xyz), 0.) * mix(1., smoothstep(.45, 1.45, length(p.xy + uKey.xy * (-.3 - p.z) / uKey.z)), uGemIn);
+  vec3 env = studio(reflect(-v, n), .18) + studio(reflect(-v, normalize(n + B * .2)), .18) + studio(reflect(-v, normalize(n - B * .2)), .18);
+  col += Fv * env / 3. * .16 * (.6 + .8 * rb);
+  // 棚里的散光：宝石挡掉的那一份见 fillVis
+  col += ALB / PI * FILL * fillVis(p);
+  {
+    // 灰尘：稀稀落落几粒，迎着灯的时候才亮
+    vec2 g = p.xy * 4.;
+    vec3 hs = hash32(floor(g) + 17.3);
+    if (hs.z > .94) {
+      float dd = length(fract(g) - (.2 + .6 * hs.xy)) / 4., rr = .0028 + (hs.z - .94) * .04;
+      float cov = smoothstep(rr + foot, max(0., rr - foot), dd);
+      col += cov * (ALB * 1.5 * E + vec3(.8, .78, .75) * E * .25 * pow(1. - nl, 3.));
+    }
+    // 细划痕：短短的几道，只在和灯、眼睛对上角度时闪一下
+    vec2 g2 = p.xy * 1.6;
+    vec3 h2 = hash32(floor(g2) + 3.1);
+    if (h2.x > .72) {
+      float th = h2.y * 6.283;
+      vec2 dir = vec2(cos(th), sin(th)), q = (fract(g2) - .5) / 1.6;
+      float along = dot(q, dir), across = abs(dot(q, vec2(-dir.y, dir.x)));
+      float len = .06 + .1 * h2.z, w = .0008 + foot * .6;
+      float line = smoothstep(w, w * .3, across) * smoothstep(len, len * .5, abs(along)) * min(1., .0016 / w);
+      col += line * pow(max(0., 1. - abs(dot(h, vec3(dir, 0))) * 14.), 4.) * smoothstep(.3, .9, h.z) * E * .16;
+    }
+  }
+  // 外圈刻度：每 5° 一道，每 30° 一道长的，激光打穿了氧化层，露出底下的铝，是浅灰的细线
+  float rr = PR - CH - r;
+  if (rr < .4) {
+    float ang = atan(p.y, p.x) * 72. / 6.2831853, k = floor(ang + .5);
+    float dk = abs(ang - k) * 6.2831853 * r / 72., lng = mod(k, 6.) < .5 ? .36 : .25, aw = .004 + foot * .7;
+    float tick = smoothstep(.005 + aw, .005 - aw * .5, dk) * smoothstep(.13 - aw, .13 + aw, rr) * smoothstep(lng + aw, lng - aw, rr);
+    tick = max(tick, smoothstep(.004 + aw, .004 - aw * .5, abs(rr - .105)));
+    vec3 Et = E * nl + uKey.w * KEYP * uKey.z + .1;
+    col = mix(col, vec3(.15, .15, .16) / PI * Et + .015 * env, tick * min(1., .009 / (.005 + aw)) * .85);
+  }
+  // 焦散：光穿过宝石从亭部射出来，在台面上聚成的彩色光斑（另一遍从灯往宝石里追光子算好的贴图，存的是照度）。
+  // 台面是车过的亮面，焦散的光不光漫反射，也按车纹的高光反出来：这些光都是从宝石那边斜着来的，宝石前面（靠镜头这边）的台面
+  // 正好把它们反进镜头——影子里就是一道道顺着半径拉长的彩色闪光，灯一挪、转台一转就换位置
+  vec2 cu = p.xy / (2. * uCauW) + .5;
+  if (uCauK > 0. && cu.x > 0. && cu.y > 0. && cu.x < 1. && cu.y < 1.) {
+    vec3 ce = textureLod(uCau, cu, uCauL).rgb * uCauK, lg = normalize(vec3(0, 0, -.5) - p);
+    col += ce * (ALB / PI + Fv * turnSpec(lg, v, n, T, B, rb, nv) / max(dot(n, lg), .05));
+  }
+  return col;
+}
+// 外缘：车出来的一道亮倒角（铝的本色），黑色侧壁；再往外是深色的台布
+vec3 edgeShade(vec3 p, vec3 n, vec3 v, float bright) {
+  vec3 F0 = mix(vec3(.05, .05, .055), vec3(.91, .92, .92), bright);
+  float rough = mix(.35, .2, bright), nv = max(dot(n, v), 1e-3);
+  vec3 F = F0 + (1. - F0) * pow(1. - nv, 5.);
+  vec3 l = normalize(uLamp - p), E = lampIrr(p, n) / max(dot(n, l), 1e-3);
+  return F * (studio(reflect(-v, n), rough) * .8 + ggx(n, v, l, rough) * E) + (1. - bright) * .02 / PI * lampIrr(p, n);
+}
+vec3 cloth(vec3 p, vec3 v) {
+  vec3 l = uLamp - p; float dl = length(l); l /= dl;
+  vec2 c2 = p.xy + l.xy / l.z * (PZ - p.z);
+  float occ = smoothstep(PR - .05, PR + .5, length(c2)) * (.4 + .6 * smoothstep(PR, PR + .8, length(p.xy)));
+  vec3 alb = vec3(.045, .042, .04) * (.85 + .3 * hash12(floor(p.xy * 260.)));
+  return alb / PI * (uLampK.y / (dl * dl) * max(l.z, 0.) * lampCone(l) * occ + .4 * (.5 + .5 * occ));
+}
+vec3 world(vec3 ro, vec3 rd, float foot0) {
+  if (rd.z > -1e-4) return studio(rd, 0.) + lampSeen(ro, rd, 0.);
+  float t = (PZ - ro.z) / rd.z;
+  vec3 p = ro + rd * t;
+  if (length(p.xy) < PR - CH) return platterTop(p, -rd, foot0 * t / max(-rd.z, .15));
+  // 倒角：圆锥面 r = PR − CH − (z − PZ)；侧壁：圆柱 r = PR
+  vec3 o2 = ro - vec3(0, 0, PZ);
+  float K = PR - CH, best = 1e9, kind = -1.;
+  float A = dot(rd.xy, rd.xy) - rd.z * rd.z, Bq = dot(o2.xy, rd.xy) + rd.z * (K - o2.z), Cq = dot(o2.xy, o2.xy) - (K - o2.z) * (K - o2.z);
+  float hq = Bq * Bq - A * Cq;
+  if (hq > 0. && abs(A) > 1e-6) {
+    float r1 = (-Bq - sqrt(hq)) / A, r2 = (-Bq + sqrt(hq)) / A;
+    float z1 = o2.z + rd.z * r1, z2 = o2.z + rd.z * r2;
+    if (r1 > 0. && z1 <= 0. && z1 >= -CH) { best = r1; kind = 1.; }
+    if (r2 > 0. && z2 <= 0. && z2 >= -CH && r2 < best) { best = r2; kind = 1.; }
+  }
+  float a2 = dot(rd.xy, rd.xy), b2 = dot(o2.xy, rd.xy), c2 = dot(o2.xy, o2.xy) - PR * PR, h2 = b2 * b2 - a2 * c2;
+  if (h2 > 0.) {
+    float tc = (-b2 - sqrt(h2)) / a2, zc = o2.z + rd.z * tc;
+    if (tc > 0. && zc < -CH && zc > -PH && tc < best) { best = tc; kind = 0.; }
+  }
+  if (kind >= 0.) {
+    vec3 q = ro + rd * best;
+    vec2 rq = normalize(q.xy);
+    return edgeShade(q, kind > .5 ? normalize(vec3(rq, 1)) : vec3(rq, 0), -rd, kind);
+  }
+  t = (PZ - PH - ro.z) / rd.z;
+  return cloth(ro + rd * t, -rd);
+}
+void main() {
+  vec2 px = gl_FragCoord.xy, q = (px - uRes * .5) / uFoc;
+  vec3 c = world(uEye, normalize(uCz + q.x * uCx + q.y * uCy), 1. / uFoc);
+  // 浮点缓冲里 alpha 记宝石盖住了几成（背景写 0，宝石那一段按覆盖率叠上去），叠帧时用来分宝石和台面
+  o = uTone == 1 ? vec4(finish(c, px), 1) : vec4(c, 0);
+}`;
+    const FS = `#version 300 es
+precision highp float;
+precision highp int;
+#define GEM_ENG
+out vec4 o;
+${GEM_BASE}
+${COMMON}
+${GEM_TRACE}
+${HDR_OUT}
+uniform vec3 uJit;      // 这一帧样本整体挪多少：xy 像素里的位置，z 波长（0–1）
+uniform float uFade;    // 宝石刚编好时淡入
+// 宝石外面的世界：打到爪子就是擦亮的玫瑰金（灯按 GGX 出高光，其余顺着反射方向看出去：朝着宝石的那面映着宝石，
+// 朝下的映着转台），往下是转台（灯、按外接圆估的影子、焦散，再加一层糊开的棚），往上是摄影棚。
+// 几种情况最后只调一次 studio：每个调用点都会被展开一遍
+const vec3 GEMAVG = vec3(.42, .2, .26);   // 宝石整颗的平均亮度和颜色（爪子内侧映着它）
+vec3 sceneOut(vec3 ro, vec3 rd) {
+  vec3 nm, add = vec3(0), wgt = vec3(1);
+  float rough = 0.;
+  float tm = metalHit(ro, rd, nm);
+  if (tm > 0.) {
+    vec3 p = ro + rd * tm, v = -rd, l = normalize(uLamp - p);
+    float nv = max(dot(nm, v), 1e-3);
+    wgt = uMetal + (1. - uMetal) * pow(1. - nv, 5.);
+    add = wgt * ggx(nm, v, l, .16) * lampIrr(p, nm) / max(dot(nm, l), 1e-3);
+    ro = p + nm * 1e-3; rd = reflect(rd, nm); rough = .08;
+    // 反射方向朝着宝石（宝石按一个扁球估）：爪子内侧映着宝石
+    vec3 oc = (ro - vec3(0, 0, -.25)) * vec3(1, 1, 1.6);
+    vec3 dc = rd * vec3(1, 1, 1.6);
+    float bq = dot(oc, dc), cq = dot(oc, oc) - .98, aq = dot(dc, dc);
+    if (bq < 0. && bq * bq - aq * cq > 0.) return add + wgt * GEMAVG * (.4 + .6 * lampCone(normalize(uLamp)));
+  } else if (gPrim) {
+    // 相机射线没打到宝石也没打到爪子：这一段不管，透出底下背景那一段画的转台
+    gMiss = true;
+    return vec3(0);
+  }
+  if (rd.z < 0.) {
+    vec3 p = ro + rd * (PZ - ro.z) / rd.z;
+    add += wgt * platterDiff(p);
+    wgt *= .05; rough = .3;
+    ro = p; rd = reflect(rd, vec3(0, 0, 1));
+  }
+  return add + wgt * (studio(rd, rough) + lampSeen(ro, rd, rough));
+}
+// 刻槽、腰这些磨砂面受的光：0 指针那盏灯，1 左上的柔光箱
+vec3 sceneLight(int i, vec3 p, out vec3 L) {
+  if (i == 0) {
+    vec3 l = uLamp - p;
+    float dl = length(l);
+    L = l / dl;
+    return vec3(1., .95, .88) * uLampK.y / (dl * dl) * lampCone(L);
+  }
+  L = uKey.xyz;
+  return vec3(uKey.w);
+}
+vec3 sceneAmb(vec3 n) { return vec3(.14) * max(n.z, 0.) + .03; }
+
+void main() {
+  vec2 px = gl_FragCoord.xy;
+  if (distance(px, uBnd.xy) > uBnd.z) discard;
+  vec3 acc = vec3(0), ws = vec3(0), cov = vec3(0);
+  // 每个样本：像素里的一个位置（R2 序列）+ 一个波长：抗锯齿和色散一起做了。样本三个一组，同一个位置上打短、中、长三段波长，
+  // 小灯只被一个位置看见时亮起来是白点，不会单冒一个颜色。所有像素用同一组位置和波长（不按像素打乱），每帧整体挪一下（uJit）
+  for (int k = 0; k < uSpp; k++) {
+    int pi = k / 3, bi = k - pi * 3;
+    vec2 off = fract(vec2(.7548776662, .5698402910) * float(pi) + uJit.xy) - .5;
+    float lam = .40 + .10 * (float(bi) + fract(uJit.z + float(pi) * .618034));
+    vec3 w = specW(lam);
+    vec2 q = (px + off - uRes * .5) / uFoc;
+    gMiss = false;
+    vec3 c = gemRender(uEye, normalize(uCz + q.x * uCx + q.y * uCy), lam);
+    if (!gMiss) { acc += c * w; cov += w; }
+    ws += w;
+  }
+  // 预乘透明度：没打到宝石和爪子的样本占多少，就透出多少背景（宝石的边缘就这样抗锯齿）
+  float a = clamp(dot(cov, vec3(1)) / dot(ws, vec3(1)), 0., 1.);
+  vec3 c = acc / ws;
+  a *= uFade; c *= uFade;
+  o = uTone == 1 ? vec4(finish(a > 0. ? c / a : c, px) * a, a) : vec4(c, a);
+}`;
+    // 和前几帧叠起来：在压过亮度的空间里做指数平均（亮到几十倍的闪点不会拖出一串残影），每帧挪过的样本叠出满光谱。
+    // 转台在转：先算出这一点在转台上是哪儿（宝石按腰那一层、别的按台面），再看上一帧的相机把它拍在哪个像素，从那儿取旧的
+    // ——转台上的车纹、刻度跟着转，叠起来也不拖影子
+    const FS_ACC = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uCur, uHist;
+uniform float uA, uFoc;
+uniform vec2 uRes;
+uniform vec3 uEye, uCx, uCy, uCz, uPEye, uPCx, uPCy, uPCz;
+float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
+void main() {
+  vec2 px = gl_FragCoord.xy;
+  vec4 cs = texelFetch(uCur, ivec2(px), 0);
+  vec3 c = max(cs.rgb, 0.);
+  vec2 q = (px - uRes * .5) / uFoc;
+  vec3 d = normalize(uCz + q.x * uCx + q.y * uCy);
+  vec3 X = uEye + d * ((cs.a > .5 ? -.1 : ${PZ.toFixed(3)}) - uEye.z) / min(d.z, -1e-4);
+  vec3 v = X - uPEye;
+  vec2 pp = vec2(dot(v, uPCx), dot(v, uPCy)) / dot(v, uPCz) * uFoc + uRes * .5;
+  float a = uA;
+  vec3 h = c;
+  if (pp.x < .5 || pp.y < .5 || pp.x > uRes.x - .5 || pp.y > uRes.y - .5) a = 1.;
+  else h = max(texture(uHist, pp / uRes).rgb, 0.);
+  vec3 m = mix(h / (1. + lum(h)), c / (1. + lum(c)), a);
+  o = vec4(m / max(1. - lum(m), 1e-4), 1);
+}`;
+    // 焦散贴图的叠帧：直接按线性光平均（照度本来就要加起来算）
+    const FS_CACC = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uCur, uHist;
+uniform float uA;
+void main() { ivec2 ip = ivec2(gl_FragCoord.xy); o = mix(texelFetch(uHist, ip, 0), texelFetch(uCur, ip, 0), uA); }`;
+    const FS_TONE = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uHdr;
+uniform float uExpo;
+uniform vec2 uRes;
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// 胶片式的色调曲线（ACES 拟合）。它的趾部把最暗的那一截压到两成上下，影子里的车纹、焦散全被压成死黑；
+// 最暗那一截换成六成的直线（像相机留着暗部层次），到 0.05 以上和 ACES 接上，亮部不变
+vec3 aces(vec3 x) { vec3 a = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); return mix(x * .6, a, smoothstep(0., .05, x)); }
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+// 调色：亮光压下来不刺眼，暗部留得住（曲线见 aces）；最后加一点抖动，暗处的渐变不出色带
+void main() {
+  vec2 px = gl_FragCoord.xy;
+  vec3 c = texelFetch(uHdr, ivec2(px), 0).rgb;
+  // 镜头的暗角：画面四周按离中心的远近暗下去一些（按短边量，宽屏、竖屏一样），视线落在宝石上
+  vec2 q = (px - uRes * .5) / min(uRes.x, uRes.y);
+  c *= 1. - .38 * smoothstep(.25, .95, length(q));
+  o = vec4(toSRGB(aces(max(c, 0.) * uExpo)) + (hash12(px + 71.3) - .5) / 255., 1);
+}`;
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+
+    // 焦散：从灯往宝石里追光子。每个光子一个波长，进宝石按菲涅耳折射，在里面按概率选“反射”还是“出去”（俄罗斯轮盘），
+    // 从亭部出去往下走的打到转台上，就在那一点记一份能量。几十万个点叠加进一张浮点贴图，台面着色时按漫反射加上去。
+    // 波长按 4×4 的小块分层（每一小块里 16 个光子正好铺满光谱），糊一点点就是白光，色散开的地方才是彩色
+    const PVS = `#version 300 es
+precision highp float;
+precision highp int;
+${GEM_BASE}
+uniform vec3 uLamp;
+uniform vec4 uLampK;
+uniform vec3 uLampS;
+uniform vec3 uLampD;
+uniform int uGrid, uBounce;
+uniform float uPZ, uCauW, uFlux, uSeed;
+uniform vec3 uWn;
+out vec3 vC;
+float lampCone(vec3 L) {
+  float c = dot(-L, uLampD);
+  return smoothstep(uLampK.w, uLampK.z, c) * mix(uLampS.x, 1., smoothstep(uLampS.z, uLampS.y, c));
+}
+void main() {
+  int i = gl_VertexID;
+  vec2 cell = vec2(float(i % uGrid), float(i / uGrid));
+  vec3 h = hash32(cell + uSeed);
+  vec2 uv = (cell + h.xy) / float(uGrid) * 2. - 1.;
+  gl_Position = vec4(2, 2, 0, 1); gl_PointSize = 1.; vC = vec3(0);
+  if (dot(uv, uv) > 1.) return;
+  vec3 c0 = vec3(0, 0, -.25), ax = normalize(c0 - uLamp);
+  vec3 ux = normalize(abs(ax.z) > .99 ? cross(ax, vec3(1, 0, 0)) : cross(ax, vec3(0, 0, 1))), uy = cross(ux, ax);
+  vec3 o = uLamp, d = normalize(c0 + (ux * uv.x + uy * uv.y) * 1.15 - uLamp);
+  int iN, iF;
+  vec2 s = gemSpan(o, d, iN, iF);
+  if (!(s.x < s.y && s.x > 0.) || gemFrost(iN)) return;
+  int bx = (i % uGrid) & 3, by = (i / uGrid) & 3;
+  float lam = .4 + .3 * fract((float(bx * 4 + by) + h.z) / 16. + uSeed * .618034);
+  float n = iorAt(lam), ab = absAt(lam);
+  vec3 p = o + d * s.x, nr = gemNormal(iN, p);
+  float thr = (1. - fres(-dot(d, nr), 1., n)) * lampCone(-d);
+  d = refract(d, nr, 1. / n);
+  p -= nr * 2e-4;
+  for (int b = 0; b < uBounce; b++) {
+    int jN, jF;
+    float t = gemSpan(p, d, jN, jF).y;
+    p += d * t;
+    thr *= exp(-ab * t);
+    nr = gemNormal(jF, p);
+    if (gemFrost(jF)) return;
+    vec3 dt = refract(d, -nr, n);
+    float Fi = dot(dt, dt) < .5 ? 1. : fres(dot(d, nr), n, 1.);
+    if (hash12(cell * 1.71 + float(b) * 13.7 + uSeed) > Fi) {
+      if (dt.z > -1e-3) return;
+      vec3 q = p + dt * (uPZ - p.z) / dt.z;
+      gl_Position = vec4(q.xy / uCauW, 0, 1);
+      vC = specW(lam) * uWn * thr * uFlux;
+      return;
+    }
+    d = reflect(d, nr);
+    p -= nr * 2e-4;
+  }
+}`;
+    const PFS = `#version 300 es
+precision highp float;
+in vec3 vC;
+out vec4 o;
+void main() { o = vec4(vC, 1); }`;
+    const CAU_N = 512, CAU_GRID = 720, CAU_W = 3;
+    const floatOK = !!gl.getExtension('EXT_color_buffer_float');
+    // 光子的波长权重在 400–700nm 上的平均：按它归一，白光的光子叠起来还是白的（和着色器里的 specW 是同一组钟形）
+    const specW = l => {
+      const r = (l - 600) / 35, v = (l - 440) / 15, g = (l - 545) / 35, b = (l - 450) / 25;
+      return [Math.exp(-.5 * r * r) + .15 * Math.exp(-.5 * v * v), Math.exp(-.5 * g * g), Math.exp(-.5 * b * b)];
+    };
+    const WN = [0, 0, 0];
+    for (let i = 0; i < 300; i++) { const c = specW(400.5 + i); WN[0] += c[0] / 300; WN[1] += c[1] / 300; WN[2] += c[2] / 300; }
+    const WNi = WN.map(x => 1 / x);
+    // 几段程序一起交给驱动去编（有 KHR_parallel_shader_compile 时在后台线程里并行编）
+    const make = (vs, fs) => {
+      const p = gl.createProgram();
+      const sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, src]) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(p, x); return x; });
+      gl.linkProgram(p);
+      return { p, sh, U: null, bad: false };
+    };
+    const P = {
+      bg: make(VS, FS_BG), gem: make(VS, FS),
+      acc: floatOK ? make(VS, FS_ACC) : null, tone: floatOK ? make(VS, FS_TONE) : null, ph: floatOK ? make(PVS, PFS) : null, cacc: floatOK ? make(VS, FS_CACC) : null,
+    };
+    gl.bindVertexArray(gl.createVertexArray());
+    const uni = p => {
+      const U = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); U[name] = gl.getUniformLocation(p, name); }
+      return U;
+    };
+    // 编好了没有：先问 COMPLETION_STATUS（不卡主线程），编好了才取 uniform 位置
+    const done = q => {
+      if (!q || q.bad) return false;
+      if (q.U) return true;
+      if (PAR && !gl.getProgramParameter(q.p, PAR.COMPLETION_STATUS_KHR)) return false;
+      if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) { console.error(q.sh.map(x => gl.getShaderInfoLog(x)).join('\n') || gl.getProgramInfoLog(q.p)); q.bad = true; return false; }
+      q.U = uni(q.p);
+      return true;
+    };
+    // 编好了没有：转台那一段小，先编好先画（转台、刻度、台布先出来）；宝石那一段大，编好、字体也到了再淡入。
+    // 返回 0 = 什么都还不能画，1 = 只能画转台，2 = 都能画
+    let stage0 = 0, failed = false;
+    const check = () => {
+      if (failed) return 0;
+      if (stage0 < 1) {
+        const need = [P.bg, P.acc, P.tone].filter(Boolean), ok = need.map(done);
+        if (need.some(q => q.bad)) { failed = true; libIn(); return 0; }
+        if (ok.every(Boolean)) stage0 = 1;
+      }
+      if (stage0 === 1 && fontsReady) {
+        if (P.gem.bad) { failed = true; libIn(); return 0; }
+        if (done(P.gem)) stage0 = 2;
+      }
+      return stage0;
+    };
+    // 这一帧先画进一张浮点缓冲（线性光：背景，再按覆盖率叠上宝石），再和前几帧叠进另一对浮点缓冲（轮流读写），最后统一调色
+    const fbTex = () => {
+      const tex = gl.createTexture(), fbo = gl.createFramebuffer();
+      return { tex, fbo };
+    };
+    const cur = fbTex(), hist = [fbTex(), fbTex()];
+    let hdrW = 0, hdrH = 0, hi = 0, accN = 0;
+    const hdrSize = () => {
+      if (!floatOK || (hdrW === cv.width && hdrH === cv.height)) return;
+      hdrW = cv.width; hdrH = cv.height; accN = 0;
+      for (const b of [cur, ...hist]) {
+        // 旧的几帧要按挪过的位置取，在像素之间插值（LINEAR）；这一帧按整像素读
+        const f = b === cur ? gl.NEAREST : gl.LINEAR;
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, b.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, hdrW, hdrH, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, b.fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.tex, 0);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    };
+
+    // 焦散贴图：每帧的光子先画进 cauRaw，再和前几帧叠进 cauAcc（两张轮流读写）。焦散是按转台坐标存的，
+    // 转台转得慢，叠六七帧光子就密了，贴图不用糊就是利落的光斑；灯挪动的时候多信新的这一帧
+    const cauTex = gl.createTexture();   // 没有浮点缓冲时的占位：一个黑点
+    gl.bindTexture(gl.TEXTURE_2D, cauTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    const cauBuf = mip => {
+      const tex = gl.createTexture(), fbo = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, CAU_N, CAU_N, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, mip ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { tex, fbo };
+    };
+    const cauRaw = floatOK ? cauBuf(false) : null, cauAcc = floatOK ? [cauBuf(true), cauBuf(true)] : null;
+    let ci = 0, cauN = 0;
+    // 内雕的字形贴图
+    const txtTex = gl.createTexture();
+    let txtBox = [0, 0, .5, .25];
+    const ENG_D = .2;   // 内雕那一层在台面下多深（腰半径算 1）
+    const makeTxt = () => {
+      const t = Gem.carveTex(carveText);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, txtTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, t.w, t.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, t.data);
+      // 字框放在台面八边形里：宽 1.0、高 0.5（腰半径算 1），四角也不出台面
+      txtBox = [0, 0, .5, .25];
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+
+    // 镶座：四个爪，和亭部主刻面对齐。每个爪从立柱顶上伸出一条横臂，沿着亭部斜着往上到腰，在腰上立起来，
+    // 再折过腰、顺着冠部的斜面压下去，爪尖扣在冠部边上。爪粗 0.14 个腰半径（6.5mm 的钻配 0.9mm 的爪）
+    const caps = [], P3 = (r, f, z) => [r * Math.cos(f), r * Math.sin(f), z];
+    for (let k = 0; k < 4; k++) {
+      const f = Math.PI / 4 + k * Math.PI / 2;
+      caps.push([[0, 0, -1.06, .055], [...P3(.4, f, -1.03), .055]]);              // 横臂
+      caps.push([[...P3(.4, f, -1.03), .058], [...P3(1.06, f, -.07), .07]]);     // 顺着亭部往上，越往上越粗
+      caps.push([[...P3(1.06, f, -.07), .07], [...P3(1.058, f, .07), .068]]);     // 在腰上立起来
+      caps.push([[...P3(1.058, f, .07), .068], [...P3(.89, f, .145), .042]]);     // 折过来贴着冠部压下去，爪尖收细
+    }
+    caps.push([[0, 0, PZ - .02, .075], [0, 0, -1.06, .075]]);                    // 立柱
+    const capA = new Float32Array(NCAP * 4), capB = new Float32Array(NCAP * 4);
+    caps.forEach(([a, b], i) => { capA.set(a, i * 4); capB.set(b, i * 4); });
+
+    // 尺寸、相机
+    let W = 0, H = 0, scale = Math.min(devicePixelRatio || 1, 1.5);
+    const cam = { eye: [0, 0, 0], cx: [1, 0, 0], cy: [0, 1, 0], cz: [0, 0, 1], foc: 1, el: 55 * Math.PI / 180, dist: 12, tgt: [0, 0, -.3] };
+    const resize = () => {
+      const r = stage.getBoundingClientRect();
+      W = r.width; H = r.height;
+      cv.width = Math.max(1, Math.round(W * scale));
+      cv.height = Math.max(1, Math.round(H * scale));
+      // 视场：宝石连爪子大约占高度的四成五；竖着的手机上宝石占宽度的八成，相机抬高一点，转台铺满画面
+      const tall = H / W > 1.3;
+      cam.el = (tall ? 70 : 55) * Math.PI / 180;
+      const needH = 3.05, needW = tall ? 2.62 : 3.0;
+      const half = Math.max(needH / 2, needW / 2 * H / W);
+      cam.fovT = half / cam.dist;
+      cam.foc = cv.height / 2 / cam.fovT;
+      accN = 0;
+    };
+    const norm3 = a => { const l = Math.hypot(...a); return a.map(x => x / l); };
+    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const rotZ = (v, c, s) => [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
+
+    // 灯：悬在指针指着的那块台面正上方 LH 高处，灯头对着宝石；按住变成小聚光灯
+    const LH = 4.4, LI = 80, LIS = 60;   // 灯离台面多高、平时的发光强度、按住时加多少（光束收窄，光更集中）
+    const LR = .22;                      // 反光碗口的半径：台面上的影子按它出半影（宝石里看到的亮点还是那颗小灯泡）
+    const lamp = { x: -1.3, y: -.2, tx: -1.3, ty: -.2, vx: 0, vy: 0, spot: 0, tspot: 0, active: false };
+    const pickGround = (cx, cy) => {
+      // 屏幕点 → 世界射线 → 和台面相交
+      const W2 = cv.width, H2 = cv.height;
+      const qx = (cx * scale - W2 / 2) / cam.foc, qy = (H2 / 2 - cy * scale) / cam.foc;
+      const e = cam.eyeW, f = cam.fw, rgt = cam.rw, up = cam.uw;
+      const d = norm3([f[0] + qx * rgt[0] + qy * up[0], f[1] + qx * rgt[1] + qy * up[1], f[2] + qx * rgt[2] + qy * up[2]]);
+      const t = (PZ - e[2]) / Math.min(-1e-3, d[2]);
+      let x = e[0] + d[0] * t, y = e[1] + d[1] * t;
+      const r = Math.hypot(x, y), m = 6;
+      if (r > m) { x *= m / r; y *= m / r; }
+      return [x, y];
+    };
+
+    // 摄影棚里的灯（世界坐标）：左上一大块柔光箱，右边一条灯条，左前低处一条窄灯条，相机后上方一块顶灯
+    const BOX = [
+      [[-.45, .35, .82], .38, [.8, .6, 0], .26, [1.9, 1.86, 1.8], 2],
+      [[.92, .1, .38], .06, [.1, -.99, .1], .5, [2.1, 2.3, 2.6], 0],
+      [[-.85, -.45, .28], .04, [.47, -.88, 0], .32, [1.3, 1.25, 1.2], 0],
+      [[.1, -.3, 1], .42, [1, 0, 0], .3, [.55, .54, .52], 3],
+    ];
+    const BD = new Float32Array(16), BU = new Float32Array(16), BC = new Float32Array(16);
+    BOX.forEach(([d, w, u, h, c, g], i) => { BD.set([...norm3(d), w], i * 4); BU.set([...norm3(u), h], i * 4); BC.set([...c, g], i * 4); });
+    // 左上那块柔光箱当作一盏面光源照台面、照刻槽：照度 ≈ 亮度 × 它占的立体角
+    const KEY = norm3(BOX[0][0]), KEYE = 1.9 * 4 * BOX[0][1] * BOX[0][3];
+
+    // 两段程序共用的宝石和灯的参数
+    const PL = new Float32Array(CUT.P.flat());
+    const setGem = (U, lampT, keyT) => {
+      const sp = lamp.spot;
+      gl.uniform4fv(U.uPl, PL);
+      gl.uniform1i(U.uNp, CUT.gf);
+      gl.uniform1i(U.uGf, CUT.gf);
+      gl.uniform4f(U.uGd, CUT.gird[0], CUT.gird[1], CUT.gird[2], 0);
+      gl.uniform4f(U.uOpt, STONE.n, STONE.disp, 0, 9);
+      gl.uniform3fv(U.uAbs, STONE.abs);
+      if (U.uAbsC) gl.uniform3fv(U.uAbsC, Gem.absRGB(STONE.abs));
+      gl.uniform1i(U.uTxt, 0);
+      gl.uniform4fv(U.uTxtBox, txtBox);
+      gl.uniform1f(U.uCarve, 0);
+      gl.uniform2f(U.uTxtG, 0, 0);
+      gl.uniform2f(U.uEng, CUT.top - ENG_D, .3);
+      gl.uniform1f(U.uTop, CUT.top);
+      gl.uniform1f(U.uFrostN, 60);
+      gl.uniform3fv(U.uLamp, lampT);
+      // 平时是一盏带亮圈的筒灯：灯泡是半径 0.06 的磨砂泡，光束 60° 上下，中间 23° 一圈亮的（比宝石的影子大一圈，台面上看得到），外面只剩一成半；
+      // 按住收成小聚光灯：光源针尖大、光束收到刚好罩住宝石（25° 上下），光更集中（更亮），影子和焦散的边都利落了
+      gl.uniform4f(U.uLampK, .06 - sp * .048, LI + sp * LIS, Math.cos(.55 - sp * .33), Math.cos(.8 - sp * .5));
+      gl.uniform3f(U.uLampS, .16 - sp * .14, Math.cos(.2 - sp * .06), Math.cos(.4 - sp * .18));
+      // 灯头对着宝石：指针挪到哪儿，光就从哪个方向打过来，宝石一直在光圈里，影子和焦散跟着转向
+      gl.uniform3fv(U.uLampD, norm3([-lampT[0], -lampT[1], -.45 - lampT[2]]));
+      if (U.uKey) gl.uniform4f(U.uKey, keyT[0], keyT[1], keyT[2], KEYE);
+    };
+    let yaw = 0, t = 0, frame = 0, accA = 1, cauA = 1, prevCam = null;
+    const fr = x => x - Math.floor(x);
+    let gemIn = 0;   // 宝石淡入到几成
+    const draw = dt => {
+      const st = check();
+      if (!st) return false;
+      if (st === 2) { if (gemIn === 0) accN = 0; gemIn = REDUCED ? 1 : Math.min(1, gemIn + dt * 2.2); }
+      frame++;
+      // 世界里的相机：在 −y 方向，仰角 55°（竖屏 70°）
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const eyeW = [cam.tgt[0], cam.tgt[1] - cam.dist * Math.cos(cam.el), cam.tgt[2] + cam.dist * Math.sin(cam.el)];
+      const fw = norm3([cam.tgt[0] - eyeW[0], cam.tgt[1] - eyeW[1], cam.tgt[2] - eyeW[2]]);
+      const rw = norm3(cross3(fw, [0, 0, 1])), uw = cross3(rw, fw);
+      Object.assign(cam, { eyeW, fw, rw, uw });
+      // 换到转台坐标：转台转了 yaw，等于相机和灯反着转
+      const L = rotZ(eyeW, c, -s), fz = rotZ(fw, c, -s), rx = rotZ(rw, c, -s), uy = rotZ(uw, c, -s);
+      const lampW = [lamp.x, lamp.y, PZ + LH - lamp.spot * .8], lampT = rotZ(lampW, c, -s), keyT = rotZ(KEY, c, -s);
+      const sp = lamp.spot;
+      // 宝石淡入到几成（还没编好就是 0）：影子、焦散跟着它一起出来
+      const gIn = st === 2 ? gemIn * gemIn * (3 - 2 * gemIn) : 0;
+      // 这一帧的样本整体挪多少：位置走 R2 序列、波长走黄金分割，每帧接着上一帧没用过的那几个往下取
+      const np = Math.ceil(spp / 3), fi = frame * np;
+      const jit = [fr(.5 + fi * .7548776662), fr(.5 + fi * .5698402910), fr(fi * .618034)];
+      // 先追光子，把焦散画进浮点贴图（每帧换一组光子），再和前几帧的叠起来
+      let cauK = 0, cauT = cauTex;
+      if (st === 2 && done(P.ph) && done(P.cacc)) {
+        const PU = P.ph.U;
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, cauRaw.fbo);
+        gl.viewport(0, 0, CAU_N, CAU_N);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(P.ph.p);
+        setGem(PU, lampT, keyT);
+        gl.uniform1i(PU.uGrid, CAU_GRID);
+        gl.uniform1i(PU.uBounce, 8);
+        gl.uniform1f(PU.uPZ, PZ);
+        gl.uniform1f(PU.uCauW, CAU_W);
+        gl.uniform1f(PU.uSeed, (frame % 61) * 1.37);
+        gl.uniform3fv(PU.uWn, WNi);
+        // 每个光子带的能量：灯的发光强度 × 它占的那点立体角，摊到一个贴图格子的面积上，得到照度
+        const dL = Math.hypot(lampT[0], lampT[1], lampT[2] + .25);
+        gl.uniform1f(PU.uFlux, (LI + sp * LIS) * (4 * 1.15 * 1.15 / (CAU_GRID * CAU_GRID)) / (dL * dL) / Math.pow(2 * CAU_W / CAU_N, 2));
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArrays(gl.POINTS, 0, CAU_GRID * CAU_GRID);
+        gl.disable(gl.BLEND);
+        const src = cauAcc[ci], dst = cauAcc[1 - ci];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+        gl.useProgram(P.cacc.p);
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, cauRaw.tex);
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, src.tex);
+        gl.uniform1i(P.cacc.U.uCur, 4); gl.uniform1i(P.cacc.U.uHist, 5);
+        gl.uniform1f(P.cacc.U.uA, cauN === 0 ? 1 : cauA);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dst.tex);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        ci = 1 - ci; cauN++;
+        cauK = 1; cauT = dst.tex;
+      }
+      // 宝石连爪子在屏幕上的外接圆：宝石那一段只画这一圈
+      const toG = [-eyeW[0], -eyeW[1], -.35 - eyeW[2]];
+      const z = toG[0] * fw[0] + toG[1] * fw[1] + toG[2] * fw[2];
+      const bx = (toG[0] * rw[0] + toG[1] * rw[1] + toG[2] * rw[2]) / z * cam.foc + cv.width / 2;
+      const by = (toG[0] * uw[0] + toG[1] * uw[1] + toG[2] * uw[2]) / z * cam.foc + cv.height / 2;
+      const br = 1.45 / z * cam.foc;
+      const scene = U => {
+        setGem(U, lampT, keyT);
+        gl.uniform2f(U.uRes, cv.width, cv.height);
+        gl.uniform3fv(U.uEye, L); gl.uniform3fv(U.uCx, rx); gl.uniform3fv(U.uCy, uy); gl.uniform3fv(U.uCz, fz);
+        gl.uniform1f(U.uFoc, cam.foc);
+        gl.uniform2f(U.uRot, c, s);
+        gl.uniform3f(U.uBnd, bx, by, br);
+        gl.uniform1i(U.uSpp, spp);
+        if (U.uJit) gl.uniform3fv(U.uJit, jit);
+        gl.uniform4fv(U.uCapA, capA); gl.uniform4fv(U.uCapB, capB);
+        gl.uniform1i(U.uNcap, NCAP);
+        if (U.uLampA) gl.uniform1f(U.uLampA, frame * 2.39996);
+        if (U.uLampR) gl.uniform1f(U.uLampR, LR - sp * (LR - .02));
+        gl.uniform1f(U.uGemIn, gIn);
+        gl.uniform4fv(U.uBoxD, BD); gl.uniform4fv(U.uBoxU, BU); gl.uniform4fv(U.uBoxC, BC); gl.uniform1i(U.uNbox, 4);
+        gl.uniform3f(U.uMetal, .97, .66, .53);
+        gl.uniform1f(U.uExpo, EXPO);
+        gl.uniform1i(U.uTone, floatOK ? 0 : 1);
+        gl.uniform1i(U.uCau, 1);
+        gl.uniform1f(U.uCauW, CAU_W);
+        gl.uniform1f(U.uCauK, cauK * gIn);
+        // 灯有大小，焦散本来就是糊的：糊多少 ≈ 灯的半径 × 宝石到台面 ÷ 灯到宝石，换成贴图的 mip 级（光子每帧换一组、画面再叠几帧，噪点靠这个匀掉）；
+        // 按住成了针尖光源，焦散就利落了
+        gl.uniform1f(U.uCauL, Math.max(.3, Math.log2(1 + (.06 - sp * .048) * 1.1 / 2.6 / (2 * CAU_W / CAU_N))));
+      };
+      hdrSize();
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cauT);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, txtTex);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, floatOK ? cur.fbo : null);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.useProgram(P.bg.p);
+      scene(P.bg.U);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // 宝石：只在外接圆的方框里画，按覆盖率叠上去（预乘透明度）
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(Math.floor(bx - br), Math.floor(by - br), Math.ceil(br * 2) + 1, Math.ceil(br * 2) + 1);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (st === 2) {
+        gl.useProgram(P.gem.p);
+        scene(P.gem.U);
+        gl.uniform1f(P.gem.U.uFade, gIn);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+      if (floatOK) {
+        // 和前几帧叠起来：第一帧、改了尺寸以后从头来
+        const src = hist[hi], dst = hist[1 - hi];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo);
+        gl.useProgram(P.acc.p);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, cur.tex);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, src.tex);
+        const AU = P.acc.U;
+        gl.uniform1i(AU.uCur, 2); gl.uniform1i(AU.uHist, 3);
+        gl.uniform1f(AU.uA, accN === 0 ? 1 : accA);
+        gl.uniform1f(AU.uFoc, cam.foc); gl.uniform2f(AU.uRes, cv.width, cv.height);
+        gl.uniform3fv(AU.uEye, L); gl.uniform3fv(AU.uCx, rx); gl.uniform3fv(AU.uCy, uy); gl.uniform3fv(AU.uCz, fz);
+        const pc = prevCam || [L, rx, uy, fz];
+        gl.uniform3fv(AU.uPEye, pc[0]); gl.uniform3fv(AU.uPCx, pc[1]); gl.uniform3fv(AU.uPCy, pc[2]); gl.uniform3fv(AU.uPCz, pc[3]);
+        prevCam = [L, rx, uy, fz];
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        accN++; hi = 1 - hi;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.useProgram(P.tone.p);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dst.tex);
+        gl.uniform1i(P.tone.U.uHdr, 2);
+        gl.uniform1f(P.tone.U.uExpo, EXPO);
+        gl.uniform2f(P.tone.U.uRes, cv.width, cv.height);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      return true;
+    };
+    const EXPO = 1.5;
+    let spp = 6;
+
+    resize();
+    // 内雕的字要等网页字体：最多等 1.2 秒（和编着色器同时进行，转台不等它先画），到了宝石才淡入；字体晚到就先用别的衬线体（也是大写），到了再换
+    const fontCss = document.getElementById('font-css');
+    const cssReady = new Promise(r => { if (fontCss.media === 'all') r(); else { fontCss.addEventListener('load', r); fontCss.addEventListener('error', r); } });
+    const fontsP = cssReady.then(() => Promise.all([
+      document.fonts.load('700 100px Cinzel', carveText),
+      Gem.cjk(Gem.brand) ? document.fonts.load('900 100px "Noto Serif SC"', carveText) : null,
+    ])).catch(() => {});
+    let fontsReady = false;
+    Promise.race([fontsP, new Promise(r => setTimeout(r, 1200))]).then(() => { makeTxt(); fontsReady = true; dirty = true; });
+    fontsP.then(() => { if (fontsReady) { makeTxt(); dirty = true; accN = 0; } });
+    new ResizeObserver(() => { const r = stage.getBoundingClientRect(); if (r.width !== W || r.height !== H) { resize(); dirty = true; } }).observe(stage);
+    let visible = true, dirty = true, first = true, libShown = false;
+    // 滚回来时画面停了一阵，灯和转台都挪过了：叠帧从头来
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; if (visible) { dirty = true; accN = 0; } })).observe(stage);
+    stage.classList.add('live');
+    // 指针就是灯：移到哪儿，灯就悬在那块台面正上方；按住收成小聚光灯。触屏上按住拖动一样，竖着划还是滚页面
+    // 没有指针时灯在左边略靠前：影子落在右下、看得见，从亭部漏出来的光正好落进影子里，是一片彩色的碎光
+    const REST = [-1.3, -.2];
+    const setFrom = e => { const r = stage.getBoundingClientRect(); const g = pickGround(e.clientX - r.left, e.clientY - r.top); lamp.tx = g[0]; lamp.ty = g[1]; };
+    stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || lamp.tspot) setFrom(e); });
+    const hold = on => { lamp.tspot = on ? 1 : 0; stage.classList.toggle('held', on); };
+    stage.addEventListener('pointerdown', e => { setFrom(e); hold(true); });
+    addEventListener('pointerup', () => hold(false));
+    stage.addEventListener('pointercancel', () => hold(false));
+    stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { lamp.tx = REST[0]; lamp.ty = REST[1]; } });
+    // 键盘：方向键挪灯，空格按住是聚光
+    cv.addEventListener('keydown', e => {
+      const k = { ArrowLeft: [-.35, 0], ArrowRight: [.35, 0], ArrowUp: [0, .35], ArrowDown: [0, -.35] }[e.key];
+      if (k) { e.preventDefault(); lamp.tx = Math.max(-5, Math.min(5, lamp.tx + k[0])); lamp.ty = Math.max(-5, Math.min(5, lamp.ty + k[1])); }
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); hold(true); }
+    });
+    cv.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') hold(false); });
+    cv.addEventListener('blur', () => hold(false));
+
+    // 画质跟着帧率走：慢了先少打几个样本，再降分辨率；快了加回来。1 倍屏上不降分辨率（糊了一眼就看得出来）
+    const DPR = Math.min(devicePixelRatio || 1, 2), maxScale = Math.min(DPR, 1.5), minScale = DPR > 1 ? 1 : DPR;
+    let acc = 0, nfr = 0, settle = 0;
+    const adapt = dt => {
+      if (++nfr < 2) return;
+      acc += dt;
+      if (acc < 1.5) return;
+      const avg = acc / nfr; acc = 0; nfr = 0;
+      if (settle > 0) { settle--; return; }
+      if (avg > 1 / 26) {
+        if (spp > 3) spp -= 3;
+        else if (scale > minScale + .01) { scale = Math.max(minScale, scale * .85); resize(); settle = 1; }
+      } else if (avg < 1 / 52) {
+        if (scale < maxScale - .01) { scale = Math.min(maxScale, scale * 1.12); resize(); settle = 1; }
+        else if (spp < 9) spp += 3;
+      }
+    };
+    scale = maxScale; resize();
+
+    let lastSpot = -1, lastX = lamp.x, lastY = lamp.y;
+    const T0 = performance.now();
+    Gem.tick((dt, now) => {
+      // 转台按墙上的钟走（不按帧数累加）：机器忙、掉帧的时候转到哪儿还是一样
+      t = (now - T0) / 1000;
+      // 灯跟手：临界阻尼弹簧，快但不跳
+      const k = 60, dmp = 2 * Math.sqrt(k);
+      lamp.vx += (k * (lamp.tx - lamp.x) - dmp * lamp.vx) * dt; lamp.x += lamp.vx * dt;
+      lamp.vy += (k * (lamp.ty - lamp.y) - dmp * lamp.vy) * dt; lamp.y += lamp.vy * dt;
+      lamp.spot += (lamp.tspot - lamp.spot) * Math.min(1, dt * 10);
+      // 转台：来回慢慢转，±32°，一个来回 36 秒。打开页面时斜着，七秒上下转正，字正好朝着人；
+      // 减少动态时停在一个略斜的角度上，只在挪灯的时候重画（停下来以后再叠几帧，画面收干净就不画了）
+      yaw = REDUCED ? .3 : .55 * Math.sin((t - 7) * 2 * Math.PI / 36);
+      if (!visible) return;
+      const moved = Math.hypot(lamp.x - lastX, lamp.y - lastY) + Math.abs(lamp.spot - lastSpot) * 2;
+      const moving = moved > 1e-3;
+      if (REDUCED && !moving && !dirty && gemIn >= 1 && accN > 24) return;
+      lastSpot = lamp.spot; lastX = lamp.x; lastY = lamp.y; dirty = false;
+      // 叠帧的份量：平时新的一帧占三成（转台转得慢，拖不出影子）；灯挪得快就多信新的这一帧，不留残影；
+      // 减少动态时画面不动，一帧帧平均进去
+      if (REDUCED) accA = moving ? 1 : 1 / (accN + 1);
+      else accA = Math.min(.85, .3 + moved * 4);
+      cauA = REDUCED && !moving ? 1 / (cauN + 1) : Math.min(1, .16 + moved * 6);
+      if (REDUCED && moving) cauN = 0;
+      if (REDUCED && moving) accN = 0;
+      if (!draw(dt)) return;
+      // 转台一画出来画布就淡入；宝石也出来了，再等一会儿放元素库出来（别和主图抢着编着色器）
+      if (first) { first = false; cv.dataset.on = ''; }
+      if (gemIn >= 1 && !libShown) { libShown = true; setTimeout(libIn, 300); }
+      if (gemIn >= 1 && !REDUCED) adapt(dt);
+    });
+  })();
+</script>
+</body>
+</html>

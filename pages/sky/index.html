@@ -1,0 +1,3008 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天空 · 一千零一页</title>
+<meta name="description" content="抬头看天：天色按大气的瑞利和米氏散射逐像素算，积云是光线步进的体积云，高空有几缕卷云；品牌名是飞机拉烟写在天上的字，写完被高空风慢慢吹散。指针是时间，横拖从清晨走到深夜。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：挡住的话，网慢时天要等它下载完才开始算 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sacramento&family=Long+Cang&family=Manrope:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0e16;
+    --panel: #0f141e;
+    --line: #1d2431;
+    --text: #e8ecf2;
+    --muted: #98a3b5;
+    --faint: #647086;
+    --sans: Manrope, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录。主图从早到晚明暗都有，用白字加一层很淡的深色投影，亮天暗天上都看得清 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 var(--mono); letter-spacing: .14em;
+    color: #fff; opacity: .78; text-decoration: none; transition: opacity .2s;
+    text-shadow: 0 0 6px rgb(14 20 38 / .55), 0 1px 2px rgb(14 20 38 / .45);
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：抬头看天 ---------- */
+  /* 页名压在天上（左上角），主图从页面最上沿开始，整个首屏都是天 */
+  .hero-head { position: absolute; z-index: 3; top: 0; left: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 19px/1 var(--sans); letter-spacing: .14em; color: #fff; text-shadow: 0 1px 10px rgb(20 28 50 / .35); }
+  /* 着色器编好、第一帧画出来之前先露着这层底：颜色照开场那一刻（傍晚六点二十四，背对夕阳看东南边）的天从上到下取的 */
+  .stage {
+    position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    background: linear-gradient(#646e93 0%, #8088ab 30%, #acafc6 58%, #dbccc1 78%, #f7cba3 86%, #eeb18c 90%, #2a1810 94%, #120805 100%);
+  }
+  /* 高度在这里定好，不等脚本算：桌面上占满首屏，手机上是竖一点的一块 */
+  .stage canvas { display: block; width: 100%; height: clamp(420px, min(54vw, 100svh), 880px); outline: none; cursor: ew-resize; opacity: 0; transition: opacity .8s; }
+  .stage canvas[data-on] { opacity: 1; }
+  .stage canvas.drag { cursor: grabbing; }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #f1dcc0; }
+  /* WebGL2 开不了时的退路：一张静态的傍晚天，品牌名照样写在天上 */
+  .stage .still { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .stage .still span { font: 400 clamp(64px, 11vw, 160px)/1 Sacramento, "Long Cang", "Segoe Script", cursive; color: rgb(255 238 230 / .9); transform: translateY(-18%); }
+  @media (prefers-reduced-motion: reduce) { .stage canvas { transition: none; } }
+  @media (max-width: 679px) {
+    .stage { background: linear-gradient(#5e6890 0%, #7c84a9 32%, #aaadc5 60%, #dccbc0 80%, #f5c9a3 88%, #2a1810 95%, #120805 100%); }
+    .stage canvas { height: clamp(440px, 128vw, 640px); }
+  }
+
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+</style>
+<style>
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 28px; }
+  .lib-head h2 { margin: 0; font: 700 clamp(30px, 3.4vw, 44px)/1 var(--sans); letter-spacing: .06em; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。
+     天气背景占得最大；问候头图、时间轴是横长条；一天进度、日夜开关、云朵加载是小格 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "wx wx wx gr gr gr"
+      "wx wx wx gr gr gr"
+      "wx wx wx tl tl tl"
+      "em em em pg tg ld";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .spec[data-part="weather"] { grid-area: wx; }
+  .spec[data-part="greeting"] { grid-area: gr; }
+  .spec[data-part="timeline"] { grid-area: tl; }
+  .spec[data-part="empty"] { grid-area: em; }
+  .spec[data-part="progress"] { grid-area: pg; }
+  .spec[data-part="toggle"] { grid-area: tg; }
+  .spec[data-part="loader"] { grid-area: ld; }
+  @media (max-width: 1499px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "wx wx gr gr" "wx wx gr gr" "wx wx tl tl" "em em pg pg" "em em tg ld"; }
+  }
+  @media (max-width: 1079px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "wx wx tg" "wx wx ld" "wx wx pg" "gr gr gr" "tl tl tl" "em em em"; }
+  }
+  @media (max-width: 819px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "wx wx" "gr gr" "tl tl" "em em" "pg pg" "tg ld"; }
+  }
+  @media (max-width: 559px) {
+    .lib { padding-top: 60px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+  .spec header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 13.5px/1.3 var(--sans); white-space: nowrap; }
+  .spec header span { font: 10px/1 var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .spec { container: spec / inline-size; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #46546b; }
+  @container spec (max-width: 270px) { .spec header > span:not(.acts) { font-size: 9px; letter-spacing: .04em; } }
+  .spec header .acts { flex: none; overflow: visible; margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 124px; padding: 16px 14px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #1a2130; }
+  .cp:focus-visible { outline: 2px solid #e7ecf3; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #a9c7e8; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+</style>
+
+<style data-part="sky-gl">
+  /* 天：每一格里的画布都铺满自己的容器，由脚本逐像素画天。WebGL2 开不了时（data-sky="off"）露出底下这层静态的天色 */
+  :root { --sans: Manrope, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+  [data-sky] { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(#4f7fc0, #8fb5e0 60%, #d7e2ee); }
+  [data-sky] > canvas.sky { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; display: block; }
+  [data-sky="off"] > canvas.sky { display: none; }
+</style>
+
+<style data-part="weather">
+  /* 天气背景：一张横的天气卡，天是按当时的太阳和天气实时画的；下面一排切换（晴、多云、阴、雨、雪、雾） */
+  /* 换肤改这几个变量：卡片的两种字色（天暗时用浅的、天亮时用深的，脚本按画出来的天量了再挑）、圆角，下面分段按钮的底、描边、字色和选中色 */
+  .wxw {
+    --ink-light: #fff; --ink-dark: #15233a; --wx-radius: 22px;
+    --seg-bg: #121926; --seg-line: #263044; --seg-ink: #aab6c8; --seg-hover: #e8eef7; --seg-on: #dfe8f4; --seg-on-ink: #13213a;
+    display: flex; flex-direction: column; gap: 12px; width: 100%; align-self: stretch;
+  }
+  .wx {
+    --ink: var(--ink-light); --wx-shade: rgb(16 26 44 / .28); --wx-glow: rgb(20 30 50 / .22);
+    flex: 1; min-height: clamp(300px, 62cqw, 520px); width: 100%; border-radius: var(--wx-radius); color: var(--ink);
+    display: grid; grid-template-rows: auto 1fr auto; padding: clamp(16px, 4cqw, 28px);
+    font-family: var(--sans); text-shadow: 0 1px 12px var(--wx-glow);
+    box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset, 0 18px 40px -18px rgb(0 0 0 / .6);
+    transition: color .6s;
+  }
+  /* 阴天、雪天、雾天和大白天的云底下，天是浅灰白的，白字只有 1.8:1：这时换深色字，垫层也换成很淡的提亮 */
+  .wx[data-ink="dark"] { --ink: var(--ink-dark); --wx-shade: rgb(255 255 255 / .2); --wx-glow: rgb(255 255 255 / .45); }
+  /* 字下面垫一层很淡的压暗（上下两头），云多的时候字也看得清 */
+  .wx::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(var(--wx-shade), transparent 26%, transparent 62%, var(--wx-shade)); }
+  .wx-top { display: flex; justify-content: space-between; align-items: baseline; font: 600 clamp(13px, 2.4cqw, 16px)/1.2 var(--sans); letter-spacing: .02em; }
+  .wx-top .wx-time { font-weight: 500; opacity: .82; font-variant-numeric: tabular-nums; }
+  .wx-main { align-self: center; display: flex; align-items: flex-start; gap: 6px 14px; flex-wrap: wrap; }
+  .wx-temp { font: 300 clamp(56px, 15cqw, 112px)/.9 var(--sans); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  .wx-cond { margin-top: .5em; font: 600 clamp(15px, 3cqw, 20px)/1.2 var(--sans); letter-spacing: .08em; }
+  .wx-sub { font: 500 clamp(12px, 2.2cqw, 14px)/1.4 var(--sans); opacity: .88; letter-spacing: .02em; }
+  .wx-seg { display: flex; gap: 6px; justify-content: center; width: 100%; max-width: 440px; margin: 0 auto; }
+  .wx-seg button {
+    flex: 1 1 0; min-width: 0; height: 32px; padding: 0 4px; border: 1px solid var(--seg-line); border-radius: 999px; background: var(--seg-bg);
+    color: var(--seg-ink); font: 600 13px/1 var(--sans); letter-spacing: .08em; cursor: pointer; transition: background-color .25s, color .25s, border-color .25s;
+  }
+  .wx-seg button:hover { color: var(--seg-hover); border-color: color-mix(in srgb, var(--seg-line), #fff 14%); }
+  .wx-seg button[aria-checked="true"] { background: var(--seg-on); border-color: var(--seg-on); color: var(--seg-on-ink); }
+  .wx-seg button:focus-visible { outline: 2px solid var(--seg-hover); outline-offset: 2px; }
+</style>
+
+<style data-part="greeting">
+  /* 问候头图：App 首页顶上那一条，天色跟着当时的时刻；白天字是深色，傍晚以后是白字 */
+  .grs { display: grid; gap: 10px; width: 100%; }
+  /* 换肤：--ink-night 是傍晚以后的字色，--ink-day 是天亮时的深色字，--gr-radius 圆角 */
+  .gr {
+    --ink-night: #fff; --ink-day: #14243b; --gr-radius: 16px; --ink: var(--ink-night);
+    min-height: 118px; border-radius: var(--gr-radius); padding: 18px 22px; display: flex; flex-direction: column; justify-content: flex-end;
+    color: var(--ink); font-family: var(--sans);
+  }
+  .gr[data-ink="dark"] { --ink: var(--ink-day); }
+  .gr h4 { margin: 0; font: 700 clamp(20px, 4.4cqw, 30px)/1.15 var(--sans); letter-spacing: .04em; }
+  .gr p { margin: 6px 0 0; font: 500 13.5px/1.5 var(--sans); opacity: .86; }
+  .gr time { position: absolute; top: 14px; right: 18px; font: 600 12px/1 var(--mono); letter-spacing: .1em; opacity: .75; }
+</style>
+
+<style data-part="timeline">
+  /* 日出日落时间轴：横着是一天（4 点到 24 点），每一竖条是那个时刻朝太阳那边看的天，从地平线到仰角 60°。拖动选时刻 */
+  /* 换肤：字色三档、轨道高度和圆角 */
+  .tl { --tl-ink: #e8eef7; --tl-muted: #aab6c8; --tl-axis: #8b97aa; --tl-mark: #c6d0de; --tl-h: 132px; --tl-radius: 12px; width: 100%; font-family: var(--sans); color: var(--tl-ink); }
+  .tl-top { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .tl-now { font: 600 26px/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .tl-tag { font: 600 12px/1 var(--sans); letter-spacing: .12em; color: var(--tl-muted); }
+  .tl-track { position: relative; height: var(--tl-h); border-radius: var(--tl-radius); overflow: hidden; touch-action: pan-y; }
+  .tl-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .tl-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgb(255 255 255 / .7); pointer-events: none; mix-blend-mode: overlay; }
+  .tl-track:focus-within { box-shadow: 0 0 0 2px var(--tl-ink); }
+  .tl-axis { position: relative; height: 22px; margin-top: 8px; font: 500 11.5px/1 var(--mono); color: var(--tl-axis); letter-spacing: .04em; }
+  .tl-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+  .tl-axis span b { display: block; font: 600 10px/1 var(--sans); letter-spacing: .14em; color: var(--tl-mark); margin-bottom: 4px; }
+</style>
+
+<style data-part="progress">
+  /* 一天进度：过去的那段填的是当时真实的天色（圆环和条两种），还没到的那段压暗 */
+  /* 换肤：--pg-track 是还没到的那段轨道的颜色（着色器也读它），--pg-size 圆环直径 */
+  .pgw { --pg-ink: #e8eef7; --pg-muted: #9aa6b9; --pg-axis: #8b97aa; --pg-track: #222a38; --pg-size: 150px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px 28px; width: 100%; font-family: var(--sans); color: var(--pg-ink); }
+  .pg-ring { position: relative; width: min(var(--pg-size), 70cqw); aspect-ratio: 1; }
+  .pg-ring canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* 着色器画上之前垫的一圈：过去的那段按时刻取的大致天色，没到的那段是轨道色 */
+  .pg-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--pg-ph, var(--pg-track)); -webkit-mask: radial-gradient(closest-side, transparent 69.5%, #000 70.5%, #000 99%, transparent 100%); mask: radial-gradient(closest-side, transparent 69.5%, #000 70.5%, #000 99%, transparent 100%); }
+  .pg-ring[data-shown]::before { display: none; }
+  .pg-c { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .pg-c b { font: 700 24px/1 var(--sans); font-variant-numeric: tabular-nums; }
+  .pg-c span { font: 600 10.5px/1.6 var(--sans); letter-spacing: .14em; color: var(--pg-muted); }
+  .pg-bar { width: min(100%, 220px); flex: none; }
+  .pg-bar .bar { height: 12px; border-radius: 99px; background: var(--pg-track); }
+  .pg-bar .lab { display: flex; justify-content: space-between; margin-top: 6px; font: 500 10.5px/1 var(--mono); color: var(--pg-axis); }
+</style>
+
+<style data-part="toggle">
+  /* 日夜开关：拨过去，天从下午走到夜里（中间经过日落），钮从太阳变成月亮。用作深色模式开关 */
+  /* 换肤：字色、分隔线、开关的宽高 */
+  .dnw { --dn-ink: #d3dbe7; --dn-line: #1f2735; --dn-focus: #e8eef7; --dn-w: 104px; --dn-h: 48px; display: grid; gap: 0; width: min(100%, 300px); font: 600 13px/1.3 var(--sans); color: var(--dn-ink); letter-spacing: .06em; }
+  .dn-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 2px; }
+  .dn-row + .dn-row { border-top: 1px solid var(--dn-line); }
+  .dn-row span { min-width: 0; }
+  .dn { flex: none; width: var(--dn-w); height: var(--dn-h); padding: 0; border: 0; border-radius: 99px; cursor: pointer; box-shadow: inset 0 1px 3px rgb(0 0 0 / .35), 0 0 0 1px rgb(255 255 255 / .06); }
+  .dn-s { width: calc(var(--dn-w) * .69); height: calc(var(--dn-h) * .71); }
+  .dn:focus-visible { outline: 2px solid var(--dn-focus); outline-offset: 3px; }
+  .dn[data-sky="off"][aria-checked="true"] { background: linear-gradient(#0d1730, #23345a); }
+</style>
+
+<style data-part="loader">
+  /* 云朵加载：一小块天上一团积云在翻涌，一呼一吸 */
+  /* 换肤：字色，按钮的底和描边 */
+  .ldw { --ld-ink: #c6d0de; --ld-bg: #121926; --ld-line: #263044; display: grid; justify-items: center; gap: 12px; font: 600 12.5px/1 var(--sans); color: var(--ld-ink); letter-spacing: .12em; }
+  .ld { width: 124px; height: 92px; border-radius: 20px; }
+  .ld-btn { display: inline-flex; align-items: center; gap: 10px; height: 40px; margin-top: 8px; padding: 0 16px 0 6px; border: 1px solid var(--ld-line); border-radius: 99px; background: var(--ld-bg); color: var(--ld-ink); font: 600 13px/1 var(--sans); letter-spacing: .08em; }
+  .ld-s { width: 40px; height: 28px; border-radius: 99px; }
+</style>
+
+<style data-part="empty">
+  /* 空状态：一片安静的傍晚天，只有一道慢慢散开的航迹云 */
+  /* 换肤：字色（按钮描边跟着它走）、按钮底色、圆角 */
+  .em { --ink: #1c2a45; --em-btn: rgb(255 255 255 / .35); --em-btn-hover: rgb(255 255 255 / .55); --em-radius: 16px; width: 100%; align-self: stretch; min-height: 230px; border-radius: var(--em-radius); display: grid; place-content: center; justify-items: center; text-align: center; padding: 28px 22px; color: var(--ink); font-family: var(--sans); }
+  .em h4 { margin: 0; font: 700 20px/1.3 var(--sans); letter-spacing: .06em; }
+  .em p { margin: 6px 0 16px; font: 500 13px/1.5 var(--sans); opacity: .88; }
+  .em button { height: 36px; padding: 0 20px; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 99px; background: var(--em-btn); color: var(--ink); font: 600 13px/1 var(--sans); letter-spacing: .08em; cursor: pointer; backdrop-filter: blur(6px); transition: background-color .2s; }
+  .em button:hover { background: var(--em-btn-hover); }
+  .em button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 052</a>
+<header class="hero-head">
+  <h1>天空</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="gl" tabindex="0" role="slider" aria-label="抬头看到的天，品牌名是飞机拉烟写在天上的字；左右拖动换一天里的时刻" aria-valuemin="4.75" aria-valuemax="23.5" aria-valuenow="18.40" aria-valuetext="18:24"></canvas>
+  <div class="still" hidden><span class="bn">Lumen</span></div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="weather" data-part="weather">
+      <header><h3>天气背景</h3><span>Weather Backdrop</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="wxw">
+          <div class="wx" data-sky data-state="cloudy" data-hour="15.8">
+            <canvas class="sky"></canvas>
+            <div class="wx-top"><span class="wx-place"><span class="bn">Lumen</span> · 湖滨</span><time class="wx-time">15:48</time></div>
+            <div class="wx-main"><span class="wx-temp">23°</span><span class="wx-cond">多云</span></div>
+            <div class="wx-sub">最高 26° · 最低 18° · 东南风 3 级</div>
+          </div>
+          <div class="wx-seg" role="radiogroup" aria-label="天气">
+            <button type="button" role="radio" aria-checked="false" data-s="clear">晴</button>
+            <button type="button" role="radio" aria-checked="true" data-s="cloudy">多云</button>
+            <button type="button" role="radio" aria-checked="false" data-s="overcast">阴</button>
+            <button type="button" role="radio" aria-checked="false" data-s="rain">雨</button>
+            <button type="button" role="radio" aria-checked="false" data-s="snow">雪</button>
+            <button type="button" role="radio" aria-checked="false" data-s="fog">雾</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="greeting" data-part="greeting">
+      <header><h3>问候头图</h3><span>Greeting Header</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="grs">
+          <div class="gr" data-sky data-hour="now" data-seed="1.3"><canvas class="sky"></canvas><time></time><h4 data-auto>下午好</h4><p>今天也是 <span class="bn">Lumen</span> 陪你的第 128 天</p></div>
+          <div class="gr" data-sky data-hour="6.45" data-seed="2.1"><canvas class="sky"></canvas><time></time><h4>早上好，出门前看一眼天</h4><p>日出 05:29 · 今天适合晨跑</p></div>
+          <div class="gr" data-sky data-hour="19.15" data-seed="3.7"><canvas class="sky"></canvas><time></time><h4>晚上好</h4><p>今天的步数已经达标，早点休息</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="timeline" data-part="timeline">
+      <header><h3>日出日落时间轴</h3><span>Sun Timeline</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tl" data-hour="18.4">
+          <div class="tl-top"><output class="tl-now">18:24</output><span class="tl-tag">日落前</span></div>
+          <div class="tl-track" data-sky>
+            <canvas class="sky"></canvas>
+            <span class="tl-line"></span>
+            <input type="range" min="4" max="24" step="0.05" value="18.4" aria-label="一天里的时刻">
+          </div>
+          <div class="tl-axis"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="empty" data-part="empty">
+      <header><h3>空状态</h3><span>Empty State</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="em" data-sky>
+          <canvas class="sky"></canvas>
+          <h4>这里还很安静</h4>
+          <p>有新消息时，<span class="bn">Lumen</span> 会第一时间告诉你</p>
+          <button type="button">刷新看看</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="progress" data-part="progress">
+      <header><h3>一天进度</h3><span>Day Progress</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pgw" data-hour="now">
+          <div class="pg-ring"><canvas class="sky"></canvas><div class="pg-c"><b>0%</b><span>今天已过</span></div></div>
+          <div class="pg-bar" role="progressbar" aria-label="今天已过" aria-valuemin="0" aria-valuemax="100"><div class="bar" data-sky><canvas class="sky"></canvas></div><div class="lab"><span>00:00</span><span class="pg-t">12:00</span><span>24:00</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="toggle" data-part="toggle">
+      <header><h3>日夜开关</h3><span>Day / Night</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="dnw">
+          <div class="dn-row"><span id="dn-a">深色模式</span><button class="dn" type="button" role="switch" aria-checked="false" aria-labelledby="dn-a" data-sky><canvas class="sky"></canvas></button></div>
+          <div class="dn-row"><span id="dn-b">日落后自动切换</span><button class="dn dn-s" type="button" role="switch" aria-checked="true" aria-labelledby="dn-b" data-sky><canvas class="sky"></canvas></button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="loader" data-part="loader">
+      <header><h3>云朵加载</h3><span>Cloud Loader</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="ldw">
+          <div class="ld" role="progressbar" aria-label="正在同步" data-sky><canvas class="sky"></canvas></div>
+          <span>正在同步</span>
+          <button class="ld-btn" type="button" disabled><span class="ld ld-s" data-sky><canvas class="sky"></canvas></span>上传中</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>052 · 天空</span></footer>
+
+<script data-part="core">
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换；class="bn" 的地方都换成它
+  const BRAND = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+  // 中文名两边不留给拉丁名用的空格（“今天也是 Lumen 陪你”→“今天也是星河陪你”）
+  const BRAND_CJK = /^[⺀-鿿豈-﫿　-〿]/.test(BRAND) && /[⺀-鿿豈-﫿　-〿]$/.test(BRAND);
+  document.querySelectorAll('.bn').forEach(b => {
+    b.textContent = BRAND;
+    if (!BRAND_CJK) return;
+    const p = b.previousSibling, n = b.nextSibling;
+    if (p && p.nodeType === 3 && /[⺀-鿿豈-﫿　-〿] $/.test(p.textContent)) p.textContent = p.textContent.replace(/ $/, '');
+    if (n && n.nodeType === 3 && /^ [⺀-鿿豈-﫿　-〿]/.test(n.textContent)) n.textContent = n.textContent.replace(/^ /, '');
+  });
+</script>
+
+<script data-part="sky-gl">
+  /* 大气的 GLSL，主图和元素库共用。单位是千米，坐标原点在地心，y 朝上，看的人站在 (0, 地球半径 + 一点, 0)。
+     参数照常见的地球大气取：瑞利散射系数和波长的四次方成反比（红 5.8、绿 13.6、蓝 33.1，每千米千分之几），
+     所以蓝光散得最多，白天的天是蓝的；太阳低的时候光要斜穿很长一段大气，蓝光在路上就散没了，剩下橙红。
+     米氏散射（灰尘、水汽）不挑波长、强烈地往前散，太阳周围那一圈亮就是它。 */
+  /* 曝光表：太阳高度（度）→ 曝光倍数，主图和元素库共用。
+     这张表是照天顶亮度量出来再反推的：先按大气算出天顶亮度随太阳高度怎么掉（民用晨昏蒙影那几度里掉两个数量级），
+     再定一条“看上去的亮度”曲线——白天几乎不变，日落后平滑地一路暗到夜里，不回头——两者一除就是这张表。
+     所以拖时间时天是单调地暗下去的，蓝调时刻那一段（太阳在地平线下 4°–9°）还留着一层饱和的深蓝 */
+  const SKY_EXPO = [[-90,1400],[-18,1400],[-16,1400],[-14,1400],[-13.5,1400],[-13,1407],[-12.5,1429],[-12,1464],[-11.5,1601],[-11,1771],[-10.5,1979],[-10,2233],[-9.5,2544],[-9,2810],[-8.5,3017],[-8,3220],[-7.5,3405],[-7,3505],[-6.5,3424],[-6,3095],[-5.5,2232],[-5,990],[-4.5,612],[-4,425],[-3.5,308],[-3,230],[-2.5,173],[-2,132],[-1.5,95],[-1,76.6],[-0.5,60.1],[0,49.1],[0.5,41.5],[1,36],[1.5,34],[2,32.2],[2.5,30.4],[3,28.8],[5,23],[15,16],[90,14]];
+  const skyExpo = el => {
+    const E = SKY_EXPO;
+    if (el <= E[0][0]) return E[0][1];
+    for (let i = 1; i < E.length; i++) if (el <= E[i][0]) { const [a, ea] = E[i - 1], [b, eb] = E[i], t = (el - a) / (b - a); return Math.exp(Math.log(ea) + (Math.log(eb) - Math.log(ea)) * t); }
+    return E[E.length - 1][1];
+  };
+  // 星星：太阳到地平线下 6.5° 先出最亮的几颗，到 -16° 才满天（城郊的天，暗星本来就少）
+  const skyStars = el => { const t = Math.min(1, Math.max(0, (-el - 6.5) / 9.5)); return t * t * (3 - 2 * t); };
+  const SKY_GLSL = `
+#define PI 3.14159265
+const float RG = 6360., RT = 6460.;
+const vec3 BR = vec3(5.802e-3, 13.558e-3, 33.1e-3);
+const float BMS = 3.996e-3, BME = 4.4e-3;
+const vec3 BO = vec3(.65e-3, 1.881e-3, .085e-3);
+const vec2 TR_SIZE = vec2(256., 64.);
+const vec2 MS_SIZE = vec2(32., 32.);
+uniform sampler2D uTr;
+uniform sampler2D uMs;
+// 高度 h 处的三种成分的相对密度：瑞利（标高 8 千米）、米氏（1.2 千米）、臭氧（25 千米上下的一层）
+vec3 dens(float h) { return vec3(exp(-h / 8.), exp(-h / 1.2), max(0., 1. - abs(h - 25.) / 15.)); }
+vec3 ext(vec3 d) { return max(BR * d.x + BME * d.y + BO * d.z, vec3(1e-7)); }
+float dTop(float r, float mu) { return max(0., -r * mu + sqrt(max(0., r * r * (mu * mu - 1.) + RT * RT))); }
+float dGround(float r, float mu) { float D = r * r * (mu * mu - 1.) + RG * RG; return (mu < 0. && D >= 0.) ? -r * mu - sqrt(D) : -1.; }
+vec2 tc(vec2 x, vec2 s) { return .5 / s + x * (1. - 1. / s); }
+vec2 untc(vec2 u, vec2 s) { return (u - .5 / s) / (1. - 1. / s); }
+// 透射率表的坐标（Bruneton 的映射）：贴近地平线的那几度变化最快，给它最多的格子
+vec3 trans(float r, float mu) {
+  float H = sqrt(RT * RT - RG * RG), rho = sqrt(max(0., r * r - RG * RG));
+  float d = dTop(r, mu), dmin = RT - r, dmax = rho + H;
+  vec2 x = vec2((d - dmin) / max(dmax - dmin, 1e-3), rho / H);
+  return textureLod(uTr, tc(clamp(x, 0., 1.), TR_SIZE), 0.).rgb;
+}
+// 太阳照到高度 r 处还剩几成：太阳落到这个高度的地平线以下就被地球挡住，这就是地影。边缘按日面大小软一点
+vec3 sunTr(float r, float muS) {
+  float muH = -sqrt(max(0., 1. - RG * RG / (r * r)));
+  return trans(r, muS) * smoothstep(muH - .005, muH + .005, muS);
+}
+vec3 msLut(float r, float muS) {
+  vec2 x = vec2(muS * .5 + .5, (r - RG) / (RT - RG));
+  return textureLod(uMs, tc(clamp(x, 0., 1.), MS_SIZE), 0.).rgb;
+}
+// 从 P0 顺着 v 走 d 千米经过的大气光学厚度。近处的这一段（云、烟、远山）按平地解析积分：
+// ∫exp(-(h0 + t·sinθ)/H)dt 有闭式解，比一步步积便宜得多，也不会被编译器展开成好几份
+vec3 tauTo(vec3 P0, vec3 v, float d) {
+  float h0 = max(length(P0) - RG, 0.), s = v.y;
+  float er = exp(-h0 / 8.), em = exp(-h0 / 1.2);
+  float ir = abs(s * d) < 1e-3 * 8. ? d * er : 8. / s * (er - exp(-(h0 + s * d) / 8.));
+  float im = abs(s * d) < 1e-3 * 1.2 ? d * em : 1.2 / s * (em - exp(-(h0 + s * d) / 1.2));
+  return BR * max(ir, 0.) + BME * max(im, 0.);
+}
+float phaseR(float c) { return 3. / (16. * PI) * (1. + c * c); }
+float hg(float c, float g) { float k = 1. + g * g - 2. * g * c; return (1. - g * g) / (4. * PI * k * sqrt(k)); }
+// 米氏的相函数（Cornette-Shanks，g = 0.8）：几乎全往前散，所以亮区紧贴着太阳
+float phaseM(float c) { const float g = .8; float k = 1. + g * g - 2. * g * c; return 3. / (8. * PI) * (1. - g * g) * (1. + c * c) / ((2. + g * g) * k * sqrt(k)); }
+float raySphFar(vec3 o, vec3 d, float R) { float b = dot(o, d), c = dot(o, o) - R * R, D = b * b - c; return D < 0. ? -1. : -b + sqrt(D); }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+vec3 h33(vec3 p) { p = fract(p * vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+float remap(float x, float a, float b, float c, float d) { return c + (x - a) / (b - a) * (d - c); }
+// 胶片曲线（ACES 的拟合）：暗部托底，高光慢慢压到白
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (x * 2.43 + .59) + .14), 0., 1.); }
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+`;
+
+  // 透射率表（256×64）：从某个高度、朝某个天顶角一直看到大气顶，光还剩几成
+  const SKY_TR_FS = `
+uniform int uN;
+out vec4 o;
+void main() {
+  vec2 x = untc(gl_FragCoord.xy / TR_SIZE, TR_SIZE);
+  float H = sqrt(RT * RT - RG * RG), rho = H * x.y, r = sqrt(rho * rho + RG * RG);
+  float dmin = RT - r, dmax = rho + H, d = dmin + x.x * (dmax - dmin);
+  float mu = d < 1e-4 ? 1. : clamp((H * H - rho * rho - d * d) / (2. * r * d), -1., 1.);
+  vec3 tau = vec3(0.);
+  float dt = d / float(uN);
+  for (int i = 0; i < uN; i++) {
+    float t = (float(i) + .5) * dt;
+    tau += ext(dens(sqrt(r * r + t * t + 2. * r * mu * t) - RG));
+  }
+  o = vec4(exp(-tau * dt), 1.);
+}`;
+
+  // 多次散射表（32×32，照 Hillaire 2020）：单次散射只算太阳直接照到再散一次的光，
+  // 日落后天还没黑透的那层蓝、地影里那点亮，靠的是光在大气里散了又散。往 64 个方向各积一遍，再按几何级数加到无穷多次
+  const SKY_MS_FS = `
+uniform int uN;
+uniform int uS;
+out vec4 o;
+void main() {
+  vec2 x = untc(gl_FragCoord.xy / MS_SIZE, MS_SIZE);
+  float muS = x.x * 2. - 1., r = RG + clamp(x.y, .002, .998) * (RT - RG);
+  vec3 sd = vec3(sqrt(max(0., 1. - muS * muS)), muS, 0.), P = vec3(0., r, 0.);
+  vec3 L2 = vec3(0.), F = vec3(0.);
+  float N = float(uN);
+  for (int i = 0; i < uN * uN; i++) {
+    float a = (float(i % uN) + .5) / N, b = (float(i / uN) + .5) / N;
+    float ct = 1. - 2. * b, st = sqrt(max(0., 1. - ct * ct)), ph = 2. * PI * a;
+    vec3 v = vec3(cos(ph) * st, ct, sin(ph) * st);
+    float tg = dGround(r, ct), tm = tg > 0. ? tg : dTop(r, ct), dt = tm / float(uS);
+    vec3 T = vec3(1.), L = vec3(0.), f = vec3(0.);
+    for (int j = 0; j < uS; j++) {
+      vec3 q = P + v * ((float(j) + .5) * dt);
+      float rq = length(q);
+      vec3 dd = dens(rq - RG), sc = BR * dd.x + BMS * dd.y, ex = ext(dd), Ts = exp(-ex * dt);
+      vec3 S = sc * sunTr(rq, dot(q, sd) / rq) / (4. * PI);
+      L += T * (S - S * Ts) / ex;
+      f += T * (sc - sc * Ts) / ex;
+      T *= Ts;
+    }
+    if (tg > 0.) { vec3 g = P + v * tg; float mg = dot(normalize(g), sd); L += T * sunTr(RG, mg) * max(mg, 0.) * .3 / PI; }
+    L2 += L; F += f;
+  }
+  L2 /= N * N; F /= N * N;
+  o = vec4(L2 / (1. - F), 1.);
+}`;
+
+  // 天空表（横：和太阳差的方位角 0–180°；竖：仰角，地平线附近给的格子最多）。沿视线积单次散射，
+  // 相函数先不乘，留到每个像素再按它和太阳的夹角乘，太阳边上那圈米氏亮区才不会被表的分辨率糊掉。
+  // 三张输出：瑞利那份、米氏那份、多次散射那份；都乘了 1000，免得半精度存不下黄昏后的暗
+  const SKY_VIEW_FS = `
+uniform vec2 uSize;
+uniform float uMuS;
+uniform float uR0;
+uniform float uMsK;
+uniform int uN;
+layout(location = 0) out vec4 oR;
+layout(location = 1) out vec4 oM;
+layout(location = 2) out vec4 oS;
+float vToEl(float v) { const float v0 = .18; return v >= v0 ? pow((v - v0) / (1. - v0), 2.) * PI * .5 : -pow((v0 - v) / v0, 2.) * .2; }
+void main() {
+  vec2 x = untc(gl_FragCoord.xy / uSize, uSize);
+  float az = x.x * PI, el = vToEl(x.y);
+  vec3 sd = vec3(sqrt(max(0., 1. - uMuS * uMuS)), uMuS, 0.);
+  vec3 v = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az)), P = vec3(0., uR0, 0.);
+  float tg = dGround(uR0, v.y), tm = tg > 0. ? tg : dTop(uR0, v.y);
+  vec3 T = vec3(1.), SR = vec3(0.), SM = vec3(0.), MS = vec3(0.);
+  float N = float(uN), t0 = 0.;
+  for (int i = 0; i < uN; i++) {
+    float t1 = tm * pow((float(i) + 1.) / N, 2.), dt = t1 - t0, t = mix(t0, t1, .3);
+    t0 = t1;
+    vec3 q = P + v * t;
+    float rq = length(q), mq = dot(q, sd) / rq;
+    vec3 dd = dens(rq - RG), ex = ext(dd), Ts = exp(-ex * dt);
+    vec3 w = T * (1. - Ts) / ex, sT = sunTr(rq, mq);
+    SR += w * BR * dd.x * sT;
+    SM += w * BMS * dd.y * sT;
+    MS += w * (BR * dd.x + BMS * dd.y) * msLut(rq, mq);
+    T *= Ts;
+  }
+  oR = vec4(SR * 1000., 1.); oM = vec4(SM * 1000., 1.); oS = vec4(MS * 1000. * uMsK, 1.);
+}`;
+
+  // 查天空表：给方向和太阳方向，回这个方向上大气散过来的光（以太阳辐照度为 1）
+  const SKY_LOOK = `
+uniform sampler2D uSR;
+uniform sampler2D uSM;
+uniform sampler2D uSS;
+uniform vec2 uSkySize;
+float elToV(float el) { const float v0 = .18; return el >= 0. ? v0 + (1. - v0) * sqrt(min(el / (PI * .5), 1.)) : v0 - v0 * sqrt(min(-el / .2, 1.)); }
+vec3 skyIn(vec3 v, vec3 s) {
+  float el = asin(clamp(v.y, -1., 1.));
+  vec2 a = v.xz, b = s.xz;
+  float la = length(a), lb = length(b);
+  float az = acos(clamp(la > 1e-5 && lb > 1e-5 ? dot(a, b) / (la * lb) : 1., -1., 1.));
+  vec2 uv = tc(vec2(az / PI, elToV(el)), uSkySize);
+  float nu = dot(v, s);
+  return (textureLod(uSR, uv, 0.).rgb * phaseR(nu) + textureLod(uSM, uv, 0.).rgb * phaseM(nu) + textureLod(uSS, uv, 0.).rgb) * .001;
+}
+`;
+
+  // 噪声：在显卡上生成可平铺的柏林、沃利噪声，写进 3D 贴图的一层层（或一张 2D 贴图）。
+  // 一次只写一个通道（colorMask），柏林和沃利各只有一处调用、八度数是 uniform：
+  // 这样编出来的着色器很小——要是每个通道各调一遍、八度数写成常数，Windows 上的编译器会全部内联展开，光它就要编两秒。
+  // 沃利那三重循环的上限也用 uniform（uOne 恒为 1），免得被展开成 27 份
+  const SKY_NOISE_FS = `
+uniform int uMode, uOctP, uOctW, uOne;
+uniform float uZ, uFreq, uPer;
+uniform vec2 uSize;
+out vec4 o;
+float wor(vec3 p, float per) {
+  vec3 i = floor(p), f = p - i;
+  float d = 9.;
+  for (int z = -1; z <= uOne; z++) for (int y = -1; y <= uOne; y++) for (int x = -1; x <= uOne; x++) {
+    vec3 c = vec3(x, y, z), r = c + h33(mod(i + c, per)) - f;
+    d = min(d, dot(r, r));
+  }
+  return clamp(1. - sqrt(d), 0., 1.);
+}
+float gr(vec3 i, vec3 f, float per) { vec3 g = h33(mod(i, per) + 17.) * 2. - 1.; return dot(normalize(g + 1e-4), f); }
+float per3(vec3 p, float per) {
+  vec3 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6. - 15.) + 10.);
+  vec3 e = vec3(1., 0., 0.);
+  float a = mix(gr(i, f, per), gr(i + e.xyy, f - e.xyy, per), u.x);
+  float b = mix(gr(i + e.yxy, f - e.yxy, per), gr(i + e.xxy, f - e.xxy, per), u.x);
+  float c = mix(gr(i + e.yyx, f - e.yyx, per), gr(i + e.xyx, f - e.xyx, per), u.x);
+  float d = mix(gr(i + e.yxx, f - e.yxx, per), gr(i + e.xxx, f - e.xxx, per), u.x);
+  return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
+}
+void main() {
+  vec3 p = vec3(gl_FragCoord.xy / uSize, uZ) * uFreq;
+  // 柏林分形
+  float s = 0., n = 0., a = .5, per = uPer;
+  vec3 q = p;
+  for (int k = 0; k < uOctP; k++) { s += a * per3(q, per); n += a; q *= 2.; per *= 2.; a *= .5; }
+  float P = clamp(s / max(n, 1e-4) * .75 + .5, 0., 1.);
+  // 沃利分形（权重 .625、.25、.125）
+  float w = 0., wn = 0., wa = .625;
+  q = p; per = uPer;
+  for (int k = 0; k < uOctW; k++) { w += wa * wor(q, per); wn += wa; q *= 2.; per *= 2.; wa = k == 0 ? .25 : .125; }
+  float W = w / max(wn, 1e-4);
+  // 0 柏林，1 沃利，2 柏林-沃利（柏林被沃利“鼓”起来，一团团的）
+  float v = uMode == 0 ? P : uMode == 1 ? W : W + P * (1. - W);
+  o = vec4(v);
+}`;
+  // 三种噪声贴图各通道怎么生成：[模式, 频率, 周期, 柏林八度, 沃利八度]
+  //   shape（云的大形，3D）：R 柏林-沃利，GBA 三档越来越细的沃利
+  //   detail（云的细节，3D）：RGB 三档沃利，啃出花椰菜状的小鼓包
+  //   flat（2D）：R、G、A 三档柏林分形（风、卷云、覆盖率），B 沃利分形
+  const SKY_NOISE_SPEC = {
+    shape: [[2, 4, 4, 5, 3], [1, 4, 4, 0, 1], [1, 8, 8, 0, 1], [1, 16, 16, 0, 1]],
+    detail: [[1, 4, 4, 0, 1], [1, 8, 8, 0, 1], [1, 16, 16, 0, 1], null],
+    flat: [[0, 4, 4, 6, 0], [0, 8, 8, 5, 0], [1, 8, 8, 0, 3], [0, 16, 16, 4, 0]],
+  };
+  // 按 SKY_NOISE_SPEC 一个通道一个通道地画噪声（当前绑着的帧缓冲、视口已经设好）。setU 设 uniform，drawF 画一次
+  function skyNoiseFill(gl, spec, size, z, setU, drawF) {
+    spec.forEach((c, i) => {
+      if (!c) return;
+      gl.colorMask(i === 0, i === 1, i === 2, i === 3);
+      setU({ uMode: c[0], uFreq: c[1], uPer: c[2], uOctP: c[3], uOctW: c[4], uOne: 1, uSize: [size, size], uZ: z });
+      drawF();
+    });
+    gl.colorMask(true, true, true, true);
+  }
+  /* 卷云贴图（可平铺，开场画一次）：马尾云——一簇簇冰晶的“头”，下风方向拖着长长的、带弯钩的纤维尾巴。
+     做法是线积分卷积：每个像素逆着高空风场往回走 uN 步，路上碰到“头”就记下（离得越远越淡，这是尾巴），
+     同时把一张很细的值噪声沿这条流线积起来，积出来就是顺着流线的一根根细丝，疏密不一、有长有短。
+     风场本身是弯的（低频噪声转方向），所以尾巴自然带钩；另有几片没有“头”、只有长纤维的（毛卷云）。 */
+  const SKY_CIRRUS_FS = `
+uniform int uN;
+uniform vec2 uSize;
+uniform sampler2D uNoise2;
+out vec4 o;
+float vn(vec2 p, float per) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3. - 2. * f);
+  float a = h33(vec3(mod(i, per), 5.)).x, b = h33(vec3(mod(i + vec2(1., 0.), per), 5.)).x;
+  float c = h33(vec3(mod(i + vec2(0., 1.), per), 5.)).x, d = h33(vec3(mod(i + 1., per), 5.)).x;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+vec2 flow(vec2 u) {
+  float a = -.6 + (textureLod(uNoise2, u, 0.).r - .5) * 2.6 + (textureLod(uNoise2, u * 2. + .3, 0.).g - .5) * .9;
+  return vec2(cos(a), sin(a));
+}
+float head(vec2 u) { return smoothstep(.62, .84, textureLod(uNoise2, u * 2. + .17, 0.).b) * smoothstep(.4, .6, textureLod(uNoise2, u + .53, 0.).a); }
+void main() {
+  vec2 u = gl_FragCoord.xy / uSize;
+  float h = 4. / uSize.x, N = float(uN);
+  vec2 p = u;
+  // 两档纤维：细的一根根丝（四个像素一格的噪声），和粗一些的一绺绺（十六个像素一格）——丝成绺、绺有疏密
+  float tail = head(u) * .7, fa = 0., fb = 0., fw = 0.;
+  for (int i = 1; i < uN; i++) {
+    float k = float(i);
+    p -= flow(p) * h;
+    tail = max(tail, head(p) * smoothstep(0., .12, k / N) * exp(-k / (N * .55)));
+    float w = 1. - k / N;
+    fa += (vn(p * uSize * .25, uSize.x * .25) - .5) * w;
+    fb += (vn(p * 64., 64.) - .5) * w;
+    fw += w * w;
+  }
+  float f = clamp(.5 + (fa * .7 + fb * .8) / sqrt(fw), 0., 1.);
+  float fibratus = smoothstep(.58, .76, textureLod(uNoise2, u + vec2(.71, .19), 0.).r) * .6;
+  float body = max(tail, fibratus);
+  o = vec4(clamp(body * smoothstep(.36, .86, f) * 1.4, 0., 1.), 0., 0., 1.);
+}`;
+  /* ================= 元素库的天空渲染器 =================
+     元素库每一格都用这一个：一个离屏的 WebGL2 画布，轮流给每一格画，画完拷进那一格自己的画布。
+     大气和主图同一套（透射率表、多次散射表），天色逐像素沿视线积分；积云是简化的光线步进（少一些步数）。
+     静止的格子连画几帧、每帧采样起点错开，叠起来取平均，噪点就平了；在动的格子按指数平均混进去。 */
+  const SkyLib = (() => {
+    const D2R = Math.PI / 180, LAT = 32 * D2R, DEC = 12 * D2R;
+    // 太阳方向（x 东、y 上、z 南）：北纬 32°，赤纬 +12°，h 是当地时（小时）
+    const sunDir = h => {
+      const H = (h - 12) * 15 * D2R;
+      return [-Math.cos(DEC) * Math.sin(H), Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(H), -(Math.sin(DEC) * Math.cos(LAT) - Math.cos(DEC) * Math.sin(LAT) * Math.cos(H))];
+    };
+    const sunEl = h => Math.asin(sunDir(h)[1]) / D2R;
+    // 曝光：共用的曝光表（见 SKY_EXPO），眼睛会适应但不会把黄昏调成白天
+    const expo = skyExpo;
+    const night = el => Math.min(1, Math.max(0, (-el - 3) / 9));
+    // 一天里某个时刻的整套光照参数
+    const light = h => { const s = sunDir(h), el = Math.asin(s[1]) / D2R; return { uSun: s, uExpo: expo(el), uNight: night(el), uStars: skyStars(el), uMsK: 1 + 1.3 * Math.min(1, Math.max(0, (8 - el) / 10)) }; };
+    const fmt = h => { const m = Math.round(((h % 24) + 24) % 24 * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    const nowH = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+
+    const LIB_GLSL = `
+uniform vec2 uRes;
+uniform vec3 uSun;
+uniform float uExpo, uNight, uStars, uMsK, uTime, uFrame;
+uniform int uSS;
+// 沿视线积单次散射（相函数直接乘上），再加多次散射表；元素库的格子小，逐像素积 14 步就够
+vec3 skyRay(vec3 v, vec3 sd) {
+  float r = RG + .1, tg = dGround(r, v.y), tm = tg > 0. ? tg : dTop(r, v.y);
+  float nu = dot(v, sd), pR = phaseR(nu), pM = phaseM(nu), N = float(uSS), t0 = 0.;
+  vec3 P = vec3(0., r, 0.), T = vec3(1.), L = vec3(0.);
+  for (int i = 0; i < uSS; i++) {
+    float t1 = tm * pow((float(i) + 1.) / N, 2.), dt = t1 - t0, t = mix(t0, t1, .3);
+    t0 = t1;
+    vec3 q = P + v * t;
+    float rq = length(q), mq = dot(q, sd) / rq;
+    vec3 dd = dens(rq - RG), ex = ext(dd), Ts = exp(-ex * dt), w = T * (1. - Ts) / ex;
+    L += w * ((BR * dd.x * pR + BMS * dd.y * pM) * sunTr(rq, mq) + (BR * dd.x + BMS * dd.y) * msLut(rq, mq) * uMsK);
+    T *= Ts;
+  }
+  return L;
+}
+// 夜里的天：气辉和散射的星光，地平线上一点城里的暖光
+vec3 nightSky(vec3 v) { float e = max(v.y, 0.); return uNight * (vec3(1.8e-5, 2.8e-5, 6.5e-5) * (1. - .4 * e) + vec3(2.6e-5, 1.7e-5, .9e-5) * exp(-e * 14.)); }
+// 星星：亮度按幂律分（多数很暗，少数几颗亮），亮的先出来；城郊的天，暗星本来就少
+vec3 starsAt(vec3 v, float pa) {
+  vec3 acc = vec3(0.), b = floor(v * 150. - .5);
+  for (int z = 0; z < 2; z++) for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+    vec3 id = b + vec3(x, y, z), h = h33(id);
+    if (h.x > .011) continue;
+    float a = length(v - normalize(id + .15 + .7 * h33(id + 7.1))) / pa;
+    float th = 1. - pow(h.y, 1.5), vis = smoothstep(th, th + .18, uStars);
+    acc += mix(vec3(1., .84, .7), vec3(.8, .87, 1.), h.z) * (.05 + pow(h.y, 7.) * 30.) * vis * (.85 + .15 * sin(uTime * (2. + 4. * h.z) + h.y * 40.)) * exp(-a * a * 1.6);
+  }
+  return acc * .00042;
+}
+// ---- 积云（天气卡、问候头图、时间轴共用）：云层 1.4–3.8 千米，步数少，起点每帧错开，叠帧平均 ----
+uniform sampler3D uShape;
+uniform sampler2D uNoise2;
+uniform sampler2D uCirrus;
+uniform float uCover, uSeed, uCi, uPxA;
+uniform int uSteps, uLS;
+// lod：这一步离人多远、一个像素在那儿多大（千米）。远处的云取糊一点的那级噪声，
+// 不然细节比像素还小，单帧是一层点阵，叠帧也叠不平
+float cumD(vec3 p, float hn, float px) {
+  vec3 q = p + vec3(uTime * .006 + uSeed * 9.7, 0., uSeed * 5.3);
+  vec2 cq = q.xz;
+  float cv = uCover * (.45 + 1.1 * textureLod(uNoise2, cq / 14., 0.).r);
+  if (cv < .02) return 0.;
+  float l0 = log2(max(px, 1e-6) / .0625);
+  vec4 n = textureLod(uShape, q / 4., max(0., l0));
+  float wf = n.g * .625 + n.b * .25 + n.a * .125;
+  float base = remap(n.r, wf - 1., 1., 0., 1.);
+  float top = clamp(cv * (.45 + .9 * textureLod(uNoise2, cq / 6.5 + .13, 0.).r), .15, 1.);
+  // 云底不是一刀切的平面：凝结高度跟着下面的气流上下起伏一两百米，底面有垂下来的絮和凹进去的坑
+  float bh = (textureLod(uNoise2, cq / 1.7 + .61, 0.).g - .5) * .09 + (textureLod(uShape, q / 1.1 + .7, max(0., l0 - 1.9)).b - .5) * .07;
+  float c = remap(base * smoothstep(0., .1, hn - bh) * (1. - smoothstep(top * .55, top, hn)), 1. - cv, 1., 0., 1.) * min(1., cv * 1.6);
+  if (c <= 0.) return 0.;
+  // 两档细节从边上往里啃：两百米一格的鼓包，五十米一格的小絮（近处的云才用得上，远了淡出）
+  float l1 = l0 + 2.32, l2 = l0 + 4.18;
+  float e = textureLod(uShape, q / .8 + .3, max(0., l1)).g;
+  float f = textureLod(uShape, q / .21 + .17, max(0., l2)).b;
+  float fk = 1. - smoothstep(.5, 2.5, l2);
+  e = mix(e, e * .72 + f * .28 + (f - .5) * .1, fk);
+  return clamp(remap(c, mix(1. - e, e, clamp(hn * 4., 0., 1.)) * (.55 + .08 * fk), 1., 0., 1.), 0., 1.);
+}
+// nUp：夜里从头顶照着云的天光；nDown：底下城里的灯照上来的光；nSky：这个方向上夜里的天（气辉、城里的光晕），
+// 远处的云隔着大气，要往它里面淡，不然越远越黑。时间轴每一竖条的夜深浅不一样，所以都从外面传进来
+vec4 cumulusAt(vec3 v, vec2 pix, vec3 sd, vec3 nUp, vec3 nDown, vec3 nSky) {
+  if (uCover < .01 || v.y < .01) return vec4(0., 0., 0., 1.);
+  vec3 P0 = vec3(0., RG + .1, 0.);
+  float t0 = raySphFar(P0, v, RG + 1.4), t1 = min(raySphFar(P0, v, RG + 3.8), 45.);
+  // 起点：每个像素一个白噪声的初值，往后每帧按黄金分割往前挪。叠 N 帧以后剩下的误差约 1/N，
+  // 而且像素和像素之间互不相关——剩下的那点是细细的颗粒，不会叠成斜纹或点阵（交错梯度噪声叠帧会留下它自己的斜纹）
+  vec3 hr = h33(vec3(pix, 11.7));
+  // 三个维度（起点、光线步长、时间轴上的时刻）各用 R3 序列的一个常数，免得几种抖动步调一致、叠出规律
+  float jit = fract(hr.x + uFrame * .8191725), jl = fract(hr.y + uFrame * .6710436);
+  float dt = clamp((t1 - t0) / float(uSteps), .04, .5), t = t0 + dt * jit;
+  float cth = dot(v, sd);
+  vec3 up = skyRay(vec3(0., 1., 0.), sd);
+  vec3 ambT = up * 1.6 + nUp, ambB = trans(RG, sd.y) * max(sd.y, 0.) * .3 / PI + ambT * .3;
+  vec3 col = vec3(0.);
+  float Tc = 1., ds = 0., ws = 0.;
+  for (int i = 0; i < uSteps; i++) {
+    if (t > t1 || Tc < .02) break;
+    vec3 p = P0 + v * t;
+    float px = t * uPxA, r = length(p), hn = (r - RG - 1.4) / 2.4, d = cumD(p, hn, px);
+    if (d > .002) {
+      float sg = 200. * d, tau = 0., ls = .05 + .05 * jl;
+      vec3 lp = p;
+      // 上限用 uniform（恒为 4）：写成常数，Windows 上的编译器会把这一段连同 cumD 整个展开四份，多编好几秒
+      for (int k = 0; k < uLS; k++) { lp += sd * ls; float lh = (length(lp) - RG - 1.4) / 2.4; if (lh > 1. || lh < 0.) break; tau += cumD(lp, lh, px + ls) * ls; ls *= 2.; }
+      tau *= 200.;
+      vec3 S = vec3(0.);
+      float a = 1., b = 1., c = 1.;
+      for (int k = 0; k < 3; k++) { S += b * mix(hg(cth, .8 * c), hg(cth, -.25 * c), .3) * exp(-tau * a); a *= .4; b *= .55; c *= .5; }
+      float hk = clamp(hn * 2.5, 0., 1.);
+      vec3 Ls = sunTr(r, dot(p, sd) / r) * S * (1. - .6 * exp(-sg * .5)) * 1.25 + mix(ambB, ambT, hk) * (.3 + .7 * hk) * .62
+        // 城里的灯从下面照上来：云底最亮，往上很快就被云自己挡掉
+        + nDown * exp(-hn * 7.);
+      float Ts = exp(-sg * dt);
+      col += Tc * Ls * (1. - Ts);
+      ds += Tc * (1. - Ts) * t; ws += Tc * (1. - Ts);
+      Tc *= Ts;
+    }
+    t += dt;
+  }
+  if (Tc < .999) {
+    float dep = ds / max(ws, 1e-4);
+    vec3 Ta = exp(-tauTo(P0, v, dep)), fr = clamp((1. - Ta) / max(1. - trans(RG + .1, v.y), vec3(1e-4)), 0., 1.);
+    col = col * Ta + (skyRay(v, sd) + nSky) * fr * (1. - Tc);
+  }
+  return vec4(col, Tc);
+}
+// 夜里城里的灯照到云底的颜色：偏暖、带一点粉的灰（钠灯和白光 LED 混着），比晴夜的天亮一倍多。
+// 太橙了暗下来就是泥褐色，所以只暖一点点
+const vec3 CITY = vec3(7.4e-5, 6.4e-5, 6.6e-5);
+vec4 cumulus(vec3 v, vec2 pix) { return cumulusAt(v, pix, uSun, nightSky(vec3(0., .3, .95)) * 1.3, uNight * CITY, nightSky(v)); }
+// ---- 卷云：9 千米高的冰晶丝（纤维和弯钩在开场画好的贴图里，见 SKY_CIRRUS_FS），随高空风斜着飘 ----
+// 回：卷云的颜色（已经带上被大气冲淡的那份）和不透明度
+vec4 cirrusL(vec3 v, vec3 sky, vec3 skyUp, vec3 nsky) {
+  if (uCi <= 0. || v.y < .015) return vec4(0.);
+  vec3 P0 = vec3(0., RG + .1, 0.);
+  float t = raySphFar(P0, v, RG + 9.);
+  vec3 q = P0 + v * t;
+  vec2 x = q.xz + vec2(.045, -.035) * uTime + uSeed * vec2(13.1, 7.7);
+  float m = smoothstep(.56 - .14 * uCi, .66, texture(uNoise2, x / 75. + vec2(.3, .61)).r);
+  float cd = texture(uCirrus, x / 21.).r * m * 2.4 * uCi;
+  if (cd < .001) return vec4(0.);
+  float a = 1. - exp(-cd * 1.1), rq = length(q), cs = dot(v, uSun);
+  vec3 Lc = sunTr(rq, dot(q, uSun) / rq) * (.65 * hg(cs, .7) + .35 / (4. * PI)) * 1.3 + skyUp * .9 + nsky * 2.;
+  vec3 Ta = exp(-tauTo(P0, v, t)), fr = clamp((1. - Ta) / max(1. - trans(RG + .1, v.y), vec3(1e-4)), 0., 1.);
+  return vec4(Lc * Ta + sky * fr, a);
+}
+// 胶片曲线：一半按通道、一半按亮度（同主图）。防色带的抖动在叠完帧、拷出去的那一遍再加
+vec3 grade(vec3 x, vec2 pix) {
+  x *= uExpo;
+  float lx = dot(x, vec3(.2126, .7152, .0722));
+  vec3 lum = x * (aces(vec3(lx)).r / max(lx, 1e-6));
+  float mx = max(lum.r, max(lum.g, lum.b));
+  lum = mix(lum, vec3(mx), smoothstep(1., 3., mx) * .6);
+  return toSRGB(clamp(mix(aces(x), lum, .55), 0., 1.));
+}
+`;
+
+    // 天：相机朝 uYaw、仰 uPitch。积云、卷云、阴天的云底、雨、雪、雾、远山、太阳或月亮（开关的钮）、航迹云，都在这一个里
+    const SKY_FS = `
+uniform float uPitch, uTanY, uYaw, uOver, uRain, uSnow, uFog, uHills, uTrail, uDisc;
+uniform vec4 uKnob;
+out vec4 o;
+float rainL(vec2 p, float cw, float ch, float sp, float len, float seed) {
+  p.x += p.y * .16; p.y += uTime * sp;
+  vec2 id = floor(p / vec2(cw, ch)), f = p - id * vec2(cw, ch);
+  vec3 h = h33(vec3(id, seed));
+  float dy = f.y - h.y * (ch - len);
+  return smoothstep(1.1, .2, abs(f.x - (.15 + .7 * h.x) * cw)) * smoothstep(0., len * .25, dy) * smoothstep(len, len * .55, dy) * step(.3, h.z);
+}
+float snowL(vec2 p, float cell, float sp, float rad, float seed) {
+  p.y += uTime * sp; p.x += sin(p.y / cell * 1.3 + seed) * cell * .3 + uTime * sp * .15;
+  vec2 id = floor(p / cell), f = p - id * cell;
+  vec3 h = h33(vec3(id, seed + 3.));
+  return smoothstep(rad, rad * .25, length(f - (h.xy * .7 + .15) * cell)) * step(.35, h.z);
+}
+float hill(float az, float s) { return textureLod(uNoise2, vec2(az * s, .37 * s), 0.).r; }
+// 阴天的云底（1.2 千米高，下雨时更低）：层积云一块块的云团连成片，团心厚、缝里薄，再叠一层大的起伏。
+// 光学厚度 15–60：太阳的直射光透不过来（看不见日面），只剩散射透下来的那点，所以薄处发亮、厚处发暗
+float deckTau(vec3 v, out float tk) {
+  tk = (1.2 - .4 * uRain) / max(v.y, .012);
+  vec2 xz = v.xz * tk + vec2(uTime * .02, uSeed * 7.);
+  float cells = textureLod(uNoise2, xz / 4.5, 0.).b, big = textureLod(uNoise2, xz / 14., 0.).r, fine = textureLod(uNoise2, xz / 1.3 + .4, 0.).a;
+  float n = clamp(cells * .7 + big * .6 - .2 + (fine - .5) * .22, 0., 1.);
+  return uOver * (12. + 70. * smoothstep(.3, .72, n) + 20. * uRain);
+}
+// 航迹云（10 千米高）：飞机沿一条直线飞，后面先空一小段（尾气里的水汽要先冷下来才凝结），
+// 两台发动机拉出两道并排的细线，越往后越宽、越淡，慢慢并成一道，再往后被翼尖涡卷得下垂、一团团鼓起来，断断续续地散开。
+// 天上另有一道早先的，已经摊成一条宽宽的、被风扯斜的薄带。回：密度；head 回飞机的方向
+float contrail(vec3 v, out vec3 head) {
+  vec3 P0 = vec3(0., RG + .1, 0.);
+  float t = raySphFar(P0, v, RG + 10.);
+  vec2 x = (P0 + v * t).xz;
+  // 航线横穿画面（离人十几千米）。一打开飞机就在画面中间偏右，身后拖着一整条：越往左越老，正好看全一道航迹从生到散的样子。
+  // 一趟三分多钟；飞出画面以后整条慢慢淡掉，再换下一架从左边进来
+  vec2 o = vec2(17., -2.), dir = normalize(vec2(.3, .95)), nr = vec2(-dir.y, dir.x);
+  float sp = .25, cyc = mod(uTime + 125., 220.), hd = cyc * sp - 25.;
+  head = normalize(vec3(o.x + dir.x * hd, RG + 10., o.y + dir.y * hd) - P0);
+  float al = dot(x - o, dir), cr = dot(x - o, nr), bh = hd - al, ag = bh / sp;
+  float d = 0.;
+  if (bh > 0.) {
+    float on = smoothstep(.25, .9, bh) * (.5 + .5 * smoothstep(.3, .6, textureLod(uNoise2, vec2(al / 14. + .3, .71), 0.).r));
+    float sig = .045 + .018 * sqrt(ag) + .0016 * ag;
+    // 翼尖涡把它卷成一串下垂的团：横向摆、粗细一鼓一缩，越老越明显。
+    // 涡对的不稳定是一段长一段短、有的团大有的团几乎没有，所以间距按沿线的噪声错开（错开量的变化率压在 0.4 以下，团不会挤成一团），大小也按另一档噪声起伏
+    float wv = textureLod(uNoise2, vec2(al / 3.1 + .27, .53), 0.).r, wa = textureLod(uNoise2, vec2(al / 2.3 + .61, .17), 0.).g;
+    float cw = smoothstep(8., 50., ag), ph = (al + (wv - .5) * 1.2) * 6.2832 / .75, amp = .25 + 1.5 * wa * wa;
+    float c2 = cr - (sin(ph) * .5 + .5) * .14 * cw * min(amp, 1.2);
+    float puff = 1. + 1.4 * cw * amp * pow(sin(ph + 1.3) * .5 + .5, 2.);
+    float sep = .11 * exp(-ag / 30.);
+    float g1 = exp(-pow((c2 - sep) / sig, 2.)), g2 = exp(-pow((c2 + sep) / sig, 2.));
+    d = (g1 + g2) * on * puff * exp(-ag / 110.) * .09 / sig * smoothstep(220., 175., cyc);
+  }
+  // 早先那一道：方向不同、宽而淡，边上被扯出几缕丝（借卷云贴图的纤维）
+  vec2 dir2 = normalize(vec2(.25, -.97)), o2 = vec2(30., 3.);
+  float c3 = dot(x - o2, vec2(-dir2.y, dir2.x)), a3 = dot(x - o2, dir2);
+  float w3 = .7 + .3 * sin(a3 / 6.);
+  d += exp(-pow((c3 - .3 * sin(a3 / 5.)) / w3, 2.)) * (.2 + 1.1 * texture(uCirrus, (x + vec2(uTime * .03, 0.)) / 21.).r) * .45;
+  return d * uTrail;
+}
+void main() {
+  vec2 pix = gl_FragCoord.xy, ndc = pix / uRes * 2. - 1.;
+  float tx = uTanY * uRes.x / uRes.y, pa = 2. * uTanY / uRes.y;
+  vec3 f = vec3(sin(uYaw) * cos(uPitch), sin(uPitch), -cos(uYaw) * cos(uPitch)), rt = normalize(cross(f, vec3(0., 1., 0.))), up = cross(rt, f);
+  vec3 v = normalize(f + ndc.x * tx * rt + ndc.y * uTanY * up);
+  vec3 sky = skyRay(v, uSun), nsky = nightSky(v), col = sky + nsky, skyUp = skyRay(vec3(0., 1., 0.), uSun);
+  float cs = dot(v, uSun), ang = length(cross(v, uSun));
+  // 太阳：阴天、雨雪的云底厚到光学厚度十几以上，直射光一点都透不下来，日面整个看不见（只有散射透下来的亮）
+  float vis = exp(-uOver * 40.);
+  if (uDisc > 0. && cs > 0.) {
+    col += trans(RG, v.y) * smoothstep(.006 + pa, .006 - pa, ang) / (PI * 3.6e-5) * .7 * vis;
+    if (cs > .9) col += trans(RG, max(v.y, 0.)) * 1.1e-4 / (ang * ang + 3e-4) * smoothstep(.9, .99, cs) * vis;
+  }
+  col += starsAt(v, pa) * vis * trans(RG, max(v.y, .02));
+  vec4 ci = cirrusL(v, sky, skyUp, nsky);
+  col = mix(col, ci.rgb, ci.a);
+  if (uTrail > 0. && v.y > 0.) {
+    vec3 hdir;
+    float d = contrail(v, hdir);
+    vec3 P = vec3(0., RG + 10., 0.);
+    vec3 Lt = sunTr(RG + 10., uSun.y) * (.6 * hg(cs, .7) + .4 / (4. * PI)) * 2.2 + skyUp * .9;
+    col = mix(col, mix(Lt + nsky, sky, .25), 1. - exp(-d * 1.4));
+    // 飞机：航迹头上一个小黑点（10 千米外，也就一两个像素）
+    col = mix(col, vec3(.003), smoothstep(1.7, .7, length(cross(v, hdir)) / pa) * step(0., dot(v, hdir)) * uTrail);
+  }
+  vec4 cl = cumulus(v, pix);
+  col = col * cl.a + cl.rgb;
+  if (uOver > 0. && v.y > 0.) {
+    float tk, tau = deckTau(v, tk);
+    // 透下来的漫射光（多次散射，按 1/(1+0.13τ) 掉），朝太阳那边的云底亮一些；底面另有地面反上来的一点光
+    vec3 E = sunTr(RG + 1.2, uSun.y) * max(uSun.y, 0.) + skyUp * 2.4;
+    float fw = 1. + 1.6 * pow(max(cs, 0.), 6.);
+    vec3 Ld = E * .2 * fw / (1. + .11 * tau) * (1. - .45 * uRain) + E * .01 + nsky * 1.4;
+    // 远处的云底被大气冲淡，地平线发亮
+    float far = 1. - exp(-tk / 22.);
+    Ld = mix(Ld, skyRay(normalize(vec3(v.x, .04, v.z)), uSun) * (.55 - .25 * uRain) + nsky, far * .7);
+    col = mix(col, Ld, smoothstep(0., .02, v.y) * min(1., uOver * 1.6));
+  }
+  // 远山两层：远的发灰发蓝，近的暗
+  if (uHills > 0.) {
+    float az = atan(v.x, -v.z), e1 = .012 + .03 * hill(az, .35), e2 = -.004 + .028 * hill(az + 2., .8);
+    vec3 hz = skyRay(normalize(vec3(v.x, .02, v.z)), uSun) + nsky;
+    float s1 = smoothstep(e1 + pa, e1 - pa, v.y), s2 = smoothstep(e2 + pa, e2 - pa, v.y);
+    col = mix(col, hz * mix(.42, .8, uFog), s1);
+    col = mix(col, hz * mix(.05 + .2 * exp(v.y * 60.), .7, uFog) + nsky * .2, s2);
+  }
+  // 雾：贴地最浓，越往上越淡；太阳隔着雾是一个不刺眼的白盘
+  if (uFog > 0.) {
+    vec3 fc = skyRay(normalize(vec3(v.x, .05, v.z)), uSun) * (1. + uOver * .2) + nsky * 1.2;
+    col = mix(col, fc, uFog * clamp(.5 + .5 * exp(-max(v.y, 0.) * 7.), 0., 1.) * .92);
+    float fs = uDisc * step(0., cs) * smoothstep(0., .05, uSun.y) * uFog * (1. - smoothstep(.4, .8, uOver));
+    col += fc * (.9 * exp(-ang * ang / .0036) + .35 * exp(-ang / .25)) * fs;
+    col = mix(col, fc * 2.1, smoothstep(.0105, .0085, ang) * fs * .85);
+  }
+  // 雨和雪：三层，远的小而慢、近的大而快而虚
+  vec3 lit = vec3(dot(skyUp, vec3(.3, .45, .25))) * 3.4 + nsky * 3.;
+  if (uRain > 0.) {
+    float s = uRes.y / 300., r = rainL(pix, 9. * s, 70. * s, 260. * s, 26. * s, 1.) * .35 + rainL(pix, 17. * s, 120. * s, 420. * s, 52. * s, 2.) * .5 + rainL(pix, 31. * s, 220. * s, 700. * s, 110. * s, 3.) * .38;
+    col = mix(col, lit, min(1., r * 1.5) * uRain);
+  }
+  if (uSnow > 0.) {
+    float s = uRes.y / 300., sn = snowL(pix, 12. * s, 22. * s, 1.5 * s, 1.) * .8 + snowL(pix, 26. * s, 40. * s, 2.6 * s, 2.) * .9 + snowL(pix, 56. * s, 70. * s, 5. * s, 3.) * .7;
+    col = mix(col, lit * 1.5, min(1., sn) * uSnow);
+  }
+  // 开关的钮：白天是太阳，夜里是月亮
+  if (uKnob.z > 0.) {
+    float d = length(pix - uKnob.xy) / uKnob.z;
+    float sun = clamp(2. - uKnob.w, 0., 1.), moon = clamp(uKnob.w - 1., 0., 1.);
+    // 日面：中心最亮、往边上暗（临边昏暗），外面一圈暖的晕
+    vec3 sc = trans(RG, .3) * 4.2 * (1. - .45 * d * d) / uExpo * smoothstep(1.03, .97, d);
+    vec3 halo = trans(RG, .3) * .9 / uExpo * exp(-max(d - 1., 0.) * 2.4) * step(1., d);
+    vec2 mq = (pix - uKnob.xy) / uKnob.z;
+    float mar = textureLod(uNoise2, mq * .23 + .41, 0.).r, crater = textureLod(uNoise2, mq * .6 + .1, 0.).b;
+    vec3 mc = vec3(.92, .9, .86) * (1. - .5 * smoothstep(.45, .62, mar) - .12 * smoothstep(.7, .9, crater)) * (1. - .35 * pow(d, 3.)) * 2.2 / uExpo * smoothstep(1.03, .97, d);
+    vec3 mh = vec3(.8, .85, 1.) * .12 / uExpo * exp(-max(d - 1., 0.) * 2.5) * step(1., d);
+    col += (sc + halo) * sun + (mc + mh) * moon;
+    col = mix(col, (sc + halo) * sun + mc * moon, smoothstep(1.03, .97, d));
+  }
+  o = vec4(grade(col, pix), 1.);
+}`;
+
+    // 一天的天色条：横着是时刻，竖着是仰角（朝太阳那边看）。时间轴、进度条、圆环都用它。
+    // 时间轴上还有同一片积云被一天里的光依次照着（清晨金边、正午白、傍晚粉、夜里只剩暗影），底下一线远山，入夜出星星
+    const STRIP_FS = `
+uniform float uH0, uH1, uSel, uProg, uMode;
+uniform vec3 uTrack;
+out vec4 o;
+// 曝光表照搬 SKY_EXPO（脚本里拼进来），每一竖条按那个时刻的太阳高度取
+const int E_N = ${SKY_EXPO.length};
+const float E_EL[E_N] = float[](${SKY_EXPO.map(e => e[0].toFixed(2)).join(', ')});
+const float E_V[E_N] = float[](${SKY_EXPO.map(e => e[1].toFixed(1)).join(', ')});
+float expoAt(float el) {
+  // 先数出落在哪一格（循环体只有一次比较，展开了也不费事），再在格里按对数插值
+  int k = 1;
+  for (int i = 1; i < E_N - 1; i++) k += int(el > E_EL[i]);
+  float t = clamp((el - E_EL[k - 1]) / (E_EL[k] - E_EL[k - 1]), 0., 1.);
+  return exp(mix(log(E_V[k - 1]), log(E_V[k]), t));
+}
+vec3 sunAt(float h) {
+  float H = (h - 12.) * .261799, la = .558505, de = .20944;
+  return vec3(-cos(de) * sin(H), sin(la) * sin(de) + cos(la) * cos(de) * cos(H), -(sin(de) * cos(la) - cos(de) * sin(la) * cos(H)));
+}
+void main() {
+  vec2 pix = gl_FragCoord.xy, uv = pix / uRes;
+  float h, e, a = 1.;
+  if (uMode < 1.5) {
+    h = mix(uH0, uH1, uv.x);
+    // 时间轴：每帧把这一竖条的时刻在前后十来分钟里挪一下，叠完帧就是这段时间的平均。
+    // 日出日落前后天色几分钟就变一个样，不这么抹一下，相邻两竖条之间是一道齐刷刷的竖边，看着像接缝
+    if (uMode < .5) h += (fract(h33(vec3(pix, 5.3)).z + uFrame * .5497005) - .5) * .32;
+    // 时间轴：竖着 0.6°–62°（地平线附近给得多）；进度条：贴地平线的一窄条
+    e = uMode < .5 ? radians(mix(.6, 62., pow(uv.y, 1.6))) : radians(mix(1., 30., pow(uv.y, 1.3)));
+  } else {
+    vec2 q = (pix - uRes * .5) / (uRes.y * .5);
+    float r = length(q);
+    a = smoothstep(1., 1. - 2. / uRes.y, r) * smoothstep(.7, .7 + 2. / uRes.y, r);
+    h = fract(atan(q.x, q.y) / 6.2831853) * 24.;
+    e = radians(mix(48., 1., (r - .7) / .3));
+  }
+  vec3 s = sunAt(h);
+  float az = atan(s.x, -s.z) + (uMode < 1.5 ? 1.2 : 0.), el = degrees(asin(s.y));
+  vec3 v = vec3(sin(az) * cos(e), sin(e), -cos(az) * cos(e));
+  float n = clamp((-el - 3.) / 9., 0., 1.);
+  float e2 = max(v.y, 0.);
+  vec3 ns = n * (vec3(1.8e-5, 2.8e-5, 6.5e-5) * (1. - .4 * e2) + vec3(2.6e-5, 1.7e-5, .9e-5) * exp(-e2 * 14.));
+  vec3 col = skyRay(v, s) + ns;
+  if (uMode < .5) {
+    // 积云、星星、远山都按“横着是一片 110° 的天、竖着是地平线往上 26°”来取（横竖比例和这一条差不多，云不会被拉扁），
+    // 也不跟着太阳的方位转：同一片云，被一天里的光依次照着
+    float azc = (uv.x - .5) * 1.9 + .4, ec = radians(mix(.4, 26., pow(uv.y, 1.25)));
+    vec3 vc = vec3(sin(azc) * cos(ec), sin(ec), -cos(azc) * cos(ec));
+    // 星星按屏幕像素撒（这一条横竖的角度比例不一样，按方向撒会被拉成横线）；亮的先出来
+    float st = smoothstep(6.5, 16., -el);
+    vec2 cell = floor(pix / 5.);
+    vec3 hh = h33(vec3(cell, 7.));
+    float th = 1. - pow(hh.y, 1.5);
+    float sd = length(pix - (cell + .2 + .6 * hh.xz) * 5.);
+    col += (.05 + pow(hh.y, 7.) * 30.) * step(hh.z * hh.x, .035) * smoothstep(th, th + .18, st) * exp(-sd * sd * 1.6) * .00042 * trans(RG, max(vc.y, .02));
+    // 积云按这一竖条那个时刻的太阳照；夜里只剩天光和城里的灯从底下照上来（云比晴夜的天亮，带一点暖）
+    vec4 cl = cumulusAt(vc, pix, s, ns * 1.3, n * CITY, ns);
+    col = col * cl.a + cl.rgb;
+    float hz = .012 + .022 * textureLod(uNoise2, vec2(azc * .45, .37), 0.).r;
+    vec3 hc = skyRay(normalize(vec3(v.x, .02, v.z)), s) + ns;
+    col = mix(col, hc * .16 + ns * .3, smoothstep(hz + .002, hz - .002, sin(ec)));
+  }
+  // 时间轴上选中的那个时刻画出太阳
+  if (uMode < .5 && uSel > -1.) {
+    vec3 ss = sunAt(uSel);
+    float sx = (uSel - uH0) / (uH1 - uH0) * uRes.x, sel = degrees(asin(ss.y));
+    float sy = pow(clamp((sel - .6) / 61.4, 0., 1.), 1. / 1.6) * uRes.y;
+    float d = length(pix - vec2(sx, sy)) / (uRes.y * .065);
+    if (sel > -1.) col += trans(RG, max(ss.y, .01)) * (smoothstep(1.05, .9, d) * 1.2 + .05 / (d * d + .4)) * step(-.5, sel) / expoAt(el) * smoothstep(-1., .5, sel);
+  }
+  vec3 x = col * expoAt(el);
+  if (uMode < 1.5) { vec3 ref = skyRay(vec3(sin(az) * .87, .5, -cos(az) * .87), s) * expoAt(el); float lr = dot(ref, vec3(.2126, .7152, .0722)); x *= pow(min(1., .45 / max(lr, 1e-4)), .7); }
+  float lx = dot(x, vec3(.2126, .7152, .0722));
+  vec3 lum = x * (aces(vec3(lx)).r / max(lx, 1e-6));
+  vec3 c = toSRGB(clamp(mix(aces(x), lum, .55), 0., 1.));
+  // 进度：还没到的那段换成轨道本身的颜色（不是把天色压暗——压暗了会发脏），只留一丝当时天色的影子
+  if (uProg > -1.) c = mix(mix(uTrack, c, .1), c, step(h, uProg));
+  o = vec4(c * a, a);
+}`;
+
+    // 云朵加载：一小块天上一团积云，云里的噪声一直往上翻（对流），整团跟着一呼一吸
+    const PUFF_FS = `
+uniform float uPh;
+out vec4 o;
+float puffD(vec3 p) {
+  float br = .5 + .5 * sin(uPh * 6.2832);
+  float f = 0.;
+  f = max(f, 1. - length(p - vec3(0., -.05, 0.)) / (.62 + .04 * br));
+  f = max(f, 1. - length(p - vec3(-.55, -.22, .05)) / (.42 + .05 * sin(uPh * 6.2832 + 1.)));
+  f = max(f, 1. - length(p - vec3(.55, -.2, -.05)) / (.45 + .05 * sin(uPh * 6.2832 + 2.2)));
+  f = max(f, 1. - length(p - vec3(.15, .32, .05)) / (.42 + .06 * br));
+  f *= smoothstep(-.52, -.38, p.y);
+  vec3 q = p * .9 + vec3(0., -uTime * .16, 0.);
+  vec4 n = textureLod(uShape, q * .5, 0.);
+  float d = f * 1.6 - (1. - n.r) * .55 - (1. - n.b) * .25;
+  return clamp(d * 3., 0., 1.);
+}
+void main() {
+  vec2 pix = gl_FragCoord.xy, ndc = (pix - uRes * .5) / (uRes.y * .5);
+  vec3 v = normalize(vec3(ndc * .42, 1.));
+  vec3 sun = normalize(vec3(-.55, .62, -.55));
+  // 背后的天：下午三点、抬头 25° 看见的那一块
+  vec3 sv = normalize(vec3(ndc.x * .5, .42 + ndc.y * .3, 1.));
+  vec3 bg = skyRay(sv, normalize(vec3(.62, .58, -.52)));
+  vec3 ro = vec3(0., 0., -3.2), col = vec3(0.);
+  float T = 1., t = 2.1 + .05 * fract(h33(vec3(pix, 3.1)).x + uFrame * .618034);
+  for (int i = 0; i < 48; i++) {
+    if (t > 4.4 || T < .02) break;
+    vec3 p = ro + v * t;
+    float d = puffD(p);
+    if (d > .003) {
+      float tau = 0.;
+      for (int k = 1; k < 4; k++) tau += puffD(p + sun * .12 * float(k));
+      float sg = d * 22.;
+      vec3 L = vec3(1., .97, .92) * (exp(-tau * 1.4) * .8 + exp(-tau * .35) * .25) * 1.15 + vec3(.55, .68, .9) * (.35 + .4 * clamp(p.y + .5, 0., 1.));
+      float Ts = exp(-sg * .05);
+      col += T * L * (1. - Ts);
+      T *= Ts;
+    }
+    t += .05;
+  }
+  vec3 x = bg * 22. * T + col * .95;
+  float lx = dot(x, vec3(.2126, .7152, .0722));
+  vec3 c = toSRGB(clamp(mix(aces(x), x * (aces(vec3(lx)).r / max(lx, 1e-6)), .55), 0., 1.));
+  o = vec4(c, 1.);
+}`;
+
+    // 叠好的那张（半精度浮点）拷进画布：这时才加一层逐帧变的三角分布抖动，防色带
+    const COPY_FS = `
+uniform sampler2D uAcc;
+uniform float uFrame;
+out vec4 o;
+void main() {
+  vec2 pix = gl_FragCoord.xy;
+  vec4 c = texelFetch(uAcc, ivec2(pix), 0);
+  vec3 h = h33(vec3(pix, mod(uFrame, 251.) + .5));
+  o = vec4(c.rgb + (h.x + h.y - 1.) / 255. * c.a, c.a);
+}`;
+
+    const VS = `#version 300 es
+in vec2 a;
+void main() { gl_Position = vec4(a, 0., 1.); }`;
+    const FS = body => `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+${SKY_GLSL}
+${LIB_GLSL}
+${body}`;
+    const SRC = { sky: SKY_FS, strip: STRIP_FS, puff: PUFF_FS };
+
+    const glc = document.createElement('canvas');
+    glc.width = glc.height = 2;
+    let gl = null, pcx = null, ok = false, failed = false, built = false;
+    const PR = {}, TX = {};
+    const items = [];
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function init() {
+      gl = glc.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: false, stencil: false });
+      if (!gl || !gl.getExtension('EXT_color_buffer_float')) { failed = true; return; }
+      pcx = gl.getExtension('KHR_parallel_shader_compile');
+      const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+      const vs = sh(gl.VERTEX_SHADER, VS);
+      // 只编这一页上真有的几种，外加两张表、噪声和卷云贴图
+      const want = new Set(items.map(i => i.mode));
+      const src = { tr: SKY_TR_FS, ms: SKY_MS_FS, noise: SKY_NOISE_FS, cirrus: SKY_CIRRUS_FS, copy: COPY_FS };
+      for (const k of want) src[k] = SRC[k];
+      for (const [k, s] of Object.entries(src)) {
+        const p = gl.createProgram(), f = sh(gl.FRAGMENT_SHADER, k in SRC ? FS(s) : `#version 300 es\nprecision highp float;\nprecision highp int;\n${SKY_GLSL}\n${s}`);
+        gl.attachShader(p, vs); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+        PR[k] = { p, f };
+      }
+    }
+    const UNIT = { uTr: 0, uMs: 1, uShape: 2, uNoise2: 3, uCirrus: 4, uAcc: 5 };
+    function set(P, vals) {
+      gl.useProgram(P.p);
+      for (const k in vals) {
+        const u = P.u[k]; if (!u) continue;
+        const v = vals[k];
+        if (u.t === gl.FLOAT) gl.uniform1f(u.l, v);
+        else if (u.t === gl.FLOAT_VEC2) gl.uniform2fv(u.l, v);
+        else if (u.t === gl.FLOAT_VEC3) gl.uniform3fv(u.l, v);
+        else if (u.t === gl.FLOAT_VEC4) gl.uniform4fv(u.l, v);
+        else gl.uniform1i(u.l, v);
+      }
+      for (const k in P.u) if (k in UNIT) gl.uniform1i(P.u[k].l, UNIT[k]);
+    }
+    const bindT = (unit, t, target = gl.TEXTURE_2D) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); };
+    function tex(w, h, ifmt, fmt, type, filter, wrap) {
+      const t = gl.createTexture();
+      bindT(7, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+      return t;
+    }
+    function fb(t, layer) {
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      if (layer == null) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return f;
+    }
+    function draw(f, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    // 编好一个就链一个：查 LINK_STATUS 会让主线程停下来等编完，所以只在后台报“编完了”以后才查
+    function link(k) {
+      const P = PR[k];
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { console.error(k, gl.getShaderInfoLog(P.f) || gl.getProgramInfoLog(P.p)); failed = true; return false; }
+      P.u = {};
+      const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(P.p, i); P.u[a.name] = { l: gl.getUniformLocation(P.p, a.name), t: a.type }; }
+      return true;
+    }
+    const BASE = ['tr', 'ms', 'noise', 'cirrus', 'copy'];
+    const compiled = k => !pcx || gl.getProgramParameter(PR[k].p, pcx.COMPLETION_STATUS_KHR);
+    function build() {
+      for (const k of BASE) if (!link(k)) return;
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      TX.tr = tex(256, 64, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR, gl.CLAMP_TO_EDGE);
+      set(PR.tr, { uN: 40 }); draw(fb(TX.tr), 256, 64); bindT(UNIT.uTr, TX.tr);
+      TX.ms = tex(32, 32, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR, gl.CLAMP_TO_EDGE);
+      set(PR.ms, { uN: 8, uS: 20 }); draw(fb(TX.ms), 32, 32); bindT(UNIT.uMs, TX.ms);
+      TX.n2 = tex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
+      const fn = fb(TX.n2);
+      skyNoiseFill(gl, SKY_NOISE_SPEC.flat, 256, .37, v => set(PR.noise, v), () => draw(fn, 256, 256));
+      bindT(UNIT.uNoise2, TX.n2); gl.generateMipmap(gl.TEXTURE_2D);
+      // 云的大形：64³ 就够格子用。带多级纹理：远处的云取糊的那级，不闪
+      const N = 64, t3 = gl.createTexture();
+      bindT(7, t3, gl.TEXTURE_3D);
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, N, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      bindT(7, null, gl.TEXTURE_3D);
+      const f3 = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f3);
+      for (let z = 0; z < N; z++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t3, 0, z); skyNoiseFill(gl, SKY_NOISE_SPEC.shape, N, (z + .5) / N, v => set(PR.noise, v), () => draw(f3, N, N)); }
+      bindT(UNIT.uShape, t3, gl.TEXTURE_3D);
+      gl.generateMipmap(gl.TEXTURE_3D);
+      // 卷云贴图：格子小，512² 就够
+      TX.ci = tex(512, 512, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
+      set(PR.cirrus, { uN: 48, uSize: [512, 512] }); draw(fb(TX.ci), 512, 512);
+      bindT(UNIT.uCirrus, TX.ci); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.enable(gl.BLEND); gl.disable(gl.BLEND);
+      built = true; ok = true;
+    }
+
+    // ---------- 格子 ----------
+    // add(画布, 模式, 取参数的函数, { live: () => 是否在动 })：参数变了调 item.touch()
+    const io = new IntersectionObserver(es => es.forEach(e => { const it = items.find(i => i.c === e.target); if (it) { it.vis = e.isIntersecting; if (it.vis) kick(); } }), { rootMargin: '100px' });
+    const ro = new ResizeObserver(es => es.forEach(e => { const it = items.find(i => i.c === e.target); if (it) { it.size = null; it.touch(); } }));
+    // 离视口还有一屏左右就算“快到了”：着色器提前编好，滚到的时候直接有画面
+    const io2 = new IntersectionObserver(es => es.forEach(e => { const it = items.find(i => i.c === e.target); if (it) { it.near = e.isIntersecting; if (it.near) kick(); } }), { rootMargin: '900px' });
+    function add(c, mode, params, opt = {}) {
+      const it = { c, mode, params, live: opt.live || (() => false), ema: opt.ema || .3, onShow: opt.onShow, n: 0, k: 0, vis: false, size: null, ctx: null, touch() { this.n = 0; kick(); } };
+      items.push(it);
+      io.observe(c); io2.observe(c); ro.observe(c);
+      kick();
+      return it;
+    }
+    // 静止的格子叠多少帧：误差约按 1/帧数 往下掉，32 帧以后看不出颗粒
+    const ACC = 32;
+    let raf = 0, started = false, frame = 0, last = 0, told = false, fence = null;
+    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+    const t0 = performance.now();
+    function loop(now) {
+      raf = 0;
+      if (failed) { items.forEach(i => i.c.closest('[data-sky]')?.setAttribute('data-sky', 'off')); return; }
+      if (!started) {
+        // 页面上有主图时，等主图画出第一帧再编，免得和它抢
+        // 页面上有主图时，等主图的着色器都编完再编，免得和它抢；格子还离得远时，再等主图空闲一会儿
+        const near = items.some(i => i.near);
+        if ((window.__skyHeroBusy && now - t0 < 9000) || (!near && now - t0 < 4000)) { raf = requestAnimationFrame(loop); return; }
+        started = true; init(); if (failed) return kick();
+      }
+      // 先等几张表、噪声用的小程序编好就建表；每一格自己的那个大程序编好了，那一格就先画——
+      // 不用等这一页上三种大程序全编完（天气卡、问候头图用的那个往往比时间轴、加载用的先好）
+      if (!built) {
+        if (!BASE.every(compiled)) { raf = requestAnimationFrame(loop); return; }
+        build(); if (failed) return kick();
+        // 建表、画噪声是一大堆显卡活；先插一个栅栏，等显卡做完再往格子里拷——拷的那一下（drawImage）要等显卡，
+        // 不等栅栏直接拷，主线程会跟着卡住，机器忙的时候能卡好几秒
+        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      }
+      if (fence) {
+        if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) { raf = requestAnimationFrame(loop); return; }
+        gl.deleteSync(fence); fence = null;
+      }
+      let more = false;
+      const T = REDUCED ? 30 : (now - t0) / 1000;
+      // 一帧最多画几格，免得一次画太多卡住滚动
+      let budget = 6;
+      for (const it of items) {
+        if (!it.vis) continue;
+        const live = !REDUCED && it.live();
+        if (!live && it.n >= ACC) continue;
+        if (budget-- <= 0) { more = true; continue; }
+        if (live && now - (it.lt || 0) < 30) { more = true; continue; }
+        it.lt = now;
+        const r = it.c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
+        if (it.c.width !== w || it.c.height !== h) { it.c.width = w; it.c.height = h; it.n = 0; }
+        if (glc.width < w || glc.height < h) { glc.width = Math.max(glc.width, w); glc.height = Math.max(glc.height, h); }
+        // 每格自己一张半精度的叠帧图：在 8 位的画布上叠，后面几帧的权重小到被取整吃掉，噪点永远平不下去
+        if (!it.tx || it.tw !== w || it.th !== h) {
+          if (it.tx) { gl.deleteTexture(it.tx); gl.deleteFramebuffer(it.fb); }
+          it.tx = tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE);
+          it.fb = fb(it.tx); it.tw = w; it.th = h; it.n = 0;
+        }
+        const P = PR[it.mode];
+        if (!P.u) {
+          if (!compiled(it.mode)) { more = true; continue; }
+          if (!link(it.mode)) return kick();
+        }
+        bindT(UNIT.uAcc, null);
+        const pr = it.params(w, h, dpr);
+        // 一个像素对着多大角度（弧度）：云按它挑噪声的级别。天是 2·tan(半视场)/高；时间轴横着 110°、竖着 26°
+        if (pr.uPxA == null) pr.uPxA = pr.uTanY ? 2 * pr.uTanY / h : Math.max(1.9 / w, .45 / h);
+        set(P, { uRes: [w, h], uTime: T, uFrame: it.k++, uSS: 14, uLS: 4, ...pr });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, it.fb);
+        gl.viewport(0, 0, w, h);
+        // 叠帧：静止的格子按 1/(n+1) 求平均（叠 ACC 帧）；在动的按指数平均，噪点就平了又不拖影
+        const k = it.n === 0 ? 1 : live ? (typeof it.ema === 'function' ? it.ema() : it.ema) : 1 / (it.n + 1);
+        if (k < 1) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, k); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.disable(gl.BLEND);
+        bindT(UNIT.uAcc, it.tx);
+        set(PR.copy, { uFrame: frame });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, w, h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (!it.ctx) it.ctx = it.c.getContext('2d');
+        it.ctx.globalCompositeOperation = 'copy';
+        it.ctx.globalAlpha = 1;
+        it.ctx.drawImage(glc, 0, glc.height - h, w, h, 0, 0, w, h);
+        it.n++;
+        // 画上了：撤掉垫底的颜色（不然圆角边上会漏出一圈细线）
+        if (!it.shown) { it.shown = true; const d = it.c.closest('[data-sky]') || it.c.parentElement; if (d) d.style.background = 'none'; it.onShow && it.onShow(); }
+        if (live || it.n < ACC) more = true;
+        frame++;
+      }
+      // 看得见的几格都有了像样的一帧：告诉主图可以开始编了（带着 #定位 直接落在元素库时，主图等着这一声）
+      if (!told && items.filter(i => i.vis).every(i => i.n >= 6)) { told = true; dispatchEvent(new Event('sky-lib-ready')); }
+      if (more) raf = requestAnimationFrame(loop);
+    }
+    // 着色器编好、第一帧画出来之前垫的底：按那个时刻的太阳高度，从一张量好的表里插出天顶、中间、地平线三种颜色
+    // （表是拿这套渲染器拍一天里各个时刻、在画面上中下取色得来的），格子滚进来时不会先闪一下白天的蓝
+    const PH = [[-14, '1a2440', '1f2a4a', '2d334c'], [-8.4, '28345e', '324070', '4f5379'], [-4.8, '504c8a', '736aab', '9d8eb2'], [-1.1, '6b6490', '9e8fb5', 'daa3a4'], [2.6, '66789f', '97a7c7', 'e0d3b4'], [6.3, '607eab', '8fafd6', 'd7ddce'], [12.6, '5c83b6', '8ab4e2', 'd0e3e3'], [25, '6693cd', '8dbef3', 'cfe9f5'], [44, '7aa8e3', '96c6fb', 'd0edff'], [66, '8bb8f0', '9acbff', 'd1eeff']];
+    const phAt = e => {
+      const lerp = (a, b, t) => { const x = parseInt(a, 16), y = parseInt(b, 16); return '#' + [16, 8, 0].map(k => Math.round((x >> k & 255) + ((y >> k & 255) - (x >> k & 255)) * t).toString(16).padStart(2, '0')).join(''); };
+      if (e <= PH[0][0]) return PH[0].slice(1).map(c => '#' + c);
+      for (let i = 1; i < PH.length; i++) if (e <= PH[i][0]) { const t = (e - PH[i - 1][0]) / (PH[i][0] - PH[i - 1][0]); return [1, 2, 3].map(k => lerp(PH[i - 1][k], PH[i][k], t)); }
+      return PH[PH.length - 1].slice(1).map(c => '#' + c);
+    };
+    function placeholder(el, h) {
+      if (!el) return;
+      if (h === 'strip') { el.style.background = `linear-gradient(90deg, ${Array.from({ length: 21 }, (_, i) => `${phAt(sunEl(4 + i))[1]} ${i * 5}%`).join(', ')})`; return; }
+      const [a, b, c] = phAt(sunEl(h));
+      el.style.background = `linear-gradient(${a}, ${b} 55%, ${c})`;
+    }
+    // 某个时刻的天大概是什么颜色（天顶、中间、地平线三种），画出来之前垫底用
+    const tone = h => phAt(sunEl(h));
+    return { add, placeholder, tone, sunDir, sunEl, light, fmt, nowH, expo, get ok() { return ok; }, get failed() { return failed; } };
+  })();
+</script>
+
+<script>
+  /* ================= 主图：抬头看天 =================
+     画面是面朝东南、略往上仰的一台相机（夕阳在右后方，云和烟字有迎光面和背光面，背对太阳的地影、维纳斯带落在画面左边）：
+     地平线压在画面下沿，左下角露邻家屋顶和电视天线，右下角是树梢，底下一层层人家的屋顶。
+     每一帧四步：
+       1. 太阳一动就重算天空表（192×108，沿视线积散射）；
+       2. 积云：半分辨率光线步进，每帧起点随机挪一点，和上一帧混在一起，几帧就把噪点抹平；
+       3. 烟字：只在字那一块里，沿视线穿过烟管做体积步进（单独一个程序，后台编，不挡第一帧）；
+       4. 合成：天、太阳、星星、卷云、积云、烟字、剪影，曝光和胶片曲线，最后加一点逐帧变的抖动防色带。
+     指针是时间：横拖（或横向滚轮）从清晨走到深夜。 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('gl');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.__skyHeroBusy = true;
+    const D2R = Math.PI / 180;
+    const HMIN = 4.75, HMAX = 23.5, HOUR0 = 18.4, SMOKE_CYCLE = 112;
+    // 夜里城里的灯照到云底的光（和元素库的 CITY 一样）
+    const CITY = [7.4e-5, 6.4e-5, 6.6e-5];
+    const RG = 6360, R0 = RG + .03;
+    let hour = HOUR0, target = HOUR0;
+
+    // ---------- 太阳：北纬 32°，赤纬 +12°（四月底、八月中）。日出 5:29 在东偏北，日落 18:31 在西偏北 ----------
+    const LAT = 32 * D2R, DEC = 12 * D2R;
+    function sunDir(h) {
+      const H = (h - 12) * 15 * D2R;
+      const e = -Math.cos(DEC) * Math.sin(H);
+      const n = Math.sin(DEC) * Math.cos(LAT) - Math.cos(DEC) * Math.sin(LAT) * Math.cos(H);
+      const u = Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(H);
+      return [e, u, -n];   // x 东、y 上、z 南
+    }
+    // 曝光：眼睛和相机都会适应，但不会把黄昏调成白天。共用的曝光表见 SKY_EXPO
+    const expo = skyExpo;
+
+    // ---------- 小向量 ----------
+    const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const norm = a => mul(a, 1 / Math.hypot(...a));
+    const norm2 = a => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+    const rnd = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+    // ---------- 相机：竖着 58°（手机上横着 72°），地平线压在画面下沿往上 7% ----------
+    let W = 0, H = 0, dpr = 1, cam = null, txt = null, TP = null, BLOBS = null;
+    function camera() {
+      const asp = W / H;
+      let ty, tx;
+      if (asp >= 1.25) { ty = Math.tan(29 * D2R); tx = ty * asp; }
+      else { tx = Math.tan(36 * D2R); ty = tx / asp; }
+      const pitch = Math.atan(.86 * ty), az = 138 * D2R;
+      const f = [Math.sin(az) * Math.cos(pitch), Math.sin(pitch), -Math.cos(az) * Math.cos(pitch)];
+      const r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+      return { f, r, u, tx, ty, wide: asp >= 1.25 };
+    }
+    // 几朵摆好的积云：给画面上的位置（ndc）和高度，换成地面上空的坐标
+    function blobs() {
+      const list = cam.wide
+        ? [[-.97, .12, 2.4, 1.3, .74], [.98, .02, 2.5, 1.4, .74], [-.52, -.34, 2.1, 2.2, .72], [.64, -.42, 2.1, 2.4, .72], [.08, -.62, 2.2, 3.4, .7], [-.95, -.56, 2.1, 1.9, .72]]
+        : [[-.98, .62, 2.4, .9, .74], [1, .5, 2.5, .9, .74], [-.6, -.46, 2.1, 1.6, .72], [.62, -.52, 2.1, 1.7, .72], [0, -.66, 2.2, 2.3, .7], [.9, -.24, 2.0, 1.3, .72]];
+      return list.flatMap(([x, y, alt, rad, st]) => {
+        const d = norm(add(cam.f, add(mul(cam.r, x * cam.tx), mul(cam.u, y * cam.ty))));
+        const t = alt / Math.max(d[1], .02);
+        return [d[0] * t, d[2] * t, rad, st];
+      });
+    }
+    const project = X => { const z = dot(X, cam.f); return [(dot(X, cam.r) / z / cam.tx * .5 + .5) * W, (dot(X, cam.u) / z / cam.ty * .5 + .5) * H]; };
+
+    // ---------- 烟字：品牌名先写成一张墨迹图，再算出“到笔画中心线多远”和“飞机什么时候写到这里” ----------
+    const TW = 2048, THt = 512;
+    function drawInk() {
+      const c = document.createElement('canvas');
+      c.width = TW; c.height = THt;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const cjk = /[⺀-鿿豈-﫿　-〿]/.test(BRAND);
+      // 拉烟写字是一根粗细均匀的单线：拉丁字母用单线手写体，中文用硬笔行书
+      const fam = cjk ? '"Long Cang", "STXingkai", "KaiTi", "Kaiti SC", cursive' : 'Sacramento, "Segoe Script", "Brush Script MT", cursive';
+      let fs = THt * (cjk ? .6 : .74);
+      g.font = `${fs}px ${fam}`;
+      const w = g.measureText(BRAND).width, maxW = TW * .9;
+      if (w > maxW) { fs *= maxW / w; g.font = `${fs}px ${fam}`; }
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#fff';
+      g.fillText(BRAND, TW / 2, THt * .54);
+      const px = g.getImageData(0, 0, TW, THt).data, ink = new Uint8Array(TW * THt);
+      for (let i = 0; i < ink.length; i++) ink[i] = px[i * 4 + 3];
+      return ink;
+    }
+    /* 这一段整个丢给后台线程算（Worker），主线程不卡；所以它不能用外面的任何变量。
+       1. 一笔一笔连起来的墨迹是一块；按从左到右，每块从最左边那点出发沿墨迹广度优先地走，走到的步数就是写到它的时刻；
+       2. 距离变换（两遍扫描、传递最近的墨迹点）：每个像素记下离它最近的墨迹点，距离和那一点的写入时刻一起记下；
+          墨迹里面再减掉到墨迹边的距离，得到的就是到笔画中心线的距离——烟是沿这根中心线的一根管子；
+       3. 飞机的航迹：257 个时刻各取那一刻刚写到的点，补空、抹平。 */
+    function smokeField(ink, TW, THt) {
+      const N = TW * THt, CORE = 110;
+      let x0 = TW, x1 = 0, y0 = THt, y1 = 0;
+      for (let i = 0; i < N; i++) if (ink[i] > 40) { const x = i % TW, y = (i / TW) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const lab = new Int32Array(N).fill(-1), dist = new Float32Array(N), q = new Int32Array(N), comps = [];
+      for (let x = 0; x < TW; x++) for (let y = 0; y < THt; y++) {
+        const s = y * TW + x;
+        if (ink[s] <= 40 || lab[s] >= 0) continue;
+        const id = comps.length;
+        let h = 0, t = 0;
+        q[t++] = s; lab[s] = id; dist[s] = 0;
+        while (h < t) {
+          const i = q[h++], ix = i % TW, iy = (i / TW) | 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const nx = ix + dx, ny = iy + dy;
+            if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= TW || ny >= THt) continue;
+            const j = ny * TW + nx;
+            if (ink[j] > 40 && lab[j] < 0) { lab[j] = id; dist[j] = dist[i] + (dx && dy ? 1.414 : 1); q[t++] = j; }
+          }
+        }
+        let far = 0;
+        for (let k = 0; k < t; k++) if (dist[q[k]] > far) far = dist[q[k]];
+        comps.push({ start: s, last: q[t - 1], n: t, far, cells: q.slice(0, t) });
+      }
+      // 写字的速度按“字高每秒 1.1 个”，两块之间飞机关着烟飞过去，快一倍
+      const unit = (y1 - y0 + 1) * 1.1;
+      let T = 0, prev = null;
+      const big = comps.filter(cp => cp.n > 30);
+      for (const cp of big) {
+        if (prev) { const ax = prev.last % TW, ay = (prev.last / TW) | 0, bx = cp.start % TW, by = (cp.start / TW) | 0; T += Math.hypot(bx - ax, by - ay) / unit / 2.2; }
+        cp.t0 = T; T += cp.far / unit; prev = cp;
+      }
+      const dur = Math.min(6, Math.max(4, T)), k = dur / Math.max(T, 1e-3);
+      const wt = new Float32Array(N).fill(-1), track = new Array(257).fill(null);
+      for (const cp of big) for (const i of cp.cells) {
+        const tt = (cp.t0 + dist[i] / unit) * k;
+        wt[i] = tt / dur;
+        track[Math.round(tt / dur * 256)] = i;
+      }
+      // 距离变换：种子是墨迹芯子（写到过的那些），sx/sy 记最近的种子
+      const INF = 1e9, sx = new Int16Array(N), sy = new Int16Array(N), d = new Float32Array(N).fill(INF);
+      for (let i = 0; i < N; i++) if (ink[i] > CORE && wt[i] >= 0) { d[i] = 0; sx[i] = i % TW; sy[i] = (i / TW) | 0; }
+      const tryN = (i, x, y, j) => { if (d[j] >= INF) return; const ddx = x - sx[j], ddy = y - sy[j], dd = Math.sqrt(ddx * ddx + ddy * ddy); if (dd < d[i]) { d[i] = dd; sx[i] = sx[j]; sy[i] = sy[j]; } };
+      for (let y = 0; y < THt; y++) {
+        for (let x = 0; x < TW; x++) {
+          const i = y * TW + x;
+          if (y > 0) { if (x > 0) tryN(i, x, y, i - TW - 1); tryN(i, x, y, i - TW); if (x < TW - 1) tryN(i, x, y, i - TW + 1); }
+          if (x > 0) tryN(i, x, y, i - 1);
+        }
+        for (let x = TW - 1; x >= 0; x--) if (x < TW - 1) tryN(y * TW + x, x, y, y * TW + x + 1);
+      }
+      for (let y = THt - 1; y >= 0; y--) {
+        for (let x = TW - 1; x >= 0; x--) {
+          const i = y * TW + x;
+          if (y < THt - 1) { if (x < TW - 1) tryN(i, x, y, i + TW + 1); tryN(i, x, y, i + TW); if (x > 0) tryN(i, x, y, i + TW - 1); }
+          if (x < TW - 1) tryN(i, x, y, i + 1);
+        }
+        for (let x = 0; x < TW; x++) if (x > 0) tryN(y * TW + x, x, y, y * TW + x - 1);
+      }
+      // 墨迹里面：到墨迹边的距离（笔画细，只往外找 8 格）；笔画半宽取它平均值的两倍（单线字，粗细差不多）
+      const din = new Float32Array(N);
+      let sum = 0, cnt = 0;
+      for (let i = 0; i < N; i++) {
+        if (d[i] !== 0) continue;
+        const x = i % TW, y = (i / TW) | 0;
+        let m = 8;
+        for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= TW || ny >= THt) continue;
+          if (ink[ny * TW + nx] <= CORE) { const r = Math.sqrt(dx * dx + dy * dy); if (r < m) m = r; }
+        }
+        din[i] = m; sum += m; cnt++;
+      }
+      const hw = Math.min(6, Math.max(1.5, 2 * sum / Math.max(cnt, 1)));
+      const out = new Float32Array(N * 2);
+      for (let i = 0; i < N; i++) {
+        if (d[i] >= INF) { out[i * 2] = 999; out[i * 2 + 1] = 1; continue; }
+        out[i * 2] = d[i] === 0 ? Math.max(0, hw - din[i] + .5) : hw + d[i] - .5;
+        out[i * 2 + 1] = wt[sy[i] * TW + sx[i]];
+      }
+      // 航迹补空、抹平：没取到的时刻在前后之间插值（飞机在两块之间飞）
+      const pts = track.map(i => i == null ? null : [i % TW, (i / TW) | 0]);
+      let last = pts.findIndex(p => p);
+      if (last < 0) last = 0;
+      for (let i = 0; i < last; i++) pts[i] = pts[last] || [x0, (y0 + y1) / 2];
+      for (let i = last + 1; i < pts.length; i++) if (!pts[i]) {
+        let j = i; while (j < pts.length && !pts[j]) j++;
+        const a = pts[i - 1], b = pts[j] || a;
+        for (let m = i; m < j; m++) { const t = (m - i + 1) / (j - i + 1); pts[m] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+        i = j;
+      }
+      const sm = pts.map((p, i) => { let sx2 = 0, sy2 = 0, n = 0; for (let dd = -3; dd <= 3; dd++) { const o = pts[Math.min(pts.length - 1, Math.max(0, i + dd))]; sx2 += o[0]; sy2 += o[1]; n++; } return [sx2 / n, sy2 / n]; });
+      return { data: out, dur, track: sm, box: [x0, y0, x1, y1], hw };
+    }
+    // 后台线程：烟字的距离场、剪影都在这里算，主线程只管上传。开不了 Worker（老浏览器、被策略拦了、
+    // 线程里没有 OffscreenCanvas）就退回主线程照样算一遍
+    // 烟字和剪影各用一个线程，两件事同时算
+    const workers = {};
+    let wid = 0;
+    const waiting = new Map();
+    function bg(type, args) {
+      return new Promise((res, rej) => {
+        let worker = workers[type];
+        if (worker === false) return rej();
+        try {
+          if (!worker) {
+            const src = `const smokeField = ${smokeField.toString()};\nconst buildSil = ${buildSil.toString()};\n` +
+              `onmessage = e => { const { id, type, args } = e.data; let r, tr;\n` +
+              `  if (type === 'text') { r = smokeField(...args); tr = [r.data.buffer]; }\n` +
+              `  else { const s = buildSil(...args); r = { near: s.near.transferToImageBitmap(), far: s.far.transferToImageBitmap() }; tr = [r.near, r.far]; }\n` +
+              `  postMessage({ id, r }, tr); };`;
+            const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+            worker = workers[type] = new Worker(url);
+            URL.revokeObjectURL(url);
+            worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); if (w) w.res(e.data.r); };
+            worker.onerror = e => { e.preventDefault(); worker.terminate(); workers[type] = false; waiting.forEach(w => { if (w.type === type) w.rej(); }); };
+          }
+          const id = ++wid;
+          waiting.set(id, { res, rej, type });
+          worker.postMessage({ id, type, args });
+        } catch (e) { workers[type] = false; rej(e); }
+      });
+    }
+    function buildText() {
+      const ink = drawInk();
+      return bg('text', [ink, TW, THt]).catch(() => smokeField(ink, TW, THt));
+    }
+    // 字立在 4.6 千米外、仰角约 40° 的一块往后仰 28° 的面上（大约 3 千米高），在画面上占宽的六成左右
+    function textPlane() {
+      const cy = cam.wide ? .2 : .24;
+      const dirC = norm(add(cam.f, mul(cam.u, cy * cam.ty)));
+      const D = 4.6, C = mul(dirC, D);
+      const upP = norm(sub([0, 1, 0], mul(dirC, dirC[1])));
+      const R = norm(cross(dirC, upP));
+      const Uf = norm(cross(R, dirC)), tilt = 28 * D2R;
+      const U = norm(add(mul(Uf, Math.cos(tilt)), mul(dirC, Math.sin(tilt))));
+      const [x0, y0, x1, y1] = txt.box;
+      const ih = y1 - y0 + 1, iw = x1 - x0 + 1;
+      // 每个贴图像素多少千米：字高占画面高的 27%，太宽就缩到占宽的 66%（手机 84%）
+      let s = .54 * D * cam.ty / ih;
+      const maxW = (cam.wide ? 1.32 : 1.68) * D * cam.tx;
+      if (s * iw > maxW) s = maxW / iw;
+      return { C, R, U, s, cen: [(x0 + x1) / 2, (y0 + y1) / 2] };
+    }
+
+    // ---------- 剪影：远处一线树林和高楼，中间几排屋顶，近处左边邻家屋顶和电视天线、右边树梢、底下一排人家的屋顶 ----------
+    // 剪影只有轮廓，所以细节全在轮廓上：树冠是一簇簇叶子、屋脊上有脊瓦、楼顶有水箱和天线，没有一个是光秃秃的方块和椭圆。
+    // 这一段也丢给后台线程画（画在 OffscreenCanvas 上），所以不用外面的任何变量：W、H 是画布大小，wide 是不是横屏
+    function buildSil(W, H, wide) {
+      const mk = () => { if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(W, H); const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+      const far = mk(), near = mk();
+      // 带种子的随机数（mulberry32）：每次画出来的剪影都一样
+      const R = (s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(7);
+      const u = Math.min(W, H * 1.9) / 1400;
+      const hy = H * (1 - (1 - .86) / 2);   // 地平线（仰角 0）在画布上的 y
+      const PI = Math.PI;
+      // 一维值噪声，给树林线、楼群高低用
+      const tab = Array.from({ length: 1024 }, () => R());
+      const vn = x => { const i = Math.floor(x), f = x - i, a = tab[i & 1023], b = tab[(i + 1) & 1023], t = f * f * (3 - 2 * f); return a + (b - a) * t; };
+      // 一簇叶子：簇心密、边上稀；s 是叶子大小的比例（远处的树叶子小）
+      const leaves = (g, x, y, rr, n, a, s = 1) => {
+        g.beginPath();
+        for (let i = 0; i < n; i++) {
+          const t = R() * PI * 2, d = rr * Math.sqrt(-2 * Math.log(1 - R() * .95)) * .45;
+          const lx = x + Math.cos(t) * d, ly = y + Math.sin(t) * d * .85, l = (2.2 + R() * 2.2) * u * s, ang = a + (R() - .5) * 2.2;
+          g.moveTo(lx + Math.cos(ang) * l, ly + Math.sin(ang) * l);
+          g.ellipse(lx, ly, l, l * (.32 + R() * .15), ang, 0, PI * 2);
+        }
+        g.fill();
+      };
+      // 一棵树：枝条递归分叉、越分越细，梢头一簇簇小叶子，簇和簇之间漏天
+      const branch = (g, x, y, a, len, w, d, s = 1) => {
+        const bend = (R() - .5) * .5;
+        const x2 = x + Math.cos(a + bend * .5) * len, y2 = y + Math.sin(a + bend * .5) * len;
+        g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + Math.cos(a) * len * .5, y + Math.sin(a) * len * .5, x2, y2); g.stroke();
+        if (d <= 1 || len < 7 * u * s) {
+          if (R() < .88) leaves(g, x2, y2, (13 + R() * 10) * u * s, (60 + (R() * 50 | 0)) * Math.min(1, s * 1.4), a, s);
+          return;
+        }
+        if (d <= 3 && R() < .5) leaves(g, x + (x2 - x) * .5, y + (y2 - y) * .5, (8 + R() * 5) * u * s, 22, a, s);
+        const k = 2 + (R() < .4 ? 1 : 0);
+        for (let i = 0; i < k; i++) {
+          // 往上长的偏好：分叉的角度往竖直方向拉一点
+          let na = a + (i - (k - 1) / 2) * (.42 + R() * .25) + (R() - .5) * .3;
+          na += (-PI / 2 - na) * .12;
+          branch(g, x2, y2, na, len * (.7 + R() * .14), Math.max(.8 * u * s, w * .64), d - 1, s);
+        }
+      };
+      // 一栋房子（底边在 base，宽 w，墙高 h，k 是比例）。屋顶三种：两坡（屋脊一排脊瓦、两头微微起翘）、四坡、平顶（女儿墙上一圈栏杆，
+      // 顶上摆着水箱、太阳能热水器、锅盖天线、楼梯间、排气管和几盆花）。烟囱、电视天线随机加
+      const house = (g, x, base, w, h, k, type) => {
+        const ey = base - h, lw = g.lineWidth;
+        g.fillRect(x, ey, w, base - ey + 2);
+        if (type < 2) {
+          const ov = 4 * k, rh = w * (type === 0 ? .26 : .2), rl = type === 0 ? w + ov * 2 : w * .45;
+          const cx = x + w / 2, ry = ey - rh;
+          g.beginPath(); g.moveTo(x - ov, ey + 1.5 * k); g.lineTo(x - ov, ey);
+          g.lineTo(cx - rl / 2 + (type === 0 ? ov : 0), ry); g.lineTo(cx + rl / 2 - (type === 0 ? ov : 0), ry);
+          g.lineTo(x + w + ov, ey); g.lineTo(x + w + ov, ey + 1.5 * k); g.closePath(); g.fill();
+          // 脊瓦：屋脊上一排小半圆，两头各翘起一点
+          const x0 = cx - rl / 2 + (type === 0 ? ov : 0), x1 = cx + rl / 2 - (type === 0 ? ov : 0), n = Math.max(2, Math.round((x1 - x0) / (5 * k)));
+          g.beginPath();
+          for (let i = 0; i <= n; i++) { const xx = x0 + (x1 - x0) * i / n; g.moveTo(xx + 2.6 * k, ry); g.arc(xx, ry, 2.6 * k, 0, PI, true); }
+          g.fill();
+          g.beginPath(); g.moveTo(x0 - 1 * k, ry + 1 * k); g.quadraticCurveTo(x0 - 4 * k, ry - 1 * k, x0 - 5.5 * k, ry - 4.5 * k); g.lineTo(x0 + 2 * k, ry - 1 * k); g.fill();
+          g.beginPath(); g.moveTo(x1 + 1 * k, ry + 1 * k); g.quadraticCurveTo(x1 + 4 * k, ry - 1 * k, x1 + 5.5 * k, ry - 4.5 * k); g.lineTo(x1 - 2 * k, ry - 1 * k); g.fill();
+          if (R() < .55) { const chx = x + w * (.2 + R() * .55), cht = ey - rh * (.5 + R() * .3); g.fillRect(chx, cht - 9 * k, 5.5 * k, 12 * k); g.fillRect(chx - 1.2 * k, cht - 10.5 * k, 7.9 * k, 2 * k); g.fillRect(chx + 1.6 * k, cht - 13 * k, 2.2 * k, 3 * k); }
+          if (R() < .4) {
+            const ax = x + w * (.25 + R() * .5), ay = ey - rh * .7, m = (22 + R() * 18) * k;
+            g.lineWidth = 1.1 * k; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax, ay - m);
+            g.moveTo(ax - 13 * k, ay - m + 2 * k); g.lineTo(ax + 11 * k, ay - m + 2 * k);
+            for (let i = 0; i < 5; i++) { const xx = ax - 11 * k + i * 5.2 * k, l = (5 - i * .5) * k; g.moveTo(xx, ay - m + 2 * k - l); g.lineTo(xx, ay - m + 2 * k + l); }
+            g.stroke();
+          }
+        } else {
+          // 女儿墙和栏杆
+          g.fillRect(x - 1 * k, ey - 2.2 * k, w + 2 * k, 2.2 * k);
+          g.lineWidth = .9 * k; g.beginPath();
+          g.moveTo(x, ey - 8 * k); g.lineTo(x + w, ey - 8 * k);
+          for (let xx = x; xx <= x + w + .1; xx += 6 * k) { g.moveTo(xx, ey - 2 * k); g.lineTo(xx, ey - 8 * k); }
+          g.stroke();
+          // 顶上的东西，从左往右排
+          for (let xx = x + 4 * k; xx < x + w - 14 * k;) {
+            const r = R(), y = ey - 2 * k;
+            if (r < .22) { // 水箱：圆筒架在四根腿上，侧面一架小梯子
+              const tw = (11 + R() * 5) * k, th = 9 * k, lg = 6 * k;
+              g.fillRect(xx, y - lg - th, tw, th); g.beginPath(); g.ellipse(xx + tw / 2, y - lg - th, tw / 2, 1.8 * k, 0, PI, 0); g.fill();
+              g.lineWidth = 1 * k; g.beginPath(); g.moveTo(xx + 1 * k, y); g.lineTo(xx + 1 * k, y - lg); g.moveTo(xx + tw - 1 * k, y); g.lineTo(xx + tw - 1 * k, y - lg);
+              g.moveTo(xx + 1 * k, y - lg); g.lineTo(xx + tw - 1 * k, y); g.moveTo(xx + tw + 2 * k, y); g.lineTo(xx + tw + 2 * k, y - lg - th); g.stroke();
+              xx += tw + 7 * k;
+            } else if (r < .45) { // 太阳能热水器：一排斜着的真空管，顶上横一个保温水箱，底下支架
+              const pw = (20 + R() * 8) * k, ph = 10 * k;
+              g.lineWidth = .8 * k; g.beginPath();
+              for (let i = 0; i <= pw / (2.2 * k); i++) { const bx = xx + i * 2.2 * k; g.moveTo(bx, y - 1 * k); g.lineTo(bx + 5 * k, y - ph); }
+              g.stroke();
+              g.beginPath(); g.ellipse(xx + pw / 2 + 5 * k, y - ph - 1.6 * k, pw / 2 + 1 * k, 2.2 * k, 0, 0, PI * 2); g.fill();
+              g.lineWidth = 1 * k; g.beginPath(); g.moveTo(xx + pw, y); g.lineTo(xx + pw + 5 * k, y - ph); g.stroke();
+              xx += pw + 10 * k;
+            } else if (r < .58) { // 锅盖天线
+              g.beginPath(); g.ellipse(xx + 5 * k, y - 8 * k, 5.5 * k, 2.2 * k, -.6, 0, PI * 2); g.fill();
+              g.lineWidth = 1 * k; g.beginPath(); g.moveTo(xx + 5 * k, y - 7 * k); g.lineTo(xx + 6 * k, y); g.moveTo(xx + 5 * k, y - 8 * k); g.lineTo(xx + 9 * k, y - 12 * k); g.stroke();
+              xx += 14 * k;
+            } else if (r < .7) { // 楼梯间：一个小盒子，带一点挑檐
+              const bw = (14 + R() * 8) * k, bh = (9 + R() * 4) * k;
+              g.fillRect(xx, y - bh, bw, bh); g.fillRect(xx - 1.5 * k, y - bh - 1.5 * k, bw + 3 * k, 1.8 * k);
+              xx += bw + 6 * k;
+            } else if (r < .84) { // 几盆花
+              for (let i = 0; i < 3; i++) { g.fillRect(xx + i * 6 * k, y - 3 * k, 4 * k, 3 * k); leaves(g, xx + i * 6 * k + 2 * k, y - 6 * k, 4 * k, 14, -PI / 2, .45 * k / u); }
+              xx += 20 * k;
+            } else { // 排气管，顶上一个风帽
+              g.fillRect(xx, y - 10 * k, 1.8 * k, 10 * k); g.beginPath(); g.moveTo(xx - 2 * k, y - 10 * k); g.lineTo(xx + .9 * k, y - 13 * k); g.lineTo(xx + 3.8 * k, y - 10 * k); g.fill();
+              xx += 9 * k;
+            }
+          }
+        }
+        g.lineWidth = lw;
+      };
+
+      // 远处一层：颜色通道记“隔着多少大气”（越亮越远越灰），着色器照它往地平线的天色里混
+      let g = far.getContext('2d');
+      g.lineCap = 'butt';
+      const haze = v => `rgb(${v * 255 | 0},${v * 255 | 0},${v * 255 | 0})`;
+      const gr = g.createLinearGradient(0, hy, 0, H);
+      gr.addColorStop(0, haze(.55)); gr.addColorStop(.25, haze(.3)); gr.addColorStop(1, haze(.08));
+      g.fillStyle = gr; g.fillRect(0, hy, W, H - hy);
+      // 最远：一道很低的山脊
+      g.fillStyle = haze(.92);
+      g.beginPath(); g.moveTo(0, hy);
+      for (let x = 0; x <= W; x += 3) g.lineTo(x, hy - (3 + 5 * Math.sin(x / W * 5.1 + 1) * Math.sin(x / W * 2.3) + 3 * Math.sin(x / W * 13) + .8 * vn(x / u / 9)) * u);
+      g.lineTo(W, hy + 2); g.lineTo(0, hy + 2); g.fill();
+      // 城那一片：几簇高层住宅（越远越淡），楼顶有电梯机房、水箱、天线，个别是坡顶；一台塔吊
+      const tower = (x, w, h, v) => {
+        g.fillStyle = g.strokeStyle = haze(v);
+        g.fillRect(x, hy - h, w, h + 2);
+        const t = R();
+        if (t < .35) g.fillRect(x + w * .15, hy - h - 2.5 * u, w * .7, 2.5 * u);
+        else if (t < .55) { g.beginPath(); g.moveTo(x - .5 * u, hy - h); g.lineTo(x + w * .5, hy - h - w * .22); g.lineTo(x + w + .5 * u, hy - h); g.fill(); }
+        if (R() < .7) g.fillRect(x + w * (.1 + R() * .5), hy - h - 4.5 * u, w * .25, 4.5 * u);
+        if (R() < .5) { g.lineWidth = .6 * u; g.beginPath(); const ax = x + w * (.2 + R() * .6); g.moveTo(ax, hy - h); g.lineTo(ax, hy - h - (5 + R() * 9) * u); g.stroke(); }
+      };
+      const clusters = wide ? [[.18, 4], [.46, 7], [.66, 3], [.82, 5]] : [[.3, 4], [.55, 6], [.8, 4]];
+      for (const [cx, n] of clusters) for (let i = 0; i < n; i++) {
+        const w = (7 + R() * 9) * u, h = (14 + R() * 30) * u * (1 - Math.abs(i - n / 2) / n * .6);
+        tower(W * cx + (i - n / 2) * 11 * u + (R() - .5) * 8 * u, w, h, .74 + R() * .1);
+      }
+      {
+        const cx = W * (wide ? .53 : .64), mh = 58 * u;
+        g.strokeStyle = g.fillStyle = haze(.7);
+        g.lineWidth = 1.3 * u; g.beginPath(); g.moveTo(cx, hy); g.lineTo(cx, hy - mh); g.stroke();
+        g.lineWidth = .9 * u; g.beginPath(); g.moveTo(cx - 14 * u, hy - mh + 2 * u); g.lineTo(cx + 46 * u, hy - mh + 2 * u);
+        g.moveTo(cx, hy - mh - 6 * u); g.lineTo(cx + 30 * u, hy - mh + 2 * u); g.moveTo(cx, hy - mh - 6 * u); g.lineTo(cx - 12 * u, hy - mh + 2 * u);
+        g.moveTo(cx + 34 * u, hy - mh + 2 * u); g.lineTo(cx + 34 * u, hy - mh + 18 * u); g.stroke();
+        g.fillRect(cx - 14 * u, hy - mh + 1 * u, 5 * u, 3.5 * u); g.fillRect(cx - 1.5 * u, hy - mh + 2 * u, 3 * u, 3 * u);
+      }
+      // 一线树林：轮廓按几档一维噪声叠出来，一个像素描一个点，冠顶毛茸茸的；偶尔冒出一棵高的
+      g.fillStyle = haze(.6);
+      g.beginPath(); g.moveTo(-2, hy + 2);
+      for (let x = -2; x <= W + 2; x += Math.max(1, .7 * u)) {
+        const k = x / u;
+        let h = 3 + 2.6 * vn(k / 70) + 1.8 * vn(k / 19 + 40) + 1.1 * vn(k / 6 + 90) + .7 * vn(k / 2.1 + 200) + .35 * vn(k / .8 + 400);
+        h += Math.max(0, vn(k / 11 + 300) - .8) * 55 * (.7 + .3 * vn(k / 1.3 + 600));
+        g.lineTo(x, hy - h * u);
+      }
+      g.lineTo(W + 2, hy + 2); g.closePath(); g.fill();
+      // 一座铁塔（输电线）：两条腿往上收、交叉斜撑、两层横担挂着绝缘子串，导线往两边垂下去
+      {
+        const px = W * (wide ? .61 : .7), ph = 44 * u;
+        g.strokeStyle = haze(.56); g.lineWidth = .75 * u;
+        g.beginPath();
+        g.moveTo(px - 7 * u, hy); g.lineTo(px - 1.4 * u, hy - ph); g.lineTo(px + 1.4 * u, hy - ph); g.lineTo(px + 7 * u, hy);
+        for (let i = 0; i < 5; i++) {
+          const y0 = hy - ph * i / 5, y1 = hy - ph * (i + 1) / 5, w0 = 7 - 5.6 * i / 5, w1 = 7 - 5.6 * (i + 1) / 5;
+          g.moveTo(px - w0 * u, y0); g.lineTo(px + w1 * u, y1); g.moveTo(px + w0 * u, y0); g.lineTo(px - w1 * u, y1);
+        }
+        for (const [yy, hw] of [[ph * .78, 11], [ph * .94, 8]]) {
+          g.moveTo(px - hw * u, hy - yy); g.lineTo(px + hw * u, hy - yy);
+          g.moveTo(px - hw * u, hy - yy); g.lineTo(px - hw * u, hy - yy + 3 * u); g.moveTo(px + hw * u, hy - yy); g.lineTo(px + hw * u, hy - yy + 3 * u);
+        }
+        g.stroke();
+        g.lineWidth = .5 * u; g.beginPath();
+        for (const [yy, hw] of [[ph * .78, 11], [ph * .94, 8]]) for (const sgn of [-1, 1]) {
+          const sx = px + sgn * hw * u, sy = hy - yy + 3 * u, ex = sgn < 0 ? -10 : W + 10, ey = sy + 6 * u;
+          g.moveTo(sx, sy); g.quadraticCurveTo((sx + ex) / 2, sy + 14 * u, ex, ey);
+        }
+        g.stroke();
+      }
+      // 一座老水塔：圆罐、尖顶、四条腿带斜撑
+      {
+        const wx = W * (wide ? .36 : .42), wy = hy - 4 * u;
+        g.fillStyle = g.strokeStyle = haze(.55);
+        g.fillRect(wx - 6 * u, wy - 30 * u, 12 * u, 8 * u);
+        g.beginPath(); g.moveTo(wx - 7 * u, wy - 30 * u); g.lineTo(wx, wy - 35 * u); g.lineTo(wx + 7 * u, wy - 30 * u); g.fill();
+        g.lineWidth = .8 * u; g.beginPath();
+        g.moveTo(wx - 5 * u, wy - 22 * u); g.lineTo(wx - 6.5 * u, wy + 4 * u); g.moveTo(wx + 5 * u, wy - 22 * u); g.lineTo(wx + 6.5 * u, wy + 4 * u);
+        g.moveTo(wx - 1.5 * u, wy - 22 * u); g.lineTo(wx - 2 * u, wy + 4 * u); g.moveTo(wx + 1.5 * u, wy - 22 * u); g.lineTo(wx + 2 * u, wy + 4 * u);
+        g.moveTo(wx - 5.6 * u, wy - 13 * u); g.lineTo(wx + 5.6 * u, wy - 13 * u); g.moveTo(wx - 6 * u, wy - 4 * u); g.lineTo(wx + 6 * u, wy - 4 * u);
+        g.moveTo(wx - 5.6 * u, wy - 13 * u); g.lineTo(wx + 6 * u, wy - 4 * u); g.moveTo(wx + 5.6 * u, wy - 13 * u); g.lineTo(wx - 6 * u, wy - 4 * u);
+        g.stroke();
+      }
+      // 地平线到近处之间是一层层的人家，越远越小、越淡；每一排都挤得满满的（前后错开、互相挡着），中间夹着树
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (const [v, ks, dy] of [[.46, .26, 2], [.38, .36, 7], [.3, .5, 14], [.22, .68, 24]]) {
+        g.fillStyle = g.strokeStyle = haze(v);
+        const k = ks * u, base = hy + dy * u;
+        g.fillRect(0, base, W, H - base);
+        for (let x = -20 * k; x < W + 10;) {
+          if (R() < .14) { branch(g, x + 6 * k, base + 3 * k, -PI / 2 + (R() - .5) * .3, 30 * k, 4 * k, 4, ks * .8); x += 30 * k; continue; }
+          const w = (36 + R() * 50) * k, h = (6 + R() * 12) * k, t = R() < .45 ? 0 : R() < .45 ? 1 : 2;
+          house(g, x, base + R() * 4 * k, w, h * (t === 2 ? 1.5 : 1), k, t);
+          x += w * (.55 + R() * .4);
+        }
+      }
+
+      // 近处一层：几乎全黑的剪影
+      g = near.getContext('2d');
+      g.fillStyle = g.strokeStyle = '#fff';
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      // 左下：邻家的坡屋顶，屋脊上一排脊瓦、一根烟囱、一架电视天线
+      const rx = wide ? .25 : .36, top = wide ? .875 : .9;
+      const ridge = [[-.02 * W, H * top], [W * rx, H * (top + .035)]];
+      const ra = Math.atan2(ridge[1][1] - ridge[0][1], ridge[1][0] - ridge[0][0]);
+      g.beginPath();
+      g.moveTo(ridge[0][0], ridge[0][1]); g.lineTo(ridge[1][0], ridge[1][1]); g.lineTo(W * (rx + .05), H + 2); g.lineTo(-2, H + 2); g.closePath(); g.fill();
+      const steps = Math.round(W * rx / (11 * u));
+      g.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, x = ridge[0][0] + (ridge[1][0] - ridge[0][0]) * t, y = ridge[0][1] + (ridge[1][1] - ridge[0][1]) * t;
+        g.moveTo(x + 6 * u, y - 1.2 * u); g.ellipse(x, y - 1.2 * u, 6 * u, 3.6 * u, ra, PI, 0);
+      }
+      g.fill();
+      g.beginPath(); g.ellipse(ridge[1][0], ridge[1][1] - 3 * u, 6 * u, 6 * u, 0, 0, PI * 2); g.fill();
+      const chx = W * rx * .36, chy = H * top + (ridge[1][1] - ridge[0][1]) * .38;
+      g.fillRect(chx, chy - 30 * u, 16 * u, 34 * u); g.fillRect(chx - 2.5 * u, chy - 33 * u, 21 * u, 4.5 * u);
+      g.fillRect(chx + 3 * u, chy - 39 * u, 4 * u, 6 * u); g.fillRect(chx + 9.5 * u, chy - 37 * u, 3.5 * u, 4 * u);
+      // 天线：竖杆、一根横梁、梁上七根长短不一的振子，再拉两根斜拉线
+      const ax = W * rx * .66, ay = H * top + (ridge[1][1] - ridge[0][1]) * .66, mast = (wide ? 150 : 120) * u;
+      g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax, ay - mast); g.stroke();
+      g.lineWidth = 1.7 * u; g.beginPath(); g.moveTo(ax - 50 * u, ay - mast + 6 * u); g.lineTo(ax + 42 * u, ay - mast + 6 * u); g.stroke();
+      g.lineWidth = 1.2 * u; g.beginPath();
+      for (let i = 0; i < 7; i++) { const x = ax - 46 * u + i * 14 * u, l = (17 - i * 1.4) * u; g.moveTo(x, ay - mast + 6 * u - l); g.lineTo(x, ay - mast + 6 * u + l); }
+      g.moveTo(ax, ay - mast * .7); g.lineTo(ax - 40 * u, ay + 6 * u); g.moveTo(ax, ay - mast * .7); g.lineTo(ax + 34 * u, ay + 4 * u);
+      g.stroke();
+      // 下沿一排更近的人家：屋顶各式各样，中间夹着几棵小树；画面底边是一整条实的剪影
+      for (let x = W * (rx + .045); x < W * .99;) {
+        const y0 = H - (H - hy) * (.2 + R() * .3);
+        if (R() < .2) {
+          const s = .42 + R() * .18;
+          branch(g, x + 14 * u, H + 6 * u, -PI / 2 + (R() - .5) * .25, 26 * u * s / .5, 4.5 * u * s / .5, 5, s);
+          x += (26 + R() * 10) * u;
+          continue;
+        }
+        const k = .9 * u, w = (48 + R() * 62) * k, h = (7 + R() * 9) * k, t = R() < .4 ? 0 : R() < .35 ? 1 : 2;
+        house(g, x, y0 + h, w, h, k, t);
+        g.fillRect(x, y0 + h, w, H - y0);
+        x += w * (.62 + R() * .3);
+      }
+      // 电线：从屋檐边的电线杆拉向右边树后，三根，越往下垂得越多；横担上一排瓷瓶
+      g.lineWidth = Math.max(.9, 1.1 * u);
+      const px0 = W * rx * .95, py0 = H * (top - .03);
+      g.fillRect(px0 - 2.4 * u, py0, 4.8 * u, H); g.fillRect(px0 - 18 * u, py0 + 4 * u, 36 * u, 3 * u);
+      for (let i = 0; i < 3; i++) { const ix = px0 - 15 * u + i * 15 * u; g.fillRect(ix - 1.3 * u, py0 + .5 * u, 2.6 * u, 4 * u); }
+      for (let i = 0; i < 3; i++) {
+        const sx = px0 - 15 * u + i * 15 * u, sy = py0 + 1 * u, ex = W * 1.02, ey = H * (top - .05 + i * .012), sag = H * (.03 + i * .008);
+        g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + ex) / 2, Math.max(sy, ey) + sag * 2, ex, ey); g.stroke();
+      }
+      // 右下：一棵阔叶树的树冠上半截
+      const ts = wide ? 1 : .78, tx = W * (wide ? .9 : .93);
+      branch(g, tx, H + 30 * u, -PI / 2 - .32, 95 * u * ts, 15 * u * ts, 7);
+      branch(g, tx + 60 * u * ts, H + 30 * u, -PI / 2 + .05, 105 * u * ts, 17 * u * ts, 7);
+      branch(g, tx - 120 * u * ts, H + 40 * u, -PI / 2 - .1, 60 * u * ts, 9 * u * ts, 6);
+      return { near, far, hy };
+    }
+
+    /* ---------- 积云：半分辨率的光线步进 ----------
+       云层 1.5–4.6 千米。覆盖率是一张随风漂的低频噪声，字所在那块天特意留空，另有几朵摆好位置的；
+       形状 = 柏林-沃利大形 × 高度剖面（云底平、云顶鼓），再被细沃利啃出花椰菜边。
+       光照：朝太阳走 6 步量遮挡；三阶近似多次散射（每阶消光减半、前向性减半），云心才不会死黑；
+       双瓣相函数，逆光时边缘透亮（银边）；环境光上面是天光，下面是地面反光。
+       最后按到云的距离加一层大气（远处的云发蓝发淡）。 */
+    const CLOUD_FS = `
+precision highp sampler3D;
+${SKY_LOOK}
+uniform sampler3D uShape;
+uniform sampler3D uDetail;
+uniform sampler2D uNoise2;
+uniform sampler2D uHist;
+uniform sampler2D uHistD;
+uniform vec2 uRes;
+uniform vec3 uF, uRt, uUp;
+uniform vec2 uTan;
+uniform vec3 uSun;
+uniform float uR0, uTime, uFrame, uBlend, uNight;
+uniform int uSteps, uLSteps;
+uniform vec4 uClear;
+uniform vec3 uNightAmb;
+// 夜里城里的灯照到云底上的光：偏暖、带一点粉的灰。太橙了，暗下来就成了泥褐色、橄榄色
+uniform vec3 uCity;
+uniform vec4 uBlob[6];
+uniform int uNBlob;
+layout(location = 0) out vec4 oC;
+layout(location = 1) out vec4 oD;
+const float CB = 1.5, CT = 3.7;
+vec2 wind() { return vec2(-.012, .004) * uTime; }
+float coverage(vec2 xz, vec2 ndc) {
+  vec2 q = xz + wind();
+  // 这几处都在光线步进的循环里，一律用 textureLod：带隐式导数的 texture() 会逼 Windows 上的编译器把整个循环展开，编十几秒
+  float n = textureLod(uNoise2, q / 26., 0.).r * .62 + textureLod(uNoise2, q / 8.5 + .31, 0.).g * .38;
+  float c = smoothstep(.5, .74, n);
+  // 字那块天留出来：按画面上的位置削，四周慢慢回到正常
+  vec2 e = (ndc - uClear.xy) / uClear.zw;
+  c *= smoothstep(.75, 1.35, length(e));
+  // 摆好的几朵：位置钉在地面上空不随风走，形状噪声从里面流过去，看着是云在原地翻涌，构图几分钟也不散
+  // 每朵的脚印不是正圆：半径按方位和一张低频噪声起伏，中间厚、往边上平滑地薄下去（云顶跟着成一个个鼓包）
+  for (int i = 0; i < uNBlob; i++) {
+    vec4 b = uBlob[i];
+    vec2 d = xz - b.xy;
+    float wob = .72 + .5 * textureLod(uNoise2, (xz + b.xy * 3.1) / 3.2, 0.).r;
+    float r = length(d) / (b.z * wob);
+    c = max(c, b.w * (1. - smoothstep(.15, 1., r)) * (.8 + .4 * textureLod(uNoise2, xz / 1.3 + b.xy, 0.).g));
+  }
+  return c;
+}
+// 一朵云的形状：覆盖率决定这一处的云有多厚——中间厚、往边上薄，所以每朵都是平底、往上鼓成一个馒头，宽比高大
+// （晴天积云一般一两千米宽、几百米到一千多米厚）。大形是三维的柏林-沃利噪声（竖着压扁，鼓包是横着的），
+// 细沃利再从边上啃出花椰菜状的小鼓包。alt 是离云底多高（千米）。
+// lod：这一步离人多远、一个像素在那儿多大，远处用糊一点的那层噪声，不然细节比像素还小，会闪
+float cloudD(vec3 p, float alt, float cv, bool full, float lod) {
+  float H = .2 + 2.6 * cv * cv;
+  vec3 q = p; q.xz += wind(); q.y -= uTime * .003;
+  // 云底：凝结高度大体是平的，但下面的上升气流一股一股的，底面跟着起伏一两百米，有垂下来的絮、有凹进去的坑；
+  // 往云边上去云变薄，底也跟着往上收——这样底面是一个圆过去的弧，不是一刀切的平盘，亮的侧面到暗的底之间是慢慢转过去的
+  float bn = textureLod(uNoise2, q.xz / 1.9 + .37, 0.).g, bf = textureLod(uShape, vec3(q.x, 0., q.z) / .9 + .11, max(0., lod - 3.4)).b;
+  float b0 = max(0., .06 + (bn - .5) * .14 + (bf - .5) * .1 + (1. - smoothstep(.3, .85, cv)) * .16);
+  alt -= b0;
+  float h = alt / H;
+  if (h >= 1. || alt <= 0.) return 0.;
+  vec4 n = textureLod(uShape, vec3(q.x, q.y * 1.5, q.z) / 2.3, max(0., lod - 5.));
+  float wf = n.g * .625 + n.b * .25 + n.a * .125;
+  float base = remap(n.r, wf - 1., 1., 0., 1.);
+  float g = smoothstep(0., .07, alt) * (1. - smoothstep(.12, 1., h));
+  float c = remap(base * g, 1. - cv, 1., 0., 1.) * min(1., cv * 1.8);
+  if (c <= 0.) return 0.;
+  if (full) {
+    vec3 dn = textureLod(uDetail, q / .42 + (n.gba - .5) * .35, max(0., lod - 3.8)).rgb;
+    float df = dn.r * .625 + dn.g * .25 + dn.b * .125;
+    float m = mix(1. - df, df, clamp(h * 3., 0., 1.));
+    c = remap(c, m * .72 * (1. - smoothstep(7.5, 9.5, lod) * .7), 1., 0., 1.);
+  }
+  return clamp(c, 0., 1.);
+}
+void main() {
+  vec2 pix = gl_FragCoord.xy, uv = pix / uRes, ndc = uv * 2. - 1.;
+  vec3 v = normalize(uF + ndc.x * uTan.x * uRt + ndc.y * uTan.y * uUp);
+  vec3 P0 = vec3(0., uR0, 0.);
+  vec3 col = vec3(0.);
+  float Tc = 1., ds = 0., ws = 0.;
+  if (v.y > -.01) {
+    float t0 = raySphFar(P0, v, RG + CB), t1 = min(raySphFar(P0, v, RG + CT), 55.);
+    if (t1 > t0) {
+      // 步长不设上限：贴近地平线的视线在云层里要走几十千米，限了步长就走不到头，远处的云会被齐齐切掉
+      float L = t1 - t0, dt = max(L / float(uSteps), .03);
+      float jit = fract(ign(pix) + uFrame * .618034);
+      float t = t0 + dt * jit;
+      float pxA = 2. * uTan.y / uRes.y;   // 一个（半分辨率）像素多大角度
+      float cth = dot(v, uSun);
+      // 环境光：头顶和四周天空的平均亮度（上），地面反上来的（下）；夜里另加月光和城里的灯
+      vec3 up = skyIn(vec3(0., 1., 0.), uSun), side = skyIn(normalize(vec3(uSun.x, .3, uSun.z) + vec3(1e-4)), uSun), back = skyIn(normalize(vec3(-uSun.x, .3, -uSun.z) + vec3(1e-4)), uSun);
+      vec3 ambT = up * .4 + side * .3 + back * .3 + uNightAmb;
+      vec3 ambB = trans(RG, uSun.y) * max(uSun.y, 0.) * .3 / PI + ambT * .3;
+      for (int i = 0; i < uSteps; i++) {
+        if (t > t1 || Tc < .01) break;
+        vec3 p = P0 + v * t;
+        float r = length(p), alt = r - RG - CB, hn = alt / 1.4;
+        float cv = coverage(p.xz, ndc);
+        if (cv > .01) {
+          float lod = log2(t * pxA * 1000.);
+          float d = cloudD(p, alt, cv, true, lod);
+          if (d > .002) {
+            float sg = 220. * d;
+            // 朝太阳走几步，量这一点被多厚的云挡着
+            float tau = 0., ls = .04 + .05 * fract(jit * 7.31 + .5);
+            vec3 lp = p;
+            for (int k = 0; k < uLSteps; k++) {
+              lp += uSun * ls;
+              float la = length(lp) - RG - CB;
+              if (la > CT - CB || la < 0.) break;
+              tau += cloudD(lp, la, coverage(lp.xz, ndc), k < 2, lod + float(k)) * ls;
+              ls *= 1.7;
+            }
+            tau *= 220.;
+            vec3 sunC = sunTr(r, dot(p, uSun) / r);
+            vec3 S = vec3(0.);
+            float a = 1., b = 1., c = 1.;
+            for (int o = 0; o < 3; o++) {
+              float ph = mix(hg(cth, .8 * c), hg(cth, -.25 * c), .3);
+              S += b * ph * exp(-tau * a);
+              a *= .4; b *= .55; c *= .5;
+            }
+            // 糖粉效应：云边朝着看的人那面，光还没来得及散出来，略暗，鼓包的轮廓靠它出来
+            float powd = 1. - .6 * exp(-sg * .5);
+            // 天光被头顶的云挡掉多少：往正上方取两点（水平位置几乎不变，覆盖率直接沿用）。
+            // 云底中间上面压着整朵云，暗；靠边的地方云薄，天光透得下来，亮一些——底面才有深浅，不是一块平涂
+            vec3 nu = p / r;
+            float tu = cloudD(p + nu * .16, alt + .16, cv, false, lod + 1.) * .16 + cloudD(p + nu * .5, alt + .5, cv, false, lod + 2.) * .34;
+            float vis = exp(-tu * 220. * .09), hk = clamp(hn * 2.5, 0., 1.);
+            vec3 Ls = sunC * S * powd * 1.25 + mix(ambB, ambT, hk) * (.3 + .7 * hk) * .62 * mix(.6, 1.5, vis)
+              // 城里的灯从下面照上来：云底最亮，往上很快被云自己挡掉
+              + uCity * exp(-hn * 6.);
+            float Ts = exp(-sg * dt);
+            col += Tc * Ls * (1. - Ts);
+            ds += Tc * (1. - Ts) * t; ws += Tc * (1. - Ts);
+            Tc *= Ts;
+          }
+          t += dt;
+        } else t += dt * 1.8;
+      }
+    }
+  }
+  float dep = ws > 1e-4 ? ds / ws : 1e3;
+  if (Tc < .999) {
+    // 云和人之间的那段大气：照指数大气积 6 步光学厚度，算透射和“这一段占整条视线散射的几成”
+    vec3 Ta = exp(-tauTo(P0, v, dep)), Tinf = trans(uR0, v.y);
+    vec3 fr = clamp((1. - Ta) / max(1. - Tinf, vec3(1e-4)), 0., 1.);
+    // 夜里天本身那点光（气辉、城里的光晕）也算进隔着的那段大气里：不然远处的云被大气滤成橙褐色、又没有天光补回来，
+    // 贴着地平线是一团团橄榄褐的污渍
+    float ev = max(v.y, 0.);
+    vec3 nsk = uNight * (vec3(1.8e-5, 2.8e-5, 6.5e-5) * (1. - .4 * ev) + vec3(2.6e-5, 1.7e-5, .9e-5) * exp(-ev * 14.));
+    col = col * Ta + (skyIn(v, uSun) + nsk) * fr * (1. - Tc);
+  }
+  vec4 cur = vec4(col, Tc);
+  vec4 prev = texture(uHist, uv);
+  float pd = texture(uHistD, uv).r;
+  oC = mix(prev, cur, uBlend);
+  oD = vec4(mix(pd, dep, uBlend), 0., 0., 1.);
+}`;
+
+    // ---------- 烟字（单独一遍，只在字那一块里画） ----------
+    // 和合成分开：这一段着色器最大，放在后台慢慢编，不挡第一帧（第一帧时飞机还没开始写）
+    const SMOKE_FS = `
+${SKY_LOOK}
+uniform sampler2D uNoise2;
+uniform sampler2D uTxt;
+uniform sampler3D uShape;
+uniform vec2 uRes;
+uniform vec3 uF, uRt, uUp;
+uniform vec2 uTan;
+uniform vec3 uSun;
+uniform float uR0, uFrame, uNight;
+uniform vec3 uCity;
+uniform vec3 uTC, uTR, uTU, uTO;
+uniform vec2 uTCen;
+uniform float uTS, uWNow, uWDur, uSmGrow;
+uniform int uSmSteps, uSmLS;
+uniform vec2 uTxSize;
+uniform sampler2D uSmHist;
+uniform sampler2D uSmHistD;
+uniform vec4 uSmPrev;
+uniform float uSmBlend;
+layout(location = 0) out vec4 oS;
+layout(location = 1) out vec4 oD;
+// ---------- 烟字：一根沿笔画中心线的烟管，按体积光线步进 ----------
+// 在“字空间”里走：单位是字贴图的像素，x 朝右、y 朝下，字所在的那块面是 z = 0。
+// 烟管截面上的密度按高斯掉；刚喷出来细而浓，之后边扩散边变粗变稀（越老越透）。烟本身是浓的（光学厚度按管径算有七八），
+// 所以鼓包朝太阳的一面亮、背着的一面和底下发暗发紫——太阳在背后偏右，暗面在每团的左下。
+// 鼓包是三维沃利噪声，从管子边上往里啃，边缘成一团团的；朝太阳走几步量自遮挡，所以有迎光面、背光面，逆光时薄边透亮。
+const float SM_SIG = .36;
+// 烟管半径：刚从喷口出来只有满粗的六分之一，三四秒里鼓到满粗，之后跟着扩散慢慢变粗
+float smR(float ag) { return 9.5 * (.16 + .84 * smoothstep(0., 3.5, ag)) * sqrt(1. + ag / 20.); }
+// 高空风：把采样点往回推。上半截风大（风切变），笔画往右斜、被拉长；整片顺风漂；大小两档乱流把笔画扭弯。
+// 位移随这一段烟的年龄长，所以先写的 L 比后写的 n 变形得多
+vec2 smWind(vec2 p, float ag) {
+  float hy = uTCen.y - p.y;
+  vec2 w = vec2(hy * .0085 * ag + .45 * ag, -.06 * ag);
+  vec2 q = p / vec2(560., 260.);
+  w += 2.4 * pow(ag, .85) * (vec2(textureLod(uNoise2, q + vec2(.13 + ag * .0007, .71), 0.).r, textureLod(uNoise2, q + vec2(.57, .29 - ag * .0005), 0.).r) - .5) * 2.;
+  vec2 q2 = p / vec2(150., 110.);
+  w += 1.2 * pow(ag, .7) * (vec2(textureLod(uNoise2, q2 + vec2(.31, ag * .002), 0.).g, textureLod(uNoise2, q2 + vec2(ag * .0016, .83), 0.).g) - .5) * 2.;
+  return w;
+}
+// 烟管截面上一点的密度（量阴影用，不带噪声）。m 回这一段的浓度（截面中心的密度），r2 回到中心线的距离²（以半径计）
+float smCore(vec3 q, float ag, float R, out float m, out float r2) {
+  vec2 dw = textureLod(uTxt, q.xy / uTxSize, 0.).rg;
+  float agp = uWNow - dw.y * uWDur;            // 这一点自己的年龄：飞机还没写到，就没有烟
+  r2 = (dw.x * dw.x + q.z * q.z) / (R * R);
+  float live = step(0., agp) * step(r2, 7.);
+  // 出烟量本身一阵浓一阵淡：沿笔画（拿写入时刻当坐标）取一维的起伏，烟管就有粗有细、有实有虚
+  float puff = textureLod(uNoise2, vec2(dw.y * 2.6 + .11, .41), 1.).r;
+  m = live * min(1.3, pow(10.5 / R, 1.1)) * (1. - smoothstep(64., 106., ag)) * smoothstep(0., .025, agp) * (.35 + 1.3 * smoothstep(.3, .7, puff));
+  return exp(-r2 * 1.15) * m;
+}
+// 完整的密度：截面 × 鼓包（三维沃利，从管子边上往里啃）× 老了以后断开
+float smRho(vec3 q, float ag, float R) {
+  float m, r2, core = smCore(q, ag, R, m, r2);
+  vec4 n = textureLod(uShape, vec3(q.xy, q.z * 1.3) / (uSmGrow * 6.5) + vec3(.17, .43, ag * .004), 0.);
+  float big = textureLod(uShape, vec3(q.xy, q.z) / (uSmGrow * 13.) + vec3(.61, .07, .29 + ag * .002), 0.).r;
+  float bill = n.g * .5 + n.b * .32 + n.a * .18;
+  // 鼓包从管子边上往里啃，啃多深随烟龄长：刚喷出来是一根较光的管子，几秒里翻滚成一团团
+  float e = (.18 + .55 * smoothstep(.1, 1.4, r2)) * (.45 + .55 * smoothstep(0., 5., ag));
+  float dens = max(0., core * (.25 + 1.5 * big) * (.6 + .6 * n.r) - (1. - bill) * e * m) / (1. - e * .5);
+  // 老了以后断开：低频噪声定哪几段先散，门槛随年龄往上提
+  float th = mix(-.2, .5, smoothstep(14., 100., ag));
+  float brk = textureLod(uShape, vec3(q.xy / 820., .37 + ag * .0025), 0.).r;
+  return dens * smoothstep(th, th + .22, brk);
+}
+// 沿视线穿过字所在的那层（|z| 小于烟管能长到的厚度），回：烟散射出来的光（还没加大气）和透过率；dist 是到烟的距离（千米）
+vec4 smokeMarch(vec3 v, vec2 pix, vec3 P0, vec3 night, vec3 skyUp, out float dist) {
+  dist = 1e3;
+  if (uWNow < 0.) return vec4(0., 0., 0., 1.);
+  vec3 N = cross(uTR, uTU);
+  vec3 d = vec3(dot(v, uTR), -dot(v, uTU), dot(v, N));
+  if (abs(d.z) < .05) return vec4(0., 0., 0., 1.);
+  float tz = -uTO.z / d.z;
+  if (tz <= 0.) return vec4(0., 0., 0., 1.);
+  vec3 p0 = uTO + d * tz;
+  float Wm = uSmGrow * 2.6, lat = length(d.xy) / abs(d.z);
+  if (p0.x < -Wm * 3. || p0.x > uTxSize.x + Wm * 3. || p0.y < -Wm * 3. || p0.y > uTxSize.y + Wm * 3.) return vec4(0., 0., 0., 1.);
+  // 这一段烟多老：先按没吹过的位置粗查一次，按它把风位移算出来，再到吹过的位置查一次（取模糊的那级，笔画交叉处不出接缝）
+  float ag = max(0., uWNow - textureLod(uTxt, p0.xy / uTxSize, 4.).g * uWDur);
+  vec2 w = smWind(p0.xy, ag);
+  ag = max(0., uWNow - textureLod(uTxt, (p0.xy - w) / uTxSize, 3.).g * uWDur);
+  w = smWind(p0.xy, ag);
+  float R = smR(ag);
+  if (textureLod(uTxt, (p0.xy - w) / uTxSize, 0.).r > R * 2.7 + Wm * lat + 4.) return vec4(0., 0., 0., 1.);
+  // 沿视线只走烟管能到的那一层：刚喷出来的细管只有几个像素粗，按整层的厚度分步会从它中间跨过去，出一道道斜纹
+  float Wz = min(Wm, R * 2.6 + 1.5);
+  float ta = (-Wz - uTO.z) / d.z, tb = (Wz - uTO.z) / d.z;
+  if (ta > tb) { float x = ta; ta = tb; tb = x; }
+  float dt = (tb - ta) / float(uSmSteps), t = ta + dt * fract(ign(pix) + uFrame * .618034);
+  // 光：太阳照到这个高度还剩的颜色；头顶的天光（被上面的烟挡掉一些）；下面地面反上来的光和夜里城里的灯
+  vec3 Pw = P0 + v * (tz * uTS);
+  float rp = length(Pw);
+  vec3 sunC = sunTr(rp, dot(Pw, uSun) / rp);
+  vec3 ambT = skyUp * .75 + skyIn(normalize(vec3(-uSun.x, .25, -uSun.z) + 1e-4), uSun) * .35 + night * 1.1;
+  vec3 ambB = trans(RG, uSun.y) * max(uSun.y, 0.) * .14 / PI + skyUp * .08 + uCity * .5;
+  vec3 sT = vec3(dot(uSun, uTR), -dot(uSun, uTU), dot(uSun, N)), upT = vec3(uTR.y, -uTU.y, N.y);
+  float cth = dot(v, uSun);
+  float Tt = 1., ds = 0., ws = 0.;
+  vec3 L = vec3(0.);
+  for (int i = 0; i < uSmSteps; i++) {
+    vec3 q = uTO + d * t; q.xy -= w;
+    float rho = smRho(q, ag, R);
+    if (rho > .002) {
+      float sg = SM_SIG * rho;
+      // 前四步朝太阳量自遮挡；后两步朝头顶量天光被挡掉多少（折叠的缝里、管子底下就暗）。
+      // 近的那几步带上鼓包（一个鼓包把影子投在旁边的鼓包上，烟团才有明暗、不是一块平涂），远的只算截面，省掉噪声
+      float tau = 0., tu = 0., ls = R * .3;
+      vec3 lp = q;
+      for (int k = 0; k < uSmLS; k++) {
+        vec3 sp = k < 4 ? lp + sT * ls : q + upT * R * (k == 4 ? .6 : 1.4);
+        float mm, rr, dd = (k < 3 || k == 4) ? smRho(sp, ag, R) : smCore(sp, ag, R, mm, rr);
+        if (k < 4) { tau += dd * ls; lp = sp; ls *= 1.8; } else tu += dd;
+      }
+      tau *= SM_SIG * 1.3;
+      tu *= R * .8 * SM_SIG;
+      vec3 S = vec3(0.);
+      float a = 1., b = 1., c = 1.;
+      // 多次散射按三阶近似；每阶补回来的光压得低一点（.38），背光面才暗得下去
+      for (int o = 0; o < 3; o++) { S += b * mix(hg(cth, .75 * c), hg(cth, -.3 * c), .35) * exp(-tau * a); a *= .4; b *= .38; c *= .5; }
+      // 糖粉效应：顺光（太阳在背后）时，刚进烟的那一层光还没来得及散出来，鼓包的边和鼓包之间的缝偏暗，团块才分得开
+      float powd = mix(1., 1. - exp(-tau * 2.2 - sg * 3.), .4 * smoothstep(.3, -.6, cth));
+      vec3 Ls = sunC * S * powd * .8 + (ambT * exp(-tu * .9) + ambB) * .95;
+      float Ts = exp(-sg * dt);
+      L += Tt * Ls * (1. - Ts);
+      ds += Tt * (1. - Ts) * t; ws += Tt * (1. - Ts);
+      Tt *= Ts;
+      if (Tt < .01) break;
+    }
+    t += dt;
+  }
+  if (ws > 1e-4) dist = ds / ws * uTS;
+  return vec4(L, Tt);
+}
+void main() {
+  vec2 pix = gl_FragCoord.xy, ndc = pix / uRes * 2. - 1.;
+  vec3 v = normalize(uF + ndc.x * uTan.x * uRt + ndc.y * uTan.y * uUp);
+  vec3 P0 = vec3(0., uR0, 0.);
+  float elv = max(v.y, 0.);
+  vec3 night = uNight * (vec3(1.8e-5, 2.8e-5, 6.5e-5) * (1. - .4 * elv) + vec3(2.6e-5, 1.7e-5, .9e-5) * exp(-elv * 14.));
+  float dist;
+  vec4 cur = smokeMarch(v, pix, P0, night, skyIn(vec3(0., 1., 0.), uSun), dist);
+  // 和上一帧混：烟走得慢，混几帧就把每帧起点错开带来的颗粒抹平（写字、拖时间的时候混得少，不拖影）。
+  // 上一帧烟框外面的地方没有历史，直接用这一帧
+  bool had = pix.x >= uSmPrev.x && pix.y >= uSmPrev.y && pix.x < uSmPrev.z && pix.y < uSmPrev.w;
+  if (had) {
+    vec4 ps = texelFetch(uSmHist, ivec2(pix), 0);
+    float pd = texelFetch(uSmHistD, ivec2(pix), 0).r;
+    dist = cur.a < .999 ? (ps.a < .999 ? mix(pd, dist, uSmBlend) : dist) : pd;
+    cur = mix(ps, cur, uSmBlend);
+  }
+  oS = cur;
+  oD = vec4(dist, 0., 0., 1.);
+}`;
+
+    // ---------- 合成 ----------
+    const COMP_FS = `
+${SKY_LOOK}
+uniform sampler2D uCl;
+uniform sampler2D uClD;
+uniform sampler2D uNoise2;
+uniform sampler2D uNear;
+uniform sampler2D uFar;
+uniform vec2 uRes;
+uniform vec3 uF, uRt, uUp;
+uniform vec2 uTan;
+uniform vec3 uSun;
+uniform float uR0, uTime, uFrame, uExpo, uStars, uNight;
+uniform sampler2D uSm;
+uniform sampler2D uSmD;
+uniform float uSmOn;
+uniform vec4 uSmBox;
+uniform vec3 uPlane;
+uniform vec3 uPlaneDir;
+uniform vec4 uClear;
+out vec4 o;
+// 某个距离以内那段大气：透射 Ta 和这一段占整条视线散射的比例 fr
+void aerial(vec3 P0, vec3 v, float d, out vec3 Ta, out vec3 fr) {
+  Ta = exp(-tauTo(P0, v, d));
+  fr = clamp((1. - Ta) / max(1. - trans(uR0, v.y), vec3(1e-4)), 0., 1.);
+}
+// 星星：方向空间里分格，一格最多一颗，查自己和周围 8 格免得被格子切掉
+vec3 stars(vec3 v, float pa) {
+  vec3 acc = vec3(0.);
+  vec3 p = v * 150.;
+  vec3 b = floor(p - .5);
+  for (int z = 0; z < 2; z++) for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+    vec3 id = b + vec3(x, y, z), h = h33(id);
+    if (h.x > .011) continue;
+    vec3 sp = normalize(id + .15 + .7 * h33(id + 7.1));
+    float a = length(v - sp) / pa;
+    // 亮度按幂律分：多数很暗、少数几颗亮；亮的先出来（uStars 从 0 涨到 1 的过程中，门槛从亮星往暗星挪）
+    float m = .05 + pow(h.y, 7.) * 30.;
+    float th = 1. - pow(h.y, 1.5), vis = smoothstep(th, th + .18, uStars);
+    float tw = .85 + .15 * sin(uTime * (2. + 4. * h.z) + h.y * 40.);
+    vec3 tint = mix(vec3(1., .84, .7), vec3(.8, .87, 1.), h.z);
+    acc += tint * m * vis * tw * exp(-a * a * 1.6);
+  }
+  return acc;
+}
+// 卷云：8.5 千米高的冰晶丝（纤维和弯钩在开场画好的那张贴图里，见 SKY_CIRRUS_FS），随高空风漂。
+// 哪几片天上有，由一张大得多的低频噪声定，所以是东一片西一片、有疏有密；页名那一角和字那块天让开
+uniform sampler2D uCirrus;
+float cirrus(vec2 x, vec2 ndc) {
+  vec2 e = (ndc - uClear.xy) / uClear.zw;
+  float keep = smoothstep(.8, 1.4, length(e)) * (1. - (1. - smoothstep(-.75, -.45, ndc.x)) * smoothstep(.55, .78, ndc.y));
+  if (keep <= 0.) return 0.;
+  // 高空风（约 55 米每秒）顺着纤维的方向吹，卷云在画面里慢慢斜着飘
+  x += vec2(.045, -.035) * uTime;
+  float m = smoothstep(.5, .64, texture(uNoise2, x / 75. + vec2(.3, .61)).r);
+  if (m <= 0.) return 0.;
+  return texture(uCirrus, x / 21.).r * m * keep * 2.4;
+}
+void main() {
+  vec2 pix = gl_FragCoord.xy, uv = pix / uRes, ndc = uv * 2. - 1.;
+  vec3 v = normalize(uF + ndc.x * uTan.x * uRt + ndc.y * uTan.y * uUp);
+  vec3 P0 = vec3(0., uR0, 0.);
+  float pa = 2. * uTan.y / uRes.y;   // 一个像素多大角度
+  vec3 sky = skyIn(v, uSun), skyUp = skyIn(vec3(0., 1., 0.), uSun);
+  // 夜里的天也不是全黑：气辉和散射的星光，再加地平线上城里一点暖光
+  float elv = max(v.y, 0.);
+  vec3 night = uNight * (vec3(1.8e-5, 2.8e-5, 6.5e-5) * (1. - .4 * elv) + vec3(2.6e-5, 1.7e-5, .9e-5) * exp(-elv * 14.));
+  vec3 bg = sky + night;
+  float cs = dot(v, uSun);
+  // 太阳：日面带临边昏暗，颜色由透射率表直接给（低的时候又红又暗）
+  float sr = .0052, ang = length(cross(v, uSun));
+  if (cs > 0. && ang < sr + 3. * pa) {
+    float disc = smoothstep(sr + pa, sr - pa, ang), mu = clamp(ang / sr, 0., 1.);
+    bg += trans(uR0, v.y) * disc * (1. - .55 * (1. - sqrt(1. - mu * mu))) / (PI * sr * sr) * .7;
+  }
+  // 眼睛和镜头里的散射：亮到这个程度，日面周围一小圈也烧白。解析的 1/θ² 衰减，不是贴图
+  if (cs > .9) bg += trans(uR0, max(v.y, 0.)) * 1.1e-4 / (ang * ang + 3e-4) * smoothstep(.9, .99, cs);
+  if (uStars > 0.) bg += stars(v, pa) * trans(uR0, max(v.y, .02)) * .00042;
+  // 卷云：8.5 千米高一层薄冰晶，太阳落了它还亮一会儿
+  if (v.y > .015) {
+    float tc = raySphFar(P0, v, RG + 8.5);
+    vec3 q = P0 + v * tc;
+    float cd = cirrus(q.xz, ndc);
+    if (cd > .001) {
+      float a = 1. - exp(-cd * 1.1);
+      float rq = length(q);
+      vec3 sc = sunTr(rq, dot(q, uSun) / rq);
+      vec3 Lc = sc * (.65 * hg(cs, .7) + .35 / (4. * PI)) * 1.3 + skyUp * .9 + night * 2.;
+      vec3 Ta, fr; aerial(P0, v, tc, Ta, fr);
+      bg = bg * (1. - a) + a * (Lc * Ta + sky * fr);
+    }
+  }
+  // 积云（半分辨率那一张，双线性放大）
+  vec4 cl = texture(uCl, uv);
+  float cdep = texture(uClD, uv).r;
+  // 烟字：散射出来的光先隔一层 4.6 千米的大气（发淡、发蓝），再按透过率盖在天上
+  bool inSm = uSmOn > 0. && pix.x >= uSmBox.x && pix.y >= uSmBox.y && pix.x < uSmBox.z && pix.y < uSmBox.w;
+  vec4 sm = inSm ? texelFetch(uSm, ivec2(pix), 0) : vec4(0., 0., 0., 1.);
+  float sdist = inSm ? texelFetch(uSmD, ivec2(pix), 0).r : 1e3;
+  vec3 col;
+  if (sm.a < .999) {
+    vec3 Ta, fr; aerial(P0, v, sdist, Ta, fr);
+    // 隔着的那段大气里也有夜里天本身那点光（气辉、城里的光晕），不加的话夜里的烟被滤成泥褐色
+    vec3 sC = sm.rgb * Ta + (sky + night) * fr * (1. - sm.a);
+    // 和积云谁在前：云比字近就盖住字
+    float front = smoothstep(sdist - .4, sdist + .4, cdep);
+    vec3 a1 = (bg * sm.a + sC) * cl.a + cl.rgb;
+    vec3 a2 = (bg * cl.a + cl.rgb) * sm.a + sC;
+    col = mix(a1, a2, front);
+  } else col = bg * cl.a + cl.rgb;
+  // 飞机：从下面看是一架小飞机的剪影（机身、后掠的主翼、平尾），机头朝飞的方向，拉烟从机尾出来。
+  // 真飞机在 4.6 千米外只有一两个像素，这里放大到画面高的百分之一出头，不然看不出是飞机在写；
+  // 机腹背着太阳是暗的，朝太阳那一侧的机翼前缘和机身被夕阳描一道暖边
+  if (uPlane.z > 0.) {
+    float s = uPlaneDir.z;
+    vec2 hd = uPlaneDir.xy, q = pix - uPlane.xy;
+    vec2 b = vec2(dot(q, hd), dot(q, vec2(-hd.y, hd.x))) / s;
+    vec2 bw = vec2(b.x, abs(b.y));
+    // 线段到点的距离：机身一段，主翼从机身斜着往后掠到翼尖，平尾也一样
+    vec2 a1 = vec2(-.5, 0.), e1 = vec2(.5, 0.), a2 = vec2(.1, 0.), e2 = vec2(-.1, .5), a3 = vec2(-.36, 0.), e3 = vec2(-.47, .19);
+    vec2 h1 = clamp(dot(bw - a1, e1 - a1) / dot(e1 - a1, e1 - a1), 0., 1.) * (e1 - a1) + a1 - bw;
+    vec2 h2 = clamp(dot(bw - a2, e2 - a2) / dot(e2 - a2, e2 - a2), 0., 1.) * (e2 - a2) + a2 - bw;
+    vec2 h3 = clamp(dot(bw - a3, e3 - a3) / dot(e3 - a3, e3 - a3), 0., 1.) * (e3 - a3) + a3 - bw;
+    float fus = length(h1) - .1 * (1. - .45 * smoothstep(.15, .5, b.x)) * (1. - .4 * smoothstep(-.2, -.5, b.x)), wing = length(h2) - .075 * (1. - .4 * smoothstep(.1, .5, bw.y)), tail = length(h3) - .05;
+    float dp = min(fus, min(wing, tail)) * s;
+    float cov = smoothstep(.7, -.7, dp) * uPlane.z;
+    // 暖边：剪影里贴着边一两个像素、边朝着太阳（太阳方向投到画面上）的那一圈
+    vec2 nrm = normalize(vec2(dFdx(dp), dFdy(dp)) + 1e-6), sv = normalize(vec2(dot(uSun, uRt), dot(uSun, uUp)) + 1e-6);
+    float rim = smoothstep(-1.3, -.3, dp) * smoothstep(.2, .9, dot(nrm, sv)) * smoothstep(10., 22., s);
+    // 机腹只接到地面反上来的一点光，大约是天的十分之一（曝光跟着天走，所以按天的亮度算，不写死）
+    vec3 body = sky * .09 + night * .3 + sunTr(RG + 3., uSun.y) * rim * .025;
+    col = mix(col, body, cov);
+  }
+  // 剪影：远的一层带着大气的颜色（发灰发蓝），近的一层几乎全黑，只透一点天光
+  vec2 su = vec2(uv.x, 1. - uv.y);
+  float af = texture(uFar, su).a, an = texture(uNear, su).a;
+  vec3 hz = skyIn(normalize(vec3(v.x, .03, v.z)), uSun) + night;
+  // 远处那层的颜色通道是隔着多少大气：越远越接近地平线的天色
+  vec4 fs4 = texture(uFar, su);
+  col = mix(col, mix(hz * .03 + night * .05, hz * .5 + night * .3, fs4.r), af);
+  col = mix(col, hz * .014 + skyUp * .006 + night * .12, an);
+  // 胶片曲线一半按通道、一半按亮度：只按通道压，亮的天会偏黄偏青；只按亮度压，夕阳又不够烫
+  vec3 x = col * uExpo;
+  float lx = dot(x, vec3(.2126, .7152, .0722));
+  vec3 lum = x * (aces(vec3(lx)).r / max(lx, 1e-6));
+  lum = mix(lum, vec3(max(lum.r, max(lum.g, lum.b))), smoothstep(1., 3., max(lum.r, max(lum.g, lum.b))) * .6);
+  vec3 c = toSRGB(clamp(mix(aces(x), lum, .55), 0., 1.));
+  c += (ign(pix + fract(uFrame * .1031) * 97.) - .5) / 255.;
+  o = vec4(c, 1.);
+}`;
+
+    const VS = `#version 300 es
+in vec2 a;
+void main() { gl_Position = vec4(a, 0., 1.); }`;
+    const FSH = body => `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+${SKY_GLSL}
+${body}`;
+
+    // ---------- WebGL ----------
+    let gl = null, pcx = null;
+    const PR = {}, TX = {};
+    let FB = {};
+    function startGL() {
+      gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+      if (!gl || !gl.getExtension('EXT_color_buffer_float')) return false;
+      pcx = gl.getExtension('KHR_parallel_shader_compile');
+      const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const vs = sh(gl.VERTEX_SHADER, VS);
+      // 最大的云和合成排在前面交出去，等字体的工夫在后台编完；编完之前不去查状态，查了主线程就得停下来等。
+      // 烟字那一段最大，最后交、单独等：第一帧用不着它（飞机还没开始写）
+      const src = { cloud: CLOUD_FS, comp: COMP_FS, noise: SKY_NOISE_FS, view: SKY_VIEW_FS, ms: SKY_MS_FS, tr: SKY_TR_FS, cirrus: SKY_CIRRUS_FS, smoke: SMOKE_FS };
+      for (const [k, s] of Object.entries(src)) {
+        const p = gl.createProgram(), f = sh(gl.FRAGMENT_SHADER, FSH(s));
+        gl.attachShader(p, vs); gl.attachShader(p, f);
+        gl.bindAttribLocation(p, 0, 'a');
+        gl.linkProgram(p);
+        PR[k] = { p, f };
+      }
+      return true;
+    }
+    const done = P => !pcx || gl.getProgramParameter(P.p, pcx.COMPLETION_STATUS_KHR);
+    const compiled = () => Object.entries(PR).every(([k, P]) => k === 'smoke' || done(P));
+    function linkUp(k, P) {
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) throw new Error(k + ': ' + (gl.getShaderInfoLog(P.f) || gl.getProgramInfoLog(P.p)));
+      P.u = {};
+      const n = gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(P.p, i); P.u[info.name] = { l: gl.getUniformLocation(P.p, info.name), t: info.type }; }
+    }
+    function finishGL() {
+      for (const [k, P] of Object.entries(PR)) if (k !== 'smoke') linkUp(k, P);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    }
+    // 贴图单元：每张贴图固定一个
+    // 烟字那两张（14、15）每帧画合成前重新绑一次：15 号同时是建贴图时临时用的单元
+    const UNIT = { uTr: 0, uMs: 1, uSR: 2, uSM: 3, uSS: 4, uShape: 5, uDetail: 6, uNoise2: 7, uHist: 8, uHistD: 9, uCl: 8, uClD: 9, uNear: 10, uFar: 11, uTxt: 12, uCirrus: 13, uSm: 14, uSmD: 15 };
+    function set(P, vals) {
+      gl.useProgram(P.p);
+      for (const k in vals) {
+        const u = P.u[k]; if (!u) continue;
+        const v = vals[k];
+        switch (u.t) {
+          case gl.FLOAT: gl.uniform1f(u.l, v); break;
+          case gl.FLOAT_VEC2: gl.uniform2fv(u.l, v); break;
+          case gl.FLOAT_VEC3: gl.uniform3fv(u.l, v); break;
+          case gl.FLOAT_VEC4: gl.uniform4fv(u.l, v); break;
+          default: gl.uniform1i(u.l, v);
+        }
+      }
+      for (const k in P.u) if (k in UNIT && !(k in vals)) gl.uniform1i(P.u[k].l, UNIT[k]);
+    }
+    function bindTex(unit, t, target = gl.TEXTURE_2D) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); }
+    function tex(w, h, ifmt, fmt, type, filter, wrap, data = null) {
+      const t = gl.createTexture();
+      bindTex(15, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? gl.NEAREST : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+      return t;
+    }
+    const rgba16 = (w, h, wrap) => tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR, wrap || gl.CLAMP_TO_EDGE);
+    function fbo(...ts) {
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+      gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+      return f;
+    }
+    function draw(fb, w, h) { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    const SKYW = 192, SKYH = 108;
+    // 只跟大气有关的几张表和噪声：开场算一次
+    function buildStatic() {
+      TX.tr = rgba16(256, 64); FB.tr = fbo(TX.tr);
+      set(PR.tr, { uN: 40 }); draw(FB.tr, 256, 64);
+      bindTex(UNIT.uTr, TX.tr);
+      TX.ms = rgba16(32, 32); FB.ms = fbo(TX.ms);
+      set(PR.ms, { uN: 8, uS: 20 }); draw(FB.ms, 32, 32);
+      bindTex(UNIT.uMs, TX.ms);
+      TX.sr = rgba16(SKYW, SKYH); TX.sm = rgba16(SKYW, SKYH); TX.ss = rgba16(SKYW, SKYH);
+      FB.view = fbo(TX.sr, TX.sm, TX.ss);
+      // 3D 噪声：一层一层画进去
+      const n3 = (size, kind) => {
+        const t = gl.createTexture();
+        bindTex(15, t, gl.TEXTURE_3D);
+        gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, p, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+        bindTex(15, null, gl.TEXTURE_3D);
+        for (let z = 0; z < size; z++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, z);
+          skyNoiseFill(gl, SKY_NOISE_SPEC[kind], size, (z + .5) / size, v => set(PR.noise, v), () => draw(f, size, size));
+        }
+        gl.deleteFramebuffer(f);
+        bindTex(15, t, gl.TEXTURE_3D);
+        gl.generateMipmap(gl.TEXTURE_3D);
+        bindTex(15, null, gl.TEXTURE_3D);
+        return t;
+      };
+      TX.shape = n3(96, 'shape');
+      TX.detail = n3(32, 'detail');
+      bindTex(UNIT.uShape, TX.shape, gl.TEXTURE_3D);
+      bindTex(UNIT.uDetail, TX.detail, gl.TEXTURE_3D);
+      TX.n2 = tex(256, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
+      const f2 = fbo(TX.n2);
+      skyNoiseFill(gl, SKY_NOISE_SPEC.flat, 256, .37, v => set(PR.noise, v), () => draw(f2, 256, 256));
+      bindTex(UNIT.uNoise2, TX.n2);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.deleteFramebuffer(f2);
+      // 卷云贴图 1024²（一格 21 千米见方，约 20 米一个像素），带多级纹理和各向异性过滤：贴近地平线时斜着看也不闪
+      TX.ci = tex(1024, 1024, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
+      const fc = fbo(TX.ci);
+      set(PR.cirrus, { uN: 64, uSize: [1024, 1024] }); draw(fc, 1024, 1024);
+      gl.deleteFramebuffer(fc);
+      bindTex(UNIT.uCirrus, TX.ci);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    }
+    // 跟画布大小有关的：积云的两套（来回倒）、剪影、烟字
+    let CW = 0, CH = 0, cur = 0, silKey = '', sc = 0, smPrev = [0, 0, 0, 0], pHead = null;
+    function upSil(k, c) {
+      if (TX[k]) gl.deleteTexture(TX[k]);
+      TX[k] = tex(c.width, c.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR, gl.CLAMP_TO_EDGE, c);
+      if (c.close) c.close();
+    }
+    // 剪影按画布大小画：交给后台线程，回来之前接着用上一份（拉伸一下，看不出来）
+    function requestSil() {
+      const w0 = W, h0 = H, wide = cam.wide, key = `${w0}x${h0}${wide}`;
+      if (key === silKey) return Promise.resolve();
+      silKey = key;
+      return bg('sil', [w0, h0, wide]).catch(() => buildSil(w0, h0, wide)).then(r => {
+        if (W !== w0 || H !== h0) { if (r.near.close) { r.near.close(); r.far.close(); } return; }
+        upSil('near', r.near); upSil('far', r.far);
+        bindTex(UNIT.uNear, TX.near); bindTex(UNIT.uFar, TX.far);
+        kick();
+      });
+    }
+    function buildSized() {
+      for (const k of ['c0', 'c1', 'd0', 'd1']) if (TX[k]) gl.deleteTexture(TX[k]);
+      if (FB.cl) FB.cl.forEach(f => gl.deleteFramebuffer(f));
+      const q = W * H > 1.6e6 ? .45 : W * H > 9e5 ? .55 : .62;
+      CW = Math.max(2, Math.round(W * q)); CH = Math.max(2, Math.round(H * q));
+      TX.c0 = rgba16(CW, CH); TX.c1 = rgba16(CW, CH); TX.d0 = rgba16(CW, CH); TX.d1 = rgba16(CW, CH);
+      FB.cl = [fbo(TX.c0, TX.d0), fbo(TX.c1, TX.d1)];
+      // 烟字那一层：全分辨率，散射光 + 透过率、到烟的距离
+      // 两套来回倒：这一帧和上一帧混（见 SMOKE_FS 的结尾）
+      for (const k of ['smk0', 'smk1', 'smkd0', 'smkd1']) { if (TX[k]) gl.deleteTexture(TX[k]); TX[k] = tex(W, H, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE); }
+      if (FB.smk) FB.smk.forEach(f => gl.deleteFramebuffer(f));
+      FB.smk = [fbo(TX.smk0, TX.smkd0), fbo(TX.smk1, TX.smkd1)];
+      for (const f of FB.smk) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 1, [1e3, 0, 0, 1]); }
+      smPrev = [0, 0, 0, 0];
+      // 历史一开始是“没有云、很远”
+      for (const f of FB.cl) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]); gl.clearBufferfv(gl.COLOR, 1, [1e3, 0, 0, 1]); }
+      requestSil();
+      TP = textPlane();
+      BLOBS = blobs();
+      warm = 0;
+    }
+    // 字的距离场：RG 半精度（R 到中心线的距离，G 写入时刻），带多级纹理——查年龄时取模糊的那级，笔画交叉处不出接缝
+    function uploadText() {
+      TX.txt = tex(TW, THt, gl.RG16F, gl.RG, gl.FLOAT, gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE, txt.data);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      bindTex(UNIT.uTxt, TX.txt);
+    }
+
+    // ---------- 每帧 ----------
+    // tWrite：飞机开始写字的时刻。null 是还没开始（不拿负数当“没开始”：页面刚打开时往回倒几十秒的烟龄，算出来就是负数）
+    let frame = 0, warm = 0, lastSunKey = '', tWrite = null, drag = null, started = false, smokeReady = false;
+    // 烟字的程序在后台编，编好了才开始写字（减少动态效果时直接停在写完的样子）
+    function checkSmoke(now) {
+      if (smokeReady || !done(PR.smoke)) return;
+      try { linkUp('smoke', PR.smoke); } catch (e) { console.error(e); PR.smoke = null; smokeReady = false; return; }
+      smokeReady = true;
+      if (tWrite === null) tWrite = now + (REDUCED ? 0 : 450);
+      // 主图的着色器都编完了，元素库再开始编它的，免得两边抢
+      setTimeout(() => { window.__skyHeroBusy = false; }, 600);
+    }
+    const t0 = performance.now();
+    function nightOf(el) { return Math.min(1, Math.max(0, (-el - 3) / 9)); }
+    function render(now) {
+      const sun = sunDir(hour), el = Math.asin(sun[1]) / D2R;
+      const T = REDUCED ? 40 : (now - t0) / 1000;
+      // 天空表：太阳一动就重算
+      const key = hour.toFixed(4);
+      if (key !== lastSunKey) {
+        lastSunKey = key;
+        set(PR.view, { uSize: [SKYW, SKYH], uMuS: sun[1], uR0: R0, uN: 36, uMsK: 1 + 1.3 * Math.min(1, Math.max(0, (8 - el) / 10)) });
+        // 这三张这时可能还绑在读的单元上，先解开免得读写同一张
+        bindTex(UNIT.uSR, null); bindTex(UNIT.uSM, null); bindTex(UNIT.uSS, null);
+        draw(FB.view, SKYW, SKYH);
+        bindTex(UNIT.uSR, TX.sr); bindTex(UNIT.uSM, TX.sm); bindTex(UNIT.uSS, TX.ss);
+      }
+      const night = nightOf(el);
+      const camU = { uF: cam.f, uRt: cam.r, uUp: cam.u, uTan: [cam.tx, cam.ty], uSun: sun, uR0: R0, uTime: T, uFrame: frame % 4096, uSkySize: [SKYW, SKYH] };
+      // 积云：读上一张、写这一张
+      const nx = cur, px = 1 - cur;
+      bindTex(UNIT.uHist, TX['c' + px]); bindTex(UNIT.uHistD, TX['d' + px]);
+      const moving = drag || Math.abs(target - hour) > 1e-4;
+      const blend = warm < 8 ? 1 / (warm + 1) : (moving ? .45 : .12);
+      const tp = project(TP.C), tw = (TP.s * (txt.box[2] - txt.box[0])) / (dot(TP.C, cam.f)) / cam.tx;
+      const CLEAR = [tp[0] / W * 2 - 1, tp[1] / H * 2 - 1, tw * .85, .62];
+      set(PR.cloud, { ...camU, uRes: [CW, CH], uBlend: blend, uSteps: 96, uLSteps: 6,
+        uClear: CLEAR, uNightAmb: [2.4e-5 * night, 3e-5 * night, 5e-5 * night], uCity: CITY.map(c => c * night), uNight: night, 'uBlob[0]': BLOBS, uNBlob: 6 });
+      draw(FB.cl[nx], CW, CH);
+      bindTex(UNIT.uCl, TX['c' + nx]); bindTex(UNIT.uClD, TX['d' + nx]);
+      cur = px;
+      warm++;
+      // 烟字的时钟：写完以后高空风把它慢慢吹斜、拉长、扭弯、扯散，一分半钟后烟蒸发殆尽，飞机回来再写一遍。
+      // 减少动态效果时停在写完十几秒的样子（已经有点散开，字还认得出）
+      if (!REDUCED && tWrite !== null && (now - tWrite) / 1000 > SMOKE_CYCLE) tWrite = now + 2500;
+      const wNow = tWrite === null ? -1 : (REDUCED ? txt.dur + 14 : (now - tWrite) / 1000);
+      const age = Math.max(0, wNow - txt.dur * .5);
+      const ss = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+      const smGrow = 9.5 * (.16 + .84 * ss(age / 3.5)) * Math.sqrt(1 + age / 20);
+      // 相机在字空间（贴图像素，x 朝右、y 朝下，字面是 z = 0）里的位置
+      const TN = cross(TP.R, TP.U);
+      const tO = [TP.cen[0] - dot(TP.C, TP.R) / TP.s, TP.cen[1] + dot(TP.C, TP.U) / TP.s, -dot(TP.C, TN) / TP.s];
+      // 飞机：写的时候在航迹的头上，写完继续往右飞出去。机头朝向取航迹上前后两点在画面上的方向
+      let plane = [0, 0, 0], pdir = [1, 0, 0];
+      if (wNow >= 0 && wNow < txt.dur + 6 && !REDUCED) {
+        const at = w => {
+          const tr = txt.track, f = Math.min(1, Math.max(0, w) / txt.dur) * (tr.length - 1), i = Math.min(tr.length - 2, Math.floor(f)), t = f - i;
+          let p = [tr[i][0] + (tr[i + 1][0] - tr[i][0]) * t, tr[i][1] + (tr[i + 1][1] - tr[i][1]) * t];
+          if (w > txt.dur) p = [p[0] + (w - txt.dur) * 180, p[1] - (w - txt.dur) * 25];
+          return project(add(TP.C, add(mul(TP.R, (p[0] - TP.cen[0]) * TP.s), mul(TP.U, -(p[1] - TP.cen[1]) * TP.s))));
+        };
+        const sp = at(wNow), sb = at(wNow - .12), dx = sp[0] - sb[0], dy = sp[1] - sb[1], dl = Math.hypot(dx, dy);
+        // 机头转向跟着航迹，但抹平一点（急转弯处不一下子掉头）
+        if (dl > .5) { const k = pHead ? .35 : 1; pHead = norm2([(pHead ? pHead[0] : 0) * (1 - k) + dx / dl * k, (pHead ? pHead[1] : 0) * (1 - k) + dy / dl * k]); }
+        const size = Math.max(8, H * .0125);
+        // 拉烟从机尾出来：机身中心往前挪一点，机尾正好压在烟头上
+        const hd = pHead || [1, 0];
+        plane = [sp[0] + hd[0] * size * .32, sp[1] + hd[1] * size * .32, wNow > txt.dur + 4 ? Math.max(0, 1 - (wNow - txt.dur - 4) / 2) : 1];
+        pdir = [hd[0], hd[1], size];
+      } else pHead = null;
+      // 烟字：只在字那一块（按风能把它吹出去多远放宽）里画，合成时框外当没有烟
+      let smBox = [0, 0, 0, 0];
+      const smOn = smokeReady && wNow >= 0;
+      if (smOn) {
+        const M = Math.min(420, 70 + 2.6 * Math.max(0, wNow)), Z = smGrow * 2.6;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const px of [-M, TW + M]) for (const py of [-M, THt + M]) for (const pz of [-Z, Z]) {
+          const X = add(TP.C, add(add(mul(TP.R, (px - TP.cen[0]) * TP.s), mul(TP.U, -(py - TP.cen[1]) * TP.s)), mul(TN, pz * TP.s)));
+          const q = project(X);
+          x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]);
+        }
+        x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(W, Math.ceil(x1) + 2); y1 = Math.min(H, Math.ceil(y1) + 2);
+        smBox = [x0, y0, x1, y1];
+        if (x1 > x0 && y1 > y0) {
+          // 上一帧那张绑在 14、15 上读，写这一张
+          bindTex(14, TX['smk' + (1 - sc)]); bindTex(15, TX['smkd' + (1 - sc)]);
+          const writing = wNow < txt.dur + .3;
+          set(PR.smoke, { ...camU, uCity: CITY.map(c => c * night), uSmHist: 14, uSmHistD: 15, uSmPrev: smPrev, uSmBlend: moving ? .5 : writing ? .7 : .22, uRes: [W, H], uNight: night, uTC: TP.C, uTR: TP.R, uTU: TP.U, uTO: tO, uTCen: TP.cen, uTS: TP.s, uWNow: wNow, uWDur: txt.dur, uSmGrow: smGrow, uSmSteps: 18, uSmLS: 6, uTxSize: [TW, THt] });
+          gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, x1 - x0, y1 - y0);
+          draw(FB.smk[sc], W, H);
+          gl.disable(gl.SCISSOR_TEST);
+        }
+      }
+      bindTex(UNIT.uSm, TX['smk' + sc]); bindTex(UNIT.uSmD, TX['smkd' + sc]);
+      smPrev = smOn ? smBox : [0, 0, 0, 0];
+      sc = 1 - sc;
+      set(PR.comp, { ...camU, uRes: [W, H], uClear: CLEAR, uExpo: expo(el), uStars: skyStars(el), uNight: night, uSmOn: smOn ? 1 : 0, uSmBox: smBox,
+        uPlane: plane, uPlaneDir: pdir });
+      draw(null, W, H);
+      frame++;
+    }
+
+    // ---------- 尺寸 ----------
+    function measure() {
+      const r = cv.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // 像素预算：超过 260 万就按比例降，免得 4K 屏上一帧算不过来
+      const budget = 2.6e6, want = r.width * r.height * dpr * dpr;
+      if (want > budget) dpr *= Math.sqrt(budget / want);
+      return [Math.max(2, Math.round(r.width * dpr)), Math.max(2, Math.round(r.height * dpr))];
+    }
+    function resize() {
+      const [w, h] = measure();
+      if (w === W && h === H) return false;
+      W = w; H = h; cv.width = W; cv.height = H;
+      cam = camera();
+      return true;
+    }
+
+    // ---------- 时间：拖动、横向滚轮、方向键 ----------
+    const fmt = h => { const m = Math.round(h * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    function setTarget(h) {
+      target = Math.min(HMAX, Math.max(HMIN, h));
+      cv.setAttribute('aria-valuenow', target.toFixed(2));
+      cv.setAttribute('aria-valuetext', fmt(target));
+      kick();
+    }
+    cv.addEventListener('pointerdown', e => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      drag = { x: e.clientX, y: e.clientY, h: target, id: e.pointerId, on: e.pointerType === 'mouse' };
+      if (drag.on) { cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      // 触屏上先看手往哪边划：横着才接管，竖着让页面照常滚
+      if (!drag.on) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        drag.on = true; drag.x = e.clientX; cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
+        return;
+      }
+      setTarget(drag.h + (e.clientX - drag.x) / cv.clientWidth * 13);
+    });
+    const end = e => { if (drag && e.pointerId === drag.id) { drag = null; cv.classList.remove('drag'); kick(); } };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', end);
+    // 滚轮：只认横向的（触控板左右划、Shift+滚轮），竖着滚照常翻页
+    cv.addEventListener('wheel', e => {
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+      if (!d) return;
+      e.preventDefault();
+      setTarget(target + d * (e.deltaMode === 1 ? 16 : 1) * .004);
+    }, { passive: false });
+    cv.addEventListener('keydown', e => {
+      const k = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 1, PageDown: -1 }[e.key];
+      if (k) { e.preventDefault(); setTarget(target + k); }
+      else if (e.key === 'Home') { e.preventDefault(); setTarget(HMIN); }
+      else if (e.key === 'End') { e.preventDefault(); setTarget(HMAX); }
+    });
+
+    // ---------- 循环：看得见才画；不动的时候 30 帧就够（云和烟都走得慢） ----------
+    let visible = true, raf = 0, lastT = 0, lastDraw = 0;
+    function kick() { if (!raf && started && visible) raf = requestAnimationFrame(loop); }
+    function loop(now) {
+      raf = 0;
+      const dt = Math.min(.1, lastT ? (now - lastT) / 1000 : .016);
+      lastT = now;
+      // 时间往目标上追（临界阻尼），拖的时候天色是连续地变，不是一格格跳
+      const k = 1 - Math.exp(-dt * (drag ? 14 : 7));
+      hour += (target - hour) * k;
+      if (Math.abs(target - hour) < 2e-4) hour = target;
+      if (!smokeReady && PR.smoke) checkSmoke(now);
+      const busy = drag || hour !== target || !smokeReady || (!REDUCED && tWrite !== null && (now - tWrite) / 1000 < txt.dur + 7);
+      if (resize()) buildSized();
+      if (busy || now - lastDraw > 30 || warm < 12) { render(now); lastDraw = now; }
+      if (!REDUCED || busy || warm < 12) raf = requestAnimationFrame(loop);
+    }
+    // 主图不在视口里（比如带着 #定位 打开、直接落在元素库）就不占着显卡，让元素库先编
+    // （带着 #定位 打开时，页面刚排好、还没跳到那一格的那一下主图也算“看得见”，所以要等人自己动过滚动才算）
+    new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) { if (!deep || touched) boot(); kick(); } else if (!smokeReady) window.__skyHeroBusy = false; }).observe(stage);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    new ResizeObserver(() => kick()).observe(cv);
+
+    // ---------- 开场 ----------
+    function fail() { cv.remove(); stage.querySelector('.still').hidden = false; window.__skyHeroBusy = false; }
+    // 带着 #某一格 打开、直接落在元素库时，主图先不动：等元素库那几格编好画上（或者主图被滚进来、或者过了 5 秒）再开始编，
+    // 两边同时编，落地那一格要多等好几秒
+    const deep = (() => { const t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); return !!(t && t.classList.contains('spec')); })();
+    let booted = false;
+    function boot() {
+      if (booted) return;
+      booted = true;
+      window.__skyHeroBusy = true;
+      if (!startGL()) { fail(); return; }
+      openHero();
+    }
+    let touched = false;
+    if (deep) {
+      window.__skyHeroBusy = false;
+      addEventListener('sky-lib-ready', boot, { once: true });
+      setTimeout(boot, 5000);
+      // 人自己往回滚到主图：马上开始
+      ['wheel', 'touchmove', 'keydown'].forEach(e => addEventListener(e, () => { touched = true; if (visible) boot(); }, { once: true, passive: true }));
+    } else boot();
+    function openHero() {
+      const fontReady = Promise.race([
+        Promise.all([document.fonts.load(`80px Sacramento`, BRAND), document.fonts.load(`80px "Long Cang"`, BRAND)]).catch(() => {}),
+        new Promise(r => setTimeout(r, 2000)),
+      ]);
+      resize();
+      // 剪影先交给后台线程画着，和等字体、编着色器同时进行
+      const silReady = requestSil();
+      (async () => {
+        await fontReady;
+        txt = await buildText();
+        // 等着色器在后台编完
+        while (!compiled()) await new Promise(r => requestAnimationFrame(r));
+        try { finishGL(); buildStatic(); } catch (e) { console.error(e); fail(); return; }
+        uploadText();
+        buildSized();
+        await silReady;
+        // 先在看不见的时候把云攒几帧（每帧起点不同，混起来噪点就平了），再淡入。
+        // 一帧只画一遍：一口气塞十遍给显卡，浏览器要等它们全画完才能往下走，主线程会卡上一秒
+        for (let i = 0; i < 4; i++) { render(performance.now()); await new Promise(r => requestAnimationFrame(r)); }
+        cv.setAttribute('data-on', '');
+        started = true;
+        checkSmoke(performance.now());
+        kick();
+      })();
+    }
+
+    // 测试用：读写时间、看状态
+    window.__sky = {
+      set(h) { setTarget(h); },
+      smoke(s) { tWrite = performance.now() - s * 1000; kick(); },
+      state: () => ({ hour: +hour.toFixed(4), target, frame, W, H, wNow: tWrite === null ? -1 : (performance.now() - tWrite) / 1000, dur: txt && txt.dur }),
+    };
+  })();
+</script>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，连同共用的天空渲染器）。
+  // HTML 取页面刚加载时的原样，不带运行时写进去的东西
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['sky-gl', part]);
+      const js = pick('script', ['core', 'sky-gl', part]);
+      const font = document.getElementById('font-css');
+      // 页面里每一格都摆在一块深色的底上、居中；单独拿出去也包一层同样的底
+      const html = `<div class="sky-demo">\n${dedent(raw).replace(/^/gm, '  ')}\n</div>`;
+      const css2 = `${css}\n\n/* 演示用的底：深色，零件居中摆放（和页面里一格的摆法一样） */\nbody { margin: 0; background: #0a0e16; }\n.sky-demo { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 124px; max-width: 760px; margin: 0 auto; padding: 24px; color: #e8ecf2; font: 15px/1.7 var(--sans); }`;
+      return `${font ? `<link rel="stylesheet" href="${font.href}">\n\n` : ''}<!-- HTML -->\n${html}\n\n<style>\n${css2}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__skyCode = code;   // 测试时用来取每一格的代码
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._raw = raw;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度可能变一点，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="weather">
+  // 天气背景：data-state 传天气（clear 晴、cloudy 多云、overcast 阴、rain 雨、snow 雪、fog 雾），data-hour 传时刻（"now" 用本地时间）。
+  // 换天气时云量、云底、雨雪、雾在 1.2 秒里一起过渡，天色跟着变；卡片上的字是真的文字，按天气换
+  (() => {
+    const S = {
+      clear: { cover: .06, ci: .8, over: 0, rain: 0, snow: 0, fog: 0, cond: '晴', temp: 27, sub: '最高 29° · 最低 18° · 紫外线强' },
+      cloudy: { cover: .34, ci: .35, over: 0, rain: 0, snow: 0, fog: 0, cond: '多云', temp: 23, sub: '最高 26° · 最低 18° · 东南风 3 级' },
+      overcast: { cover: 0, ci: 0, over: .9, rain: 0, snow: 0, fog: .1, cond: '阴', temp: 19, sub: '最高 21° · 最低 16° · 傍晚可能转雨' },
+      rain: { cover: 0, ci: 0, over: 1, rain: 1, snow: 0, fog: .3, cond: '小雨', temp: 16, sub: '降水概率 80% · 记得带伞' },
+      snow: { cover: 0, ci: 0, over: .95, rain: 0, snow: 1, fog: .35, cond: '小雪', temp: -2, sub: '最高 1° · 最低 -5° · 路面湿滑' },
+      fog: { cover: .05, ci: 0, over: .3, rain: 0, snow: 0, fog: 1, cond: '雾', temp: 12, sub: '能见度 400 米 · 慢行' },
+    };
+    const keys = ['cover', 'ci', 'over', 'rain', 'snow', 'fog'];
+    document.querySelectorAll('.wx').forEach(card => {
+      const c = card.querySelector('canvas.sky'), seg = card.parentElement.querySelector('.wx-seg');
+      const hour = () => card.dataset.hour === 'now' ? SkyLib.nowH() : +card.dataset.hour || 14.5;
+      let to = { ...S[card.dataset.state] || S.cloudy }, from = to, t0 = -1e9;
+      const cur = { ...to };
+      card.querySelector('.wx-time').textContent = SkyLib.fmt(hour());
+      SkyLib.placeholder(card, hour());
+      const it = SkyLib.add(c, 'sky', () => {
+        const k = Math.min(1, (performance.now() - t0) / 1200), e = k * k * (3 - 2 * k);
+        for (const q of keys) cur[q] = from[q] + (to[q] - from[q]) * e;
+        const L = SkyLib.light(hour());
+        return { ...L, uPitch: .445, uTanY: .46, uYaw: Math.atan2(L.uSun[0], -L.uSun[2]) - .5, uCover: cur.cover, uCi: cur.ci, uOver: cur.over, uRain: cur.rain, uSnow: cur.snow, uFog: cur.fog, uSeed: .3, uHills: 0, uTrail: 0, uDisc: 1, uKnob: [0, 0, 0, 0], uSteps: 48 };
+      }, { live: () => performance.now() - t0 < 1300 || cur.rain > .01 || cur.snow > .01 || cur.cover > .05 || cur.ci > .05, ema: () => cur.rain + cur.snow > .05 ? 1 : performance.now() - t0 < 1300 ? .35 : .1, onShow: () => setTimeout(tone, 700) });
+      // 字色：量一下字底下那块天实际画成了多亮（每块字取亮的那四分之一），亮了换深色字。
+      // 只在换完天气、云飘了一阵以后量，中间留一段不改的区间，免得云飘过来飘过去字色来回跳
+      const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+      const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const tone = () => {
+        if (!it.vis || !it.ctx || !c.width) return;
+        const cr = c.getBoundingClientRect(), k = c.width / cr.width, Ls = [];
+        for (const el of card.querySelectorAll('.wx-place, .wx-time, .wx-temp, .wx-cond, .wx-sub')) {
+          const rg = document.createRange(); rg.selectNodeContents(el);
+          const r = rg.getBoundingClientRect();
+          const x = Math.max(0, Math.floor((r.left - cr.left) * k)), y = Math.max(0, Math.floor((r.top - cr.top) * k));
+          const w = Math.min(c.width - x, Math.ceil(r.width * k)), h = Math.min(c.height - y, Math.ceil(r.height * k));
+          if (w < 2 || h < 2) continue;
+          // 先缩一半拷到一张专门用来读的小画布上再读：直接读格子的画布会让它退回 CPU 上画
+          const pw = Math.ceil(w / 2), ph = Math.ceil(h / 2);
+          probe.canvas.width = pw; probe.canvas.height = ph;
+          probe.drawImage(c, x, y, w, h, 0, 0, pw, ph);
+          const d = probe.getImageData(0, 0, pw, ph).data, l = [];
+          for (let i = 0; i < d.length; i += 4) l.push(.2126 * lin(d[i]) + .7152 * lin(d[i + 1]) + .0722 * lin(d[i + 2]));
+          l.sort((a, b) => a - b);
+          Ls.push(l[Math.floor(l.length * .75)]);
+        }
+        if (!Ls.length) return;
+        // 白字和深字（#15233a）对比度相等的地方在亮度 0.21 上下
+        const L = Math.max(...Ls), dark = card.dataset.ink === 'dark';
+        if (!dark && L > .24) card.dataset.ink = 'dark';
+        else if (dark && L < .17) card.dataset.ink = 'light';
+      };
+      let tm = 0;
+      const retone = () => { clearTimeout(tm); tm = setTimeout(tone, 1500); };
+      setInterval(tone, 6000);
+      const setState = s => {
+        if (!S[s]) return;
+        card.dataset.state = s;
+        from = { ...cur }; to = S[s]; t0 = performance.now();
+        card.querySelector('.wx-temp').textContent = `${to.temp}°`;
+        card.querySelector('.wx-cond').textContent = to.cond;
+        card.querySelector('.wx-sub').textContent = to.sub;
+        seg && seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.s === s)));
+        it.touch();
+        retone();
+      };
+      seg && seg.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) setState(b.dataset.s); });
+      seg && seg.addEventListener('keydown', e => {
+        const bs = [...seg.querySelectorAll('button')], i = bs.findIndex(b => b.getAttribute('aria-checked') === 'true');
+        const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (d) { e.preventDefault(); const n = bs[(i + d + bs.length) % bs.length]; n.focus(); setState(n.dataset.s); }
+      });
+    });
+  })();
+</script>
+
+<script data-part="greeting">
+  // 问候头图：data-hour 传时刻（"now" 用本地时间，每分钟刷新一次）。镜头朝太阳那边稍偏一点，夜里朝西边的余晖；
+  // 天亮的时候字换成深色。带 data-auto 的标题按时刻换成“早上好 / 中午好 / 下午好 / 傍晚好 / 晚上好”
+  (() => {
+    const hi = h => h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 17.5 ? '下午好' : h < 19.5 ? '傍晚好' : '晚上好';
+    document.querySelectorAll('.gr').forEach(g => {
+      const hour = () => g.dataset.hour === 'now' ? SkyLib.nowH() : +g.dataset.hour;
+      const paint = () => {
+        const h = hour();
+        g.dataset.ink = SkyLib.sunEl(h) > 9 ? 'dark' : 'light';
+        const t = g.querySelector('time'); if (t) t.textContent = SkyLib.fmt(h);
+        const a = g.querySelector('h4[data-auto]'); if (a) a.textContent = hi(h);
+      };
+      paint();
+      SkyLib.placeholder(g, hour());
+      const it = SkyLib.add(g.querySelector('canvas.sky'), 'sky', () => {
+        const L = SkyLib.light(hour()), s = L.uSun, az = Math.atan2(s[0], -s[2]);
+        return { ...L, uPitch: Math.atan(.9 * .3), uTanY: .3, uYaw: s[1] > -.12 ? az + .45 : 4.5, uCover: .34, uCi: .4, uOver: 0, uRain: 0, uSnow: 0, uFog: 0, uSeed: +g.dataset.seed || 1, uHills: 1, uTrail: 0, uDisc: 1, uKnob: [0, 0, 0, 0], uSteps: 36 };
+      });
+      if (g.dataset.hour === 'now') setInterval(() => { paint(); it.touch(); }, 60000);
+    });
+  })();
+</script>
+
+<script data-part="timeline">
+  // 日出日落时间轴：data-hour 传选中的时刻。拖动、方向键都能选；选中的那一竖条里画出太阳。
+  // 轴上的日出、正午、日落是按同一套太阳位置算出来的
+  (() => {
+    const H0 = 4, H1 = 24;
+    // 太阳高度过 0° 的时刻：二分
+    const cross = (a, b) => { for (let i = 0; i < 30; i++) { const m = (a + b) / 2; (SkyLib.sunEl(a) < 0) === (SkyLib.sunEl(m) < 0) ? a = m : b = m; } return (a + b) / 2; };
+    const tag = h => {
+      const e = SkyLib.sunEl(h), am = h < 12;
+      if (e < -6) return '夜里';
+      if (e < -.8) return am ? '晨光 · 地影' : '暮光 · 地影';
+      if (e < 6) return am ? '日出 · 金色时刻' : '日落 · 金色时刻';
+      return e > 55 ? '正午' : '白天';
+    };
+    document.querySelectorAll('.tl').forEach(tl => {
+      const inp = tl.querySelector('input'), out = tl.querySelector('.tl-now'), tg = tl.querySelector('.tl-tag'), line = tl.querySelector('.tl-line'), axis = tl.querySelector('.tl-axis');
+      let sel = +tl.dataset.hour || 18.4;
+      const rise = cross(4, 12), set = cross(12, 23);
+      const pos = h => `${(h - H0) / (H1 - H0) * 100}%`;
+      axis.innerHTML = [['日出', rise], ['正午', 12], ['日落', set]].map(([n, h]) => `<span style="left:${pos(h)}"><b>${n}</b>${SkyLib.fmt(h)}</span>`).join('');
+      SkyLib.placeholder(tl.querySelector('.tl-track'), 'strip');
+      // 带积云，单帧有噪点：和别的格子一样叠几帧（拖的时候按指数平均）
+      let moved = -1e9;
+      const it = SkyLib.add(tl.querySelector('canvas.sky'), 'strip', () => ({ uMode: 0, uH0: H0, uH1: H1, uSel: sel, uProg: -2, uMsK: 1.6, uCover: .3, uSeed: 2.4, uSteps: 40 }), { live: () => performance.now() - moved < 200, ema: .5 });
+      const show = () => { out.textContent = SkyLib.fmt(sel); tg.textContent = tag(sel); line.style.left = pos(sel); inp.value = sel; inp.setAttribute('aria-valuetext', `${SkyLib.fmt(sel)} ${tag(sel)}`); };
+      show();
+      inp.addEventListener('input', () => { sel = +inp.value; moved = performance.now(); show(); it.touch(); });
+    });
+  })();
+</script>
+
+<script data-part="empty">
+  // 空状态：傍晚五点多背对太阳看的那片天，几朵很淡的积云，一道航迹云慢慢拉长、散开
+  (() => {
+    document.querySelectorAll('.em').forEach(el => {
+      SkyLib.placeholder(el, 17.6);
+      SkyLib.add(el.querySelector('canvas.sky'), 'sky', () => ({ ...SkyLib.light(17.6), uPitch: .37, uTanY: .36, uYaw: 1.45, uCover: .16, uCi: .5, uOver: 0, uRain: 0, uSnow: 0, uFog: 0, uSeed: 4.2, uHills: 0, uTrail: 1, uDisc: 0, uKnob: [0, 0, 0, 0], uSteps: 32 }), { live: () => true, ema: .25 });
+    });
+  })();
+</script>
+
+<script data-part="progress">
+  // 一天进度：data-hour 传时刻（"now" 用本地时间，每分钟刷新）。过去的那段填当时真实的天色，没到的压暗
+  (() => {
+    document.querySelectorAll('.pgw').forEach(w => {
+      const hour = () => w.dataset.hour === 'now' ? SkyLib.nowH() : +w.dataset.hour;
+      const its = [];
+      const ring = w.querySelector('.pg-ring canvas'), bar = w.querySelector('.pg-bar canvas');
+      // 还没到的那段是轨道本身的颜色，取 --pg-track（换肤改这一个变量）
+      const track = () => { const m = getComputedStyle(w).getPropertyValue('--pg-track').trim().match(/^#?([0-9a-f]{6})$/i); const n = parseInt(m ? m[1] : '222a38', 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+      if (ring) its.push(SkyLib.add(ring, 'strip', () => ({ uMode: 2, uH0: 0, uH1: 24, uSel: -2, uProg: hour(), uTrack: track(), uMsK: 1.6 }), { onShow: () => { ring.parentElement.dataset.shown = ''; } }));
+      if (bar) its.push(SkyLib.add(bar, 'strip', () => ({ uMode: 1, uH0: 0, uH1: 24, uSel: -2, uProg: hour(), uTrack: track(), uMsK: 1.6 })));
+      // 画出来之前先垫一层大致的颜色：过去那段每小时取一个天色，没到的那段是轨道色
+      const ph = () => {
+        const h = hour(), st = [];
+        for (let i = 0; i <= 24; i++) { const t = Math.min(i, h); st.push(`${i <= h ? SkyLib.tone(t)[1] : 'var(--pg-track)'} ${i / 24 * 100}%`); if (i < h && i + 1 > h) st.push(`${SkyLib.tone(h)[1]} ${h / 24 * 100}%`, `var(--pg-track) ${h / 24 * 100}%`); }
+        if (ring) ring.parentElement.style.setProperty('--pg-ph', `conic-gradient(${st.join(', ')})`);
+        if (bar && !bar.parentElement.dataset.shown) bar.parentElement.style.background = `linear-gradient(90deg, ${st.join(', ')})`;
+      };
+      ph();
+      const paint = () => {
+        const h = hour(), pct = Math.round(h / 24 * 100);
+        const b = w.querySelector('.pg-c b'); if (b) b.textContent = `${pct}%`;
+        const t = w.querySelector('.pg-t'); if (t) t.textContent = SkyLib.fmt(h);
+        const pb = w.querySelector('.pg-bar'); if (pb) pb.setAttribute('aria-valuenow', pct);
+        its.forEach(i => i.touch());
+      };
+      paint();
+      if (w.dataset.hour === 'now') setInterval(paint, 60000);
+    });
+  })();
+</script>
+
+<script data-part="toggle">
+  // 日夜开关：点一下（或空格、回车），天从下午一点多走到夜里九点多，中间经过日落；钮从太阳换成月亮。用作深色模式开关
+  (() => {
+    document.querySelectorAll('.dn').forEach(btn => {
+      let p = btn.getAttribute('aria-checked') === 'true' ? 1 : 0, from = p, to = p, t0 = -1e9;
+      SkyLib.placeholder(btn, p ? 21.7 : 13.4);
+      const prog = () => { const k = Math.min(1, (performance.now() - t0) / 900), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; return from + (to - from) * e; };
+      const it = SkyLib.add(btn.querySelector('canvas.sky'), 'sky', (w, h) => {
+        p = prog();
+        const L = SkyLib.light(13.4 + (21.7 - 13.4) * p);
+        const r = h * .36, x = h * .5 + (w - h) * p;
+        return { ...L, uPitch: .22, uTanY: .2, uYaw: 4.55, uCover: .12, uCi: 0, uOver: 0, uRain: 0, uSnow: 0, uFog: 0, uSeed: 6.1, uHills: 0, uTrail: 0, uDisc: 0, uKnob: [x, h * .5, r, 1 + p], uSteps: 28 };
+      }, { live: () => performance.now() - t0 < 950, ema: .6 });
+      btn.addEventListener('click', () => {
+        const on = btn.getAttribute('aria-checked') !== 'true';
+        btn.setAttribute('aria-checked', String(on));
+        from = prog(); to = on ? 1 : 0; t0 = performance.now();
+        it.touch();
+      });
+    });
+  })();
+</script>
+
+<script data-part="loader">
+  // 云朵加载：一团积云在一小块天上翻涌，2.6 秒一呼一吸。减少动态效果时停在一帧
+  (() => {
+    document.querySelectorAll('.ld').forEach(el => {
+      SkyLib.placeholder(el, 15);
+      SkyLib.add(el.querySelector('canvas.sky'), 'puff', () => ({ uPh: (performance.now() / 2600) % 1, uMsK: 1.2 }), { live: () => true, ema: .5 });
+    });
+  })();
+</script>
+</body>
+</html>

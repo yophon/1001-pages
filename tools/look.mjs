@@ -4,7 +4,7 @@
 // 截图放在系统临时目录的 1001-pages/look/<slug>/ 下：t300、t1500、t4000、t8000 是开场几个时刻，lib0、lib1… 是元素库一屏一屏往下滚。
 // 高度在开场几个时刻要一样（页面不跳）；报错一栏要是空的。
 import { launch } from './cdp.mjs';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,13 +12,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const [slug, W = '1440', H = '900', qs = ''] = process.argv.slice(2);
 if (!slug) { console.log('用法：node tools/look.mjs <slug> [宽 高] [网址参数]'); process.exit(1); }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const page = join(root, 'pages', slug, 'index.html');
+if (!existsSync(page)) { console.log(`没有 pages/${slug}/index.html`); process.exit(1); }
 const out = join(tmpdir(), '1001-pages', 'look', slug);
 mkdirSync(out, { recursive: true });
 const dpr = +(process.env.DPR || 1);
 const tag = `${W}x${H}` + (dpr > 1 ? `@${dpr}x` : '');
 const b = await launch({ port: +(process.env.PORT || 9410), width: +W, height: +H, dpr });
 try {
-  const p = await b.open(pathToFileURL(join(root, slug, 'index.html')).href + qs);
+  const p = await b.open(pathToFileURL(page).href + qs);
   const hs = [];
   let t0 = 0;
   for (const t of [300, 1500, 4000, 8000]) {

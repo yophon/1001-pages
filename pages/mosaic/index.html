@@ -1,0 +1,2987 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>马赛克 · 一千零一页</title>
+<meta name="description" content="半个教堂穹顶的金底马赛克：金箔夹在两层玻璃里敲成的小块，每块镶得歪得不一样，品牌名用手敲的彩色玻璃块顺着笔画一圈圈拼出来，外面一圈花边。指针是一支蜡烛，移到哪里，哪一片金块就一块块亮起来。下面是能直接放进产品的马赛克元素：打码、铺块进度、成就墙、拼贴相册、马赛克头像、花边分隔线。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：主图最多等它 0.9 秒，没到先用系统字画，到了再换 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<script>
+  // 思源宋体只取页面上用到的那几个字（加上网址里换的中文品牌名）。整套的字体表有两百多段 @font-face、二十多万字节，
+  // 它到的那一下浏览器要停下来处理好几百毫秒，正赶上主图出第一帧就顿一下；按字取的表只有两段
+  (() => {
+    const name = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16);
+    const l = document.createElement('link');
+    l.id = 'font-cjk'; l.rel = 'stylesheet'; l.media = 'print';
+    l.href = `https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&display=swap&text=${encodeURIComponent([...new Set('马赛克元素库林小满第三章远行' + name)].join(''))}`;
+    l.onload = () => { l.media = 'all'; };
+    document.head.append(l);
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e0c0a;
+    --panel: #15120f;
+    --line: #29231d;
+    --text: #efe8dc;
+    --muted: #a99d8c;
+    --faint: #6f665a;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：半个穹顶 ---------- */
+  /* 页名压在主图左上角（那里是拱外的深蓝底），主图从页面最顶上开始 */
+  .hero-head { position: absolute; top: 0; left: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--serif); letter-spacing: .08em; color: #f4ecdc; text-shadow: 0 1px 2px rgb(0 0 0 / .85), 0 0 1px rgb(0 0 0 / .9); }
+  /* 高度在 CSS 里定死，排块、编着色器的时候页面不跳。
+     画布出第一帧以前露着这一层：拱里是暗金，拱外是钴蓝（和第一帧的平均色差不多），位置和第一帧一样 */
+  .stage {
+    position: relative; overflow: hidden;
+    height: clamp(420px, min(56vw, 100svh), 920px);
+    background: radial-gradient(circle 59.4vw at 50% 102%, #82673e 0, #6f5534 35%, #624a2b 60%, #5d4528 94%, #5a4436 97.5%, #31334f 99.5%);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  /* 窄屏：拱圈整个露出来，拱脚以下是一段半圆柱的墙，一直金到底 */
+  @media (max-width: 599px) {
+    .stage { background: linear-gradient(transparent 63%, #745b37 63%), radial-gradient(circle 69vw at 50% 63%, #7c5f36 0, #725634 90%, #5a4436 97%, #31334f 99.5%); }
+  }
+  @media (max-width: 599px) {
+    .stage { height: clamp(480px, min(165vw, calc(100svh - 60px)), 780px); }
+  }
+  .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+  .stage canvas[data-on] { opacity: 1; }
+  /* 指针就是一支蜡烛：光标换成一朵小火苗，热点在火苗中间（光从这里出来） */
+  .stage.live { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='26' viewBox='0 0 18 26'%3E%3Cpath d='M9 1.5C10.6 6 15 9 15 15a6 6 0 0 1-12 0c0-5 4.4-8 6-13.5z' fill='%23f6c66a' stroke='%234a2508' stroke-width='1.2'/%3E%3Cpath d='M9 10.5c.9 2 2.7 3.2 2.7 5.3a2.7 2.7 0 0 1-5.4 0c0-2.1 1.8-3.3 2.7-5.3z' fill='%23fff4dc'/%3E%3C/svg%3E") 9 16, crosshair; }
+  @media (prefers-reduced-motion: reduce) { .stage canvas { transition: none; } }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 28px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .04em; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+</style>
+<style>
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。
+     打码和拼贴相册是两块大图；成就墙和头像高，各占两行，中间夹着矮的进度和花边 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "redact redact redact collage collage collage"
+      "badges badges progress progress avatar avatar"
+      "badges badges border border avatar avatar";
+  }
+  .spec[data-part="redact"] { grid-area: redact; }
+  .spec[data-part="collage"] { grid-area: collage; }
+  .spec[data-part="badges"] { grid-area: badges; }
+  .spec[data-part="progress"] { grid-area: progress; }
+  .spec[data-part="avatar"] { grid-area: avatar; }
+  .spec[data-part="border"] { grid-area: border; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "redact redact collage collage"
+        "badges badges avatar avatar"
+        "progress progress border border";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "redact redact redact"
+        "collage collage collage"
+        "badges badges avatar"
+        "progress progress progress"
+        "border border border";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "redact redact"
+        "collage collage"
+        "badges badges"
+        "avatar progress"
+        "avatar border";
+    }
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; container: spec / inline-size; }
+  /* 四列、六列时拼贴相册和打码并排：打码下面多一条工具栏，相册不按固定比例，跟着把这一行的高度占满，上下不空 */
+  @media (min-width: 1080px) {
+    .spec[data-part="collage"] .demo { align-items: stretch; }
+    .spec[data-part="collage"] .cl { aspect-ratio: auto; min-height: 260px; }
+  }
+  .spec header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 13.5px/1.3 var(--sans); white-space: nowrap; }
+  .spec header span { font: 10px/1 var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .spec header .acts { flex: none; overflow: visible; margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 120px; padding: 16px 14px; }
+  .spec { scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #6b5530; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #221d17; }
+  .cp:focus-visible { outline: 2px solid #d9b86e; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #d9b86e; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+</style>
+
+<style data-part="tess">
+  /* 马赛克零件共用：一块定位容器，里面垫一张画布，引擎把打好光的墙画进来。
+     画布出第一帧以前露着容器的底色（和墙的平均色差不多），淡进来不会先白一下或黑一下 */
+  :root {
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+    --text: #efe8dc; --muted: #a99d8c; --faint: #6f665a;
+    --gold-wall: #5c4622;
+  }
+  .tess { position: relative; isolation: isolate; overflow: hidden; background: var(--gold-wall); }
+  .tess > canvas.fx { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .45s; }
+  .tess > canvas.fx[data-on] { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .tess > canvas.fx { transition: none; } }
+</style>
+
+<style data-part="redact">
+  /* 打码：上面是图，下面一条工具栏 */
+  .rd { --rd-accent: #d9b86e; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .rd-pic { aspect-ratio: 16 / 10; border-radius: 6px; background: #8f6a42; cursor: crosshair; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+  .rd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font: 12.5px/1 var(--sans); color: var(--muted); }
+  .rd-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid #3a3128; border-radius: 6px; background: #1d1813; color: var(--text); font: inherit; cursor: pointer; transition: background-color .2s, border-color .2s; }
+  .rd-btn:hover { background: #262019; border-color: #4a3e31; }
+  .rd-btn:focus-within, .rd-btn:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
+  .rd-size { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
+  .rd-size input { width: clamp(80px, 16cqw, 150px); accent-color: var(--rd-accent); }
+  .rd-size output { min-width: 2ch; font: 500 12px/1 ui-monospace, Consolas, monospace; color: var(--text); text-align: right; }
+</style>
+
+<style data-part="collage">
+  /* 拼贴相册：三扇拱窗的位置由这张网格定，画布照着它们的位置排窗框和照片 */
+  .cl { width: 100%; aspect-ratio: 16 / 10; border-radius: 8px; }
+  .cl-grid { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: 1fr 1fr; gap: 13% 7%; padding: 8% 7% 7%; }
+  .cl-slot { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50% 50% 4px 4px / 22% 22% 4px 4px; }
+  .cl-slot:first-child { grid-row: span 2; border-radius: 50% 50% 4px 4px / 30% 30% 4px 4px; }
+  .cl-slot:focus-visible { outline: 2px solid #f1e2b8; outline-offset: 6px; }
+</style>
+
+<style data-part="badges">
+  /* 成就墙：画布铺满，章和名字牌的位置由上面这层按钮的网格定；名字牌是嵌在墙里的一块深色石牌 */
+  .bd { width: 100%; }
+  .bd-wall { border-radius: 8px; }
+  .bd-list { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 6px; margin: 0; padding: 20px 10px 16px; list-style: none; }
+  .bd-item { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+  .bd-item[aria-pressed="true"] { cursor: default; }
+  .bd-medal { width: min(92px, 74%); aspect-ratio: 1; border-radius: 50%; }
+  .bd-item:focus-visible .bd-medal { outline: 2px solid #f1e2b8; outline-offset: 3px; }
+  /* 名字牌：画布在这一块嵌一块深色石牌（块拼的），这里只管字；宽度给够，解锁换成日期时牌子不用变大 */
+  .bd-tag { display: flex; flex-direction: column; align-items: center; min-width: 76px; padding: 5px 10px 6px; }
+  .bd-item b, .bd-item small { white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / .75); }
+  .bd-item b { font: 600 12.5px/18px var(--sans); color: #f6edd9; }
+  .bd-item small { font: 11px/16px var(--sans); color: #d2bd92; }
+  .bd-item[aria-pressed="false"] b { color: #b8ad9c; }
+  .bd-item[aria-pressed="false"] small { color: #8a8070; }
+</style>
+
+<style data-part="progress">
+  /* 铺块进度：上面文件名和百分比，下面一道槽 */
+  .pg { display: grid; gap: 18px; width: 100%; }
+  .pg-item { display: grid; gap: 8px; }
+  .pg-row { display: flex; justify-content: space-between; gap: 12px; font: 12.5px/1.3 var(--sans); color: var(--muted); }
+  .pg-row b { font-weight: 600; color: var(--text); }
+  .pg-val { font-variant-numeric: tabular-nums; }
+  .pg-bar { height: 30px; border-radius: 15px; background: #6d6860; }
+  .pg-bar.thin { height: 22px; border-radius: 11px; }
+</style>
+
+<style data-part="avatar">
+  /* 马赛克头像：一个大的带名片，下面一排小的（头像在上、名字在下，整排居中，窄了就换行） */
+  .av { display: flex; flex-direction: column; gap: 18px; width: 100%; }
+  .av-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
+  .av-pic { display: block; flex: none; width: clamp(110px, 44cqw, 150px); aspect-ratio: 1; border-radius: 50%; }
+  .av-pic.sm { width: 60px; }
+  .av-who { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .av-who b { font: 700 17px/1.3 var(--serif); color: var(--text); }
+  .av-who small, .av-list small { font: 12px/1.3 var(--sans); color: var(--muted); }
+  .av-up { margin-top: 8px; display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid #3a3128; border-radius: 14px; background: #1d1813; color: var(--text); font: 12.5px/1 var(--sans); cursor: pointer; }
+  .av-up:hover { background: #262019; }
+  .av-up:focus-within { outline: 2px solid #d9b86e; outline-offset: 2px; }
+  .av-list { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 14px 12px; margin: 0; padding: 16px 0 0; border-top: 1px solid #2a241e; list-style: none; }
+  .av-list li { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 92px; min-width: 0; text-align: center; }
+  .av-list li > span:last-child { display: flex; flex-direction: column; align-items: center; max-width: 100%; min-width: 0; }
+  .av-list b { max-width: 100%; font: 600 13.5px/1.3 var(--sans); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 格子窄（三列、两列时头像那一格只有一列宽）：三个人还排一行，不折成二加一 */
+  @container (max-width: 340px) {
+    .av-list { gap: 12px 4px; }
+    .av-list li { width: 74px; }
+    .av-pic.sm { width: 54px; }
+  }
+</style>
+
+<style data-part="border">
+  /* 花边分隔线：两条花边夹一行标题；花边的高度在这里定，长度跟着容器 */
+  .bo { display: grid; gap: 12px; width: 100%; }
+  .bo-strip { height: 40px; border-radius: 2px; }
+  .bo-title { margin: 0; text-align: center; font: 700 15px/1.5 var(--serif); letter-spacing: .32em; color: var(--text); }
+</style>
+</head>
+<body>
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 059</a>
+
+<header class="hero-head">
+  <h1>马赛克</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="apse" role="img" aria-label="半个教堂穹顶的金底马赛克，品牌名用蓝色玻璃块拼在中间，外面一圈青金石蓝底金菱形的花边，拱外是钴蓝底上的八芒金星；指针是一支蜡烛"></canvas>
+</div>
+
+<script data-part="core">
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换
+  const BRAND = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+  const fillBrand = () => document.querySelectorAll('.bn').forEach(b => { b.textContent = BRAND; });
+  fillBrand();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fillBrand);
+</script>
+<script data-part="tess">
+  /* 镶嵌引擎：排块 + 烘焙 + 打光。整页（主图和元素库每一格）共用这一份。
+     排块照匠人的做法：先描轮廓——字、花边、图案的边上顺着边排一行行（距离场的等值线），
+     背景再按大势走（穹顶顺着拱圈一圈圈，平墙一行行横着），两套行撞上的缝里补碎块。
+     每块是一个手敲的不规则四边形：长短不一、边上有崩口、每块倾角不同。
+     渲染分两步：块的形状、高低、倾角、颜色、气泡只在排好以后“烘”一次进三张贴图（G-buffer）；
+     每帧只按灯的位置打一遍光，所以指针动起来很轻。 */
+  const Tess = (() => {
+    const rnd = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(6.2831853 * R());
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    /* ---------- 距离场（Felzenszwalb 的精确欧氏距离变换） ---------- */
+    function edt1(f, d, v, z, n) {
+      let k = 0;
+      v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+      for (let q = 1; q < n; q++) {
+        let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+        while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+        k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+      }
+      k = 0;
+      for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const t = q - v[k]; d[q] = t * t + f[v[k]]; }
+    }
+    // seed 里为 1 的格子是起点，返回每一格到最近起点的距离（格）。
+    // 写成生成器：主图的栅格有几十万格，late() 说“这一片时间用完了”就让出主线程，下一片接着算
+    function* edtG(seed, W, H, late) {
+      const N = W * H, F = new Float64Array(N), n = Math.max(W, H);
+      for (let i = 0; i < N; i++) F[i] = seed[i] ? 0 : 1e20;
+      const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+      for (let x = 0; x < W; x++) {
+        for (let y = 0; y < H; y++) f[y] = F[y * W + x];
+        edt1(f, d, v, z, H);
+        for (let y = 0; y < H; y++) F[y * W + x] = d[y];
+        if ((x & 31) === 31 && late()) yield;
+      }
+      const out = new Float32Array(N);
+      for (let y = 0; y < H; y++) {
+        const o = y * W;
+        for (let x = 0; x < W; x++) f[x] = F[o + x];
+        edt1(f, d, v, z, W);
+        for (let x = 0; x < W; x++) out[o + x] = Math.sqrt(Math.min(d[x], 1e12));
+        if ((y & 31) === 31 && late()) yield;
+      }
+      return out;
+    }
+    /* ---------- 细笔画的中线 ----------
+       Zhang–Suen 细化：一圈圈剥掉边上的格子，剥到只剩一格宽的骨架（不断开、不缩短端头） */
+    function thin(S, W, H) {
+      const del = [];
+      for (let changed = true; changed;) {
+        changed = false;
+        for (let it = 0; it < 2; it++) {
+          del.length = 0;
+          for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+            const p = y * W + x;
+            if (!S[p]) continue;
+            const p2 = S[p - W], p3 = S[p - W + 1], p4 = S[p + 1], p5 = S[p + W + 1], p6 = S[p + W], p7 = S[p + W - 1], p8 = S[p - 1], p9 = S[p - W - 1];
+            const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
+            if (B < 2 || B > 6) continue;
+            const A = (!p2 & p3) + (!p3 & p4) + (!p4 & p5) + (!p5 & p6) + (!p6 & p7) + (!p7 & p8) + (!p8 & p9) + (!p9 & p2);
+            if (A !== 1 || (it ? p2 * p4 * p8 || p2 * p6 * p8 : p2 * p4 * p6 || p4 * p6 * p8)) continue;
+            del.push(p);
+          }
+          for (const p of del) S[p] = 0;
+          if (del.length) changed = true;
+        }
+      }
+    }
+    // 骨架走成折线：端点、岔口之间各一条；斜着连的两格中间要是已经有直连的格子，就不算斜边（免得拐角处多出假岔口）。
+    // 没有端点的一圈（「口」字那种）单独走成闭合线
+    function trace(S, W, H) {
+      const N = W * H, O4 = [-W, 1, W, -1], DG = [[-W, 1], [1, W], [W, -1], [-1, -W]];
+      const adj = p => {
+        const r = [];
+        for (const o of O4) if (S[p + o]) r.push(p + o);
+        for (const [a, b] of DG) if (S[p + a + b] && !S[p + a] && !S[p + b]) r.push(p + a + b);
+        return r;
+      };
+      const deg = new Uint8Array(N), used = new Uint8Array(N), out = [];
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const p = y * W + x; if (S[p]) deg[p] = adj(p).length; }
+      const walk = (a, b) => {
+        const path = [a, b];
+        let prev = a, cur = b;
+        while (deg[cur] === 2 && !used[cur]) {
+          used[cur] = 1;
+          const nx = adj(cur).find(q => q !== prev);
+          if (nx === undefined) break;
+          path.push(nx); prev = cur; cur = nx;
+        }
+        return path;
+      };
+      for (let p = 0; p < N; p++) {
+        if (!deg[p] || deg[p] === 2) continue;
+        for (const q of adj(p)) {
+          if (deg[q] === 2 ? used[q] : q < p) continue;
+          const path = walk(p, q);
+          out.push({ path, closed: false, e: [deg[p] === 1, deg[path[path.length - 1]] === 1] });
+        }
+      }
+      for (let p = 0; p < N; p++) {
+        if (deg[p] !== 2 || used[p]) continue;
+        used[p] = 1;
+        const path = [p];
+        let prev = p, cur = adj(p)[0];
+        while (cur !== undefined && cur !== p && !used[cur]) { used[cur] = 1; path.push(cur); const nx = adj(cur).find(q => q !== prev); prev = cur; cur = nx; }
+        if (path.length > 3) out.push({ path, closed: true, e: [false, false] });
+      }
+      return { segs: out, deg };
+    }
+    // 岔口：穿过去的那一笔接成一整条（方向最接近一条直线的那两段），别的段在岔口那头标上“缩回去”，让开穿过去的那一笔。
+    // 「生」的竖是整条的，三道横在竖两边各一截：穿过去的那块金和两边的横连成一片，看着横竖都是通的
+    function spines(S, W, H) {
+      const { segs, deg } = trace(S, W, H), N = W * H;
+      const cl = new Int32Array(N).fill(-1), O8 = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+      let nc = 0;
+      for (let p = 0; p < N; p++) {
+        if (deg[p] < 3 || cl[p] >= 0) continue;
+        const st = [p]; cl[p] = nc;
+        while (st.length) { const q = st.pop(); for (const o of O8) { const r = q + o; if (r >= 0 && r < N && deg[r] >= 3 && cl[r] < 0) { cl[r] = nc; st.push(r); } } }
+        nc++;
+      }
+      const end = (sg, e) => sg.path[e ? sg.path.length - 1 : 0];
+      // 同一个岔口里面两三格的小段不要
+      const K = segs.filter(sg => sg.closed || !(sg.path.length <= 4 && cl[end(sg, 0)] >= 0 && cl[end(sg, 0)] === cl[end(sg, 1)]));
+      const ends = Array.from({ length: nc }, () => []);
+      K.forEach((sg, i) => { if (sg.closed) return; for (const e of [0, 1]) { const c = cl[end(sg, e)]; if (c >= 0) ends[c].push([i, e]); } });
+      const dir = (sg, e) => {
+        const P = sg.path, n = P.length, a = e ? P[n - 1] : P[0], b = e ? P[Math.max(0, n - 6)] : P[Math.min(n - 1, 5)];
+        const dx = b % W - a % W, dy = Math.floor(b / W) - Math.floor(a / W), l = Math.hypot(dx, dy) || 1;
+        return [dx / l, dy / l];
+      };
+      const link = K.map(() => [null, null]), trim = K.map(() => [false, false]);
+      for (const E of ends) {
+        let best = null;
+        for (let a = 0; a < E.length; a++) for (let b = a + 1; b < E.length; b++) {
+          if (E[a][0] === E[b][0]) continue;
+          const da = dir(K[E[a][0]], E[a][1]), db = dir(K[E[b][0]], E[b][1]), d = da[0] * db[0] + da[1] * db[1];
+          // 两对都直的时候（十字），让短的那一对穿过去：长笔缩回一点还剩很长，短笔两头一缩就没了
+          const sc = d + (K[E[a][0]].path.length + K[E[b][0]].path.length) * .004;
+          if (d < -.6 && (!best || sc < best[0])) best = [sc, a, b];
+        }
+        E.forEach(([i, e], k) => { if (!best || (k !== best[1] && k !== best[2])) trim[i][e] = true; });
+        if (best) { const A = E[best[1]], B = E[best[2]]; link[A[0]][A[1]] = B; link[B[0]][B[1]] = A; }
+      }
+      const done = new Uint8Array(K.length), out = [];
+      K.forEach((sg, i) => {
+        if (done[i]) return;
+        if (sg.closed) { done[i] = 1; out.push({ path: sg.path, closed: true, e: [false, false], t: [false, false] }); return; }
+        // 先往回找到这一串的头
+        let ci = i, ce = 0;
+        for (let g = 0; link[ci][ce] && g < 999; g++) { const [j, f] = link[ci][ce]; if (j === i) break; ci = j; ce = 1 - f; }
+        const head = [ci, ce], path = [];
+        let cur = ci, inE = ce;
+        for (;;) {
+          done[cur] = 1;
+          const P = inE ? K[cur].path.slice().reverse() : K[cur].path, outE = 1 - inE, nx = link[cur][outE];
+          for (const q of P) path.push(q);
+          if (!nx || done[nx[0]]) { out.push({ path, closed: !!nx && nx[0] === head[0] && nx[1] === head[1], e: [K[head[0]].e[head[1]], K[cur].e[outE]], t: [trim[head[0]][head[1]], trim[cur][outE]] }); break; }
+          cur = nx[0]; inE = nx[1];
+        }
+      });
+      return out;
+    }
+    const drain = g => { let r; do r = g.next(); while (!r.done); return r.value; };
+    const never = () => false;
+    const edt = (seed, W, H) => drain(edtG(seed, W, H, never));
+
+    // 等值线的线段表（行进方块）：每种情况连哪两条边。0 上 1 右 2 下 3 左
+    const SEG = [[], [3, 0], [0, 1], [3, 1], [1, 2], null, [0, 2], [3, 2], [2, 3], [0, 2], null, [1, 2], [1, 3], [0, 1], [3, 0], []];
+
+    /* ---------- 排块 ----------
+       o.w/o.h/o.x0/o.y0：排块的范围（图上的单位）；o.cell：栅格一格多大；
+       o.regions：按顺序涂的区域，后涂的盖前面的。每个区域：
+         paint(g)   用 Canvas 2D 把形状涂成白色（坐标就是图上的单位）
+         void       涂的是“没有块”的地方
+         size       块的边长；gap 缝宽是边长的几成；len 块的长短（顺着行的方向）
+         rows       顺着边排几行（默认排满）；排满以后用 flow(x,y) 的等值线接着排（大势）
+         color(t,R) 返回 [r,g,b,材质]（sRGB 0–1；材质 1 金、2 彩色玻璃、3 白石），t 是这块的位置、第几行、沿行走了多远
+         tips       尖角上专门敲一块尖的（星芒、菱形的角），不然尖角里铺不进整块，只剩灰浆
+         sliver     最后再拿碎片补一遍窄缝（图案比块细的地方）
+         pri        先排：细笔画这种要紧的区域，排行时排在别的区域前面，旁边的行让着它
+         spine      细笔画：不顺边排两行，沿笔画中线排一行，块的宽度跟着笔画宽
+       o.map(x,y)：图上的点换到屏幕上（穹顶用），没有就原样。
+       layout() 一口气算完（元素库的小墙用）；layoutAsync() 切成一片片在空闲时算，不卡主线程（主图用）。 */
+    function* layoutG(o, clock) {
+      // 每过一段检查一次时间，到点就让出去
+      const late = clock ? () => performance.now() > clock.t : never;
+      const R = rnd(o.seed || 7);
+      const cell = o.cell, X0 = o.x0 || 0, Y0 = o.y0 || 0;
+      const W = Math.ceil(o.w / cell) + 2, H = Math.ceil(o.h / cell) + 2, N = W * H;
+      const RG = o.regions;
+      // 1. 区域图：每个区域单独涂一遍，取覆盖过半的格子
+      const id = new Uint8Array(N);
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      for (let i = 0; i < RG.length; i++) {
+        const rg = RG[i];
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, W, H);
+        g.setTransform(1 / cell, 0, 0, 1 / cell, -X0 / cell + .5, -Y0 / cell + .5);
+        g.fillStyle = '#fff'; g.strokeStyle = '#fff';
+        rg.paint(g);
+        const a = g.getImageData(0, 0, W, H).data, v = rg.void ? 0 : i + 1;
+        for (let p = 0, q = 3; p < N; p++, q += 4) if (a[q] > 127) id[p] = v;
+        if (late()) yield;
+      }
+      // 2. 到区域边界的距离（格子中心到边界：边界两侧的格子都算 0.5 格）
+      const bd = new Uint8Array(N);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const p = y * W + x, r = id[p];
+        if ((x > 0 && id[p - 1] !== r) || (x < W - 1 && id[p + 1] !== r) || (y > 0 && id[p - W] !== r) || (y < H - 1 && id[p + W] !== r)) bd[p] = 1;
+      }
+      if (late()) yield;
+      const D = yield* edtG(bd, W, H, late);
+      for (let p = 0; p < N; p++) D[p] = (D[p] + .5) * cell;
+      // 大势：有 flow 的区域把它在每一格上的值算好
+      const FL = [];
+      for (const rg of RG) {
+        if (!rg.flow) { FL.push(null); continue; }
+        const F = new Float32Array(N);
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) F[y * W + x] = rg.flow(X0 + x * cell, Y0 + y * cell);
+          if ((y & 15) === 15 && late()) yield;
+        }
+        FL.push(F);
+      }
+      const gx = x => (x - X0) / cell, gy = y => (y - Y0) / cell;
+      const at = (A, x, y) => {
+        const fx = clamp(gx(x), 0, W - 1.001), fy = clamp(gy(y), 0, H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, p = j * W + i;
+        return (A[p] * (1 - u) + A[p + 1] * u) * (1 - v) + (A[p + W] * (1 - u) + A[p + W + 1] * u) * v;
+      };
+      // 带符号的距离：在区域 r 里为正，出了区域为负（等值线因此不会越界）
+      const sdr = (x, y, r) => {
+        const fx = clamp(gx(x), 0, W - 1.001), fy = clamp(gy(y), 0, H - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, p = j * W + i;
+        const s = q => (id[q] === r ? D[q] : -D[q]);
+        return (s(p) * (1 - u) + s(p + 1) * u) * (1 - v) + (s(p + W) * (1 - u) + s(p + W + 1) * u) * v;
+      };
+      const regAt = (x, y) => id[clamp(Math.round(gy(y)), 0, H - 1) * W + clamp(Math.round(gx(x)), 0, W - 1)];
+
+      // 3. 等值线：每一格只处理落在它四个角取值之间的那几层
+      const bk = new Map();
+      const emit = (key, i, j, va, vb, vc, vd, t) => {
+        if (t === va || t === vb || t === vc || t === vd) t += 1e-4;
+        const c = (va > t ? 1 : 0) | (vb > t ? 2 : 0) | (vc > t ? 4 : 0) | (vd > t ? 8 : 0);
+        if (c === 0 || c === 15) return;
+        let segs = SEG[c];
+        if (!segs) {
+          const mid = (va + vb + vc + vd) / 4 > t;
+          segs = c === 5 ? (mid ? [0, 1, 2, 3] : [3, 0, 1, 2]) : (mid ? [3, 0, 1, 2] : [0, 1, 2, 3]);
+        }
+        let b = bk.get(key);
+        if (!b) bk.set(key, b = []);
+        for (let s = 0; s < segs.length; s += 2) for (const e of [segs[s], segs[s + 1]]) {
+          let k, x, y;
+          if (e === 0) { k = (j * W + i) * 2; x = i + (t - va) / (vb - va); y = j; }
+          else if (e === 1) { k = (j * W + i + 1) * 2 + 1; x = i + 1; y = j + (t - vb) / (vc - vb); }
+          else if (e === 2) { k = ((j + 1) * W + i) * 2; x = i + (t - vd) / (vc - vd); y = j + 1; }
+          else { k = (j * W + i) * 2 + 1; x = i; y = j + (t - va) / (vd - va); }
+          b.push(k, X0 + x * cell, Y0 + y * cell);
+        }
+      };
+      const seen = [0, 0, 0, 0];
+      for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+        const pa = j * W + i, pb = pa + 1, pc = pa + W + 1, pd = pa + W;
+        seen[0] = id[pa]; seen[1] = id[pb]; seen[2] = id[pc]; seen[3] = id[pd];
+        for (let q = 0; q < 4; q++) {
+          const r = seen[q];
+          if (!r || seen.indexOf(r) !== q) continue;
+          const rg = RG[r - 1];
+          if (rg.rows === 0 || rg.spine) continue;
+          const va = id[pa] === r ? D[pa] : -D[pa], vb = id[pb] === r ? D[pb] : -D[pb], vc = id[pc] === r ? D[pc] : -D[pc], vd = id[pd] === r ? D[pd] : -D[pd];
+          const s = rg.size, mn = Math.min(va, vb, vc, vd), mx = Math.max(va, vb, vc, vd);
+          const k1 = Math.min(Math.floor(mx / s - .5), (rg.rows ?? 1e9) - 1);
+          for (let k = Math.max(0, Math.ceil(mn / s - .5)); k <= k1; k++) emit(r * 65536 + k, i, j, va, vb, vc, vd, (k + .5) * s);
+          // 大势：只在四个角都离边够远（顺边的行已经排过）的格子里描
+          const F = FL[r - 1];
+          if (F && id[pa] === r && id[pb] === r && id[pc] === r && id[pd] === r && mn > (rg.rows - .35) * s) {
+            const fa = F[pa], fb = F[pb], fc = F[pc], fd = F[pd], fm = Math.min(fa, fb, fc, fd), fM = Math.max(fa, fb, fc, fd), ph = rg.phase || 0;
+            for (let k = Math.ceil((fm - ph) / s - .5); k <= Math.floor((fM - ph) / s - .5); k++) emit(r * 65536 + 32768 + (k & 32767), i, j, fa, fb, fc, fd, (k + .5) * s + ph);
+          }
+        }
+        if ((j & 15) === 15 && late()) yield;
+      }
+
+      // 4. 线段连成折线
+      const lines = [];
+      for (const [key, b] of bk) {
+        if (late()) yield;
+        const r = Math.floor(key / 65536), k = key % 65536, ns = b.length / 6;
+        const m1 = new Map(), m2 = new Map();
+        for (let s = 0; s < ns; s++) for (const e of [0, 3]) { const kk = b[s * 6 + e]; if (m1.has(kk)) m2.set(kk, s); else m1.set(kk, s); }
+        const other = (kk, s) => { const a = m1.get(kk); return a === s ? m2.get(kk) : a; };
+        const used = new Uint8Array(ns);
+        for (let s0 = 0; s0 < ns; s0++) {
+          if (used[s0]) continue;
+          used[s0] = 1;
+          const fw = [b[s0 * 6 + 1], b[s0 * 6 + 2], b[s0 * 6 + 4], b[s0 * 6 + 5]];
+          let kE = b[s0 * 6 + 3], cur = s0;
+          for (;;) {
+            const nx = other(kE, cur);
+            if (nx === undefined || used[nx]) break;
+            used[nx] = 1;
+            const o2 = b[nx * 6] === kE ? 3 : 0;
+            fw.push(b[nx * 6 + o2 + 1], b[nx * 6 + o2 + 2]);
+            kE = b[nx * 6 + o2]; cur = nx;
+          }
+          const closed = kE === b[s0 * 6];
+          let pts = fw;
+          if (closed) pts.length -= 2;
+          else {
+            let kS = b[s0 * 6]; cur = s0;
+            const bw = [];
+            for (;;) {
+              const nx = other(kS, cur);
+              if (nx === undefined || used[nx]) break;
+              used[nx] = 1;
+              const o2 = b[nx * 6] === kS ? 3 : 0;
+              bw.push(b[nx * 6 + o2 + 2], b[nx * 6 + o2 + 1]);
+              kS = b[nx * 6 + o2]; cur = nx;
+            }
+            pts = bw.reverse().concat(fw);
+          }
+          if (pts.length >= 6) lines.push({ r, k: k & 32767, flow: k >= 32768, pts, closed });
+        }
+      }
+      // 4b. 细笔画：标了 spine 的区域（小头像里的中文笔画）太细，顺边排不下两行，就沿着笔画的中线排一行——匠人拼细线就是一条线一行块。
+      //     端头是端点的，顺着走向往外接一截，接到离边半块的地方（细化出来的骨架比笔画短半个笔画宽）
+      for (let ri = 0; ri < RG.length; ri++) {
+        if (!RG[ri].spine) continue;
+        const r = ri + 1, S = new Uint8Array(N);
+        for (let p = 0; p < N; p++) S[p] = id[p] === r ? 1 : 0;
+        thin(S, W, H);
+        const gp = RG[ri].size * (RG[ri].gap ?? .13);
+        for (const { path, closed, e, t } of spines(S, W, H)) {
+          let P = [];
+          for (const p of path) P.push(X0 + (p % W) * cell, Y0 + Math.floor(p / W) * cell);
+          const n = P.length / 2;
+          // 端点：顺着走向往外接到离边一格多；岔口那头要让开的：缩回穿过去那一笔的半宽再加一道缝
+          const ext = (i, j) => {
+            const x = P[i * 2], y = P[i * 2 + 1], dx = x - P[j * 2], dy = y - P[j * 2 + 1], l = Math.hypot(dx, dy) || 1, d = Math.max(0, at(D, x, y) - cell * 1.2);
+            P[i * 2] = x + dx / l * d; P[i * 2 + 1] = y + dy / l * d;
+          };
+          if (n >= 4 && e[0]) ext(0, Math.min(3, n - 1));
+          if (n >= 4 && e[1]) ext(n - 1, Math.max(0, n - 4));
+          const cut = (Q, d) => {
+            let k = 0;
+            while (k + 1 < Q.length / 2 && d > 0) { const l = Math.hypot(Q[k * 2 + 2] - Q[k * 2], Q[k * 2 + 3] - Q[k * 2 + 1]); if (l > d) { const u = d / l; Q[k * 2] += (Q[k * 2 + 2] - Q[k * 2]) * u; Q[k * 2 + 1] += (Q[k * 2 + 3] - Q[k * 2 + 1]) * u; d = 0; break; } d -= l; k++; }
+            return Q.slice(k * 2);
+          };
+          const rev = Q => { const o = []; for (let k = Q.length / 2 - 1; k >= 0; k--) o.push(Q[k * 2], Q[k * 2 + 1]); return o; };
+          if (!closed && t[0]) P = cut(P, at(D, P[0], P[1]) + gp);
+          if (!closed && t[1] && P.length >= 4) P = rev(cut(rev(P), at(D, P[P.length - 2], P[P.length - 1]) + gp));
+          if (P.length < 4) continue;
+          lines.push({ r, k: 0, flow: false, spine: true, pts: P, closed });
+        }
+        if (late()) yield;
+      }
+      // 顺边的行先排（越靠边越先），大势的行后排，最后补缝；标了 pri 的区域（细笔画）先排，旁边的底色行让着它
+      const pri = L => RG[L.r - 1].pri || 0;
+      lines.sort((a, b) => (a.flow - b.flow) || (pri(b) - pri(a)) || (a.k - b.k) || (b.pts.length - a.pts.length));
+
+      // 5. 占位图：排上的块在栅格上涂掉，后来的块撞上就缩短或者让开
+      const occ = new Uint8Array(N);
+      const tiles = [];
+      const inQuad = (q, x, y) => {
+        for (let e = 0; e < 4; e++) {
+          const ax = q[e * 2], ay = q[e * 2 + 1], bx = q[(e * 2 + 2) % 8], by = q[(e * 2 + 3) % 8];
+          if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0) return false;
+        }
+        return true;
+      };
+      const orient = q => { // 统一成顺着 y 朝下时的顺时针（叉积为正）
+        let a = 0;
+        for (let e = 0; e < 4; e++) a += q[e * 2] * q[(e * 2 + 3) % 8] - q[(e * 2 + 2) % 8] * q[e * 2 + 1];
+        if (a < 0) return [q[0], q[1], q[6], q[7], q[4], q[5], q[2], q[3]];
+        return q;
+      };
+      // 撞没撞：在块里撒 4×3 个点看占位
+      const hits = (q, r) => {
+        let n = 0;
+        for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) {
+          const u = .14 + .24 * a, v = .2 + .3 * b;
+          const x = (q[0] * (1 - u) + q[2] * u) * (1 - v) + (q[6] * (1 - u) + q[4] * u) * v;
+          const y = (q[1] * (1 - u) + q[3] * u) * (1 - v) + (q[7] * (1 - u) + q[5] * u) * v;
+          const i = Math.round(gx(x)), j = Math.round(gy(y));
+          if (i < 0 || j < 0 || i >= W || j >= H) continue;
+          const p = j * W + i;
+          if (occ[p] || (id[p] !== r && D[p] > cell * 1.2)) n++;
+        }
+        return n;
+      };
+      const stamp = q => {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (let e = 0; e < 4; e++) { x0 = Math.min(x0, q[e * 2]); x1 = Math.max(x1, q[e * 2]); y0 = Math.min(y0, q[e * 2 + 1]); y1 = Math.max(y1, q[e * 2 + 1]); }
+        for (let j = Math.max(0, Math.floor(gy(y0))); j <= Math.min(H - 1, Math.ceil(gy(y1))); j++)
+          for (let i = Math.max(0, Math.floor(gx(x0))); i <= Math.min(W - 1, Math.ceil(gx(x1))); i++)
+            if (inQuad(q, X0 + i * cell, Y0 + j * cell)) occ[j * W + i] = 1;
+      };
+      const jit = (q, s, amt, rot) => {
+        const cx = (q[0] + q[2] + q[4] + q[6]) / 4, cy = (q[1] + q[3] + q[5] + q[7]) / 4, cs = Math.cos(rot), sn = Math.sin(rot);
+        const out = [];
+        for (let e = 0; e < 4; e++) {
+          const x = q[e * 2] - cx + (R() - .5) * 2 * amt * s, y = q[e * 2 + 1] - cy + (R() - .5) * 2 * amt * s;
+          out.push(cx + x * cs - y * sn, cy + x * sn + y * cs);
+        }
+        return out;
+      };
+      const add = (q, r, k, u, fill, s) => {
+        q = orient(q);
+        const x = (q[0] + q[2] + q[4] + q[6]) / 4, y = (q[1] + q[3] + q[5] + q[7]) / 4;
+        tiles.push({ q, r, k: k < 0 ? Math.max(0, Math.floor(at(D, x, y) / RG[r - 1].size)) : k, u, fill, s, x, y, d: at(D, x, y) });
+        stamp(q);
+      };
+
+      for (const L of lines) {
+        if (late()) yield;
+        const rg = RG[L.r - 1], s = rg.size, P = L.pts;
+        // 抹平栅格带来的小抖动
+        let n = P.length / 2;
+        for (let it = 0; it < 3; it++) {
+          const Q = P.slice();
+          for (let i = 0; i < n; i++) {
+            if (!L.closed && (i === 0 || i === n - 1)) continue;
+            const a = (i - 1 + n) % n, c = (i + 1) % n;
+            P[i * 2] = Q[a * 2] * .25 + Q[i * 2] * .5 + Q[c * 2] * .25;
+            P[i * 2 + 1] = Q[a * 2 + 1] * .25 + Q[i * 2 + 1] * .5 + Q[c * 2 + 1] * .25;
+          }
+        }
+        // 弧长
+        const m = L.closed ? n + 1 : n, A = new Float64Array(m);
+        for (let i = 1; i < m; i++) { const a = (i - 1) % n, c = i % n; A[i] = A[i - 1] + Math.hypot(P[c * 2] - P[a * 2], P[c * 2 + 1] - P[a * 2 + 1]); }
+        const total = A[m - 1];
+        // 中线上岔口之间的短截（「生」的竖在两道横之间）也要铺一小块，门槛低一些
+        if (total < s * (L.spine ? .25 : .5)) continue;
+        // 按弧长取点和切线。游标从上一次的位置往前或往后挪（以前往回取就从头扫，长的行要扫上千次）
+        let hint = 0;
+        const pos = a => {
+          if (L.closed) a = ((a % total) + total) % total; else a = clamp(a, 0, total);
+          while (hint > 0 && A[hint] > a) hint--;
+          while (hint < m - 2 && A[hint + 1] < a) hint++;
+          const i0 = hint % n, i1 = (hint + 1) % n, t = (a - A[hint]) / Math.max(1e-9, A[hint + 1] - A[hint]);
+          return [P[i0 * 2] + (P[i1 * 2] - P[i0 * 2]) * t, P[i0 * 2 + 1] + (P[i1 * 2 + 1] - P[i0 * 2 + 1]) * t];
+        };
+        const tan = a => { const p0 = pos(a - s * .3), p1 = pos(a + s * .3), l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1; return [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; };
+        const field = L.flow ? (x, y) => (regAt(x, y) === L.r ? at(FL[L.r - 1], x, y) : -1e9) : (x, y) => sdr(x, y, L.r);
+        const lev = L.flow ? (L.k + .5) * s + (rg.phase || 0) : (L.k + .5) * s;
+        // 朝哪边是“离边更远”：在线上取几个点看（中线两边对称，不用看）
+        let side = 0;
+        if (!L.spine) for (const f of [.17, .5, .83]) {
+          const p = pos(total * f), t = tan(total * f), nx = -t[1], ny = t[0], e = cell * 1.5;
+          side += Math.sign(field(p[0] + nx * e, p[1] + ny * e) - field(p[0] - nx * e, p[1] - ny * e));
+        }
+        side = side >= 0 ? 1 : -1;
+        // 拐急弯的地方断开：一块不跨过拐角，拐角里留给补块
+        const brk = [];
+        {
+          const w = s * .45, step = Math.max(cell, s * .2);
+          let best = -1, bestA = 0;
+          for (let a = L.closed ? 0 : w; a <= (L.closed ? total : total - w); a += step) {
+            const t0 = tan(a - w), t1 = tan(a + w), turn = Math.acos(clamp(t0[0] * t1[0] + t0[1] * t1[1], -1, 1));
+            if (turn > .85) { if (turn > best) { best = turn; bestA = a; } }
+            else if (best > 0) { brk.push(bestA); best = -1; }
+          }
+          if (best > 0) brk.push(bestA);
+        }
+        // 切成几段，每段里按长短不一的块排满
+        const spans = [];
+        if (L.closed) {
+          if (!brk.length) spans.push([R() * s, R() * s + total, true]);
+          else for (let i = 0; i < brk.length; i++) spans.push([brk[i], i + 1 < brk.length ? brk[i + 1] : brk[0] + total, false]);
+        } else {
+          const cuts = [0, ...brk, total];
+          for (let i = 0; i + 1 < cuts.length; i++) spans.push([cuts[i], cuts[i + 1], false]);
+        }
+        const lr = rg.len || 1;
+        for (const [a0, a1, loop] of spans) {
+          const len = a1 - a0;
+          if (len < s * (L.spine ? .22 : .45)) continue;
+          const cnt = Math.max(1, Math.round(len / (s * lr)));
+          const ws = Array.from({ length: cnt }, () => .78 + .44 * R()), sw = ws.reduce((x, y) => x + y, 0);
+          let u = a0;
+          for (let i = 0; i < cnt; i++) {
+            const l = len * ws[i] / sw, gap = s * (rg.gap ?? .13) * (.6 + .8 * R()), gapX = s * (rg.gap ?? .13) * (.6 + .8 * R());
+            const b0 = u + gap / 2, b1 = u + l - gap / 2;
+            u += l;
+            if (!loop && i === 0 && !L.closed && a0 === 0 && len > s) { /* 开放线的头一块照常排 */ }
+            const p0 = pos(b0), p1 = pos(b1), t0 = tan(b0), t1 = tan(b1);
+            const n0 = [-t0[1] * side, t0[0] * side], n1 = [-t1[1] * side, t1[0] * side];
+            const hh = (s - gapX) / 2;
+            // 往“离边更远”那一侧看看有没有撞上对面（脊线）：有就只铺到脊线为止
+            const outer = (p, nn) => {
+              if (L.spine) return clamp(at(D, p[0], p[1]) - gapX * .5, hh * .45, hh * 1.2);
+              const f = field(p[0] + nn[0] * hh, p[1] + nn[1] * hh) - lev;
+              return f >= hh * .9 ? hh : Math.max(hh * .25, (f + hh) / 2 - gapX * .5);
+            };
+            const inner = (p, nn) => {
+              if (L.spine) return clamp(at(D, p[0], p[1]) - gapX * .5, hh * .45, hh * 1.2);
+              const f = lev - field(p[0] - nn[0] * hh, p[1] - nn[1] * hh);
+              return f >= hh * .9 ? hh : Math.max(hh * .25, (f + hh) / 2 - gapX * .5);
+            };
+            const o0 = outer(p0, n0), o1 = outer(p1, n1), i0 = inner(p0, n0), i1 = inner(p1, n1);
+            let q = [p0[0] - n0[0] * i0, p0[1] - n0[1] * i0, p1[0] - n1[0] * i1, p1[1] - n1[1] * i1, p1[0] + n1[0] * o1, p1[1] + n1[1] * o1, p0[0] + n0[0] * o0, p0[1] + n0[1] * o0];
+            q = jit(q, s, rg.jit ?? .045, (R() - .5) * (rg.rot ?? .08));
+            if (!hits(q, L.r)) { add(q, L.r, L.k + (L.flow ? 1000 : 0), b0, false, s); continue; }
+            // 撞了：切成两半各试一次
+            const bm = (b0 + b1) / 2, pm = pos(bm), tm = tan(bm), nm = [-tm[1] * side, tm[0] * side], om = outer(pm, nm), im = inner(pm, nm);
+            if (b1 - b0 < s * .7) continue;
+            const half = [[p0, n0, o0, i0, pm, nm, om, im], [pm, nm, om, im, p1, n1, o1, i1]];
+            for (const [pa, na, oa, ia, pb, nb, ob, ib] of half) {
+              let h = [pa[0] - na[0] * ia, pa[1] - na[1] * ia, pb[0] - nb[0] * ib, pb[1] - nb[1] * ib, pb[0] + nb[0] * ob, pb[1] + nb[1] * ob, pa[0] + na[0] * oa, pa[1] + na[1] * oa];
+              // 两半之间也留一道缝
+              const sh = gap * .5, dx = pb[0] - pa[0], dy = pb[1] - pa[1], dl = Math.hypot(dx, dy) || 1;
+              if (pa === pm) { h[0] += dx / dl * sh; h[1] += dy / dl * sh; h[6] += dx / dl * sh; h[7] += dy / dl * sh; }
+              else { h[2] -= dx / dl * sh; h[3] -= dy / dl * sh; h[4] -= dx / dl * sh; h[5] -= dy / dl * sh; }
+              h = jit(h, s, (rg.jit ?? .045) * .7, 0);
+              if (!hits(h, L.r)) add(h, L.r, L.k + (L.flow ? 1000 : 0), b0, false, s);
+            }
+          }
+        }
+        // 尖角：最外一行在急弯处断开了，弯外面那一截尖儿放不下整块。匠人会专门敲一块尖的塞进去，
+        // 星芒、菱形的角才是尖的，不会只剩一个灰浆窝
+        if (rg.tips && !L.flow && !L.spine && L.k === 0) for (const a of brk) {
+          const p = pos(a), e = cell;
+          const gxv = sdr(p[0] + e, p[1], L.r) - sdr(p[0] - e, p[1], L.r), gyv = sdr(p[0], p[1] + e, L.r) - sdr(p[0], p[1] - e, L.r), gl = Math.hypot(gxv, gyv);
+          if (gl < 1e-6) continue;
+          // 距离场在角上沿着角的平分线变：顺着它往外走到边上就是尖
+          const ox = -gxv / gl, oy = -gyv / gl, px = -oy, py = ox, gp = s * (rg.gap ?? .13) * .55, st = cell * .5;
+          const inR = (x, y) => sdr(x, y, L.r) > gp;
+          let d = 0;
+          while (d < s * 4 && inR(p[0] + ox * (d + st), p[1] + oy * (d + st))) d += st;
+          if (d < s * .3) continue;
+          // 底边往回收一点，和两边那行块的端头留出缝；宽度量到两边的边界为止
+          const b = -gp * 1.2, bx = p[0] + ox * b, by = p[1] + oy * b;
+          const wid = sg => { let t = 0; while (t < s * .8 && inR(bx + px * sg * (t + st), by + py * sg * (t + st))) t += st; return t; };
+          const w1 = Math.min(wid(1), s * .62), w2 = Math.min(wid(-1), s * .62);
+          if (w1 + w2 < s * .3) continue;
+          const tw = Math.min(s * .07, (w1 + w2) * .1), ax = p[0] + ox * d, ay = p[1] + oy * d;
+          let q = [bx + px * w1, by + py * w1, ax + px * tw, ay + py * tw, ax - px * tw, ay - py * tw, bx - px * w2, by - py * w2];
+          q = jit(q, s, .02, (R() - .5) * .05);
+          if (hits(q, L.r) <= 1) add(q, L.r, 0, a, false, s);
+        }
+      }
+
+      // 6. 补缝：两套行撞上、拐角里剩下的空，按空地大小从大到小塞碎块；
+      //    第三遍只给标了 sliver 的区域：比块还细的地方（图案的细尖、窄缝）用碎片塞满
+      const passes = RG.some(rg => rg.sliver) ? 3 : 2;
+      for (let pass = 0; pass < passes; pass++) {
+        if (late()) yield;
+        const wall = new Uint8Array(N);
+        for (let p = 0; p < N; p++) { const r = id[p]; wall[p] = occ[p] || !r || bd[p] || RG[r - 1].fill === false || (pass === 2 && !RG[r - 1].sliver) ? 1 : 0; }
+        const F = yield* edtG(wall, W, H, late);
+        const cand = [], th = pass === 2 ? .1 : pass ? .17 : .26;
+        for (let p = 0; p < N; p++) {
+          if (wall[p]) continue;
+          const r = id[p], s = RG[r - 1].size;
+          if ((F[p] + .5) * cell > s * th) cand.push(p);
+        }
+        cand.sort((a, b) => F[b] - F[a]);
+        let ci = 0;
+        for (const p of cand) {
+          if ((++ci & 255) === 0 && late()) yield;
+          if (occ[p]) continue;
+          const r = id[p], rg = RG[r - 1], s = rg.size, free = (F[p] + .5) * cell;
+          const gap = s * (rg.gap ?? .13) * (.7 + .6 * R());
+          const a = Math.min(s * (.82 + .3 * R()), free * (pass === 2 ? 1.6 : 1.36) - gap);
+          if (a < s * (pass === 2 ? .26 : pass ? .36 : .42)) continue;
+          const x = X0 + (p % W) * cell, y = Y0 + Math.floor(p / W) * cell;
+          // 碎块大致顺着行的方向放，再随手歪一点
+          const ex = at(D, x + cell, y) - at(D, x - cell, y), ey = at(D, x, y + cell) - at(D, x, y - cell), el = Math.hypot(ex, ey) || 1;
+          const ang = Math.atan2(ey / el, ex / el) + (R() - .5) * .7;
+          const ca = Math.cos(ang), sa = Math.sin(ang), bw = a / 2, bh = a * (.75 + .3 * R()) / 2;
+          // 有时候敲成梯形或三角
+          const tp = R() < .3 ? (R() - .5) * .6 : 0;
+          const loc = [[-bw * (1 + tp), -bh], [bw * (1 + tp), -bh], [bw * (1 - tp), bh], [-bw * (1 - tp), bh]];
+          let q = [];
+          for (const [lx, ly] of loc) q.push(x + lx * ca - ly * sa, y + lx * sa + ly * ca);
+          q = jit(q, a, .06, 0);
+          if (hits(q, r) > 0) continue;
+          add(q, r, -1, 0, true, a);
+        }
+      }
+
+      // 7. 上色、换到屏幕坐标，打包成 GPU 用的数组：每块 16 个数
+      const n = tiles.length, out = new Float32Array(n * 16), meta = new Float32Array(n * 6);
+      const map = o.map;
+      for (let i = 0; i < n; i++) {
+        if ((i & 511) === 511 && late()) yield;
+        const t = tiles[i];
+        const rg = RG[t.r - 1], c = rg.color(t, R);
+        const o2 = i * 16;
+        for (let e = 0; e < 4; e++) {
+          const p = map ? map(t.q[e * 2], t.q[e * 2 + 1]) : [t.q[e * 2], t.q[e * 2 + 1]];
+          out[o2 + e * 2] = p[0]; out[o2 + e * 2 + 1] = p[1];
+        }
+        out[o2 + 8] = c[0]; out[o2 + 9] = c[1]; out[o2 + 10] = c[2]; out[o2 + 11] = c[3];
+        // 倾角：金块故意镶得歪（拜占庭的做法，好从各个方向接光），玻璃块平一些
+        const sig = (c[3] === 1 ? .13 : c[3] === 3 ? .05 : .065) * (c[4] ?? rg.tilt ?? 1);
+        out[o2 + 12] = clamp(gauss(R) * sig, -.4, .4); out[o2 + 13] = clamp(gauss(R) * sig, -.4, .4);
+        out[o2 + 14] = R() * 64; out[o2 + 15] = 1;
+        const cx = (out[o2] + out[o2 + 2] + out[o2 + 4] + out[o2 + 6]) / 4, cy = (out[o2 + 1] + out[o2 + 3] + out[o2 + 5] + out[o2 + 7]) / 4;
+        meta.set([t.r, t.k, t.u, cx, cy, t.s], i * 6);
+      }
+      return { data: out, n, meta };
+    }
+    const layout = o => drain(layoutG(o, null));
+    // 切片跑：每片最多 10ms，片和片之间让浏览器去处理输入、画帧。stop() 返回 true 就放弃（窗口又变了）
+    const chan = new MessageChannel(), jobs = [];
+    chan.port1.onmessage = () => { const f = jobs.shift(); if (f) f(); };
+    const later = f => { jobs.push(f); chan.port2.postMessage(0); };
+    // 让出主线程一下（排块以外的重活，比如生成底图、算照片轮廓，前后各让一下，别连成一个长任务）
+    const breathe = () => new Promise(r => later(r));
+    // 距离变换也切片跑（元素库里照片的轮廓场有十几万格，一口气算完是一个几十毫秒的长任务）
+    const edtAsync = (seed, W, H) => new Promise(res => {
+      let t = 0;
+      const g = edtG(seed, W, H, () => performance.now() > t);
+      const step = () => { t = performance.now() + 10; const r = g.next(); if (r.done) res(r.value); else later(step); };
+      later(step);
+    });
+    const layoutAsync = (o, stop) => new Promise(res => {
+      const clock = { t: 0 }, g = layoutG(o, clock);
+      const step = () => {
+        if (stop && stop()) { res(null); return; }
+        clock.t = performance.now() + 10;
+        const r = g.next();
+        if (r.done) res(r.value); else later(step);
+      };
+      later(step);
+    });
+
+    /* ---------- GLSL ---------- */
+    const COMMON = `
+const float PI = 3.14159265;
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec2 h22(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+vec3 h31(float p) { vec3 p3 = fract(vec3(p) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
+// 梯度噪声，连导数一起算（x 是值，yz 是对 p 的导数）：高度图和法线都从它来，法线不用屏幕导数，曲面上不会出台阶
+vec3 gn(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6. - 15.) + 10.), du = 30. * f * f * (f * (f - 2.) + 1.);
+  vec2 ga = h22(i) * 2. - 1., gb = h22(i + vec2(1, 0)) * 2. - 1., gc = h22(i + vec2(0, 1)) * 2. - 1., gd = h22(i + vec2(1, 1)) * 2. - 1.;
+  float va = dot(ga, f), vb = dot(gb, f - vec2(1, 0)), vc = dot(gc, f - vec2(0, 1)), vd = dot(gd, f - vec2(1, 1));
+  return vec3(va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * (va - vb - vc + vd),
+    ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * (va - vb - vc + vd) + vec2(vb, vc) - va));
+}`;
+
+    const VS_BAKE = `#version 300 es
+layout(location = 0) in vec4 aA;
+layout(location = 1) in vec4 aB;
+layout(location = 2) in vec4 aC;
+layout(location = 3) in vec4 aM;
+uniform vec2 uSize;
+uniform float uDpr;
+out vec2 vP;
+flat out vec4 vN01, vN23, vO, vC, vM, vF;
+flat out float vS;
+void main() {
+  vec2 c[4] = vec2[4](aA.xy, aA.zw, aB.xy, aB.zw);
+  vec2 ce = (c[0] + c[1] + c[2] + c[3]) * .25;
+  // 冒出来的块（元素库里一块块铺上去）：从小往大长
+  float pr = aM.w;
+  for (int i = 0; i < 4; i++) c[i] = ce + (c[i] - ce) * (.35 + .65 * pr);
+  vec2 n[4]; float o[4];
+  for (int i = 0; i < 4; i++) { vec2 e = normalize(c[(i + 1) % 4] - c[i] + 1e-6); n[i] = vec2(-e.y, e.x); o[i] = dot(n[i], c[i]); }
+  int k = gl_VertexID == 2 ? 3 : gl_VertexID == 3 ? 2 : gl_VertexID;
+  // 四角往外推 2 个设备像素，留出抗锯齿的边
+  vec2 na = n[(k + 3) % 4], nb = n[k], m = -(na + nb) / max(.35, 1. + dot(na, nb));
+  vec2 p = c[k] + m * 2. / uDpr;
+  vP = p;
+  vN01 = vec4(n[0], n[1]); vN23 = vec4(n[2], n[3]); vO = vec4(o[0], o[1], o[2], o[3]);
+  vC = aC; vM = aM;
+  vec2 ax = c[1] - c[0] + c[2] - c[3];
+  vS = sqrt(max(abs((c[2].x - c[0].x) * (c[3].y - c[1].y) - (c[3].x - c[1].x) * (c[2].y - c[0].y)) * .5, 1.));
+  vF = vec4(ce, normalize(ax + 1e-6));
+  gl_Position = pr <= 0. ? vec4(2., 2., 2., 1.) : vec4(p / uSize * 2. - 1., 0., 1.) * vec4(1., -1., 1., 1.);
+}`;
+
+    const FS_BAKE = `#version 300 es
+precision highp float;
+in vec2 vP;
+flat in vec4 vN01, vN23, vO, vC, vM, vF;
+flat in float vS;
+uniform float uDpr, uHmax;
+uniform int uBub;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+layout(location = 2) out vec4 o2;
+${COMMON}
+void main() {
+  vec2 p = vP;
+  float s = vS, mat = vC.w, seed = vM.z;
+  bool gold = mat < 1.5, stone = mat > 2.5;
+  vec4 d4 = vec4(dot(vN01.xy, p), dot(vN01.zw, p), dot(vN23.xy, p), dot(vN23.zw, p)) - vO;
+  // 四条边的距离取“软最小”：角是圆的，梯度连续，倒角上的高光不会出折痕
+  float bev = s * (gold ? .14 : .2), k = bev * .4;
+  float m = min(min(d4.x, d4.y), min(d4.z, d4.w));
+  vec4 w = exp(-(d4 - m) / k);
+  float sw = w.x + w.y + w.z + w.w;
+  float ds = m - k * log(sw);
+  vec2 g = (w.x * vN01.xy + w.y * vN01.zw + w.z * vN23.xy + w.w * vN23.zw) / sw;
+  // 手敲的边：一层慢的起伏，一层细碎的崩口
+  vec2 sp = p + seed * 37.;
+  float l1 = s * .5, l2 = s * .17;
+  vec3 c1 = gn(sp / l1), c2 = gn(sp / l2 + 3.7);
+  float a1 = s * (gold ? .03 : .05), a2 = s * (gold ? .012 : .024);
+  ds += c1.x * a1 + c2.x * a2;
+  g += c1.yz * a1 / l1 + c2.yz * a2 / l2;
+  float cov = clamp(ds * uDpr + .5, 0., 1.);
+  // 不在这里 discard：下面要对斜率求屏幕导数（高光滤宽用），导数得在所有像素都走到的地方算
+  // 截面：顶面平，边上圆下去
+  float Ht = s * (gold ? .1 : .14);
+  float u = clamp(ds / bev, 0., 1.), om = 1. - u;
+  float h = Ht * (1. - om * om * om);
+  vec2 sl = g * (Ht * 3. * om * om / bev);
+  vec2 ax = vF.zw, ay = vec2(-ax.y, ax.x), rp = p - vF.xy;
+  vec2 lp = vec2(dot(rp, ax), dot(rp, ay));
+  // 顶面：金块上面那层玻璃只有很轻的波；彩色玻璃是敲开的断口，贝壳状的起伏
+  if (gold) {
+    vec3 wv = gn(sp / (s * .7));
+    h += wv.x * s * .008 * u; sl += wv.yz * .008 / .7 * u;
+  } else {
+    float fa = stone ? .018 : .03, fb = stone ? .01 : .004;
+    vec3 f1 = gn(sp / (s * .42)), f2 = gn(sp / (s * .14) + 7.);
+    h += (f1.x * s * fa + f2.x * s * fb) * u;
+    sl += (f1.yz * fa / .42 + f2.yz * fb / .14) * u;
+  }
+  // 整块的倾角（镶的时候故意歪的）：顶面整个斜过去，一边高一边低
+  sl += vM.xy;
+  h = max(h + dot(vM.xy, rp) * u, Ht * .25 * u);
+  // 玻璃里的气泡：有的被断口劈开成小坑，有的还包在里面
+  // 金块的气泡在上面那层薄玻璃里，少，而且小；以前每块都有、都落在正中间六成里，2 倍屏上一排排像铆钉。
+  // 现在撒满整块（含边上），金块平均三块才有一个
+  float bub = 0.;
+  // 循环上限用 uniform：常数上限在 D3D 上会被整段展开，编译慢
+  if (!stone) for (int i = 0; i < uBub; i++) {
+    vec2 hp = h22(vec2(seed * 3.17 + float(i) * 1.37, seed * 1.91 + float(i) * 2.11 + .5));
+    vec2 hq = h22(hp * 91.3 + vec2(seed, float(i)));
+    if (hq.x > (gold ? .12 : .3)) continue;
+    vec2 bc = (hp - .5) * s * .84;
+    float br = max(s * (gold ? .012 + .026 * hq.y : .022 + .05 * hq.y), .7 / uDpr);
+    vec2 dv = lp - bc;
+    float dd = length(dv);
+    float mb = 1. - smoothstep(br - .5 / uDpr, br + .5 / uDpr, dd);
+    if (mb <= 0.) continue;
+    bool open = !gold && fract(hq.y * 7.3) < .4;
+    if (open) {
+      float zz = sqrt(max(br * br - dd * dd, br * br * .06));
+      vec2 sv = dv / zz * .6 * mb;
+      sl += ax * sv.x + ay * sv.y;
+      h -= zz * .4 * mb;
+    }
+    bub = max(bub, mb * (open ? .55 : 1.));
+  }
+  vec3 alb = vC.rgb;
+  // 同一块玻璃里颜色也不匀：拉丝一样的深浅
+  if (!gold) alb *= .93 + .14 * gn(lp / (s * .3) * vec2(1., 2.6) + seed).x;
+  // 金箔夹在两层玻璃之间压过，有细的皱和裂
+  float leaf = gold ? smoothstep(.0, .22, abs(gn(sp / (s * .45)).x) + .03) : 0.;
+  // 高光滤宽（几何高光抗锯齿）：倒角只有一两个像素宽，法线在一个像素里就转过去几十度，每像素只取一个法线的话，
+  // 高光要么正好撞上、要么整个错过，块边上就是一串亮暗相间的点。这里量出一个像素里斜率变了多少（屏幕导数），
+  // 按这个方差把粗糙度加宽：一个像素里各个方向的法线都算进去，高光变成一条连着的、柔一点的亮边；顶面平，几乎不加。
+  // 蜡烛的高光（GGX，能量守恒）加得多；照环境的那一份只加一点——环境图里窗子模糊了不会变暗。
+  // 玻璃块的倒角加得少：彩色玻璃边上一整圈都亮起来，看着像起了一圈白霜，颜色就不正了
+  vec2 dX = dFdx(sl), dY = dFdy(sl);
+  float nv2 = .25 * (dot(dX, dX) + dot(dY, dY)) / (1. + dot(sl, sl));
+  float r0 = gold ? .2 : stone ? .38 : .085, r4 = r0 * r0 * r0 * r0;
+  if (cov <= .003) discard;
+  o0 = vec4(clamp(sl * .25 + .5, 0., 1.), clamp(h / uHmax, 0., 1.), cov);
+  o1 = vec4(clamp(alb, 0., 1.), mat / 4.);
+  o2 = vec4(sqrt(sqrt(r4 + min(2. * nv2, gold ? .04 : 0.))), bub, leaf, sqrt(sqrt(r4 + min(2. * nv2, gold ? .012 : 0.))));
+  gl_FragDepth = 1. - cov;
+}`;
+
+    const VS_FULL = `#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
+
+    // 灰缝里的阴影要用到“周围有多高”：把高度图模糊一遍存起来（只在烘焙时做）
+    const FS_BLUR = `#version 300 es
+precision highp float;
+uniform sampler2D uT;
+uniform vec2 uDir, uRes;
+uniform int uFirst;
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float v = 0., ws = 0.;
+  for (int i = -6; i <= 6; i++) {
+    float w = exp(-float(i * i) / 14.);
+    vec4 t = texture(uT, uv + uDir * float(i) / uRes);
+    v += w * (uFirst == 1 ? t.z * t.w : t.r);
+    ws += w;
+  }
+  o = vec4(v / ws, 0., 0., 1.);
+}`;
+
+    const FS_LIGHT = `#version 300 es
+precision highp float;
+uniform sampler2D uG0, uG1, uG2, uAO, uBack;
+uniform vec2 uOrg, uDev;
+uniform float uDpr, uHmax, uExpo, uFrame, uLR, uRim, uBackOn, uFront;
+uniform int uSteps;
+uniform vec4 uGeo, uL, uEnv;
+uniform vec3 uCam, uLC, uGC;
+out vec4 o;
+${COMMON}
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+float D_GGX(float nh, float r) { float a2 = r * r * r * r, d = nh * nh * (a2 - 1.) + 1.; return a2 / (PI * d * d); }
+float V_SG(float nl, float nv, float r) { float k = r * r * .5 + .0001; return .25 / ((nl * (1. - k) + k) * (nv * (1. - k) + k)); }
+// 蜡烛在一个法线上的高光：主瓣 + 一点宽瓣（金箔皱的那层）
+float lobe(vec3 n, vec3 L, vec3 V, vec3 H, float r, float k2) {
+  float nl = max(dot(n, L), 0.), nv = max(dot(n, V), .03), nh = max(dot(n, H), 0.);
+  return (D_GGX(nh, r) * V_SG(nl, nv, r) * (1. - k2) + D_GGX(nh, .45) * V_SG(nl, nv, .45) * k2) * nl;
+}
+// 墙面：平墙，或者半个穹顶（下面接一段半圆柱的墙）。穹顶的边以外是拱的正面
+void surf(vec2 q, out vec3 P, out vec3 N, out vec3 T, out vec3 B) {
+  P = vec3(q, 0.); N = vec3(0., 0., 1.);
+  if (uGeo.w > .5) {
+    vec2 d = q - uGeo.xy;
+    float Rr = uGeo.z;
+    if (d.y <= 0. && length(d) < uRim) { float z = sqrt(max(Rr * Rr - dot(d, d), 1.)); P = vec3(q, -z); N = normalize(vec3(-d, z)); }
+    else if (d.y > 0. && abs(d.x) < uRim) { float z = sqrt(max(Rr * Rr - d.x * d.x, 1.)); P = vec3(q, -z); N = normalize(vec3(-d.x, 0., z)); }
+  }
+  T = normalize(vec3(1., 0., 0.) - N * N.x);
+  B = cross(N, T);
+}
+// 教堂里的环境光：上面暗，下面地面和人群略亮，一排高窗，远处大门一块暖光，底下一排排蜡烛。
+// 金块的反射看的就是这个；每块歪得不一样，照见的地方就不一样，整面墙就闪成一片
+vec3 env(vec3 d, float r) {
+  float c1 = cos(uEnv.y), s1 = sin(uEnv.y), c2 = cos(uEnv.z), s2 = sin(uEnv.z);
+  d = vec3(d.x, c1 * d.y - s1 * d.z, s1 * d.y + c1 * d.z);
+  d = vec3(c2 * d.x + s2 * d.z, d.y, -s2 * d.x + c2 * d.z);
+  float b = .04 + r * .8;
+  float el = asin(clamp(-d.y, -1., 1.)), az = atan(d.x, d.z);
+  // 底子：拱顶那头暗；往下是被照亮的地面、柱子和人，暖，有一块块深浅
+  vec3 c = mix(vec3(.014, .011, .009), vec3(.045, .033, .022), smoothstep(.3, -.45, el));
+  c *= .5 + 1. * smoothstep(-.3, .5, gn(vec2(az * 3.1, el * 4.3) + 11.).x);
+  // 侧廊一排窗，正在水平线上下
+  float per = .42, ai = floor(az / per + .5), af = az - ai * per;
+  float win = smoothstep(.085 + b, .085 - b * .5, abs(af)) * smoothstep(-.06 - b, -.06 + b * .5, el) * smoothstep(.36 + b, .36 - b * .5, el);
+  win *= step(.25, h12(vec2(ai, 3.))) * step(abs(az), 2.8);
+  win *= 1. - .7 * smoothstep(.022 + b * .6, 0., abs(el - .17));
+  c += vec3(1., .94, .84) * win * 3. * (.6 + .6 * h12(vec2(ai, 5.)));
+  // 高窗
+  float p2 = .55, bi = floor(az / p2 + .5), bf = az - bi * p2;
+  c += vec3(.95, .95, 1.) * 2.4 * smoothstep(.09 + b, .09 - b * .5, abs(bf)) * smoothstep(.5 - b, .5 + b * .5, el) * smoothstep(.9 + b, .9 - b * .5, el) * step(.3, h12(vec2(bi, 8.)));
+  // 远处的大门
+  c += vec3(1., .8, .55) * 1.4 * smoothstep(.17 + b, .17 - b, abs(az)) * smoothstep(-.22 - b, -.22 + b, el) * smoothstep(.2 + b, .2 - b, el);
+  // 一层层的油灯和烛台：很小很亮
+  vec2 cg = vec2(az / .16, el / .12), ci = floor(cg), cf = fract(cg) - .5;
+  vec2 jo = (h22(ci + 9.) - .5) * .6;
+  float rr = .1 + b * 6., can = (.1 * .1) / (rr * rr) * smoothstep(rr, rr * .3, length(cf - jo)) * step(.5, h12(ci + 4.)) * step(-7., ci.y) * step(ci.y, 1.);
+  c += vec3(1., .66, .34) * can * 8.;
+  return c * uEnv.x;
+}
+vec3 envD(vec3 n) {
+  float c1 = cos(uEnv.y), s1 = sin(uEnv.y);
+  vec3 d = vec3(n.x, c1 * n.y - s1 * n.z, s1 * n.y + c1 * n.z);
+  return (mix(vec3(.05, .045, .04), vec3(.12, .1, .075), clamp(d.y * .5 + .5, 0., 1.)) + vec3(.3, .31, .32) * max(d.z, 0.) * .45) * uEnv.x;
+}
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+void main() {
+  vec2 fc = gl_FragCoord.xy - uOrg;
+  ivec2 ip = ivec2(fc);
+  vec4 g0 = texelFetch(uG0, ip, 0), g1 = texelFetch(uG1, ip, 0), g2 = texelFetch(uG2, ip, 0);
+  float hb = texelFetch(uAO, ip, 0).r * uHmax;
+  vec2 q = vec2(fc.x, uDev.y - fc.y) / uDpr;
+  vec3 P, N, T, B;
+  surf(q, P, N, T, B);
+  float cov = g0.w, h = g0.z * uHmax;
+  vec2 sl = (g0.xy - .5) * 4.;
+  // 灰缝：石灰砂浆，砂粒的起伏
+  vec3 s1 = gn(q * .8), s2 = gn(q * 2.3 + 5.);
+  float hg = s1.x * .12 + s2.x * .05;
+  vec2 slg = s1.yz * .12 * .8 + s2.yz * .05 * 2.3;
+  float hh = mix(hg, h, cov);
+  vec3 Lv = uL.xyz - P;
+  float ld = length(Lv);
+  vec3 L = Lv / ld, V = normalize(uCam - P);
+  // 烛光衰减得快一些：亮的那一片围着蜡烛，远处只剩环境光
+  float fo = 1. + ld * ld / (uLR * uLR);
+  vec3 rad = uLC * uL.w / (fo * fo);
+  // 块在灰缝里投的影：顺着灯的方向在高度图上走几步
+  vec2 dir = normalize(Lv.xy + vec2(1e-3, 0.));
+  float sinE = clamp(dot(L, N), .03, 1.), tanE = sinE / sqrt(max(1. - sinE * sinE, 1e-4));
+  float occ = 0.;
+  for (int i = 1; i <= uSteps; i++) {
+    float t = float(i) * .7;
+    vec2 sq = q + dir * t;
+    ivec2 si = clamp(ivec2(sq.x * uDpr, uDev.y - sq.y * uDpr), ivec2(0), ivec2(uDev) - 1);
+    occ = max(occ, texelFetch(uG0, si, 0).z * uHmax - hh - t * tanE);
+  }
+  float sh = 1. - .9 * smoothstep(0., .5, occ);
+  float ao = clamp(1. - max(hb - hh, 0.) / (uHmax * .8), .35, 1.);
+  // 灰缝
+  vec3 ng = normalize(T * (-slg.x) + B * (-slg.y) + N);
+  vec3 gc = lin(uGC) * (.8 + .45 * (s2.x + .5) * (s1.x + .6));
+  // 拱的正面朝着中殿，窗子的光直接照得到，比穹顶里面亮（穹顶越往上越暗）
+  float amb = (uGeo.w > .5 && P.z > -.5) ? uFront : 1.;
+  vec3 cG = gc * (max(dot(ng, L), 0.) * rad * sh + envD(ng) * 1.3 * amb) * ao;
+  // 底图：没铺块的地方露出来的东西（照片、灰浆上用赭石画的起稿线），平的，跟着灯一起亮
+  if (uBackOn > 0.) {
+    vec4 bk = texture(uBack, q / (uDev / uDpr));
+    vec3 bl = lin(bk.rgb) * (max(dot(N, L), 0.) * rad * sh * .8 + envD(N) * 1.6) * uBackOn * ao;
+    cG = mix(cG, bl, bk.a);
+  }
+  // 块
+  vec3 nt = normalize(T * (-sl.x) + B * (-sl.y) + N);
+  float nl = max(dot(nt, L), 0.), nv = max(dot(nt, V), .03);
+  vec3 Hh = normalize(L + V);
+  float nh = max(dot(nt, Hh), 0.), vh = max(dot(V, Hh), 0.);
+  vec3 Rf = reflect(-V, nt), alb = lin(g1.rgb);
+  float mat = floor(g1.a * 4. + .5);
+  // 倒角上多采样：法线在一个像素里转得快的地方（四邻斜率差得多），在像素里错开的四个点各取一次斜率（G 缓冲双线性插值）
+  // 各算一次蜡烛的高光再平均，按各点的覆盖率加权（落到灰缝上的点不算）；平的顶面不走这一段
+  float k2 = mat < 1.5 ? .2 : 0., sp = lobe(nt, L, V, Hh, g2.x, k2);
+  vec2 fw = fwidth(sl);
+  if (fw.x + fw.y > .12) {
+    float acc = 0., wsum = 0.;
+    for (int i = 0; i < 4; i++) {
+      vec2 o = i == 0 ? vec2(-.375, -.125) : i == 1 ? vec2(.125, -.375) : i == 2 ? vec2(.375, .125) : vec2(-.125, .375);
+      vec4 gs = textureLod(uG0, (fc + o) / uDev, 0.);
+      vec2 ss = (gs.xy - .5) * 4.;
+      acc += lobe(normalize(T * (-ss.x) + B * (-ss.y) + N), L, V, Hh, g2.x, k2) * gs.w;
+      wsum += gs.w;
+    }
+    if (wsum > .05) sp = acc / wsum;
+  }
+  // 环境反射只算一次，两种材质共用：env() 是整个着色器里最大的一段，写两三遍会被内联两三份，D3D 上编译慢一倍
+  vec3 Ev = env(Rf, g2.w);
+  vec3 cT;
+  if (mat < 1.5) {
+    // 金：金属反射（灯 + 环境），两层粗糙度；上面那层玻璃再加一点白的菲涅尔
+    float leaf = g2.z, r1 = g2.x;
+    vec3 F0 = alb * (.88 + .12 * leaf);
+    vec3 F = F0 + (1. - F0) * pow(1. - vh, 5.);
+    vec3 spec = F * sp * rad * sh;
+    vec3 Fe = F0 + (1. - F0) * pow(1. - nv, 5.) * .5;
+    float fg = .04 + .96 * pow(1. - nv, 5.);
+    cT = spec + Ev * (Fe * (.85 + .15 * leaf) + fg * .25) * ao + F0 * .04 * envD(nt) * ao;
+    // 气泡把底下金箔的反光散掉一点：是个暗一点的小点，边上带一丝亮
+    cT = cT * (1. - g2.y * .4) + g2.y * (rad * .06 + envD(nt) * .3) * alb;
+  } else {
+    // 彩色玻璃（和白石）：漫反射 + 断口上的尖高光 + 透进去又散出来的一点光
+    float r1 = g2.x;
+    float F = .04 + .96 * pow(1. - vh, 5.), Fe = .04 + .96 * pow(1. - nv, 5.);
+    vec3 spec = vec3(F * sp) * rad * sh;
+    vec3 diff = alb * (nl * rad * sh + envD(nt) * amb) * ao * (1. - Fe);
+    float wrap = clamp((dot(N, L) + .5) / 1.5, 0., 1.);
+    vec3 trans = mat < 2.5 ? alb * sqrt(alb) * rad * wrap * .45 * (.6 + .4 * sh) : vec3(0.);
+    trans += g2.y * (rad * .25 + envD(nt)) * mix(alb, vec3(1.), .3) * .3;
+    cT = diff + spec + Ev * Fe * ao + trans;
+  }
+  vec3 col = mix(cG, cT, cov) * uExpo;
+  col = pow(aces(col), vec3(1. / 2.2));
+  col += (h12(gl_FragCoord.xy + fract(uFrame * .618) * 113.) - .5) / 255.;
+  o = vec4(col, 1.);
+}`;
+
+    /* ---------- 渲染器：一个 WebGL2 上下文，三个程序；可以挂好几面墙（surface） ---------- */
+    function renderer(canvas) {
+      const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+      if (!gl) return null;
+      const half = !!gl.getExtension('EXT_color_buffer_float');
+      const par = gl.getExtension('KHR_parallel_shader_compile');
+      const mk = (vs, fs) => {
+        const p = gl.createProgram();
+        for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); (p.sh = p.sh || []).push(s); }
+        gl.linkProgram(p);
+        return p;
+      };
+      // 三个程序一起开编；有 KHR_parallel_shader_compile 时在后台编，这里只问“好了没有”，不卡主线程
+      const PR = { bake: mk(VS_BAKE, FS_BAKE), blur: mk(VS_FULL, FS_BLUR), light: mk(VS_FULL, FS_LIGHT) };
+      const U = {};
+      let ok = false, bad = false;
+      const ready = () => {
+        if (ok || bad) return ok;
+        if (par && !Object.values(PR).every(p => gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR))) return false;
+        for (const [k, p] of Object.entries(PR)) {
+          if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { bad = true; console.error(k, p.sh.map(s => gl.getShaderInfoLog(s)).join('\n'), gl.getProgramInfoLog(p)); return false; }
+          const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS), u = U[k] = {};
+          for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
+        }
+        ok = true;
+        return true;
+      };
+      const emptyVao = gl.createVertexArray();
+      const tex = (w, h, fmt, filt) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        const f = fmt === 'h' ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
+        gl.texImage2D(gl.TEXTURE_2D, 0, f[0], w, h, 0, f[1], f[2], null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt ? gl.LINEAR : gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt ? gl.LINEAR : gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return t;
+      };
+      const fbo = (ts, depth) => {
+        const f = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+        ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+        if (depth) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+        gl.drawBuffers(ts.map((t, i) => gl.COLOR_ATTACHMENT0 + i));
+        return f;
+      };
+      function surface() {
+        const S = { w: 0, h: 0, dpr: 1, W: 0, H: 0, n: 0, dirty: true, data: null };
+        const vao = gl.createVertexArray(), buf = gl.createBuffer();
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(i, 1); }
+        gl.bindVertexArray(null);
+        let T = null;
+        const free = () => { if (!T) return; [T.g0, T.g1, T.g2, T.a0, T.a1].forEach(t => gl.deleteTexture(t)); [T.f, T.fa0, T.fa1].forEach(f => gl.deleteFramebuffer(f)); gl.deleteRenderbuffer(T.d); T = null; };
+        S.size = (w, h, dpr) => {
+          const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+          S.w = w; S.h = h; S.dpr = W / w;
+          if (W === S.W && H === S.H && T) return;
+          S.W = W; S.H = H;
+          free();
+          T = { g0: tex(W, H, half ? 'h' : 'b', true), g1: tex(W, H, 'b'), g2: tex(W, H, 'b'), a0: tex(W, H, 'b', true), a1: tex(W, H, 'b', true), d: gl.createRenderbuffer() };
+          gl.bindRenderbuffer(gl.RENDERBUFFER, T.d);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H);
+          T.f = fbo([T.g0, T.g1, T.g2], T.d); T.fa0 = fbo([T.a0]); T.fa1 = fbo([T.a1]);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          S.dirty = true;
+        };
+        S.tiles = (data, n) => {
+          S.data = data; S.n = n;
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n * 16), gl.DYNAMIC_DRAW);
+          S.dirty = true;
+        };
+        // 只改了一部分块（比如进度条又铺上一块）：重传数据，重烘
+        S.touch = () => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.data.subarray(0, S.n * 16)); S.dirty = true; };
+        S.hmax = 4;
+        S.bake = () => {
+          if (!S.dirty || !T || !ready()) return false;
+          S.dirty = false;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, T.f);
+          gl.viewport(0, 0, S.W, S.H);
+          gl.clearBufferfv(gl.COLOR, 0, [.5, .5, 0, 0]);
+          gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
+          gl.clearBufferfv(gl.COLOR, 2, [0, 0, 0, 0]);
+          gl.clearBufferfv(gl.DEPTH, 0, [1]);
+          gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
+          const u = U.bake;
+          gl.useProgram(PR.bake);
+          gl.uniform2f(u.uSize, S.w, S.h); gl.uniform1f(u.uDpr, S.dpr); gl.uniform1f(u.uHmax, S.hmax); gl.uniform1i(u.uBub, 3);
+          gl.bindVertexArray(vao);
+          if (S.n) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.n);
+          gl.bindVertexArray(null);
+          gl.disable(gl.DEPTH_TEST);
+          // 高度图模糊两遍（横、竖），半径约半块
+          const b = U.blur, rad = Math.max(1, (S.blur || 5) * S.dpr / 6);
+          gl.useProgram(PR.blur);
+          gl.bindVertexArray(emptyVao);
+          gl.uniform2f(b.uRes, S.W, S.H);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.uniform1i(b.uT, 0);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, T.fa0); gl.bindTexture(gl.TEXTURE_2D, T.g0); gl.uniform2f(b.uDir, rad, 0); gl.uniform1i(b.uFirst, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, T.fa1); gl.bindTexture(gl.TEXTURE_2D, T.a0); gl.uniform2f(b.uDir, 0, rad); gl.uniform1i(b.uFirst, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          return true;
+        };
+        // 打光，画进默认帧缓冲的 (ox, oy) 处（元素库共用一张画布，从左下角取）
+        S.light = (p, ox = 0, oy = 0) => {
+          if (!T || !ready()) return false;
+          if (S.dirty) S.bake();
+          const u = U.light;
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(ox, oy, S.W, S.H);
+          gl.useProgram(PR.light);
+          gl.bindVertexArray(emptyVao);
+          [T.g0, T.g1, T.g2, T.a1, back || T.a1].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+          gl.uniform1i(u.uG0, 0); gl.uniform1i(u.uG1, 1); gl.uniform1i(u.uG2, 2); gl.uniform1i(u.uAO, 3); gl.uniform1i(u.uBack, 4);
+          gl.uniform1f(u.uBackOn, S.hasBack ? p.backGain ?? 1 : 0);
+          gl.uniform2f(u.uOrg, ox, oy); gl.uniform2f(u.uDev, S.W, S.H);
+          gl.uniform1f(u.uDpr, S.dpr); gl.uniform1f(u.uHmax, S.hmax);
+          gl.uniform1f(u.uExpo, p.expo ?? 1); gl.uniform1f(u.uFrame, p.frame || 0); gl.uniform1f(u.uLR, p.lr || 300);
+          gl.uniform1f(u.uRim, p.rim || 0); gl.uniform1i(u.uSteps, p.steps ?? 7); gl.uniform1f(u.uFront, p.front ?? 1);
+          gl.uniform4fv(u.uGeo, p.geo || [0, 0, 1, 0]);
+          gl.uniform4fv(u.uL, p.light);
+          gl.uniform4fv(u.uEnv, p.env || [1, 0, 0, 0]);
+          gl.uniform3fv(u.uCam, p.cam);
+          gl.uniform3fv(u.uLC, p.lc || [1, .66, .36]);
+          gl.uniform3fv(u.uGC, p.grout || [.56, .54, .5]);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          return true;
+        };
+        let back = null;
+        S.back = src => {
+          if (!src) { S.hasBack = false; return; }
+          if (!back) back = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, back);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          S.hasBack = true;
+        };
+        S.free = () => { free(); gl.deleteBuffer(buf); gl.deleteVertexArray(vao); if (back) gl.deleteTexture(back); };
+        return S;
+      }
+      // 预热：拿一块 4×4 的小墙把三个程序照真的那样各画一遍（同样的顶点格式、同样的帧缓冲格式）。
+      // D3D 上着色器最后一步编译拖到第一次真画的时候才做，不预热的话第一帧淡入时整个画面要停几百毫秒；
+      // 预热放在等字体、排块的时候，画在还透明的画布上，看不见
+      const warm = () => {
+        if (!ready()) return false;
+        const w = surface();
+        w.size(4, 4, 1);
+        w.tiles(new Float32Array([.5, .5, 3.5, .5, 3.5, 3.5, .5, 3.5, .8, .7, .4, 1, .05, .05, 1, 1]), 1);
+        w.hmax = 1;
+        w.light({ cam: [2, 2, 50], light: [2, 2, 10, 1] });
+        w.free();
+        return true;
+      };
+      return { gl, ready, surface, warm, get failed() { return bad; } };
+    }
+
+    // WebGL2 开不了时的退路：同一份排块，用 2D 平涂一遍（没有光，但块和缝都在）
+    function flat(g, data, n, grout, back) {
+      g.fillStyle = grout;
+      g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+      if (back) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(back, 0, 0, g.canvas.width, g.canvas.height); g.restore(); }
+      for (let i = 0; i < n; i++) {
+        const o = i * 16;
+        if (data[o + 15] <= 0) continue;
+        const m = data[o + 11], k = m === 1 ? .78 : 1;
+        g.fillStyle = `rgb(${data[o + 8] * 255 * k | 0},${data[o + 9] * 255 * k * (m === 1 ? .92 : 1) | 0},${data[o + 10] * 255 * k * (m === 1 ? .7 : 1) | 0})`;
+        g.beginPath();
+        g.moveTo(data[o], data[o + 1]);
+        for (let e = 1; e < 4; e++) g.lineTo(data[o + e * 2], data[o + e * 2 + 1]);
+        g.fill();
+      }
+    }
+
+    return { layout, layoutAsync, breathe, edt, edtAsync, renderer, flat, rnd, gauss, clamp };
+  })();
+</script>
+<script>
+  /* 主图：半个穹顶（教堂后殿那种），金底上用彩色玻璃拼出品牌名，外面一圈菱形花边；穹顶的边以外是拱的正面，
+     一道拱圈花边，再外面是钴蓝底上撒的金星。指针是一支蜡烛：移到哪里，哪一片金块就一块块亮起来；按住把蜡烛凑近墙，光变成斜着扫，
+     块的高低、灰缝里的影子都显出来。 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('apse');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const { clamp } = Tess;
+    const cjk = /[⺀-鿿가-힯豈-﫿぀-ヿ]/.test(BRAND);
+    // 等哪个网页字体（到没到用 document.fonts.load 的结果判断）
+    const WEB = cjk ? '"Noto Serif SC"' : 'Cinzel';
+
+    // 金块：同一批金箔也有深浅，偶尔几块金箔破了发暗，偶尔一块银
+    const gold = (t, R) => {
+      const v = R();
+      if (v < .045) return [.66 + .1 * R(), .53 + .06 * R(), .33, 1];
+      if (v < .065) return [.9, .9, .86, 1];
+      const k = .88 + .14 * R(), w = R();
+      return [k, (.83 + .07 * w) * k, (.5 + .16 * w) * k, 1];
+    };
+    // 字：顺着笔画一圈圈，最外一圈最深，往里一圈比一圈亮，里面夹几块绿松石
+    const blue = (t, R) => {
+      const k = t.k < 0 ? 2 : t.k, v = R();
+      let c = k === 0 ? [.07, .1, .27] : k === 1 ? [.12, .2, .5] : [.19, .32, .66];
+      if (k >= 2 && v < .07) c = [.13, .43, .55];
+      else if (k >= 2 && v < .15) c = [.3, .44, .78];
+      const j = .9 + .16 * R();
+      return [c[0] * j, c[1] * j, c[2] * j, 2];
+    };
+
+    // 一个字符串在 100px 下的墨迹宽、上下高（不带字距）
+    const meas = (g, t) => { const m = g.measureText(t); return { w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight, a: m.actualBoundingBoxAscent, d: m.actualBoundingBoxDescent }; };
+    // 窄屏上名字太长、一行排下来笔画只有一两块宽时，拆成两行（马赛克铭文常这样断行）。
+    // 有空格、连字符、大小写交界就在那儿断；没有就找两行宽度最匀的地方，前一行宁可长一点。
+    // 返回 [前一行到哪儿, 后一行从哪儿起]（按字算），用量宽的字（name）找，大小写交界看原来的名字（src）
+    const splitAt = (g, name, src) => {
+      const ch = [...name], sep = src.search(/[\s-]/), camel = src.search(/[a-z][A-Z]/);
+      if (sep > 0) { let j = sep; while (j < ch.length && /[\s-]/.test(ch[j])) j++; return [sep, j]; }
+      if (camel > 0) return [camel + 1, camel + 1];
+      // 不在 th、ch、ea 这种连在一起读的两个字母中间断，也尽量不在“辅音|元音”处断（音节一般从辅音开始）
+      const DI = /^(th|ch|sh|ph|wh|gh|ck|ng|qu|ea|ee|oo|ou|ai|ei|ie|oa|au)$/i, VW = /[aeiouy]/i;
+      let best = null;
+      for (let i = 2; i <= ch.length - 2; i++) {
+        const wa = meas(g, ch.slice(0, i).join('')).w, wb = meas(g, ch.slice(i).join('')).w, p2 = ch[i - 1] + ch[i];
+        const cost = Math.max(wa, wb) + (wa < wb ? 8 : 0) + (DI.test(p2) ? 80 : 0) + (!VW.test(ch[i - 1]) && VW.test(ch[i]) ? 20 : 0);
+        if (!best || cost < best[0]) best = [cost, i];
+      }
+      return [best[1], best[1]];
+    };
+    const cutAt = (t, c) => { const ch = [...t]; return [ch.slice(0, c[0]).join('').trim(), ch.slice(c[1]).join('')]; };
+
+    const stemK = cjk ? .09 : .15;   // 笔画粗细约是字号的几成（Cinzel Black / 思源宋体 Heavy）
+    // 量字、画字用的字体：est 为 true 是网页字体还没到，只用系统字（字体表里带着还在下载的网页字体时，measureText 偶尔会卡住主线程）。
+    // Cinzel 只有大写（小写是小号大写），用系统字顶替的时候也写成大写，字形不至于差太远
+    const famOf = est => (est ? (cjk ? '"Songti SC", SimSun, "Noto Serif CJK SC", serif' : 'Georgia, "Times New Roman", serif') : (cjk ? '"Noto Serif SC", "Songti SC", SimSun, serif' : 'Cinzel, Georgia, serif'));
+    const txtOf = est => (cjk || !est ? BRAND : BRAND.toUpperCase());
+    const mctx = document.createElement('canvas').getContext('2d');
+    const metr = est => { mctx.font = `900 100px ${famOf(est)}`; return mctx; };
+    // Cinzel 和系统衬线字（Georgia）宽窄不一样：Cinzel 的大写比 Georgia 的大写窄一成不到，小写（小号大写）窄一成半，字高略高。
+    // 网页字体还没到时先用系统字量，再按这个折算，牌子的外框就和字体到了以后差不多大（实测差 3% 以内）。
+    // 这样金底和拱外不用等字体，打开页面就开始排；字体到了（或者等满 0.9 秒）只剩牌子这一小块要排
+    const estK = t => { let a = 0, n = 0; for (const c of t) { if (/\s/.test(c)) continue; a += /[a-z]/.test(c) ? .845 : /[A-Z]/.test(c) ? .925 : .9; n++; } return n ? a / n : .9; };
+    // 字号：宽、高两头量，取小的；字小的时候字距至少留一块半金块的位置，不然字母粘在一起。
+    // box 给了就是往定好的外框里塞；kw 是宽窄折算（见 estK）
+    const fit = (P, g, lines, box, kw = 1) => {
+      const kh = kw < 1 ? 1.02 : 1;
+      const ms = lines.map(t => { const m = meas(g, t); return { w: m.w * kw, a: m.a * kh, d: m.d * kh }; });
+      const asc = Math.max(...ms.map(m => m.a)), desc = Math.max(...ms.map(m => m.d));
+      const lead = (asc + desc) * .3, hh = (asc + desc) * lines.length + lead * (lines.length - 1);
+      const { W, H, wide, sBg, bw } = P;
+      const maxW = box ? box[0] : wide ? Math.min(W * (P.long ? .66 : .54), 1100) : W - 2 * (bw + sBg * 2.6) - W * .04;
+      const maxH = box ? box[1] : wide ? H * .25 : H * (lines.length > 1 ? .24 : cjk ? .19 : .13);
+      const wOf = (fs, sp) => Math.max(...ms.map((m, i) => m.w * fs / 100 + sp * ([...lines[i]].length - 1)));
+      let fs = 100, sp = 0, sL = 5;
+      for (let it = 0; it < 3; it++) {
+        sL = cjk ? clamp(fs * .033, 3, sBg * .95) : clamp(Math.max(fs * .046, Math.min(5, fs * stemK / 2.4)), 2.8, sBg * .95);
+        sp = cjk ? fs * .06 : Math.max(fs * .05, sL * 1.6);
+        fs = Math.min(maxW / (wOf(fs, sp) / fs), 100 * maxH / hh);
+      }
+      return { lines, fs, sp, sL, asc, desc, lead, tw: wOf(fs, sp), th: hh * fs / 100 };
+    };
+    // 牌子的外框：字块加上四周的金底留白
+    const boxOf = (P, T) => {
+      const sI = Math.min(P.sBg * .9, Math.max(T.sL * 1.3, P.sBg * .55));
+      const mx = Math.max(T.fs * (cjk ? .24 : P.long ? .22 : .3), sI * 2.2), my = Math.max(T.fs * (cjk ? .14 : .17), sI * 2.2);
+      return { sI, mx, my, ix: T.tw / 2 + mx, iy: T.th / 2 + my };
+    };
+
+    // 排块分几张栅格做：穹顶的金底块大，用粗栅格；中间的牌子（花边、字）块小，单独用细栅格；
+    // 拱外的蓝底一张，每颗金星各一张细的。粗细分开，排块的活少一半；切片在后台算，不卡主线程。
+    // plan() 定几何和牌子的外框（同步，很快），layArch / layDome / layPlaque 各排一块，最后拼成一份
+    function plan(W, H) {
+      const wide = W / H > 1.1;
+      const Rr = W * (wide ? .62 : .72), cx = W / 2, cy = wide ? H * 1.02 : H * .63;
+      const RIM = 1.28, rim = Rr * Math.sin(RIM);
+      const sBg = wide ? clamp(W * .0085, 6, 13) : clamp(W * .017, 5, 9);
+      // 穹顶展开图 → 屏幕：上半是球面（离正中越远压得越扁），下半接半圆柱
+      const map = (u, v) => {
+        if (v <= 0) {
+          const rho = Math.hypot(u, v);
+          if (rho < 1e-6) return [cx, cy];
+          const r = Rr * Math.sin(Math.min(rho / Rr, Math.PI / 2));
+          return [cx + u / rho * r, cy + v / rho * r];
+        }
+        return [cx + Rr * Math.sin(clamp(u / Rr, -Math.PI / 2, Math.PI / 2)), cy + v];
+      };
+      // 屏幕上的点 → 展开图（只用来定排块的范围）
+      const unmap = (x, y) => {
+        const dx = x - cx, dy = y - cy;
+        if (dy <= 0) { const r = Math.hypot(dx, dy) || 1e-6, rr = Math.min(r, rim); const rho = Rr * Math.asin(rr / Rr); return [dx / r * rho, dy / r * rho]; }
+        return [Rr * Math.asin(clamp(dx / Rr, -Math.sin(RIM), Math.sin(RIM))), dy];
+      };
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+        const p = unmap(i / 24 * W, j / 24 * H);
+        u0 = Math.min(u0, p[0]); u1 = Math.max(u1, p[0]); v0 = Math.min(v0, p[1]); v1 = Math.max(v1, p[1]);
+      }
+      // 花边：里外各一行珍珠白，中间青金石蓝底上一串金菱形（菱形心一块石榴红，菱形之间一颗白点）；块比金底小一号
+      const sBand = wide ? clamp(sBg * .72, 3.4, 10) : clamp(sBg * .7, 3.2, 6);
+      const P = { W, H, wide, Rr, cx, cy, rim, rhoMax: Rr * RIM, sBg, map, u0, u1, v0, v1, sBand, bw: sBand * 6.6, est: !fontsIn };
+      const g = metr(P.est), TXT = txtOf(P.est), n0 = [...TXT].length, kw = P.est && !cjk ? estK(BRAND) : 1;
+      P.long = n0 > 6 && !cjk;
+      let T = fit(P, g, [TXT], null, kw);
+      P.cut = null;
+      if (!wide && n0 >= 6 && T.fs * stemK < 9.6) {
+        const c = splitAt(g, TXT, BRAND), T2 = fit(P, g, cutAt(TXT, c), null, kw);
+        if (T2.fs > T.fs * 1.3) { T = T2; P.cut = c; }
+      }
+      Object.assign(P, boxOf(P, T));
+      P.vName = -Rr * Math.asin(clamp((cy - H * .5) / Rr, -1, 1));
+      P.stadium = (gg, ex) => { gg.beginPath(); gg.roundRect(-P.ix - ex, P.vName - P.iy - ex, (P.ix + ex) * 2, (P.iy + ex) * 2, P.iy + ex); gg.fill(); };
+      return P;
+    }
+
+    // ---- 牌子：品牌名 + 花边。字号按 plan() 定好的外框塞进去 ----
+    // 外框是按系统字折算估的，真字体量出来的外框要是和它差得多（没有 Georgia 的系统上），返回 'replan'，调用的那边连金底一起重排
+    async function layPlaque(P, stop) {
+      const est = !fontsIn, g = metr(est), fam = famOf(est), TXT = txtOf(est);
+      const lines = P.cut ? cutAt(TXT, P.cut) : [TXT];
+      if (P.est && !est) {
+        const F = boxOf(P, fit(P, g, lines, null));
+        if (Math.abs(F.ix / P.ix - 1) > .035 || Math.abs(F.iy / P.iy - 1) > .05) return 'replan';
+      }
+      const T = fit(P, g, lines, [(P.ix - P.mx) * 2, (P.iy - P.my) * 2]);
+      const { fs, sL } = T, { sBg, sBand, bw, ix, iy, vName, stadium, map } = P;
+      const sI = Math.min(sBg * .9, Math.max(sL * 1.3, sBg * .55));   // 牌子里的金底：字小就跟着小
+      // 花边中线上按弧长取点和切线（直边 → 右半圆 → 直边 → 左半圆）
+      const a0 = ix - iy, rho = iy + bw / 2, per0 = 4 * a0 + 2 * Math.PI * rho;
+      const along = t => {
+        t = ((t % per0) + per0) % per0;
+        if (t < 2 * a0) return [-a0 + t, vName - rho, 1, 0];
+        t -= 2 * a0;
+        if (t < Math.PI * rho) { const th = -Math.PI / 2 + t / rho; return [a0 + rho * Math.cos(th), vName + rho * Math.sin(th), -Math.sin(th), Math.cos(th)]; }
+        t -= Math.PI * rho;
+        if (t < 2 * a0) return [a0 - t, vName + rho, -1, 0];
+        t -= 2 * a0;
+        const th = Math.PI / 2 + t / rho;
+        return [-a0 + rho * Math.cos(th), vName + rho * Math.sin(th), -Math.sin(th), Math.cos(th)];
+      };
+      const fw = bw - sBand * 2.3, lzH = fw * .48, lzL = lzH * 1.7;
+      const nLz = Math.max(10, Math.round(per0 / (lzL * 2 + sBand * 2.2))), pLz = per0 / nLz;
+      const poly = (gg, c, pts) => { gg.beginPath(); pts.forEach(([l, n], i) => { const x = c[0] + c[2] * l - c[3] * n, y = c[1] + c[3] * l + c[2] * n; i ? gg.lineTo(x, y) : gg.moveTo(x, y); }); gg.closePath(); gg.fill(); };
+      const lapis = (R, k = 1) => { const j = (.86 + .2 * R()) * k; return [.06 * j, .1 * j, .34 * j, 2]; };
+      // 到牌子边的距离：>0 在牌子外（花边里）
+      const dSt = (x, y) => Math.hypot(Math.max(Math.abs(x) - a0, 0), y - vName) - iy;
+      const pearl = R => { const j = .9 + .1 * R(); return [.95 * j, .92 * j, .85 * j, 3]; };
+      const bandGround = (t, R) => { const d = dSt(t.x, t.y); return d < sBand * 1.15 || d > bw - sBand * 1.15 ? pearl(R) : lapis(R, 1.15); };
+      const pad = sBg * 2;
+      return Tess.layoutAsync({
+        seed: 13, cell: Math.min(sL, sBand * .8) / 3.4, x0: -ix - bw - pad, y0: vName - iy - bw - pad, w: (ix + bw + pad) * 2, h: (iy + bw + pad) * 2,
+        map,
+        regions: [
+          { paint: gg => stadium(gg, bw), size: sBand, gap: .13, color: bandGround, len: 1.05 },
+          { paint: gg => stadium(gg, 0), size: sI, gap: .12, color: gold },
+          { paint: gg => { for (let i = 0; i < nLz; i++) poly(gg, along((i + .5) * pLz), [[-lzL, 0], [0, -lzH], [lzL, 0], [0, lzH]]); }, size: sBand * .8, gap: .12, tips: true, sliver: true, len: .95, tilt: 1.2, color: gold },
+          { paint: gg => { for (let i = 0; i < nLz; i++) { const q = sBand * .66; poly(gg, along((i + .5) * pLz), [[-q * 1.2, 0], [0, -q], [q * 1.2, 0], [0, q]]); } }, size: sBand * .85, gap: .12, color: (t, R) => { const j = .86 + .18 * R(); return [.6 * j, .08 * j, .1 * j, 2]; } },
+          { paint: gg => { for (let i = 0; i < nLz; i++) { const q = sBand * .55; poly(gg, along(i * pLz), [[-q, -q], [q, -q], [q, q], [-q, q]]); } }, size: sBand * .8, gap: .12, color: (t, R) => pearl(R) },
+          {
+            paint: gg => {
+              gg.font = `900 ${fs}px ${fam}`; gg.letterSpacing = `${T.sp}px`;
+              gg.textAlign = 'left'; gg.textBaseline = 'alphabetic';
+              const lh = (T.asc + T.desc) * fs / 100, ld = T.lead * fs / 100;
+              T.lines.forEach((ln, i) => {
+                const mm = gg.measureText(ln), top = vName - T.th / 2 + i * (lh + ld);
+                gg.fillText(ln, -(mm.actualBoundingBoxLeft + mm.actualBoundingBoxRight) / 2 + mm.actualBoundingBoxLeft, top + T.asc * fs / 100);
+              });
+            },
+            size: sL, gap: .1, color: blue, len: .95, tilt: .8, tips: true,
+          },
+        ],
+      }, stop);
+    }
+
+    // ---- 穹顶的金底：先顺着边排两行，再一圈圈顺着拱圈走；牌子那块空着，行顺着牌子的边绕过去 ----
+    const layDome = (P, stop) => Tess.layoutAsync({
+      seed: 11, cell: P.sBg / 3.4, x0: P.u0 - P.sBg * 2, y0: P.v0 - P.sBg * 2, w: P.u1 - P.u0 + P.sBg * 4, h: P.v1 - P.v0 + P.sBg * 4,
+      map: P.map,
+      regions: [
+        {
+          paint: gg => { gg.beginPath(); gg.arc(0, 0, P.rhoMax, Math.PI, Math.PI * 2); gg.rect(-P.rhoMax, 0, P.rhoMax * 2, 1e5); gg.fill(); },
+          size: P.sBg, gap: .12, rows: 2, flow: (x, y) => (y <= 0 ? P.rhoMax - Math.hypot(x, y) : P.rhoMax - Math.abs(x)), color: gold,
+        },
+        { paint: gg => P.stadium(gg, P.bw), void: true },
+      ],
+    }, stop);
+
+    // ---- 拱的正面：拱圈花边，再外面青金石蓝底上撒金星（和牌子、字体都无关）----
+    async function layArch(P, stop) {
+      const { W, H, cx, cy, rim, sBg } = P;
+      const sF = sBg * .92, sB = clamp(sBg * .8, 3.6, 11), aw = sB * 4.2;
+      const arch = (gg, ex) => { gg.beginPath(); gg.arc(cx, cy, rim + ex, Math.PI, Math.PI * 2); gg.rect(cx - rim - ex, cy, (rim + ex) * 2, 1e5); gg.fill(); };
+      // 金星：八道芒，正的四道长、斜的四道短，芒根粗（块要铺得进去），心里一块石榴红
+      const stars = [];
+      {
+        const R = Tess.rnd(5), sp = sF * 15;
+        for (let i = 0; i < 600 && stars.length < 40; i++) {
+          const r0 = sF * (3.3 + R() * 1.3), x = R() * W, y = R() * H, a = (R() - .5) * .5;
+          const r = y <= cy ? Math.hypot(x - cx, y - cy) : Math.abs(x - cx);
+          if (r < rim + aw + r0 + sF * 2.5) continue;
+          if (x < r0 * .5 || x > W - r0 * .5 || y < r0 * .5) continue;
+          // 左上角压着页名、右上角压着页码：那儿不放
+          if ((x < 230 + r0 && y < 64 + r0) || (x > W - 190 - r0 && y < 40 + r0)) continue;
+          if (stars.some(s => Math.hypot(s[0] - x, s[1] - y) < sp)) continue;
+          stars.push([x, y, r0, a]);
+        }
+      }
+      const starPath = (gg, [x, y, r, a]) => {
+        gg.beginPath();
+        for (let i = 0; i < 16; i++) { const rr = i % 2 ? r * .4 : i % 4 ? r * .68 : r, aa = a - Math.PI / 2 + i * Math.PI / 8; gg.lineTo(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr); }
+        gg.closePath(); gg.fill();
+      };
+      const archBand = (t, R) => {
+        const r = t.y <= cy ? Math.hypot(t.x - cx, t.y - cy) : Math.abs(t.x - cx);
+        const b = clamp((r - rim) / aw, 0, .999), j = .9 + .16 * R(), row = Math.floor(b * 4);
+        const pal = [[.92, .88, .79], [.62, .1, .12], [.1, .2, .55], [.05, .09, .3]];
+        const c = pal[row];
+        if (row === 0) return [c[0] * j, c[1] * j, c[2] * j, 3];
+        return [c[0] * j, c[1] * j, c[2] * j, 2];
+      };
+      // 青金石蓝：钴蓝玻璃，深浅几种，偶尔一块偏青、一块近黑
+      const sky = (t, R) => {
+        const j = .86 + .22 * R(), v = R();
+        const c = v < .1 ? [.05, .08, .36] : v < .24 ? [.16, .28, .78] : v < .29 ? [.08, .34, .62] : [.09, .17, .64];
+        return [c[0] * j, c[1] * j, c[2] * j, 2];
+      };
+      const front = await Tess.layoutAsync({
+        seed: 23, cell: Math.min(sF, sB) / 3.4, x0: -sF * 2, y0: -sF * 2, w: W + sF * 4, h: H + sF * 4,
+        regions: [
+          { paint: gg => gg.fillRect(-1e4, -1e4, 2e4, 2e4), size: sF, gap: .15, rows: 2, flow: (x, y) => (y <= cy ? Math.hypot(x - cx, y - cy) : Math.abs(x - cx)), color: sky },
+          { paint: gg => arch(gg, aw), size: sB, gap: .13, color: archBand },
+          { paint: gg => arch(gg, 0), void: true },
+          { paint: gg => { for (const s of stars) starPath(gg, [s[0], s[1], s[2] + sF * .15, s[3]]); }, void: true },
+        ],
+      }, stop);
+      if (!front) return null;
+      const parts = [front];
+      const sS = sF * .52;
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i], r = s[2] + sS * 2;
+        const st = await Tess.layoutAsync({
+          seed: 31 + i, cell: sS / 3.4, x0: s[0] - r, y0: s[1] - r, w: r * 2, h: r * 2,
+          regions: [
+            { paint: gg => starPath(gg, s), size: sS, gap: .12, tips: true, sliver: true, len: .9, color: (t, R) => gold(t, R).map((c, k) => (k < 3 && t.k === 0 ? c * .92 : c)).concat(1.5) },
+            { paint: gg => { gg.beginPath(); gg.arc(s[0], s[1], Math.max(s[2] * .13, sS * .62), 0, 7); gg.fill(); }, size: sS * .95, gap: .12, color: (t, R) => { const j = .9 + .14 * R(); return [.55 * j, .08 * j, .12 * j, 2]; } },
+          ],
+        }, stop);
+        if (!st) return null;
+        parts.push(st);
+      }
+      return parts;
+    }
+
+    const R = Tess.renderer(cv);
+    let S = null, C = null, size = [0, 0], fontsIn = false, live = false, visible = true, swap = false, warmed = false;
+    if (R) S = R.surface();
+
+    // 字体最多等到打开页面后 0.9 秒（着色器、拱外和金底同时在编、在排）；没等到先用系统字排出来，字体到了只重排牌子
+    // （一百来毫秒，切片做），换的时候把旧画面拍一张盖在上面淡出去，字形不会一下子跳
+    const fontCss = document.getElementById(cjk ? 'font-cjk' : 'font-css');
+    const cssReady = new Promise(r => { if (fontCss.media === 'all') r(); else { fontCss.addEventListener('load', r); fontCss.addEventListener('error', r); } });
+    // 用 load() 的结果判断字体到没到：check() 在字体表还没加载时也返回 true（表里压根没这个字体），靠不住
+    const fontsP = cssReady.then(() => document.fonts.load(`900 100px ${WEB}`, BRAND)).then(f => !!(f && f.length), () => false);
+    fontsP.then(ok => { fontsIn = ok; });
+    const fontGate = Promise.race([fontsP, new Promise(r => setTimeout(r, Math.max(0, 900 - performance.now())))]).then(() => {
+      if (!fontsIn) fontsP.then(ok => { if (ok) swap = true; });
+    });
+
+    // 排块切成小片在后台算，算完才换上新的一份：开场不卡主线程，缩放窗口时旧画面一直在，不闪也不卡。
+    // 又来一次（窗口又变了）就把没算完的那份丢掉。同一个尺寸下拱外和金底留着（base），换字体只重排牌子
+    let job = 0, base = null, want = [0, 0];
+    const build = async () => {
+      const W = stage.clientWidth, H = stage.clientHeight;
+      if (!W || !H) return false;
+      want = [W, H];
+      const my = ++job, t0 = performance.now(), stop = () => my !== job;
+      let b = base && base.W === W && base.H === H ? base : null;
+      if (!b) {
+        const P = plan(W, H);
+        const arch = await layArch(P, stop);
+        if (!arch) return false;
+        const dome = await layDome(P, stop);
+        if (!dome) return false;
+        b = { W, H, P, arch, dome };
+      }
+      await fontGate;
+      if (stop()) return false;
+      let pl = await layPlaque(b.P, stop);
+      if (pl === 'replan') {
+        const P = plan(W, H), dome = await layDome(P, stop);
+        if (!dome) return false;
+        b = { W, H, P, arch: b.arch, dome };
+        pl = await layPlaque(P, stop);
+      }
+      if (!pl || pl === 'replan' || stop()) return false;
+      base = b;
+      const parts = [pl, b.dome, ...b.arch], n = parts.reduce((a, p) => a + p.n, 0), data = new Float32Array(n * 16);
+      let o = 0;
+      for (const p of parts) { data.set(p.data.subarray(0, p.n * 16), o); o += p.n * 16; }
+      const { P } = b;
+      C = { data, n, geo: [P.cx, P.cy, P.Rr, 1], rim: P.rim, s: P.sBg, wide: P.wide };
+      size = [W, H];
+      builds++;
+      stage.dataset.layoutMs = Math.round(performance.now() - t0);
+      stage.dataset.tiles = C.n;
+      // 像素比封顶 2，整张图不超过约 360 万像素（大屏高倍屏上每帧打光的量有个上限）
+      const dpr = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.6e6 / (W * H))));
+      const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+      if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+      if (!S) {
+        // 开不了 WebGL2：同一份排块用 2D 平涂一遍，当一张静态的画
+        const g = cv.getContext('2d');
+        if (!g) return false;
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        Tess.flat(g, C.data, C.n, '#7d776d');
+        cv.dataset.on = '';
+        return true;
+      }
+      S.size(W, H, dpr);
+      S.hmax = C.s * .45;
+      S.blur = C.s * .45;
+      S.tiles(C.data, C.n);
+      return true;
+    };
+
+    // 蜡烛：指针在主图上时跟着指针（带一点惯性），不在时停在下面正中，慢慢晃
+    const L = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, has: false, press: false, init: false };
+    const rest = (t) => {
+      const [W, H] = size;
+      return [W * (.6 + .1 * Math.sin(t * .00019) + .04 * Math.sin(t * .00051)), H * (C && C.wide ? .64 : .56) + H * .05 * Math.sin(t * .00033), Math.min(W, H) * .3];
+    };
+    const toLocal = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    stage.addEventListener('pointermove', e => { const p = toLocal(e); L.tx = p[0]; L.ty = p[1]; L.has = true; });
+    stage.addEventListener('pointerdown', e => { const p = toLocal(e); L.tx = p[0]; L.ty = p[1]; L.has = true; L.press = true; if (e.pointerType === 'mouse') stage.setPointerCapture(e.pointerId); });
+    const up = () => { L.press = false; };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', () => { L.press = false; L.has = false; });
+    stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') L.has = false; L.press = false; });
+
+    // 和着色器里的 surf() 一样：屏幕上一点对应的墙面位置和朝向
+    const wallAt = (x, y) => {
+      const [cx, cy, Rr] = C.geo, dx = x - cx, dy = y - cy;
+      if (dy <= 0 && Math.hypot(dx, dy) < C.rim) { const z = Math.sqrt(Math.max(Rr * Rr - dx * dx - dy * dy, 1)), l = Rr; return [[x, y, -z], [-dx / l, -dy / l, z / l]]; }
+      if (dy > 0 && Math.abs(dx) < C.rim) { const z = Math.sqrt(Math.max(Rr * Rr - dx * dx, 1)), l = Math.hypot(dx, z); return [[x, y, -z], [-dx / l, 0, z / l]]; }
+      return [[x, y, 0], [0, 0, 1]];
+    };
+    let frame = 0, last = 0, lastKey = '', builds = 0;
+    const tick = now => {
+      requestAnimationFrame(tick);
+      if (!S || !visible) return;
+      if (!R.ready()) return;
+      // 着色器编好了就先拿一块小墙画一遍（见 Tess 里的 warm），这时候画布还透明，字体、排块还在等
+      if (!warmed) { warmed = true; R.warm(); }
+      if (!C) return;
+      const dt = Math.min(.05, (now - (last || now)) / 1000);
+      last = now;
+      const [W, H] = size, base = Math.min(W, H);
+      const r = rest(REDUCED ? 0 : now);
+      const tx = L.has ? L.tx : r[0], ty = L.has ? L.ty : r[1];
+      if (!L.init) { L.x = tx; L.y = ty; L.pk = 0; L.init = true; }
+      const k = 1 - Math.exp(-dt * (L.has ? 14 : 3)), kp = 1 - Math.exp(-dt * 7);
+      L.x += (tx - L.x) * k; L.y += (ty - L.y) * k; L.pk += ((L.press ? 1 : 0) - L.pk) * kp;
+      // 烛火一跳一跳的：亮度有一点起伏（减少动态时不跳）
+      const fl = REDUCED ? 1 : 1 + .05 * Math.sin(now * .011) + .04 * Math.sin(now * .0273 + 1.3) + .03 * Math.sin(now * .061);
+      // 蜡烛举在墙前面，放在“从眼睛看过去正好在指针下那一点照见它”的方向上，亮起来的那一片金块就围着指针。
+      // 按住时把蜡烛压低、贴近墙，斜着照过去：块的歪斜、灰缝里的影子都出来了
+      const [P, N] = wallAt(L.x, L.y), cam = [W / 2, H * .42, Math.max(W, H) * 1.7];
+      let v = [cam[0] - P[0], cam[1] - P[1], cam[2] - P[2]];
+      const vl = Math.hypot(...v); v = v.map(c => c / vl);
+      const dn = 2 * (v[0] * N[0] + v[1] * N[1] + v[2] * N[2]);
+      const m = [N[0] * dn - v[0], N[1] * dn - v[1], N[2] * dn - v[2]];
+      const mn = m[0] * N[0] + m[1] * N[1] + m[2] * N[2];
+      let t = [m[0] - N[0] * mn, m[1] - N[1] * mn, m[2] - N[2] * mn], tl = Math.hypot(...t);
+      if (tl < .05) { t = [-.5 - N[0] * -.5 * N[0], .85, 0]; tl = Math.hypot(...t); }
+      t = t.map(c => c / tl);
+      const graze = [t[0] * .94 + N[0] * .34, t[1] * .94 + N[1] * .34, t[2] * .94 + N[2] * .34];
+      const pk = L.pk, d3 = m.map((c, i) => c * (1 - pk) + graze[i] * pk), dl = Math.hypot(...d3);
+      L.z = base * ((L.has ? .26 : r[2] / base) * (1 - pk) + .16 * pk);
+      const I = 9 * fl;
+      const key = `${L.x.toFixed(2)},${L.y.toFixed(2)},${L.pk.toFixed(3)},${fl.toFixed(3)},${builds}`;
+      if (key === lastKey && !swap) return;
+      if (!S.light({ geo: C.geo, rim: C.rim, cam, light: [P[0] + d3[0] / dl * L.z, P[1] + d3[1] / dl * L.z, P[2] + d3[2] / dl * L.z, I], lr: base * .34, lc: [1, .64, .34], env: [.42, 0, 0, 0], expo: 1.3, frame: frame++, steps: 10, grout: [.52, .5, .47], front: 2.6 })) return;
+      lastKey = key;
+      if (!live) {
+        live = true; cv.dataset.on = ''; stage.classList.add('live');
+        // 淡入完了告诉元素库：可以趁空先把格子排好了
+        setTimeout(() => dispatchEvent(new Event('mosaic-idle')), 800);
+      }
+      if (swap) {
+        swap = false;
+        const snap = document.createElement('canvas');
+        snap.width = cv.width; snap.height = cv.height;
+        snap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .7s';
+        snap.getContext('2d').drawImage(cv, 0, 0);
+        stage.append(snap);
+        build().then(() => requestAnimationFrame(() => requestAnimationFrame(() => { snap.style.opacity = '0'; setTimeout(() => snap.remove(), 800); })));
+      }
+    };
+
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; })).observe(stage);
+    let rt = 0;
+    new ResizeObserver(() => {
+      if (!want[0] || (stage.clientWidth === want[0] && stage.clientHeight === want[1])) return;
+      clearTimeout(rt); rt = setTimeout(build, C ? 180 : 0);
+    }).observe(stage);
+    // 等整页解析完再量尺寸开排：这段脚本跑的时候下面的元素库还没进来，页面没有滚动条，量出来的宽度比最后多一条滚动条宽，
+    // 排完又得整个重排一遍
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build, { once: true }); else build();
+    requestAnimationFrame(tick);
+    window.__hero = { L, get C() { return C; }, S: () => S, R };
+  })();
+</script>
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+  </div>
+  <div class="grid">
+    <section class="spec" id="redact" data-part="redact">
+      <header><h3>打码</h3><span>Redact</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="rd">
+          <div class="rd-pic tess"><canvas class="fx" role="img" aria-label="贴在纸箱上的快递面单，收件人、电话和地址被一片玻璃马赛克块盖住；在图上拖出一块就再盖一块"></canvas></div>
+          <div class="rd-bar">
+            <label class="rd-btn"><input type="file" accept="image/*" hidden>换一张图</label>
+            <button class="rd-btn rd-undo" type="button">撤销</button>
+            <label class="rd-size"><span>方块</span><input type="range" min="6" max="24" step="1" value="11"><output>11</output></label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="collage" data-part="collage">
+      <header><h3>拼贴相册</h3><span>Collage</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="cl tess">
+          <canvas class="fx" role="img" aria-label="金色马赛克墙上开着三扇拱窗，里面是用小玻璃块拼出来的海上日落、雪山湖泊和开满红花的山坡"></canvas>
+          <div class="cl-grid">
+            <button class="cl-slot" type="button" data-scene="sea" aria-label="换第一张照片"></button>
+            <button class="cl-slot" type="button" data-scene="peak" aria-label="换第二张照片"></button>
+            <button class="cl-slot" type="button" data-scene="field" aria-label="换第三张照片"></button>
+          </div>
+          <input type="file" accept="image/*" hidden>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="badges" data-part="badges">
+      <header><h3>成就墙</h3><span>Badges</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bd">
+          <div class="bd-wall tess">
+            <canvas class="fx" aria-hidden="true"></canvas>
+            <ul class="bd-list">
+              <li><button class="bd-item" type="button" data-motif="leaf" aria-pressed="true"><span class="bd-medal"></span><span class="bd-tag"><b>初来乍到</b><small>11月2日</small></span></button></li>
+              <li><button class="bd-item" type="button" data-motif="flame" aria-pressed="true"><span class="bd-medal"></span><span class="bd-tag"><b>连续七天</b><small>11月9日</small></span></button></li>
+              <li><button class="bd-item" type="button" data-motif="star" aria-pressed="true"><span class="bd-medal"></span><span class="bd-tag"><b>百次签到</b><small>12月1日</small></span></button></li>
+              <li><button class="bd-item" type="button" data-motif="moon" aria-pressed="false"><span class="bd-medal"></span><span class="bd-tag"><b>夜猫子</b><small>未解锁</small></span></button></li>
+              <li><button class="bd-item" type="button" data-motif="fish" aria-pressed="true"><span class="bd-medal"></span><span class="bd-tag"><b>畅游</b><small>11月23日</small></span></button></li>
+              <li><button class="bd-item" type="button" data-motif="gem" aria-pressed="false"><span class="bd-medal"></span><span class="bd-tag"><b>收藏家</b><small>未解锁</small></span></button></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="progress" data-part="progress">
+      <header><h3>铺块进度</h3><span>Progress</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pg">
+          <div class="pg-item">
+            <div class="pg-row"><b>相册备份.zip</b><span class="pg-val">0%</span></div>
+            <div class="pg-bar tess" role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" data-value="0" data-demo><canvas class="fx" aria-hidden="true"></canvas></div>
+          </div>
+          <div class="pg-item">
+            <div class="pg-row"><b>存储空间</b><span class="pg-val" data-fmt="已用 {}%">已用 72%</span></div>
+            <div class="pg-bar thin tess" role="progressbar" aria-label="存储空间" aria-valuemin="0" aria-valuemax="100" data-value=".72" data-kind="blue"><canvas class="fx" aria-hidden="true"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="avatar" data-part="avatar">
+      <header><h3>马赛克头像</h3><span>Avatar</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="av">
+          <div class="av-main">
+            <span class="av-pic tess"><canvas class="fx" role="img" aria-label="一张半身像拼成的圆形马赛克头像，外面一圈金块"></canvas></span>
+            <div class="av-who"><b>林小满</b><small>摄影 · 杭州</small><label class="av-up"><input type="file" accept="image/*" hidden>换照片</label></div>
+          </div>
+          <ul class="av-list">
+            <li><span class="av-pic sm tess"><canvas class="fx" data-initial data-tone="0" aria-hidden="true"></canvas></span><span><b class="bn">Lumen</b><small>官方账号</small></span></li>
+            <li><span class="av-pic sm tess"><canvas class="fx" data-initial data-tone="1" aria-hidden="true"></canvas></span><span><b>丁一然</b><small>3 分钟前</small></span></li>
+            <li><span class="av-pic sm tess"><canvas class="fx" data-initial data-tone="2" aria-hidden="true"></canvas></span><span><b>Ada</b><small>刚刚</small></span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="border" data-part="border">
+      <header><h3>花边分隔线</h3><span>Border</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="bo">
+          <div class="bo-strip tess" data-motif="lozenge"><canvas class="fx" aria-hidden="true"></canvas></div>
+          <p class="bo-title">第三章 · 远行</p>
+          <div class="bo-strip tess" data-motif="wave"><canvas class="fx" aria-hidden="true"></canvas></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>059 · 马赛克</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，连着镶嵌引擎，粘进空页面就能跑）。
+  // HTML 取页面刚加载时的原样，不带运行时写进去的东西
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['tess', part]);
+      const js = pick('script', ['core', 'tess', 'cells', part]);
+      // 字体表：拿出去的代码里文字随便改，思源宋体用整套的（页面上只取了用到的几个字）
+      const font = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@600;900&display=swap';
+      // 单独拿出去时包一层和页面里一样的深色底，零件居中
+      const html = `<div class="mosaic-demo">\n${dedent(raw).replace(/^/gm, '  ')}\n</div>`;
+      const css2 = `${css}\n\n/* 演示用的底：深色，零件居中（和页面里一格的摆法一样） */\nbody { margin: 0; background: #0e0c0a; }\n.mosaic-demo { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; box-sizing: border-box; color: var(--text); font: 15px/1.7 var(--sans); }\n.mosaic-demo > * { width: min(100%, 720px); }`;
+      return `<link rel="stylesheet" href="${font}">\n\n<!-- HTML -->\n${html}\n\n<style>\n${css2}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__mosaicCode = code;   // 测试时用来取每一格的代码
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._raw = raw;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度可能变一点，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="cells">
+  /* 元素库的格子共用一个离屏的 WebGL2 上下文：每格一面墙（surface），排好的块烘一次；
+     打光画在离屏画布的左上角，再拷进这一格自己的画布。
+     指针在整页都是同一支蜡烛：靠近哪一格，哪一格就跟着亮；离开了，灯回到这一格的左上方。
+     画面或格子滚出视口就不画。 */
+  const Cells = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cv = null, R = null, tried = false, started = false, frame = 0;
+    const items = new Map(), vis = new Set();
+    const P = { x: 0, y: 0, has: false, down: false };
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      const it = items.get(e.target);
+      if (!it) return;
+      if (e.isIntersecting) { vis.add(it); it.dirty = true; } else vis.delete(it);
+    }), { rootMargin: '80px' });
+    const ro = new ResizeObserver(es => es.forEach(e => { const it = items.get(e.target); if (it) it.need = true; }));
+    const gl = () => {
+      if (!tried) { tried = true; cv = document.createElement('canvas'); cv.width = cv.height = 64; R = Tess.renderer(cv); }
+      return R;
+    };
+    addEventListener('pointermove', e => { P.x = e.clientX; P.y = e.clientY; P.has = true; }, { passive: true });
+    addEventListener('pointerdown', e => { P.x = e.clientX; P.y = e.clientY; P.has = true; P.down = true; }, { passive: true });
+    addEventListener('pointerup', () => { P.down = false; }, { passive: true });
+    addEventListener('pointercancel', () => { P.down = false; }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { P.has = false; P.down = false; });
+
+    // 排块切成小片在后台算（Tess.layoutAsync），算完再换上：滚到元素库、拖打码框的时候主线程不卡。
+    // 同一格又要重排（窗口变了、又拖了一下），没算完的那份就丢掉
+    function build(it, w, h, dpr) {
+      it.w = w; it.h = h; it.need = false;
+      const tok = it.tok = (it.tok || 0) + 1, stop = () => tok !== it.tok;
+      return Promise.resolve(it.spec.build(w, h, stop)).then(res => { if (res && !stop()) apply(it, res, w, h, dpr); });
+    }
+    function apply(it, res, w, h, dpr) {
+      const W = Math.round(w * dpr), H = Math.round(h * dpr);
+      if (it.c.width !== W || it.c.height !== H) { it.c.width = W; it.c.height = H; }
+      if (!R) {
+        // 开不了 WebGL2：同一份排块平涂一遍
+        const g = it.c.getContext('2d');
+        g.setTransform(W / w, 0, 0, H / h, 0, 0);
+        Tess.flat(g, res.data, res.n, '#8f8a82', res.back);
+        it.c.dataset.on = '';
+        return;
+      }
+      if (!it.S) it.S = R.surface();
+      it.S.size(w, h, dpr);
+      it.S.hmax = res.s * .45; it.S.blur = res.s * .5;
+      it.S.tiles(res.data, res.n);
+      it.S.back(res.back || null);
+      it.dirty = true;
+    }
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      if (!vis.size) return;
+      const r = gl(), dpr = Math.min(devicePixelRatio || 1, 2);
+      for (const it of vis) {
+        const w = it.c.clientWidth, h = it.c.clientHeight;
+        if (!w || !h) continue;
+        if (it.need || w !== it.w || h !== it.h) build(it, w, h, dpr);
+      }
+      if (!r || !r.ready()) return;
+      for (const it of vis) {
+        if (!it.S || !it.w) continue;
+        const moving = it.spec.frame ? it.spec.frame(now, it) : false;
+        if (moving) it.S.touch();
+        // 灯：指针在这一格附近就跟着指针，按住时压低贴近墙；否则停在左上方
+        const rc = it.c.getBoundingClientRect(), w = it.w, h = it.h, lk = it.spec.look || {};
+        const z0 = lk.z ?? Math.min(110, Math.max(w, h) * .32);
+        const pad = 160, near = P.has && P.x > rc.left - pad && P.x < rc.right + pad && P.y > rc.top - pad && P.y < rc.bottom + pad;
+        const inside = near && P.x > rc.left && P.x < rc.right && P.y > rc.top && P.y < rc.bottom;
+        const rest = lk.rest ? lk.rest(w, h) : [w * .3, h * .25];
+        const tx = near ? P.x - rc.left : rest[0], ty = near ? P.y - rc.top : rest[1], tz = inside && P.down ? z0 * .35 : near ? z0 : z0 * 1.15;
+        if (!it.L) it.L = { x: tx, y: ty, z: tz };
+        const L = it.L, k = REDUCED ? 1 : near ? .35 : .08;
+        const dx = tx - L.x, dy = ty - L.y, dz = tz - L.z;
+        const still = Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < .15;
+        if (still && !moving && !it.dirty) continue;
+        L.x += dx * k; L.y += dy * k; L.z += dz * (REDUCED ? 1 : .2);
+        it.dirty = false;
+        const W = it.S.W, H = it.S.H;
+        if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+        const ok = it.S.light({
+          cam: [w / 2, h * .3, Math.max(w, h) * 2.6], light: [L.x, L.y, L.z, lk.I ?? 2.6], lr: lk.lr ?? Math.max(180, Math.max(w, h) * .8),
+          lc: lk.lc || [1, .68, .42], env: lk.env || [.55, -.3, .28, 0], expo: lk.expo ?? 1.3, frame: frame++, steps: 8, grout: lk.grout || [.62, .6, .57], backGain: lk.backGain ?? 1,
+        }, 0, cv.height - H);
+        if (!ok) { it.dirty = true; continue; }
+        if (!it.ctx) it.ctx = it.c.getContext('2d');
+        it.ctx.clearRect(0, 0, W, H);
+        // GL 的视口从左下角量，画在 y = 高 − H 处，在画布上就是左上角那一块
+        it.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+        if (!('on' in it.c.dataset)) it.c.dataset.on = '';
+      }
+    }
+
+    // spec.build(w, h, stop) → { data, n, s, back }（可以是 Promise；stop() 为 true 时已经作废，返回 null）；
+    // spec.frame(now) 返回 true 表示块在动（改了 data 里的数），要重烘
+    // 闲下来的时候把还没进视口的格子先排好、烘好，共用的上下文也先建好、预热（见 Tess 的 warm）：
+    // 滚到元素库时只剩打光和拷贝，不再现排现编。一格一格来，每格中间等浏览器空闲；排块本身是切片的
+    const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 60)));
+    let preRun = false;
+    async function prebuild() {
+      if (preRun) return;
+      preRun = true;
+      await idle();
+      const r = gl();
+      if (!r) return;
+      for (let i = 0; i < 100 && !r.ready(); i++) await new Promise(res => setTimeout(res, 50));
+      if (r.failed) return;
+      await idle();
+      r.warm();
+      for (const it of items.values()) {
+        await idle();
+        const w = it.c.clientWidth, h = it.c.clientHeight;
+        if (it.S || !w || !h || it.w) continue;
+        await build(it, w, h, Math.min(devicePixelRatio || 1, 2));
+        await idle();
+        if (it.S) it.S.bake();
+      }
+    }
+    // 主图出完第一帧、淡入以后（它会发一个 mosaic-idle 事件）再开始；单独拿出去用的时候没有主图，等 3 秒
+    addEventListener('mosaic-idle', prebuild, { once: true });
+    const kick = () => setTimeout(prebuild, 3000);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', kick, { once: true }); else kick();
+
+    function mount(canvas, spec) {
+      const it = { c: canvas, spec, S: null, ctx: null, w: 0, h: 0, need: true, dirty: true, L: null };
+      items.set(canvas, it);
+      io.observe(canvas); ro.observe(canvas);
+      if (!started) { started = true; requestAnimationFrame(loop); }
+      return { rebuild() { it.need = true; }, redraw() { it.dirty = true; }, get it() { return it; } };
+    }
+    // 元素库里凡是要读像素的画布（照片、底图、取色用的小图）都建成 willReadFrequently：放在内存里，不放显卡上。
+    // 放显卡上的话，往读像素的画布上一画就得等显卡把图传回来，显卡忙的时候一格要卡好几百毫秒
+    // 从一张图上取每一块底下的平均色：先把图缩到“一块一个像素”的大小，再双线性取
+    function sampler(src, w, h, s) {
+      const sw = Math.max(2, Math.round(w / s * 2)), sh = Math.max(2, Math.round(h / s * 2));
+      const c = document.createElement('canvas');
+      c.width = sw; c.height = sh;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(src, 0, 0, sw, sh);
+      const d = g.getImageData(0, 0, sw, sh).data;
+      return (x, y) => {
+        const fx = Math.max(0, Math.min(sw - 1.001, x / w * sw - .5)), fy = Math.max(0, Math.min(sh - 1.001, y / h * sh - .5));
+        const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, o = (j * sw + i) * 4, o2 = o + sw * 4, out = [0, 0, 0];
+        for (let k = 0; k < 3; k++) out[k] = ((d[o + k] * (1 - u) + d[o + 4 + k] * u) * (1 - v) + (d[o2 + k] * (1 - u) + d[o2 + 4 + k] * u) * v) / 255;
+        return out;
+      };
+    }
+    // 照片的“轮廓距离场”：每一点离最近的颜色边界（山脊、太阳的边、脸和头发的边）有多远。
+    // 块顺着它的等值线排，就是匠人顺着形状一行行铺的做法；以前照片一律横着一行行排，看着像像素画。
+    // mask(g) 涂出能铺块的地方（窗洞、圆框）：框外的颜色不算；frame 为 true 时框的边也算一条轮廓（圆头像一圈圈贴着框走）
+    async function edgeField(src, w, h, s, mask, frame = true) {
+      const c = Math.max(1, s / 3), gw = Math.max(4, Math.ceil(w / c) + 1), gh = Math.max(4, Math.ceil(h / c) + 1), N = gw * gh;
+      // 先缩到大约一块一个点再放大回来：比一块还小的纹理（草叶、噪点、星点）不算轮廓
+      const sm = document.createElement('canvas');
+      sm.width = Math.max(2, Math.round(w / s * 1.6)); sm.height = Math.max(2, Math.round(h / s * 1.6));
+      const sg = sm.getContext('2d', { willReadFrequently: true });
+      sg.imageSmoothingQuality = 'high';
+      sg.drawImage(src, 0, 0, sm.width, sm.height);
+      const cv = document.createElement('canvas');
+      cv.width = gw; cv.height = gh;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(sm, .5, .5, w / c, h / c);   // 第 i 格对着 i·c 处（和下面取值一致）
+      const px = g.getImageData(0, 0, gw, gh).data;
+      await Tess.breathe();
+      // 颜色梯度（Sobel，三个通道合起来），再沿梯度方向只留最大的那一格，边细成一条线
+      const M = new Float32Array(N), A = new Uint8Array(N), C3 = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+      for (let p = 0; p < N; p++) for (let k = 0; k < 3; k++) C3[k][p] = px[p * 4 + k] / 255;
+      for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
+        const p = y * gw + x;
+        let gx2 = 0, gy2 = 0, sx = 0, sy = 0;
+        for (let k = 0; k < 3; k++) {
+          const C = C3[k], a = C[p - gw - 1], b = C[p - gw], cc = C[p - gw + 1], d = C[p - 1], f = C[p + 1], gg = C[p + gw - 1], hh = C[p + gw], ii = C[p + gw + 1];
+          const gx = (cc + 2 * f + ii - a - 2 * d - gg) / 4, gy = (gg + 2 * hh + ii - a - 2 * b - cc) / 4;
+          gx2 += gx * gx; gy2 += gy * gy; sx += gx; sy += gy;
+        }
+        M[p] = Math.sqrt(gx2 + gy2);
+        A[p] = Math.abs(sx) > Math.abs(sy) * 2.4 ? 0 : Math.abs(sy) > Math.abs(sx) * 2.4 ? 1 : sx * sy > 0 ? 2 : 3;
+      }
+      // 能铺块的地方：框外和框边上的颜色跳变（照片的方边、透明底）不算轮廓
+      let In = null;
+      if (mask) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, gw, gh);
+        g.setTransform(1 / c, 0, 0, 1 / c, .5, .5); g.fillStyle = '#fff';
+        mask(g);
+        const a = g.getImageData(0, 0, gw, gh).data;
+        In = new Uint8Array(N);
+        for (let p = 0; p < N; p++) In[p] = a[p * 4 + 3] > 127 ? 1 : 0;
+      }
+      const deep = p => !In || (In[p] && In[p - 1] && In[p + 1] && In[p - gw] && In[p + gw] && In[p - gw - 1] && In[p - gw + 1] && In[p + gw - 1] && In[p + gw + 1]);
+      const E = new Uint8Array(N), OFF = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
+        const p = y * gw + x, m = M[p];
+        if (m < .09 || !deep(p)) continue;
+        const [ox, oy] = OFF[A[p]];
+        if (m >= M[p + oy * gw + ox] && m > M[p - oy * gw - ox]) E[p] = 1;
+      }
+      // 孤零零的一两个点不算
+      for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
+        const p = y * gw + x;
+        if (!E[p]) continue;
+        let n = 0;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) n += (i || j) ? E[p + j * gw + i] : 0;
+        if (!n) E[p] = 2;
+      }
+      for (let p = 0; p < N; p++) if (E[p] === 2) E[p] = 0;
+      if (In && frame) for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+        const p = y * gw + x;
+        if (In[p] && ((x > 0 && !In[p - 1]) || (x < gw - 1 && !In[p + 1]) || (y > 0 && !In[p - gw]) || (y < gh - 1 && !In[p + gw]))) E[p] = 1;
+      }
+      await Tess.breathe();
+      const D = await Tess.edtAsync(E, gw, gh);
+      return (x, y) => {
+        const fx = Math.max(0, Math.min(gw - 1.001, x / c)), fy = Math.max(0, Math.min(gh - 1.001, y / c)), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, p = j * gw + i;
+        return ((D[p] * (1 - u) + D[p + 1] * u) * (1 - v) + (D[p + gw] * (1 - u) + D[p + gw + 1] * u) * v) * c;
+      };
+    }
+    // 照片上的颜色换成一块玻璃：稍微提一点饱和度，每块深浅不一
+    const glassOf = (c, R, sat = 1.18) => {
+      const m = (c[0] + c[1] + c[2]) / 3, j = .93 + .12 * R();
+      return [0, 1, 2].map(i => Math.max(0, Math.min(1, (m + (c[i] - m) * sat) * j))).concat(2);
+    };
+    // 读图：用户选的文件 → 一张画布（按 cover 裁成 w×h）
+    const loadFile = (file, w, h) => createImageBitmap(file).then(bm => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * 2); c.height = Math.round(h * 2);
+      const g = c.getContext('2d', { willReadFrequently: true }), k = Math.max(c.width / bm.width, c.height / bm.height);
+      g.drawImage(bm, (c.width - bm.width * k) / 2, (c.height - bm.height * k) / 2, bm.width * k, bm.height * k);
+      bm.close && bm.close();
+      return c;
+    });
+    return { mount, sampler, edgeField, glassOf, loadFile, REDUCED };
+  })();
+</script>
+
+<script data-part="redact">
+  /* 打码：在图上拖出一块，这一块就用手敲的玻璃块盖住；每块的颜色是底下那一片的平均色，块缝里是灰浆，看不出原来的字。
+     方块大小可调，图可以换。 */
+  (() => {
+    for (const el of document.querySelectorAll('.rd')) {
+      const pic = el.querySelector('.rd-pic'), cv = pic.querySelector('canvas'), range = el.querySelector('input[type=range]'), out = el.querySelector('output'), file = el.querySelector('input[type=file]'), undo = el.querySelector('.rd-undo');
+      // 打码的区域（占图宽高的比例）：默认盖住收件人、电话和地址
+      let rects = null, drag = null, user = null, ts = +range.value;
+      // 平滑的值噪声：格点上随机取值，格子里用 smoothstep 插值；几种尺度叠起来就是纸板、纸面的深浅
+      // 一张图几十万个点，每隔一百来行让一下主线程
+      const vnoise = async (W, H, cell, R) => {
+        const gw = Math.ceil(W / cell) + 2, gh = Math.ceil(H / cell) + 2, gv = new Float32Array(gw * gh), out = new Float32Array(W * H);
+        for (let i = 0; i < gv.length; i++) gv[i] = R();
+        for (let y = 0; y < H; y++) {
+          if ((y & 127) === 127) await Tess.breathe();
+          const fy = y / cell, j = fy | 0, v = fy - j, vs = v * v * (3 - 2 * v);
+          for (let x = 0; x < W; x++) {
+            const fx = x / cell, i = fx | 0, u = fx - i, us = u * u * (3 - 2 * u), p = j * gw + i;
+            out[y * W + x] = (gv[p] * (1 - us) + gv[p + 1] * us) * (1 - vs) + (gv[p + gw] * (1 - us) + gv[p + gw + 1] * us) * vs;
+          }
+        }
+        return out;
+      };
+      // 画面单是生成就要几十毫秒，分几段做，段和段之间让主线程喘口气（滚动、缩放的时候不卡）
+      const label = async (w, h) => {
+        // 一张贴在纸箱上的快递面单，照着拍出来的样子画：牛皮纸板有纤维、有压出来的瓦楞棱，光从左上斜着来；
+        // 封箱胶带半透明，边上有亮线、顺长有褶、里面有气泡、中间一道反光；面单纸有纹理，一角翘起来，热敏打印浓淡不匀
+        const c = document.createElement('canvas'), W2 = Math.round(w * 2), H2 = Math.round(h * 2);
+        c.width = W2; c.height = H2;
+        const g = c.getContext('2d', { willReadFrequently: true }), R = Tess.rnd(3);
+        const W1 = Math.max(8, Math.round(w)), H1 = Math.max(8, Math.round(h));
+        const tex = document.createElement('canvas');
+        tex.width = W1; tex.height = H1;
+        const tg = tex.getContext('2d', { willReadFrequently: true }), im = tg.createImageData(W1, H1), d = im.data;
+        const n1 = await vnoise(W1, H1, 90, R), n2 = await vnoise(W1, H1, 21, R), n3 = await vnoise(W1, H1, 4.5, R), n4 = await vnoise(W1, H1, 1.4, R);
+        const per = Math.max(4.5, w / 110);
+        for (let y = 0; y < H1; y++) for (let x = 0; x < W1; x++) {
+          if (!x && (y & 127) === 127) await Tess.breathe();
+          const i = y * W1 + x;
+          const lt = 1.12 - .3 * (x / W1 * .4 + y / H1 * .6);              // 左上来光，右下暗
+          const cor = 1 + .028 * Math.sin(x / per * 6.2832 + n1[i] * 2);  // 瓦楞的棱，隔着面纸隐约一道道
+          const v = (.8 + .22 * n1[i] + .1 * n2[i] + .07 * n3[i] + .06 * n4[i]) * lt * cor;
+          d[i * 4] = 166 * v; d[i * 4 + 1] = 128 * v * (.97 + .05 * n2[i]); d[i * 4 + 2] = 92 * v * (.92 + .12 * n1[i]); d[i * 4 + 3] = 255;
+        }
+        tg.putImageData(im, 0, 0);
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(tex, 0, 0, W2, H2);
+        g.scale(2, 2);
+        await Tess.breathe();
+        // 纤维：大致顺着纸的方向（横着），短短的一根根，深的浅的都有
+        for (let i = 0, n = w * h / 140; i < n; i++) {
+          if (i % 400 === 399) await Tess.breathe();
+          const x = R() * w, y = R() * h, l = 2 + R() * 14, a = (R() - .5) * .45;
+          g.strokeStyle = R() < .55 ? `rgba(78,50,24,${.07 + R() * .1})` : `rgba(238,208,165,${.06 + R() * .1})`;
+          g.lineWidth = .25 + R() * .45;
+          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * .5 * Math.cos(a), y + l * .5 * Math.sin(a) + (R() - .5) * 1.6, x + l * Math.cos(a), y + l * Math.sin(a)); g.stroke();
+        }
+        await Tess.breathe();
+        // 两片盖板中间那道缝，被胶带压着
+        const ty = h * .06, th = h * .1, seam = ty + th * .54;
+        g.fillStyle = 'rgba(38,22,8,.6)'; g.fillRect(0, seam - .5, w, 1.2);
+        g.fillStyle = 'rgba(255,232,190,.22)'; g.fillRect(0, seam - 1.5, w, .8);
+        // 封箱胶带
+        g.fillStyle = 'rgba(190,142,74,.34)'; g.fillRect(0, ty, w, th);
+        g.fillStyle = 'rgba(255,246,222,.55)'; g.fillRect(0, ty, w, .6);
+        g.fillStyle = 'rgba(58,34,10,.3)'; g.fillRect(0, ty + .6, w, .6);
+        g.fillStyle = 'rgba(58,34,10,.28)'; g.fillRect(0, ty + th - .7, w, .7);
+        g.fillStyle = 'rgba(255,246,222,.4)'; g.fillRect(0, ty + th, w, .5);
+        for (let i = 0; i < 9; i++) {      // 顺长的褶：一道亮一道暗贴着
+          const y = ty + th * (.12 + .76 * R()), x = R() * w * .9, l = w * (.08 + .3 * R()), k = (R() - .5) * 1.4;
+          g.lineWidth = .5;
+          g.strokeStyle = 'rgba(255,248,228,.32)'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y + k, x + l, y); g.stroke();
+          g.strokeStyle = 'rgba(70,42,14,.2)'; g.beginPath(); g.moveTo(x, y + .7); g.quadraticCurveTo(x + l / 2, y + k + .7, x + l, y + .7); g.stroke();
+        }
+        for (let i = 0; i < 16; i++) {     // 气泡
+          const x = R() * w, y = ty + th * (.15 + .7 * R()), rx = 1 + R() * 3.5, ry = rx * (.5 + .4 * R());
+          g.fillStyle = 'rgba(255,240,210,.13)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
+          g.strokeStyle = 'rgba(255,250,235,.45)'; g.lineWidth = .4; g.beginPath(); g.ellipse(x, y, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.7); g.stroke();
+        }
+        const shine = g.createLinearGradient(w * .18, 0, w * .62, 0);
+        shine.addColorStop(0, 'rgba(255,250,236,0)'); shine.addColorStop(.45, 'rgba(255,250,236,.26)'); shine.addColorStop(.55, 'rgba(255,250,236,.3)'); shine.addColorStop(1, 'rgba(255,250,236,0)');
+        g.fillStyle = shine; g.fillRect(0, ty + 1, w, th - 2);
+        const lw = Math.min(w * .82, h * 1.25), lh = lw * .62;
+        // 面单底下一层软影子，右下角翘起来一点（那儿影子更深更远）：先画在一张很小的图上，放大回来就是软的
+        {
+          const k = 7, sc = document.createElement('canvas');
+          sc.width = Math.ceil(w / k) + 2; sc.height = Math.ceil(h / k) + 2;
+          const sg = sc.getContext('2d', { willReadFrequently: true });
+          sg.scale(1 / k, 1 / k); sg.translate(w * .5, h * .54); sg.rotate(-.025);
+          sg.fillStyle = 'rgba(28,14,2,.5)';
+          sg.beginPath(); sg.moveTo(-lw / 2 + 1, -lh / 2 + 4); sg.lineTo(lw / 2 + 2, -lh / 2 + 4); sg.lineTo(lw / 2 + 7, lh / 2 + 10); sg.lineTo(-lw / 2 + 2, lh / 2 + 5); sg.closePath(); sg.fill();
+          g.drawImage(sc, 0, 0, sc.width * k, sc.height * k);
+        }
+        g.save();
+        g.translate(w * .5, h * .54); g.rotate(-.025);
+        g.fillStyle = '#f1eee6'; g.fillRect(-lw / 2, -lh / 2, lw, lh);
+        g.save();
+        g.beginPath(); g.rect(-lw / 2, -lh / 2, lw, lh); g.clip();
+        // 纸面的纹理：细的纤维点 + 左上亮右下暗
+        g.globalAlpha = .2; g.globalCompositeOperation = 'luminosity';
+        g.drawImage(tex, -lw / 2, -lh / 2, lw, lh);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        const pl = g.createLinearGradient(-lw / 2, -lh / 2, lw / 2, lh / 2);
+        pl.addColorStop(0, 'rgba(255,255,255,.18)'); pl.addColorStop(.6, 'rgba(255,255,255,0)'); pl.addColorStop(1, 'rgba(70,50,30,.12)');
+        g.fillStyle = pl; g.fillRect(-lw / 2, -lh / 2, lw, lh);
+        // 一道斜着的折痕
+        g.lineWidth = .6;
+        g.strokeStyle = 'rgba(110,90,70,.22)'; g.beginPath(); g.moveTo(-lw * .5, lh * .18); g.quadraticCurveTo(-lw * .1, lh * .06, lw * .2, lh * .5); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(-lw * .5, lh * .18 - .8); g.quadraticCurveTo(-lw * .1, lh * .06 - .8, lw * .2 - .6, lh * .5); g.stroke();
+        // 翘起的一角：越往角越暗，角上一道亮边
+        const cg2 = g.createLinearGradient(lw / 2 - lw * .1, lh / 2 - lh * .1, lw / 2, lh / 2);
+        cg2.addColorStop(0, 'rgba(60,40,20,0)'); cg2.addColorStop(1, 'rgba(60,40,20,.16)');
+        g.fillStyle = cg2; g.beginPath(); g.moveTo(lw / 2 - lw * .16, lh / 2); g.lineTo(lw / 2, lh / 2 - lh * .22); g.lineTo(lw / 2, lh / 2); g.fill();
+        g.restore();
+        const x0 = -lw / 2 + lw * .06, f = lw / 26;
+        g.fillStyle = '#1d1b19';
+        g.font = `700 ${f * 1.1}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        g.fillText('标准快件', x0, -lh / 2 + f * 1.8);
+        // 条码
+        let bx = x0 + lw * .45;
+        for (let i = 0; i < 46; i++) { const bwid = (R() < .5 ? 1 : 2) * lw / 300; g.fillRect(bx, -lh / 2 + f * .7, bwid, f * 1.6); bx += bwid + lw / 300 * (1 + (R() * 2 | 0)); }
+        g.fillRect(-lw / 2 + lw * .04, -lh / 2 + f * 3, lw * .92, 1.2);
+        g.font = `400 ${f * .82}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        g.fillStyle = '#55504a'; g.fillText('收', x0, -lh / 2 + f * 4.6);
+        g.fillStyle = '#1d1b19'; g.font = `700 ${f * 1.05}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        g.fillText('林小满   138 0013 5926', x0 + f * 1.6, -lh / 2 + f * 4.7);
+        const w1 = g.measureText('林小满   138 0013 5926').width;
+        g.font = `400 ${f * .9}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        g.fillText('江南路 128 号 云栖小区 7 栋 2 单元 1602', x0 + f * 1.6, -lh / 2 + f * 6.2);
+        const w2 = g.measureText('江南路 128 号 云栖小区 7 栋 2 单元 1602').width;
+        g.fillText('滨湖区  邮编 214000', x0 + f * 1.6, -lh / 2 + f * 7.5);
+        // 默认打码的两块：收件人和电话一块，地址一块（面单是歪着贴的，按转过的四个角取外框）
+        const box = (bx0, by0, bx1, by1) => {
+          const cs = Math.cos(-.025), sn = Math.sin(-.025), xs = [], ys = [];
+          for (const [x, y] of [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]]) { xs.push(w * .5 + x * cs - y * sn); ys.push(h * .54 + x * sn + y * cs); }
+          const l = Math.min(...xs), t = Math.min(...ys);
+          return [l / w, t / h, (Math.max(...xs) - l) / w, (Math.max(...ys) - t) / h];
+        };
+        c.rects = [box(x0 + f * 1.2, -lh / 2 + f * 3.45, x0 + f * 2 + w1, -lh / 2 + f * 5.15), box(x0 + f * 1.2, -lh / 2 + f * 5.2, x0 + f * 2 + w2, -lh / 2 + f * 7.95)];
+        g.fillRect(-lw / 2 + lw * .04, -lh / 2 + f * 8.6, lw * .92, 1.2);
+        g.fillStyle = '#55504a'; g.font = `400 ${f * .82}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        g.fillText('寄', x0, -lh / 2 + f * 10);
+        g.fillStyle = '#1d1b19'; g.fillText(`${BRAND} 旗舰店  ·  400 820 1234`, x0 + f * 1.6, -lh / 2 + f * 10.1);
+        // 二维码
+        const qx = lw / 2 - lw * .26, qy = -lh / 2 + f * 10.8, qs = lw * .2, n = 21;
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+          const fin = (a, b) => a < 7 && b < 7;
+          const on = fin(i, j) || fin(n - 1 - i, j) || fin(i, n - 1 - j) ? (Math.max(Math.abs((i < 7 ? i : n - 1 - i) - 3), Math.abs((j < 7 ? j : n - 1 - j) - 3)) !== 2) : R() < .48;
+          if (on) g.fillRect(qx + i * qs / n, qy + j * qs / n, qs / n + .3, qs / n + .3);
+        }
+        g.font = `400 ${f * .72}px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`;
+        g.fillStyle = '#6a645c';
+        g.fillText('签收前请当面验货', x0, lh / 2 - f * 1.2);
+        // 热敏打印头走过留下的浓淡：几道横着的浅条，字淡一点、纸几乎看不出来
+        g.beginPath(); g.rect(-lw / 2, -lh / 2, lw, lh); g.clip();
+        for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(241,238,230,${.1 + R() * .18})`; g.fillRect(-lw / 2, -lh / 2 + R() * lh, lw, .6 + R() * 2.2); }
+        g.restore();
+        await Tess.breathe();
+        // 整张“照片”盖一层颗粒：像手机拍的，不是矢量图
+        const gr = tg.createImageData(W1, H1);
+        for (let i = 0; i < W1 * H1; i++) { const v = 128 + (R() - .5) * 90; gr.data[i * 4] = gr.data[i * 4 + 1] = gr.data[i * 4 + 2] = v; gr.data[i * 4 + 3] = 255; }
+        tg.putImageData(gr, 0, 0);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = .07; g.globalCompositeOperation = 'overlay';
+        g.drawImage(tex, 0, 0, W2, H2);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        return c;
+      };
+      let photo = null, pw = 0, ph = 0, smp = null, smpTs = 0;
+      const h = Cells.mount(cv, {
+        look: { z: 150, I: 2.2, env: [.5, -.3, .28, 0], backGain: 1.25, lc: [1, .9, .8], lr: 560 },
+        async build(w, hh, stop) {
+          if (!photo || pw !== w || ph !== hh) { photo = user ? user : await label(w, hh); pw = w; ph = hh; smp = null; if (!rects) rects = photo.rects.slice(); await Tess.breathe(); if (stop()) return null; }
+          const all = drag ? rects.concat([drag]) : rects;
+          const px = all.map(([x, y, rw, rh]) => [Math.min(x, x + rw) * w, Math.min(y, y + rh) * hh, Math.abs(rw) * w, Math.abs(rh) * hh]).filter(r => r[2] > ts * .8 && r[3] > ts * .8);
+          // 取色的小图只在换图、换方块大小时重做（拖框的时候每动一下都要重排，这一步省下来）
+          if (!smp || smpTs !== ts) { smp = Cells.sampler(photo, w, hh, ts); smpTs = ts; }
+          const regions = px.map(([x, y, rw, rh]) => ({
+            paint: g => g.fillRect(x, y, rw, rh), size: ts, gap: .1, rows: 1, flow: (fx, fy) => fy, phase: y % ts, len: 1, tilt: .8,
+            color: (t, R) => Cells.glassOf(smp(t.x, t.y), R, 1.1),
+          }));
+          const res = regions.length ? await Tess.layoutAsync({ seed: 5, cell: ts / 3.4, w, h: hh, regions }, stop) : { data: new Float32Array(16), n: 0 };
+          if (!res) return null;
+          // 底图：照片本身，打码的地方挖空（块缝里露的是灰浆，不是照片）
+          const b = document.createElement('canvas');
+          b.width = photo.width; b.height = photo.height;
+          const g = b.getContext('2d', { willReadFrequently: true });
+          g.drawImage(photo, 0, 0);
+          g.globalCompositeOperation = 'destination-out';
+          const k = b.width / w;
+          for (const [x, y, rw, rh] of px) g.fillRect(x * k, y * k, rw * k, rh * k);
+          return { data: res.data, n: res.n, s: ts, back: b };
+        },
+      });
+      range.addEventListener('input', () => { ts = +range.value; out.value = ts; h.rebuild(); });
+      file.addEventListener('change', () => {
+        const f = file.files[0];
+        if (!f) return;
+        Cells.loadFile(f, cv.clientWidth, cv.clientHeight).then(c => { user = c; photo = null; rects = [[.3, .3, .4, .4]]; h.rebuild(); });
+        file.value = '';
+      });
+      undo.addEventListener('click', () => { if (rects.length) { rects.pop(); h.rebuild(); } });
+      // 在图上拖出一块：拖的时候块一边铺一边跟着长
+      const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+      pic.addEventListener('pointerdown', e => { if (e.button) return; const p = pt(e); drag = [p[0], p[1], 0, 0]; pic.setPointerCapture(e.pointerId); });
+      pic.addEventListener('pointermove', e => { if (!drag) return; const p = pt(e); drag[2] = Math.max(-drag[0], Math.min(1 - drag[0], p[0] - drag[0])); drag[3] = Math.max(-drag[1], Math.min(1 - drag[1], p[1] - drag[1])); h.rebuild(); });
+      const end = () => { if (!drag) return; if (Math.abs(drag[2]) > .03 && Math.abs(drag[3]) > .03) { rects.push(drag); if (rects.length > 6) rects.shift(); } drag = null; h.rebuild(); };
+      pic.addEventListener('pointerup', end);
+      pic.addEventListener('pointercancel', end);
+    }
+  })();
+</script>
+
+<script data-part="progress">
+  /* 铺块进度：槽里一块块铺上去。没铺到的地方露着灰浆，灰浆上有赭石画的一道起稿线。
+     value 是 0–1，设了以后新块一块接一块落进去（每块从小长到大、歪着落下再摆正）。 */
+  (() => {
+    for (const el of document.querySelectorAll('.pg-bar')) {
+      const cv = el.querySelector('canvas'), kind = el.dataset.kind || 'gold';
+      const valEl = el.closest('.pg-item').querySelector('.pg-val');
+      let value = +el.dataset.value || 0, order = [], pres = null, res = null;
+      const gold = (t, R) => { const v = R(), k = .9 + .12 * R(), w = R(); return v < .04 ? [.68, .55, .34, 1] : [k, (.83 + .07 * w) * k, (.5 + .16 * w) * k, 1]; };
+      const blue = (t, R) => { const j = .88 + .18 * R(), v = R(); const c = v < .12 ? [.16, .45, .58] : v < .3 ? [.2, .34, .72] : [.15, .26, .6]; return [c[0] * j, c[1] * j, c[2] * j, 2]; };
+      const h = Cells.mount(cv, {
+        look: { z: 70, I: 2.4, env: [.55, -.3, .28, 0], lr: 420 },
+        async build(w, hh, stop) {
+          const e = Math.max(3.2, hh * .17), s = (hh - e * 2) / 2.08, r = hh / 2;
+          const nr = await Tess.layoutAsync({
+            seed: 9, cell: Math.min(s, e) / 4.5, w, h: hh,
+            regions: [
+              // 槽沿：一圈深色的边
+              { paint: g => { g.beginPath(); g.roundRect(0, 0, w, hh, r); g.fill(); }, size: e * .9, gap: .1, len: 1.9, color: (t, R) => { const j = .85 + .2 * R(); return [.08 * j, .11 * j, .3 * j, 2]; } },
+              // 槽里：两行，顺着槽走
+              { paint: g => { g.beginPath(); g.roundRect(e, e, w - e * 2, hh - e * 2, (r - e) * .45); g.fill(); }, size: s, gap: .12, color: kind === 'gold' ? gold : blue, len: 1.05 },
+            ],
+          }, stop);
+          if (!nr) return null;
+          res = nr;
+          // 槽里的块按从左到右的顺序一块块铺
+          order = [];
+          for (let i = 0; i < res.n; i++) if (res.meta[i * 6] === 2) order.push(i);
+          order.sort((a, b) => res.meta[a * 6 + 3] - res.meta[b * 6 + 3]);
+          pres = new Float32Array(res.n).fill(1);
+          for (const i of order) { pres[i] = res.meta[i * 6 + 3] <= value * w ? 1 : 0; res.data[i * 16 + 15] = pres[i]; }
+          // 底图：灰浆上一道起稿线和十格刻度
+          const b = document.createElement('canvas');
+          b.width = Math.round(w * 2); b.height = Math.round(hh * 2);
+          const g = b.getContext('2d', { willReadFrequently: true });
+          g.scale(2, 2);
+          g.strokeStyle = 'rgba(150,62,34,.75)'; g.lineWidth = 1.1; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(e * 2, hh / 2); g.lineTo(w - e * 2, hh / 2); g.stroke();
+          for (let i = 1; i < 10; i++) { g.beginPath(); g.moveTo(w * i / 10, hh / 2 - s * .45); g.lineTo(w * i / 10, hh / 2 + s * .45); g.stroke(); }
+          h.w = w;
+          return { data: res.data, n: res.n, s, back: b };
+        },
+        frame(now) {
+          if (!res) return false;
+          let moving = false;
+          const w = h.w;
+          // 每块落进去要 0.28 秒；后面的块等前面的落到一半再落
+          let gate = 1;
+          for (const i of order) {
+            const want = res.meta[i * 6 + 3] <= value * w ? 1 : 0;
+            let p = pres[i];
+            if (want > p) { if (gate < .5) break; p = Math.min(1, p + .06); }
+            else if (want < p) p = Math.max(0, p - .2);
+            gate = p;
+            if (p !== pres[i]) {
+              pres[i] = p; moving = true;
+              const o = i * 16;
+              res.data[o + 15] = p < .02 ? 0 : .3 + .7 * p;
+            }
+          }
+          return moving;
+        },
+      });
+      // value 属性：外面直接设，比如 bar.value = .42
+      Object.defineProperty(el, 'value', {
+        get: () => value,
+        set: v => { value = Math.max(0, Math.min(1, +v || 0)); el.setAttribute('aria-valuenow', Math.round(value * 100)); if (valEl) valEl.textContent = valEl.dataset.fmt ? valEl.dataset.fmt.replace('{}', Math.round(value * 100)) : `${Math.round(value * 100)}%`; },
+      });
+      el.value = value;
+      // 演示：上传进度忽快忽慢地走到头，停一会儿再从头来；减少动态时停在 64%
+      if (el.dataset.demo !== undefined) {
+        if (Cells.REDUCED) el.value = .64;
+        else {
+          let v = 0, hold = 0, last = 0, seen = false;
+          new IntersectionObserver(es => es.forEach(e => { seen = e.isIntersecting; })).observe(el);
+          const step = now => {
+            requestAnimationFrame(step);
+            const dt = Math.min(.1, (now - (last || now)) / 1000);
+            last = now;
+            if (!seen) return;
+            if (hold > 0) { hold -= dt; if (hold <= 0 && v >= 1) v = 0; el.value = v; return; }
+            v += dt * (.05 + .09 * (Math.sin(now * .0013) * .5 + .5));
+            if (v >= 1) { v = 1; hold = 1.8; }
+            el.value = v;
+          };
+          requestAnimationFrame(step);
+        }
+      }
+    }
+  })();
+</script>
+
+<script data-part="badges">
+  /* 成就墙：金底上一排排圆章。解锁的章用彩色玻璃铺满图案；没解锁的只有一圈章框，里面是灰浆和赭石画的起稿线。
+     点一个没解锁的章（或者调 el.unlock(序号)），块从中心一圈圈铺出去。 */
+  (() => {
+    const MOTIF = {
+      leaf: g => { g.moveTo(0, -.78); g.bezierCurveTo(.62, -.4, .58, .38, 0, .72); g.bezierCurveTo(-.58, .38, -.62, -.4, 0, -.78); },
+      flame: g => { g.moveTo(.05, -.82); g.bezierCurveTo(.5, -.3, .66, .1, .5, .42); g.bezierCurveTo(.36, .74, -.36, .78, -.5, .44); g.bezierCurveTo(-.64, .1, -.34, -.12, -.16, -.42); g.bezierCurveTo(-.12, -.14, .05, -.12, .08, -.3); g.bezierCurveTo(.12, -.5, .02, -.66, .05, -.82); },
+      // 图案要比块粗得多才铺得进去：五角星的芒根宽、月牙够厚、鱼身够胖
+      star: g => { for (let i = 0; i < 10; i++) { const r = i % 2 ? .44 : .9, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r + .06); } g.closePath(); },
+      moon: g => { g.arc(-.04, .03, .72, 0, Math.PI * 2); g.moveTo(.92, -.19); g.arc(.34, -.19, .58, 0, Math.PI * 2, true); },
+      fish: g => { g.moveTo(-.8, .02); g.bezierCurveTo(-.5, -.62, .22, -.6, .46, -.02); g.lineTo(.86, -.42); g.quadraticCurveTo(.74, .02, .86, .44); g.lineTo(.46, .06); g.bezierCurveTo(.22, .62, -.5, .62, -.8, .02); },
+      gem: g => { g.moveTo(-.62, -.22); g.lineTo(-.32, -.6); g.lineTo(.32, -.6); g.lineTo(.62, -.22); g.lineTo(0, .72); g.closePath(); },
+    };
+    const PAL = {
+      leaf: [[.08, .3, .16], [.16, .5, .26], [.36, .64, .3]], flame: [[.55, .08, .06], [.86, .3, .08], [.98, .72, .26]], star: [[.95, .93, .86], [.95, .93, .86], [.95, .93, .86]],
+      moon: [[.74, .52, .14], [.93, .74, .26], [.99, .87, .48]], fish: [[.06, .32, .38], [.12, .5, .55], [.4, .72, .7]], gem: [[.38, .04, .08], [.66, .1, .14], [.86, .3, .32]],
+    };
+    for (const el of document.querySelectorAll('.bd')) {
+      const cv = el.querySelector('canvas'), btns = [...el.querySelectorAll('.bd-item')];
+      let res = null, groups = [], pres = null, anim = [], sketch = null;
+      const on = i => btns[i].getAttribute('aria-pressed') === 'true';
+      const h = Cells.mount(cv, {
+        look: { z: 140, I: 2.6, env: [.55, -.32, .3, 0] },
+        async build(w, hh, stop) {
+          const cr = cv.getBoundingClientRect();
+          const meds = btns.map(b => { const r = b.querySelector('.bd-medal').getBoundingClientRect(); return { x: r.left - cr.left + r.width / 2, y: r.top - cr.top + r.height / 2, r: r.width / 2, m: b.dataset.motif }; });
+          const tags = btns.map(b => { const r = b.querySelector('.bd-tag').getBoundingClientRect(); return [r.left - cr.left, r.top - cr.top, r.width, r.height]; });
+          const rm = Math.min(...meds.map(m => m.r));
+          const s = Math.max(3.6, Math.min(8.5, rm / 6.2)), bw = s * 1.9;
+          const near = t => { let best = 0, bd = 1e9; meds.forEach((m, i) => { const d = Math.hypot(t.x - m.x, t.y - m.y); if (d < bd) { bd = d; best = i; } }); return best; };
+          const gold = (t, R) => { const v = R(), k = .88 + .14 * R(), q = R(); return v < .05 ? [.66, .53, .33, 1] : [k, (.83 + .07 * q) * k, (.5 + .16 * q) * k, 1]; };
+          const nr = await Tess.layoutAsync({
+            seed: 17, cell: s * .62 / 3.4, w, h: hh,
+            regions: [
+              { paint: g => g.fillRect(-10, -10, w + 20, hh + 20), size: s * 1.15, gap: .13, rows: 2, flow: (x, y) => y, color: gold },
+              // 名字牌：深色的石头（板岩黑、墨绿黑、深褐几种），顺着牌子的边一圈圈排；金底的行在牌子外面绕过去
+              { paint: g => { g.beginPath(); for (const [x, y, tw, th] of tags) g.roundRect(x, y, tw, th, Math.min(th / 2, s * 1.6)); g.fill(); }, size: s * .72, gap: .1, len: 1.2, tilt: .6, sliver: true,
+                color: (t, R) => { const j = .8 + .4 * R(), v = R(); const c = v < .2 ? [.1, .135, .125] : v < .35 ? [.17, .125, .1] : [.13, .125, .118]; return [c[0] * j, c[1] * j, c[2] * j, 3]; } },
+              { paint: g => { for (const m of meds) { g.beginPath(); g.arc(m.x, m.y, m.r, 0, Math.PI * 2); g.arc(m.x, m.y, m.r - bw, 0, Math.PI * 2, true); g.fill(); } }, size: s, gap: .12,
+                color: (t, R) => { const m = meds[near(t)], j = .9 + .14 * R(); return Math.hypot(t.x - m.x, t.y - m.y) > m.r - bw * .5 ? [.4 * j, .07 * j, .08 * j, 2] : [.93 * j, .9 * j, .82 * j, 3]; } },
+              { paint: g => { for (const m of meds) { g.beginPath(); g.arc(m.x, m.y, m.r - bw, 0, Math.PI * 2); g.fill(); } }, size: s * .95, gap: .12,
+                color: (t, R) => { const j = .86 + .2 * R(), v = R(); const c = v < .1 ? [.18, .3, .62] : [.08, .13, .34]; return [c[0] * j, c[1] * j, c[2] * j, 2]; } },
+              // 图案用小一号的块（匠人拼细处也换小块），尖角专门敲尖块，窄处拿碎片补满
+              { paint: g => { for (const m of meds) { const k = (m.r - bw) * .9; g.save(); g.translate(m.x, m.y); g.scale(k, k); g.beginPath(); MOTIF[m.m](g); g.restore(); g.fill('evenodd'); } }, size: s * .62, gap: .11, tilt: .8, tips: true, sliver: true, len: .95,
+                color: (t, R) => { const p = PAL[meds[near(t)].m], j = .9 + .14 * R(); const c = p[Math.min(2, Math.max(0, t.k))]; if (meds[near(t)].m === 'star') { const q = R(); return [j, (.84 + .06 * q) * j, (.52 + .14 * q) * j, 1]; } return [c[0] * j, c[1] * j, c[2] * j, 2]; } },
+            ],
+          }, stop);
+          if (!nr) return null;
+          res = nr;
+          // 每个章里面的块（底和图案），按离中心多远排好，解锁时照这个顺序一块块铺
+          groups = meds.map(() => []);
+          for (let i = 0; i < res.n; i++) {
+            const r = res.meta[i * 6];
+            if (r < 4) continue;
+            const t = { x: res.meta[i * 6 + 3], y: res.meta[i * 6 + 4] }, k = near(t), m = meds[k];
+            groups[k].push([i, Math.hypot(t.x - m.x, t.y - m.y) / m.r + Math.atan2(t.y - m.y, t.x - m.x) / Math.PI * .03]);
+          }
+          groups.forEach(g => g.sort((a, b) => a[1] - b[1]));
+          pres = new Float32Array(res.n).fill(1);
+          groups.forEach((g, k) => { if (!on(k)) for (const [i] of g) { pres[i] = 0; res.data[i * 16 + 15] = 0; } });
+          anim = [];
+          // 起稿线：没解锁的章，图案用赭石描在灰浆上；解锁铺满以后块缝里不该再露出起稿线，就不画了
+          sketch = () => {
+            const b = document.createElement('canvas');
+            b.width = Math.round(w * 2); b.height = Math.round(hh * 2);
+            const g = b.getContext('2d', { willReadFrequently: true });
+            g.scale(2, 2);
+            // 名字牌那一块的灰缝用深色的浆，块缝不会在字后面亮成一张网
+            g.fillStyle = '#2a2520';
+            for (const [x, y, tw, th] of tags) { g.beginPath(); g.roundRect(x + 1, y + 1, tw - 2, th - 2, Math.min(th / 2, s * 1.6)); g.fill(); }
+            g.strokeStyle = 'rgba(146,58,32,.8)'; g.lineWidth = 1.2; g.lineJoin = 'round';
+            meds.forEach((m, i) => {
+              if (on(i)) return;
+              const k = (m.r - bw) * .9;
+              g.save(); g.translate(m.x, m.y); g.scale(k, k); g.beginPath(); MOTIF[m.m](g); g.restore(); g.stroke();
+              g.setLineDash([2, 3]); g.beginPath(); g.arc(m.x, m.y, m.r - bw * 1.25, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+            });
+            return b;
+          };
+          return { data: res.data, n: res.n, s, back: sketch() };
+        },
+        frame(now) {
+          if (!anim.length) return false;
+          let moving = false;
+          anim = anim.filter(a => {
+            const g = groups[a.k], el2 = (now - a.t0) / 1000;
+            let done = true;
+            g.forEach(([i], j) => {
+              const p = Math.max(0, Math.min(1, (el2 - j / g.length * .9) / .22));
+              if (p < 1) done = false;
+              if (p !== pres[i]) { pres[i] = p; res.data[i * 16 + 15] = p < .02 ? 0 : .3 + .7 * p; moving = true; }
+            });
+            // 铺满了：把这个章的起稿线从底图上擦掉
+            if (done && h.it.S) h.it.S.back(sketch());
+            return !done;
+          });
+          return moving;
+        },
+      });
+      const unlock = i => {
+        const b = btns[i];
+        if (!b || on(i)) return;
+        b.setAttribute('aria-pressed', 'true');
+        const d = new Date(), sm = b.querySelector('small');
+        if (sm) sm.textContent = `${d.getMonth() + 1}月${d.getDate()}日`;
+        // 开不了 WebGL 的退路画面是一张静态的画：按新的状态重画一张
+        if (!h.it.S) { h.rebuild(); return; }
+        if (Cells.REDUCED) { for (const [k] of groups[i]) { pres[k] = 1; res.data[k * 16 + 15] = 1; } h.it.S.touch(); h.it.S.back(sketch()); h.redraw(); return; }
+        anim.push({ k: i, t0: performance.now() });
+      };
+      btns.forEach((b, i) => b.addEventListener('click', () => unlock(i)));
+      el.unlock = unlock;
+      // 名字改长了、字体换了，名字牌大小一变就重排（刚开始观察时的那一次回调不算）
+      const seen = new WeakSet();
+      const tro = new ResizeObserver(es => { let ch = false; for (const e of es) { if (seen.has(e.target)) ch = true; else seen.add(e.target); } if (ch) h.rebuild(); });
+      btns.forEach(b => tro.observe(b.querySelector('.bd-tag')));
+    }
+  })();
+</script>
+
+<script data-part="collage">
+  /* 拼贴相册：金墙上开几扇拱窗，每扇里一张照片用小块拼出来（一圈顺着窗框，里面一行行横着走），窗框是白石和深红两圈。
+     点一扇窗换成自己的照片。 */
+  (() => {
+    // 演示用的三张“照片”，程序画的
+    const SCENE = {
+      sea(g, w, h) {
+        const sky = g.createLinearGradient(0, 0, 0, h * .62);
+        sky.addColorStop(0, '#1d2f63'); sky.addColorStop(.45, '#6a5a8a'); sky.addColorStop(.8, '#e98f62'); sky.addColorStop(1, '#f7c56d');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h * .62);
+        g.fillStyle = '#ffe2a0'; g.beginPath(); g.arc(w * .56, h * .56, Math.min(w, h) * .09, 0, 7); g.fill();
+        g.fillStyle = '#3a2f4a'; g.beginPath(); g.moveTo(0, h * .62); g.lineTo(w * .08, h * .55); g.lineTo(w * .2, h * .57); g.lineTo(w * .3, h * .62); g.fill();
+        const sea = g.createLinearGradient(0, h * .62, 0, h);
+        sea.addColorStop(0, '#5b4f73'); sea.addColorStop(.3, '#2b3a66'); sea.addColorStop(1, '#101c3c');
+        g.fillStyle = sea; g.fillRect(0, h * .62, w, h * .38);
+        const R = Tess.rnd(4);
+        for (let i = 0; i < 70; i++) { const y = h * (.63 + R() * .37), sp = (y - h * .6) / h; g.fillStyle = `rgba(255,${190 + R() * 50 | 0},120,${.5 + R() * .4})`; g.fillRect(w * .56 - w * sp * (.15 + R() * .2), y, w * sp * (.1 + R() * .3), h * .012); }
+      },
+      peak(g, w, h) {
+        const sky = g.createLinearGradient(0, 0, 0, h * .55);
+        sky.addColorStop(0, '#2f6fb5'); sky.addColorStop(1, '#a9d0ec');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#7b8aa0'; g.beginPath(); g.moveTo(-w * .1, h * .6); g.lineTo(w * .32, h * .2); g.lineTo(w * .5, h * .38); g.lineTo(w * .7, h * .14); g.lineTo(w * 1.1, h * .6); g.fill();
+        g.fillStyle = '#f2f5f8'; g.beginPath(); g.moveTo(w * .25, h * .27); g.lineTo(w * .32, h * .2); g.lineTo(w * .4, h * .3); g.lineTo(w * .35, h * .29); g.lineTo(w * .31, h * .33); g.fill();
+        g.beginPath(); g.moveTo(w * .62, h * .22); g.lineTo(w * .7, h * .14); g.lineTo(w * .8, h * .25); g.lineTo(w * .73, h * .24); g.lineTo(w * .68, h * .29); g.fill();
+        g.fillStyle = '#1f4a34';
+        const R = Tess.rnd(8);
+        for (let x = -10; x < w + 10; x += w * .035) { const t = h * (.5 + R() * .08); g.beginPath(); g.moveTo(x, h * .64); g.lineTo(x + w * .025, t); g.lineTo(x + w * .05, h * .64); g.fill(); }
+        g.fillStyle = '#2a5a6e'; g.fillRect(0, h * .64, w, h * .36);
+        g.globalAlpha = .55; g.save(); g.translate(0, h * 1.28); g.scale(1, -1);
+        g.fillStyle = '#6b7b90'; g.beginPath(); g.moveTo(-w * .1, h * .6); g.lineTo(w * .32, h * .2); g.lineTo(w * .5, h * .38); g.lineTo(w * .7, h * .14); g.lineTo(w * 1.1, h * .6); g.fill();
+        g.restore(); g.globalAlpha = 1;
+        g.fillStyle = '#1b3f4c'; g.fillRect(0, h * .86, w, h * .14);
+      },
+      field(g, w, h) {
+        const sky = g.createLinearGradient(0, 0, 0, h * .5);
+        sky.addColorStop(0, '#4b8fd0'); sky.addColorStop(1, '#cfe6f3');
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(255,255,255,.9)'; for (const [x, y, r] of [[.25, .16, .08], [.33, .14, .1], [.42, .17, .07], [.75, .1, .06], [.82, .12, .08]]) { g.beginPath(); g.ellipse(w * x, h * y, w * r, h * r * .6, 0, 0, 7); g.fill(); }
+        g.fillStyle = '#7fa64a'; g.beginPath(); g.moveTo(0, h * .52); g.quadraticCurveTo(w * .4, h * .4, w, h * .5); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+        g.fillStyle = '#5a8a36'; g.beginPath(); g.moveTo(0, h * .66); g.quadraticCurveTo(w * .6, h * .56, w, h * .7); g.lineTo(w, h); g.lineTo(0, h); g.fill();
+        const R = Tess.rnd(12);
+        for (let i = 0; i < 140; i++) { const y = h * (.6 + R() * .4), r = 1.2 + (y / h - .6) * 9 * R(); g.fillStyle = R() < .8 ? '#d33a2a' : '#f2c84a'; g.beginPath(); g.arc(R() * w, y, r, 0, 7); g.fill(); }
+        g.fillStyle = '#efe7d6'; g.fillRect(w * .66, h * .42, w * .12, h * .1); g.fillStyle = '#9a3b2b'; g.beginPath(); g.moveTo(w * .64, h * .43); g.lineTo(w * .72, h * .36); g.lineTo(w * .8, h * .43); g.fill();
+      },
+    };
+    for (const el of document.querySelectorAll('.cl')) {
+      const cv = el.querySelector('canvas'), slots = [...el.querySelectorAll('.cl-slot')], file = el.querySelector('input[type=file]');
+      const user = [];
+      let pick = 0;
+      // 拱窗：上面半个椭圆（宽的一半、拱高 a），下面是直的；e 是往外扩多少（画窗框用）
+      const archE = (g, r, e) => { const x = r.x - e, y = r.y - e, w2 = r.w + e * 2, h2 = r.h + e * 2, a = Math.min(w2 / 2, h2 * .42); g.moveTo(x, y + h2); g.lineTo(x, y + a); g.ellipse(x + w2 / 2, y + a, w2 / 2, a, 0, Math.PI, Math.PI * 2); g.lineTo(x + w2, y + h2); g.closePath(); };
+      const h = Cells.mount(cv, {
+        look: { z: 150, I: 2.6, env: [.55, -.3, .3, 0] },
+        async build(w, hh, stop) {
+          const cr = cv.getBoundingClientRect();
+          const rs = slots.map(b => { const r = b.getBoundingClientRect(); return { x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height }; });
+          const s = Math.max(4, Math.min(8, Math.min(w, hh) / 46)), sp = Math.max(3.2, s * .62), bw = s * 1.9;
+          // 三张照片按窗的位置拼成一张，算轮廓：块顺着地平线、山脊、太阳的边一行行走
+          const comp = document.createElement('canvas');
+          comp.width = Math.round(w * 2); comp.height = Math.round(hh * 2);
+          const cg = comp.getContext('2d', { willReadFrequently: true });
+          const pics = rs.map((r, i) => {
+            const c = document.createElement('canvas');
+            c.width = Math.round(r.w * 2); c.height = Math.round(r.h * 2);
+            const g = c.getContext('2d', { willReadFrequently: true });
+            if (user[i]) g.drawImage(user[i], 0, 0, c.width, c.height);
+            else { g.scale(2, 2); SCENE[slots[i].dataset.scene](g, r.w, r.h); }
+            cg.drawImage(c, r.x * 2, r.y * 2, r.w * 2, r.h * 2);
+            return Cells.sampler(c, r.w, r.h, sp);
+          });
+          // 窗框不算轮廓：贴框只走一圈，往里天空、海面顺着地平线和太阳走，不跟着框绕成一圈圈的方框
+          await Tess.breathe();
+          if (stop()) return null;
+          const field = await Cells.edgeField(comp, w, hh, sp, g => { g.beginPath(); for (const r of rs) archE(g, r, 0); g.fill(); }, false);
+          await Tess.breathe();
+          if (stop()) return null;
+          const which = t => rs.findIndex(r => t.x > r.x - 2 && t.x < r.x + r.w + 2 && t.y > r.y - 2 && t.y < r.y + r.h + 2);
+          const gold = (t, R) => { const v = R(), k = .88 + .14 * R(), q = R(); return v < .05 ? [.66, .53, .33, 1] : [k, (.83 + .07 * q) * k, (.5 + .16 * q) * k, 1]; };
+          const regions = [
+            { paint: g => g.fillRect(-10, -10, w + 20, hh + 20), size: s * 1.1, gap: .13, rows: 2, flow: (x, y) => y, color: gold },
+            { paint: g => { g.beginPath(); for (const r of rs) archE(g, r, bw); g.fill(); }, size: bw * .5, gap: .12, len: 1.1, color: (t, R) => { const j = .9 + .12 * R(); return [.94 * j, .91 * j, .83 * j, 3]; } },
+            { paint: g => { g.beginPath(); for (const r of rs) archE(g, r, bw * .5); g.fill(); }, size: bw * .5, gap: .12, len: 1.1, color: (t, R) => { const j = .86 + .18 * R(); return [.46 * j, .08 * j, .1 * j, 2]; } },
+          ];
+          rs.forEach((r, i) => regions.push({ paint: g => { g.beginPath(); archE(g, r, 0); g.fill(); }, size: sp, gap: .1, rows: 1, flow: field, len: 1.1, tilt: .7, sliver: true,
+            color: (t, R) => { const k = which(t) < 0 ? i : which(t), q = rs[k]; return Cells.glassOf(pics[k](t.x - q.x, t.y - q.y), R, 1.15); } }));
+          const res = await Tess.layoutAsync({ seed: 21, cell: sp / 3.2, w, h: hh, regions }, stop);
+          if (!res) return null;
+          return { data: res.data, n: res.n, s };
+        },
+      });
+      slots.forEach((b, i) => b.addEventListener('click', () => { pick = i; file.click(); }));
+      file.addEventListener('change', () => {
+        const f = file.files[0];
+        if (!f) return;
+        const r = slots[pick].getBoundingClientRect();
+        Cells.loadFile(f, r.width, r.height).then(c => { user[pick] = c; h.rebuild(); });
+        file.value = '';
+      });
+    }
+  })();
+</script>
+
+<script data-part="avatar">
+  /* 马赛克头像：圆的，外面一圈金块，里面先顺着圆排一圈，再一行行横着拼。照片可以换；没有照片的用名字的头一个字。 */
+  (() => {
+    const portrait = (g, w) => {
+      // 演示用的一张半身像：程序画的。按马赛克肖像的路子画：轮廓线重、五官大、脸上分出亮面和暗面，
+      // 拼出来才有起伏，不是几块平涂的色
+      const E = (x, y, rx, ry, a0 = 0, a1 = 7) => { g.beginPath(); g.ellipse(w * x, w * y, w * rx, w * ry, 0, a0, a1); };
+      const bg = g.createRadialGradient(w * .32, w * .26, 0, w * .5, w * .5, w * .78);
+      bg.addColorStop(0, '#7cb3a6'); bg.addColorStop(.6, '#3f7a70'); bg.addColorStop(1, '#1d4640');
+      g.fillStyle = bg; g.fillRect(0, 0, w, w);
+      // 外衣：深蓝，左肩受光
+      const coat = g.createLinearGradient(w * .1, 0, w * .9, 0);
+      coat.addColorStop(0, '#3d4a6e'); coat.addColorStop(1, '#1c2238');
+      g.fillStyle = coat; E(.5, 1.08, .48, .36); g.fill();
+      g.fillStyle = '#efe6d4'; g.beginPath(); g.moveTo(w * .39, w * .73); g.lineTo(w * .5, w * .88); g.lineTo(w * .61, w * .73); g.lineTo(w * .55, w * .72); g.lineTo(w * .5, w * .8); g.lineTo(w * .45, w * .72); g.fill();
+      // 脖子在下巴的阴影里
+      g.fillStyle = '#b07454'; g.fillRect(w * .43, w * .6, w * .14, w * .15);
+      // 头发后面那一片
+      g.fillStyle = '#2a170f'; E(.5, .47, .25, .3); g.fill();
+      // 脸：左上来光，右边一道暗面，外面一圈深一点的轮廓
+      const sk = g.createLinearGradient(w * .36, w * .35, w * .66, w * .55);
+      sk.addColorStop(0, '#f3c7a5'); sk.addColorStop(.55, '#dfa27c'); sk.addColorStop(1, '#a86a4b');
+      g.fillStyle = sk; E(.5, .465, .175, .225); g.fill();
+      g.strokeStyle = '#8a5038'; g.lineWidth = w * .016; E(.5, .465, .175, .225); g.stroke();
+      // 刘海和两鬓
+      g.fillStyle = '#3a2216';
+      g.beginPath(); g.moveTo(w * .31, w * .44); g.quadraticCurveTo(w * .3, w * .22, w * .5, w * .2); g.quadraticCurveTo(w * .7, w * .22, w * .69, w * .44);
+      g.quadraticCurveTo(w * .62, w * .3, w * .47, w * .32); g.quadraticCurveTo(w * .38, w * .33, w * .31, w * .44); g.fill();
+      g.strokeStyle = '#6b4130'; g.lineWidth = w * .012; g.beginPath(); g.moveTo(w * .38, w * .27); g.quadraticCurveTo(w * .5, w * .22, w * .6, w * .26); g.stroke();
+      // 眉毛
+      g.strokeStyle = '#2a170f'; g.lineWidth = w * .02; g.lineCap = 'round';
+      for (const [x0, x1] of [[.38, .47], [.53, .62]]) { g.beginPath(); g.moveTo(w * x0, w * .405); g.quadraticCurveTo(w * (x0 + x1) / 2, w * .385, w * x1, w * .4); g.stroke(); }
+      // 眼睛：杏仁形，眼白、深色眼珠、上眼皮一道粗线
+      for (const x of [.425, .575]) {
+        g.fillStyle = '#f6f0e6'; g.beginPath(); g.moveTo(w * (x - .045), w * .45); g.quadraticCurveTo(w * x, w * .425, w * (x + .045), w * .45); g.quadraticCurveTo(w * x, w * .47, w * (x - .045), w * .45); g.fill();
+        g.fillStyle = '#3b2416'; g.beginPath(); g.arc(w * x, w * .449, w * .019, 0, 7); g.fill();
+        g.strokeStyle = '#24140c'; g.lineWidth = w * .012; g.beginPath(); g.moveTo(w * (x - .048), w * .451); g.quadraticCurveTo(w * x, w * .422, w * (x + .048), w * .449); g.stroke();
+      }
+      // 鼻子：顺着暗面一道影子，鼻底一块深
+      g.strokeStyle = 'rgba(140,80,55,.85)'; g.lineWidth = w * .013;
+      g.beginPath(); g.moveTo(w * .515, w * .46); g.quadraticCurveTo(w * .53, w * .51, w * .52, w * .535); g.stroke();
+      g.fillStyle = 'rgba(130,70,48,.8)'; E(.5, .54, .032, .011); g.fill();
+      // 嘴：上唇深、下唇亮
+      g.fillStyle = '#9c3a33'; E(.5, .585, .05, .013, Math.PI, Math.PI * 2); g.fill();
+      g.fillStyle = '#c45a4c'; E(.5, .586, .046, .019, 0, Math.PI); g.fill();
+      g.fillStyle = 'rgba(205,110,95,.35)'; for (const x of [.4, .6]) { g.beginPath(); g.arc(w * x, w * .53, w * .035, 0, 7); g.fill(); }
+    };
+    const GROUND = [[.13, .22, .52], [.5, .1, .12], [.1, .36, .3], [.42, .28, .1]];
+    // 头一个字怎么摆：先按墨迹最远那一点到圆心的距离定字号（字形撑满圆心，不按方框算，「星」底下那一横才不出圈），
+    // 再把字放大三倍画一遍，量笔画实际有多宽（墨迹里每一点到边的距离，取脊线上的中位数）。
+    // 块的边长就按笔画宽来定：小头像里一笔只铺一行块，笔画之间的缝里正好排一行底色块，笔画多的中文字也分得开
+    const glyphOf = (fam, wt, ch, rad) => {
+      const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+      const draw = (fs, S) => {
+        c.width = c.height = S;
+        g.font = `${wt} ${fs}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff';
+        const m = g.measureText(ch), dx = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        g.fillText(ch, S / 2 + dx, S / 2 + dy);
+        return [dx, dy, g.getImageData(0, 0, S, S).data];
+      };
+      const K = 3, S0 = Math.ceil(rad * 2 * K) + 8;
+      let fs = rad * 1.4, a = draw(fs * K, S0)[2], far = 1;
+      for (let i = 0; i < S0 * S0; i++) if (a[i * 4 + 3] > 127) far = Math.max(far, Math.hypot(i % S0 + .5 - S0 / 2, (i / S0 | 0) + .5 - S0 / 2));
+      fs *= rad * K / far;
+      const [dx, dy, b] = draw(fs * K, S0), seed = new Uint8Array(S0 * S0);
+      for (let i = 0; i < S0 * S0; i++) seed[i] = b[i * 4 + 3] > 127 ? 0 : 1;
+      const D = Tess.edt(seed, S0, S0), rid = [];
+      for (let y = 1; y < S0 - 1; y++) for (let x = 1; x < S0 - 1; x++) {
+        const p = y * S0 + x, d = D[p];
+        if (d >= 1.5 && d >= D[p - 1] && d >= D[p + 1] && d >= D[p - S0] && d >= D[p + S0]) rid.push(d);
+      }
+      rid.sort((u, v) => u - v);
+      // 笔画之间的缝有多宽：字的外框里，空白处离最近笔画的距离，取脊线上偏小的那一截（「星」的横笔缝窄，「丁」两边空得很）
+      let x0 = S0, x1 = 0, y0 = S0, y1 = 0;
+      for (let i = 0; i < S0 * S0; i++) if (!seed[i]) { const x = i % S0, y = i / S0 | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const E = Tess.edt(seed.map(v => 1 - v), S0, S0), gp = [];
+      for (let y = Math.max(1, y0); y <= Math.min(S0 - 2, y1); y++) for (let x = Math.max(1, x0); x <= Math.min(S0 - 2, x1); x++) {
+        const p = y * S0 + x, d = E[p];
+        if (d >= 1.5 && d >= E[p - 1] && d >= E[p + 1] && d >= E[p - S0] && d >= E[p + S0]) gp.push(d);
+      }
+      gp.sort((u, v) => u - v);
+      return { fs, dx: dx / K, dy: dy / K, stroke: rid.length ? (rid[rid.length >> 1] * 2 - 1) / K : fs * .08, gap: gp.length ? (gp[gp.length * .3 | 0] * 2 - 1) / K : fs };
+    };
+    for (const cv of document.querySelectorAll('.av-pic canvas')) {
+      const wrap = cv.closest('.av-pic'), file = wrap.parentElement.querySelector('input[type=file]');
+      let user = null;
+      const h = Cells.mount(cv, {
+        look: { z: 90, I: 2.4, env: [.55, -.3, .3, 0], rest: (w, hh) => [w * .2, hh * .15] },
+        async build(w, hh, stop) {
+          const r = Math.min(w, hh) / 2, cx = w / 2, cy = hh / 2;
+          const s = Math.max(2.6, r / (wrap.classList.contains('sm') ? 6 : 15)), bw = s * 1.15;
+          const gold = (t, R) => { const k = .88 + .14 * R(), q = R(); return [k, (.83 + .07 * q) * k, (.5 + .16 * q) * k, 1]; };
+          const ini = cv.dataset.initial;
+          const regions = [{ paint: g => { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); }, size: s * 1.05, gap: .12, color: ini !== undefined ? (t, R) => { const j = .9 + .1 * R(); return [.93 * j, .9 * j, .82 * j, 3]; } : gold }];
+          let fine = s, back = null;
+          if (ini !== undefined) {
+            // 头一个字：名字取自旁边那一行（品牌名跟着网址参数走）
+            const name = (wrap.parentElement.querySelector('b') || {}).textContent || '?';
+            const ch = ([...name.trim()][0] || '?').toUpperCase(), cj = /[\u2e80-\u9fff\uf900-\ufaff]/.test(ch), gc = GROUND[+cv.dataset.tone || 0];
+            const gold2 = (t, R) => { const k = .9 + .12 * R(), q = R(); return [k, (.84 + .06 * q) * k, (.52 + .14 * q) * k, 1]; };
+            const ground = (t, R) => { const j = .88 + .18 * R(); return [gc[0] * j, gc[1] * j, gc[2] * j, 2]; };
+            if (cj) {
+              // 中文：笔画多、缝窄。用黑体（宋体横细竖粗，细的横笔铺不下一块），字撑满圆心，块的边长等于笔画宽：一笔一行块；
+              // 底色块按笔画之间的缝定大小，「星」这种缝窄的字底色也用小块，缝里排得下一行，「丁」这种空的还用大块
+              const fam = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif';
+              const G = glyphOf(fam, 700, ch, (r - bw) * .94);
+              fine = Math.max(2, Math.min(s * 1.1, G.stroke));
+              regions.push({ paint: g => { g.beginPath(); g.arc(cx, cy, r - bw, 0, 7); g.fill(); }, size: Math.max(fine * 1.05, Math.min(s * .9, G.gap * .9)), gap: .12, color: ground });
+              regions.push({ paint: g => { g.font = `700 ${G.fs}px ${fam}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText(ch, cx + G.dx, cy + G.dy); },
+                size: fine, gap: .1, spine: true, sliver: true, len: 1.05, pri: 1, color: gold2 });
+            } else {
+              // 拉丁字母笔画宽，用小一号的块，笔画里能排下两三块；底色的块顺着圆框和字的边绕
+              regions.push({ paint: g => { g.beginPath(); g.arc(cx, cy, r - bw, 0, 7); g.fill(); }, size: s * .9, gap: .12, color: ground });
+              fine = Math.max(2.2, s * .6);
+              regions.push({ paint: g => { g.font = `900 ${r * 1.5}px Cinzel, Georgia, serif`; g.textAlign = 'center'; const m = g.measureText(ch); g.fillText(ch, cx, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); },
+                size: fine, gap: .1, tips: true, sliver: true, color: gold2 });
+            }
+            // 圆心里的灰缝染成底色（匠人做小件常用色浆）：笔画之间那道缝是深的，金字的边才清楚
+            const bk = document.createElement('canvas');
+            bk.width = Math.round(w * 2); bk.height = Math.round(hh * 2);
+            const bg = bk.getContext('2d', { willReadFrequently: true });
+            bg.scale(2, 2);
+            bg.fillStyle = `rgb(${gc.map(v => Math.round(v * 255 * .55)).join(',')})`;
+            bg.beginPath(); bg.arc(cx, cy, r - bw * .9, 0, 7); bg.fill();
+            back = bk;
+          } else {
+            const c = document.createElement('canvas');
+            c.width = c.height = Math.round(r * 4);
+            const g = c.getContext('2d', { willReadFrequently: true });
+            if (user) g.drawImage(user, 0, 0, c.width, c.height); else { g.scale(2, 2); portrait(g, r * 2); }
+            const sp = s * .82, smp = Cells.sampler(c, r * 2, r * 2, sp);
+            const pc = (t, R) => Cells.glassOf(smp(t.x - cx + r, t.y - cy + r), R, 1.12);
+            // 块顺着脸、头发、衣领的轮廓一圈圈走（照片的轮廓距离场），不是横着一行行
+            const field = await Cells.edgeField(c, r * 2, r * 2, sp, g => { g.beginPath(); g.arc(r, r, r - bw, 0, 7); g.fill(); });
+            regions.push({ paint: g => { g.beginPath(); g.arc(cx, cy, r - bw, 0, 7); g.fill(); }, size: sp, gap: .1, rows: 1, flow: (x, y) => field(x - cx + r, y - cy + r), len: 1.05, tilt: .7, sliver: true, color: pc });
+            fine = sp;
+          }
+          const res = await Tess.layoutAsync({ seed: 31, cell: fine / 3.4, w, h: hh, regions }, stop);
+          if (!res) return null;
+          return { data: res.data, n: res.n, s, back };
+        },
+      });
+      if (file) file.addEventListener('change', () => {
+        const f = file.files[0];
+        if (!f) return;
+        Cells.loadFile(f, cv.clientWidth, cv.clientHeight).then(c => { user = c; h.rebuild(); });
+        file.value = '';
+      });
+    }
+  })();
+</script>
+
+<script data-part="border">
+  /* 花边分隔线：一条横的花边，图案按宽度排整数个，宽度一变就重排（不会在头尾切出半个图案）。
+     菱形链：主图牌子外面那圈花边拉直，珍珠白、青金石蓝底、金菱形、石榴红心；卷浪：白石底上一道蓝色的卷浪。 */
+  (() => {
+    for (const el of document.querySelectorAll('.bo-strip')) {
+      const cv = el.querySelector('canvas'), motif = el.dataset.motif;
+      Cells.mount(cv, {
+        look: { z: 60, I: 2.4, env: [.55, -.3, .3, 0], lr: 420 },
+        async build(w, hh, stop) {
+          const s = Math.max(3.4, hh / 6.2), e = s * 1.05, ih = hh - e * 2, per = ih * (motif === 'wave' ? 2.2 : 1.7), n = Math.max(2, Math.round(w / per)), p = w / n;
+          const edge = { paint: g => { g.fillRect(-5, -5, w + 10, e + 5); g.fillRect(-5, hh - e, w + 10, e + 5); }, size: s, gap: .12, len: 1.1,
+            color: (t, R) => { const j = .88 + .16 * R(); return motif === 'wave' ? [.42 * j, .07 * j, .09 * j, 2] : [.07 * j, .1 * j, .27 * j, 2]; } };
+          const gold = (t, R) => { const v = R(), k = .88 + .14 * R(), q = R(); return v < .05 ? [.66, .53, .33, 1] : [k, (.83 + .07 * q) * k, (.5 + .16 * q) * k, 1]; };
+          let regions, cell = s / 3.6;
+          if (motif === 'wave') {
+            regions = [
+              { paint: g => g.fillRect(-5, e, w + 10, ih), size: s, gap: .12, color: (t, R) => { const j = .9 + .12 * R(); return [.93 * j, .9 * j, .82 * j, 3]; } },
+              edge,
+              { paint: g => {
+                  // 卷浪：每个周期一个浪头，往前卷成一个小涡
+                  g.lineWidth = ih * .3; g.lineCap = 'round'; g.lineJoin = 'round';
+                  g.beginPath();
+                  const y0 = e + ih * .78, y1 = e + ih * .24;
+                  g.moveTo(-p * .2, y0);
+                  for (let i = -1; i <= n; i++) {
+                    const x = i * p;
+                    g.bezierCurveTo(x + p * .3, y0, x + p * .42, y1, x + p * .62, y1);
+                    g.bezierCurveTo(x + p * .86, y1, x + p * .86, e + ih * .56, x + p * .7, e + ih * .56);
+                    g.moveTo(x + p * .58, y1 + ih * .05);
+                    g.bezierCurveTo(x + p * .78, y0, x + p * .9, y0, x + p, y0);
+                  }
+                  g.stroke();
+                }, size: s * .9, gap: .11, color: (t, R) => { const j = .88 + .16 * R(); return t.k === 0 ? [.08 * j, .16 * j, .44 * j, 2] : [.2 * j, .38 * j, .72 * j, 2]; } },
+            ];
+          } else {
+            // 菱形链：就是主图牌子外面那圈花边拉直——上下各一行珍珠白，中间青金石蓝底上一串金菱形，
+            // 菱形尖上专门敲尖块，心里一块石榴红，菱形之间一颗白点。蓝底顺着上下两条边和菱形的边一行行排
+            const sB = hh / 6.6, fw = hh - sB * 2.3, lzH = fw * .48, lzL = lzH * 1.7, yc = hh / 2;
+            const m = Math.max(2, Math.round(w / (lzL * 2 + sB * 2.2))), q = w / m;
+            const dia = (g, x, hx, hy) => { g.moveTo(x - hx, yc); g.lineTo(x, yc - hy); g.lineTo(x + hx, yc); g.lineTo(x, yc + hy); g.closePath(); };
+            cell = sB * .8 / 3.4;   // 菱形的块小，栅格跟着细，菱形的边才排得顺
+            const pearl = (t, R) => { const j = .9 + .1 * R(); return [.95 * j, .92 * j, .85 * j, 3]; };
+            regions = [
+              { paint: g => g.fillRect(-5, 0, w + 10, hh), size: sB, gap: .13, len: 1.05,
+                color: (t, R) => { if (t.y < sB * 1.15 || t.y > hh - sB * 1.15) return pearl(t, R); const j = (.86 + .2 * R()) * 1.15; return [.06 * j, .1 * j, .34 * j, 2]; } },
+              { paint: g => { g.beginPath(); for (let i = 0; i < m; i++) dia(g, (i + .5) * q, lzL, lzH); g.fill(); }, size: sB * .8, gap: .12, tips: true, sliver: true, len: .95, tilt: 1.2, color: gold },
+              { paint: g => { g.beginPath(); for (let i = 0; i < m; i++) dia(g, (i + .5) * q, sB * .66 * 1.2, sB * .66); g.fill(); }, size: sB * .85, gap: .12,
+                color: (t, R) => { const j = .86 + .18 * R(); return [.6 * j, .08 * j, .1 * j, 2]; } },
+              { paint: g => { g.beginPath(); for (let i = 0; i <= m; i++) { const r = sB * .55; g.rect(i * q - r, yc - r, r * 2, r * 2); } g.fill(); }, size: sB * .8, gap: .12, color: pearl },
+            ];
+          }
+          const res = await Tess.layoutAsync({ seed: 41, cell, w, h: hh, regions }, stop);
+          if (!res) return null;
+          return { data: res.data, n: res.n, s };
+        },
+      });
+    }
+  })();
+</script>
+
+</body>
+</html>
+

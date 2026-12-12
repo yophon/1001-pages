@@ -1,0 +1,2690 @@
+<!doctype html>
+<html lang="zh-CN" data-pile="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>丝绒 · 一千零一页</title>
+<meta name="description" content="一只首饰盒里的酒红丝绒垫，搭着一串珍珠，品牌名是绒毛倒向不同显出来的，手划过去绒毛会被刷倒；下面把丝绒拆成按钮、开关、滑杆、戒指托、绒布袋、拉扣软包等一套零件。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡脚本：挡住的话，网慢时主图的初始化要等它下载完才开始 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@700;900&family=Playfair+Display:wght@700;900&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e0b0c;
+    --panel: #151112;
+    --line: #2a2224;
+    --text: #efe8e5;
+    --muted: #a59b98;
+    --faint: #6e6462;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Playfair Display", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：首饰盒里的一块丝绒 ---------- */
+  .hero-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--serif); letter-spacing: .04em; }
+  .stage { position: relative; margin-top: 14px; background: #120e0f; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  /* 画布是透明起步的：着色器编好、画出第一帧之前，露出底下这只用 CSS 画的盒子 —— 漆面盒沿、铜边和盒壁、中间深四边亮的垫子，
+     三层各用各的圆角。尺寸由脚本按着色器那一套数写进变量，和第一帧对得上，不会先黑一块 */
+  .ph { position: absolute; inset: var(--mt, 40px); border-radius: var(--ro, 22px); background: #0f0607; box-shadow: 8px 14px 28px rgb(0 0 0 / .6); }
+  .ph-o { position: absolute; inset: var(--rw, 18px); border-radius: var(--rO, 112px); background: #5a1019; box-shadow: inset 0 0 0 var(--lip, 6px) #8a6631; }
+  .ph-c { position: absolute; inset: calc(var(--lip, 6px) + var(--ww, 40px) + var(--gw, 7px)); border-radius: var(--cr, 115px); background: #6a1720; box-shadow: inset 0 0 calc(var(--sw, 100px) * .4) calc(var(--sw, 100px) * .06) #a8404e; }
+  /* 高度在这里定好，不等脚本算：桌面上占满首屏，手机上是竖一点的一块 */
+  .stage canvas { position: relative; z-index: 1; display: block; width: 100%; height: clamp(420px, min(56vw, 100svh - 60px), 860px); outline: none; cursor: grab; }
+  .stage canvas:active { cursor: grabbing; }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #b5787e; }
+  @media (max-width: 679px) { .stage canvas { height: clamp(440px, 128vw, 640px); } }
+  .smooth {
+    position: absolute; right: 16px; bottom: 14px; z-index: 2;
+    height: 32px; padding: 0 14px; border: 0; border-radius: 999px;
+    font: 500 12px/1 var(--sans); letter-spacing: .08em; color: #e9d9d6; cursor: pointer;
+    background: rgb(20 6 9 / .62); box-shadow: inset 0 0 0 1px rgb(255 220 215 / .14);
+    opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s, background-color .2s;
+  }
+  .smooth.on { opacity: 1; visibility: visible; }
+  .smooth:hover { background: rgb(36 10 15 / .8); }
+  .smooth:focus-visible { outline: 2px solid #f2e6e3; outline-offset: 2px; }
+  /* 桌边窄到放不下按钮（盒子离画布边不到 40px）时，按钮压在盒角上会挡住铜边，挪到主图正下方 */
+  .stage[data-tight] .smooth { top: calc(100% + 10px); bottom: auto; right: 50%; translate: 50% 0; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .02em; }
+  /* 渲染方式的开关：选中的那一格是一小块丝绒 */
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: #1a1517; box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button {
+    position: relative; isolation: isolate; height: 30px; padding: 0 15px; border: 0; border-radius: 999px;
+    background: none; color: var(--muted); font: 600 12px/1 var(--mono); letter-spacing: .08em; cursor: pointer; transition: color .25s;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button:focus-visible { outline: 2px solid #f2e6e3; outline-offset: 2px; }
+  .seg .on { position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity .25s; --rim: 7px; }
+  .seg button[aria-checked="true"] { color: #f6e7d6; }
+  .seg button[aria-checked="true"] .on { opacity: 1; }
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面；色样、拉扣软包占两行两列，幕布、绒布袋是竖长的 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "swatch swatch swatch emboss emboss curtain"
+      "swatch swatch swatch flock flock curtain"
+      "tufted tufted tray tray tray pouch"
+      "tufted tufted rope rope rope pouch"
+      "button button switch check slider label";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .spec[data-part="swatch"] { grid-area: swatch; }
+  .spec[data-part="emboss"] { grid-area: emboss; }
+  .spec[data-part="flock"] { grid-area: flock; }
+  .spec[data-part="curtain"] { grid-area: curtain; }
+  .spec[data-part="tufted"] { grid-area: tufted; }
+  .spec[data-part="tray"] { grid-area: tray; }
+  .spec[data-part="rope"] { grid-area: rope; }
+  .spec[data-part="pouch"] { grid-area: pouch; }
+  .spec[data-part="button"] { grid-area: button; }
+  .spec[data-part="switch"] { grid-area: switch; }
+  .spec[data-part="check"] { grid-area: check; }
+  .spec[data-part="slider"] { grid-area: slider; }
+  .spec[data-part="label"] { grid-area: label; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "swatch swatch emboss emboss"
+        "swatch swatch flock flock"
+        "curtain tufted tufted pouch"
+        "curtain tufted tufted pouch"
+        "tray tray rope rope"
+        "button button switch check"
+        "slider slider label label";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "swatch swatch curtain"
+        "swatch swatch curtain"
+        "emboss emboss pouch"
+        "flock flock pouch"
+        "tufted tufted label"
+        "tufted tufted switch"
+        "tray tray check"
+        "rope rope rope"
+        "button button slider";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "swatch swatch" "emboss emboss" "flock flock" "curtain pouch" "curtain pouch"
+        "tufted tufted" "tray tray" "rope rope" "button button" "switch check" "slider label";
+    }
+  }
+  /* CSS 平替没有 WebGL 专属的那几格（压花、拉扣软包、戒指托、绒布袋），剩下九格另排一套不留空的版面 */
+  html[data-pile="css"] .spec[data-gl-only] { display: none; }
+  html[data-pile="css"] .grid {
+    grid-template-areas:
+      "swatch swatch swatch flock flock curtain"
+      "rope rope rope button button curtain"
+      "switch check slider slider label label";
+  }
+  @media (max-width: 1499px) {
+    html[data-pile="css"] .grid { grid-template-areas: "swatch swatch flock flock" "curtain rope rope rope" "curtain button button button" "switch check slider label"; }
+  }
+  @media (max-width: 1079px) {
+    html[data-pile="css"] .grid { grid-template-areas: "swatch swatch curtain" "flock flock curtain" "rope rope rope" "button button label" "switch check slider"; }
+  }
+  @media (max-width: 819px) {
+    html[data-pile="css"] .grid { grid-template-areas: "swatch swatch" "flock flock" "curtain label" "rope rope" "button button" "switch check" "slider slider"; }
+  }
+  .spec header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 13.5px/1.3 var(--sans); white-space: nowrap; }
+  .spec header span { font: 10px/1 var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .spec header .acts { flex: none; overflow: visible; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 124px; padding: 16px 14px; }
+  .spec { scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #5a4448; }
+  .spec header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #221c1e; }
+  .cp:focus-visible { outline: 2px solid #f2e6e3; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #d9c3a0; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 60px; }
+    .grid, html[data-pile="css"] .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+</style>
+
+<style data-part="velvet">
+  /* 丝绒（CSS 平替）：深色打底，四周一圈浅一点的绒光（丝绒正对着看是深的，边上总是亮的），上面撒一层细颗粒。
+     --v1 深处、--v2 中间、--v3 绒光（rgb 三个数），--rim 绒光有多宽。data-c 换颜色 */
+  :root {
+    --serif: "Playfair Display", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+    --brass: radial-gradient(circle at 34% 28%, #fff4d6, #e2bf75 26%, #a57a32 62%, #5e4214);
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .16 0 0 0 -.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .vel {
+    --v1: #2a050b; --v2: #5c111c; --v3: 226 118 130;
+    position: relative; isolation: isolate; overflow: hidden;
+    background: var(--grain) 0 0 / 160px 160px, radial-gradient(140% 120% at 35% 22%, var(--v2), var(--v1) 78%);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / .32), inset 0 0 var(--rim, 12px) calc(var(--rim, 12px) * .22) rgb(var(--v3) / .36);
+  }
+  [data-c="navy"] { --v1: #040812; --v2: #13203f; --v3: 128 150 205; }
+  [data-c="moss"] { --v1: #050d07; --v2: #172917; --v3: 138 168 118; }
+  [data-c="ink"] { --v1: #08080a; --v2: #242327; --v3: 160 156 168; }
+  [data-c="champagne"] { --v1: #6a5333; --v2: #a88c60; --v3: 248 232 204; }
+  [data-c="rose"] { --v1: #643235; --v2: #a3605f; --v3: 246 200 196; }
+  [data-c="caramel"] { --v1: #3b1c06; --v2: #7a4214; --v3: 236 168 108; }
+  [data-c="plum"] { --v1: #1d0618; --v2: #48143c; --v3: 206 128 186; }
+</style>
+
+<style data-part="velvet-gl">
+  /* WebGL 版：每个丝绒零件里垫一块小画布，VelvetGL 把绒毛逐像素算好拷进来；零件上的字压在画布上面 */
+  .fx { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  .fx[data-in] { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .fx { transition: none; } }
+  html:not([data-pile="gl"]) .fx { display: none; }
+  /* 画布画出第一帧之前（着色器还在编），先露着 CSS 平替的样子 */
+  html[data-pile="gl"] .vel:has(> .fx[data-on]) { background: none; box-shadow: none; }
+</style>
+
+<style data-part="swatch">
+  /* 色样：花边剪刀剪下来的一小块一小块。前六块是素色丝绒，后四块是不同做法：灯芯绒、压皱、镜面（顺一个方向压平）、烂花（绒毛按花样烧掉，露出底下的纱） */
+  .sw-grid { display: grid; grid-template-columns: repeat(5, minmax(0, clamp(72px, 6.6vw, 108px))); gap: 16px 14px; justify-content: center; width: 100%; }
+  .sw { margin: 0; display: grid; gap: 8px; justify-items: center; min-width: 0; }
+  .sw { filter: drop-shadow(0 7px 7px rgb(0 0 0 / .5)); }   /* 影子放在外面一层：放在色样上会被下面的花边蒙版一起剪掉 */
+  .sw-a { display: block; width: 100%; aspect-ratio: 1; border-radius: 3px; cursor: grab; }
+  /* 色样是平摊在灯下的一小块布，比零件上的丝绒亮一档：CSS 样子按 WebGL 版的亮度提一点，换过去颜色不跳 */
+  .sw-a.vel { background: var(--grain) 0 0 / 160px 160px, radial-gradient(140% 120% at 35% 22%, oklch(from var(--v2) calc(l + .075) calc(c * 1.4) h), oklch(from var(--v1) calc(l + .06) calc(c * 1.3) h) 85%); }
+  /* CSS 平替（以及 WebGL 第一帧画出来之前）：花边剪刀的锯齿用四层蒙版叠出来 —— 每层是一条边的一排齿，取交集。
+     齿距 6.4、齿深 2.4、离边 4 像素，和 WebGL 版一样，换过去的时候形状不跳 */
+  html[data-pile="css"] .sw-a, .sw-a:not(:has(> .fx[data-on])) {
+    mask:
+      conic-gradient(from 127deg at 50% 0, #0000, #000 .5deg 105.5deg, #0000 106deg) calc(50% + 1.6px) 4px / 6.4px calc(100% - 4px) repeat-x,
+      conic-gradient(from -53deg at 50% 100%, #0000, #000 .5deg 105.5deg, #0000 106deg) calc(50% + 1.6px) 0 / 6.4px calc(100% - 4px) repeat-x,
+      conic-gradient(from 37deg at 0 50%, #0000, #000 .5deg 105.5deg, #0000 106deg) 4px calc(50% + 1.6px) / calc(100% - 4px) 6.4px repeat-y,
+      conic-gradient(from 217deg at 100% 50%, #0000, #000 .5deg 105.5deg, #0000 106deg) 0 calc(50% + 1.6px) / calc(100% - 4px) 6.4px repeat-y;
+    mask-composite: intersect;
+  }
+  .sw figcaption { font-size: 12.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+  html[data-pile="css"] .sw[data-gl-only] { display: none; }
+  html[data-pile="css"] .sw-grid, .sw-grid:not(:has(> :nth-child(7))) { grid-template-columns: repeat(6, minmax(0, clamp(64px, 6.6vw, 108px))); }   /* 只有六块（CSS 平替）就排一行 */
+</style>
+
+<style data-part="button">
+  /* 绒面按钮：包了丝绒的软垫，按下去那一块绒毛被压扁、发亮，松手以后慢慢弹回来 */
+  .vbtn {
+    position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 46px; padding: 0 24px; border: 0; border-radius: 999px; --rim: 10px;
+    font: 600 14px/1 var(--sans); letter-spacing: .08em; color: #efd6a8; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+    filter: drop-shadow(0 8px 9px rgb(0 0 0 / .5)); transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), filter .2s;
+  }
+  .vbtn span { text-shadow: 0 1px 1px rgb(0 0 0 / .55); }
+  /* 按下去：软垫贴向桌面，影子收短 */
+  .vbtn:active { transform: translateY(1.5px) scale(.985); filter: drop-shadow(0 4px 5px rgb(0 0 0 / .55)); }
+  .vbtn:focus-visible { outline: 2px solid #f2e6e3; outline-offset: 3px; }
+  .vbtn[data-c="ink"] { color: #e8e2d8; }
+  .vbtn-icon { width: 46px; padding: 0; }
+  .vbtn svg { width: 19px; height: 19px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .5)); }
+</style>
+
+<style data-part="switch">
+  /* 开关：一道衬着丝绒的槽，铜钮滑过去顺手把槽里的绒毛刷倒 —— 开是顺着刷（亮），关是逆着刷（深） */
+  .opts { display: grid; gap: 18px; }
+  .opt { display: inline-flex; align-items: center; gap: 12px; font-size: 14px; }
+  .vsw { position: relative; width: 60px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 999px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .vsw-track { position: absolute; inset: 0; border-radius: inherit; --rim: 6px; }
+  .vsw .knob {
+    position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--brass); box-shadow: 0 2px 4px rgb(0 0 0 / .6), inset 0 -1px 1px rgb(0 0 0 / .3);
+    transition: transform .42s cubic-bezier(.3, 1.25, .5, 1);
+  }
+  .vsw[aria-checked="true"] .knob { transform: translateX(30px); }
+  @media (prefers-reduced-motion: reduce) { .vsw .knob, .vsw-track::after { transition: none; } }
+  .vsw:focus-visible { outline: 2px solid #f2e6e3; outline-offset: 3px; }
+  /* CSS 平替：开着的时候槽里铺一层顺光的亮 */
+  .vsw-track::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, rgb(var(--v3) / .34), rgb(var(--v3) / .12)); opacity: 0; transition: opacity .4s; }
+  .vsw[aria-checked="true"] .vsw-track::after { opacity: 1; }
+  html[data-pile="gl"] .vsw-track:has(> .fx[data-on])::after { content: none; }
+</style>
+
+<style data-part="check">
+  /* 勾选：小软垫上用手指划一个勾 —— 勾是绒毛倒向不同显出来的；单选是在圆垫上绕一圈 */
+  .cks { display: grid; grid-template-columns: auto; gap: 14px; }
+  .vck { display: inline-flex; align-items: center; gap: 11px; font-size: 14px; cursor: pointer; user-select: none; }
+  .vck input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .vck .box { position: relative; width: 26px; height: 26px; flex: none; border-radius: 7px; --rim: 6px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .45)); }
+  .vck.radio .box { border-radius: 50%; }
+  .vck svg { position: absolute; inset: 0; fill: none; stroke: rgb(var(--v3) / .75); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; filter: blur(.5px); opacity: 0; transition: opacity .25s; }
+  .vck input:checked + .box svg { opacity: 1; }
+  html[data-pile="gl"] .vck .box:has(> .fx[data-on]) svg { display: none; }
+  .vck input:focus-visible + .box { outline: 2px solid #f2e6e3; outline-offset: 2px; }
+</style>
+
+<style data-part="slider">
+  /* 滑杆：拖动铜珠就是在一条丝绒上刷 —— 往右拖顺着刷，刷过的地方亮；往回拖是逆着刷，又变深了 */
+  .vsl { display: grid; gap: 15px; width: min(100%, 240px); font: 12px/1 var(--mono); letter-spacing: .08em; color: var(--muted); }
+  .vsl-top { display: flex; justify-content: space-between; }
+  .vsl-top output { color: var(--text); font-variant-numeric: tabular-nums; }
+  .vsl-rail { position: relative; height: 16px; }
+  .vsl-track { position: absolute; inset: 0; border-radius: 999px; --rim: 5px; }
+  .vsl-rail input { position: absolute; left: 0; top: -10px; width: 100%; height: 36px; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
+  .vsl-thumb {
+    position: absolute; top: 50%; left: var(--v); z-index: 1; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+    background: var(--brass); box-shadow: 0 2px 5px rgb(0 0 0 / .6), inset 0 -1px 1px rgb(0 0 0 / .3); pointer-events: none;
+    transition: left .12s ease-out, transform .2s cubic-bezier(.3, 1.5, .5, 1);
+  }
+  .vsl-rail:hover .vsl-thumb, .vsl-rail input:active + .vsl-thumb { transform: scale(1.1); }
+  .vsl-rail input:focus-visible + .vsl-thumb { outline: 2px solid #f2e6e3; outline-offset: 3px; }
+  .vsl-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--v); border-radius: inherit; background: linear-gradient(90deg, rgb(var(--v3) / .1), rgb(var(--v3) / .34)); transition: width .12s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .vsl-thumb, .vsl-track::after { transition: none; } }
+  html[data-pile="gl"] .vsl-track:has(> .fx[data-on])::after { content: none; }
+</style>
+
+<style data-part="emboss">
+  /* 压花丝绒：花样和品牌名用热模压进去，压过的地方绒毛扁了，发亮、低一点；没压到的地方手一划还能刷 */
+  .emb { position: relative; isolation: isolate; width: min(100%, 520px); height: 150px; border-radius: 10px; cursor: grab; filter: drop-shadow(0 12px 12px rgb(0 0 0 / .5)); }
+</style>
+
+<style data-part="flock">
+  /* 植绒字：卡纸上刷胶、静电把短绒竖着植上去。字凸起一点，边是毛的，边上那一圈最亮 */
+  .flock {
+    position: relative; isolation: isolate; overflow: hidden; container-type: inline-size;
+    display: grid; place-content: center; justify-items: center; gap: 10px;
+    width: min(100%, 440px); height: 150px; border-radius: 6px; background: #e7decd; color: #5d1420; cursor: grab;
+    box-shadow: 0 12px 20px -12px #000;
+  }
+  .fl-name { font: 900 min(56px, 13cqw)/1 var(--serif); letter-spacing: .01em; white-space: nowrap; text-shadow: 0 0 1.2px #8a3a46, 0 1px 1px rgb(0 0 0 / .25); }
+  .fl-sub { font: 500 10px/1 var(--mono); letter-spacing: .34em; color: #8a7966; }
+  html[data-pile="gl"] .flock:has(> .fx[data-on]) .fl-name { color: transparent; text-shadow: none; }
+</style>
+
+<style data-part="tray">
+  /* 戒指托：一排排包了丝绒的圆棍，戒指卡在两根之间的缝里 */
+  .tray { position: relative; isolation: isolate; width: min(100%, 560px); height: 210px; border-radius: 10px; cursor: grab; filter: drop-shadow(0 14px 14px rgb(0 0 0 / .55)); }
+</style>
+
+<style data-part="pouch">
+  /* 绒布袋：抽绳一拉，袋口收拢，褶子一路挤到袋身上；再点一下松开 */
+  /* 袋子按真实的比例画（宽:高 = 7:10），格子再高也不把它拉长 */
+  .pouch { position: relative; isolation: isolate; width: min(100%, 280px); aspect-ratio: 7 / 10; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  .pouch:focus-visible { box-shadow: 0 0 0 2px #f2e6e3; border-radius: 12px; }
+</style>
+
+<style data-part="tufted">
+  /* 拉扣软包：扣子把软垫拽进去，扣子之间鼓成一格格菱形。按下去软垫凹一块，松手弹回来 */
+  [data-part="tufted"] .demo { align-items: stretch; }
+  .tuft { position: relative; isolation: isolate; width: 100%; min-height: 300px; border-radius: 14px; cursor: grab; touch-action: pan-y; filter: drop-shadow(0 14px 14px rgb(0 0 0 / .5)); }
+</style>
+
+<style data-part="curtain">
+  /* 幕布：一道道竖褶，褶的两侧斜着对人，是最亮的地方。点一下拉开，后面是台上的品牌名 */
+  [data-part="curtain"] .demo { align-items: stretch; }
+  .curtain { position: relative; isolation: isolate; overflow: hidden; container-type: inline-size; width: 100%; min-height: 320px; border-radius: 8px; background: #0c0909; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+  .curtain:focus-visible { box-shadow: 0 0 0 2px #f2e6e3; }
+  .cur-stage { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(70% 42% at 50% 56%, rgb(255 226 178 / .2), rgb(255 226 178 / 0) 72%), linear-gradient(#0b0808 62%, #1a1210 62.2%, #0f0b0a); }
+  .cur-name { font: 900 min(40px, 15cqw)/1 var(--serif); color: #ead3a2; letter-spacing: .02em; white-space: nowrap; text-shadow: 0 2px 10px rgb(0 0 0 / .6); }
+  .curtain .fx { z-index: 1; }
+  /* CSS 平替：两幅布 + 顶上一条帷幔。布用重复渐变画褶：谷底深，褶两侧斜着对人的坡面最亮（丝绒的掠射光），正对人的褶面反而深一点；
+     两种宽度的褶叠在一起，不那么整齐。褶那一层往后仰一点（透视），褶子上密下疏，像从顶上的杆子上收拢垂下来 */
+  .cur-p { position: absolute; top: 0; bottom: 0; z-index: 1; width: 52%; overflow: hidden; --rim: 0px; background: var(--grain) 0 0 / 160px 160px, linear-gradient(#8c1a27, #9e2230 55%, #7c1622); transition: transform 1s cubic-bezier(.6, 0, .25, 1); }
+  .cur-p::before {
+    content: ""; position: absolute; inset: -40% -45% 0; transform: perspective(480px) rotateX(13deg); transform-origin: 50% 100%;
+    background:
+      repeating-linear-gradient(90deg, rgb(24 0 5 / .66) 0, rgb(24 0 5 / .3) 3px, rgb(var(--v3) / .42) 7px, rgb(var(--v3) / .12) 10.5px, rgb(30 0 6 / .22) 13px, rgb(var(--v3) / .3) 17.5px, rgb(var(--v3) / .06) 21px, rgb(24 0 5 / .66) 26px),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / .16) 0, rgb(0 0 0 / 0) 23px, rgb(0 0 0 / .16) 47px);
+  }
+  /* 整幅布的明暗：帷幔底下压着一片影子，往下是台口灯照亮的一片，下摆一道折边 */
+  .cur-p::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .5), rgb(0 0 0 / 0) 24%, rgb(0 0 0 / 0) 72%, rgb(0 0 0 / .3) 95.5%, rgb(255 190 196 / .14) 97%, rgb(0 0 0 / .55)); }
+  .cur-l { left: 0; transform-origin: 0 50%; }
+  .cur-r { right: 0; transform-origin: 100% 50%; }
+  /* 帷幔：一排对褶，底下钉一根拧出斜纹的金饰绳，往下投一道影子。和 WebGL 版一样高 */
+  .cur-v {
+    position: absolute; inset: 0 0 auto; z-index: 1; height: max(11%, 24px); --rim: 0px;
+    background:
+      repeating-linear-gradient(90deg, rgb(24 0 5 / .6) 0, rgb(var(--v3) / .34) 4px, rgb(0 0 0 / .06) 11px, rgb(var(--v3) / .2) 17px, rgb(24 0 5 / .6) 22px),
+      linear-gradient(rgb(var(--v3) / .14), rgb(0 0 0 / .3)), var(--grain) 0 0 / 160px 160px, #921c29;
+    box-shadow: 0 7px 9px -3px rgb(0 0 0 / .6);
+  }
+  .cur-v::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2.5px; height: 5px; border-radius: 3px; background: repeating-linear-gradient(118deg, #5b3e12 0 1.5px, #f0d58c 1.5px 3.4px, #a47b34 3.4px 5px); box-shadow: 0 2px 3px rgb(0 0 0 / .5); }
+  .curtain.open .cur-l, .curtain.open .cur-r { transform: scaleX(.3); }
+  @media (prefers-reduced-motion: reduce) { .cur-p { transition: none; } }
+  html[data-pile="gl"] .curtain:has(> .fx[data-on]) :is(.cur-p, .cur-v) { display: none; }
+</style>
+
+<style data-part="rope">
+  /* 隔离绳：两根铜柱之间垂着一根丝绒绳。圆绳是丝绒“边缘亮、正对着暗”最清楚的样子；手碰到会晃 */
+  .rope { position: relative; isolation: isolate; width: min(100%, 560px); height: 190px; }
+  .rope-css { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  html[data-pile="gl"] .rope:has(> .fx[data-on]) .rope-css { display: none; }
+</style>
+
+<style data-part="label">
+  /* 吊牌：一张丝绒吊牌，品牌名烫金，压下去的金箔把周围的绒毛也压扁了一圈；顶上一个铜扣眼穿着绳 */
+  .tag-wrap { position: relative; width: 148px; height: 214px; filter: drop-shadow(0 12px 12px rgb(0 0 0 / .55)); }
+  .tag { position: absolute; inset: 22px 0 0; display: grid; align-content: center; justify-items: center; gap: 10px; padding-top: 26px; border-radius: 0 0 8px 8px; --rim: 10px; clip-path: polygon(24% 0, 76% 0, 100% 15%, 100% 100%, 0 100%, 0 15%); }
+  html[data-pile="gl"] .tag:has(> .fx[data-on]) { clip-path: none; }
+  .tag-name { font: 900 26px/1 var(--serif); letter-spacing: .02em; white-space: nowrap; background: linear-gradient(170deg, #fbe7b4, #c39a4c 45%, #f3d88f 60%, #9c7230); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag-no { position: relative; font: 500 9.5px/1 var(--mono); letter-spacing: .24em; color: #c9a861; }
+  /* 编号底下一道烫金短线：绝对定位，不占版面，WebGL 版照着它的位置画 */
+  .tag-no::after { content: ""; position: absolute; left: 50%; top: calc(100% + 12px); width: 28px; height: 1.4px; margin-left: -14px; background: linear-gradient(90deg, #9c7230, #f3d88f 50%, #9c7230); }
+  /* WebGL 版的烫金字是照着这两行字的位置、字号画的，两层叠得严丝合缝；画布淡入完以后，上面这层 CSS 字再慢慢淡掉，交接看不出来 */
+  .tag-name, .tag-no { transition: opacity .35s; }
+  html[data-pile="gl"] .tag:has(> .fx[data-on]) :is(.tag-name, .tag-no) { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .tag-name, .tag-no { transition: none; } }
+  .tag-hole { position: absolute; left: 50%; top: 44px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle, var(--panel) 0 4.5px, #6b4c1b 5px, #f2d38c 6px, #a27a36 7.4px, #5b3f14 8px); }
+  html[data-pile="gl"] .tag-wrap:has(.fx[data-on]) .tag-hole { display: none; }
+  .tag-cord { position: absolute; left: 0; top: 0; width: 100%; height: 60px; overflow: visible; pointer-events: none; }
+  .tag-cord path { fill: none; stroke: #d8c7a7; stroke-width: 1.8; stroke-linecap: round; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 014</a>
+
+<header class="hero-head">
+  <h1>丝绒</h1>
+</header>
+<div class="stage" id="stage">
+  <div class="ph" aria-hidden="true"><div class="ph-o"><div class="ph-c"></div></div></div>
+  <canvas id="gl" tabindex="0" role="img" aria-label="首饰盒里的酒红丝绒垫，搭着一串珍珠，品牌名是绒毛倒向不同显出来的；指针是手，划过去绒毛会被刷倒"></canvas>
+  <button class="smooth" type="button" id="smooth">抚平</button>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+    <div class="seg" role="radiogroup" aria-label="渲染方式">
+      <button type="button" role="radio" aria-checked="true" data-mode="gl"><span class="on vel" data-c="wine"><canvas class="fx" data-mat="button"></canvas></span>WebGL</button>
+      <button type="button" role="radio" aria-checked="false" data-mode="css"><span class="on vel" data-c="wine"><canvas class="fx" data-mat="button"></canvas></span>CSS 平替</button>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="spec" id="swatch" data-part="swatch">
+      <header><h3>色样</h3><span>Swatches</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="sw-grid">
+          <figure class="sw"><span class="sw-a vel" data-c="wine"><canvas class="fx" data-mat="swatch" data-hand></canvas></span><figcaption>酒红</figcaption></figure>
+          <figure class="sw"><span class="sw-a vel" data-c="navy"><canvas class="fx" data-mat="swatch" data-hand></canvas></span><figcaption>午夜蓝</figcaption></figure>
+          <figure class="sw"><span class="sw-a vel" data-c="moss"><canvas class="fx" data-mat="swatch" data-hand></canvas></span><figcaption>墨绿</figcaption></figure>
+          <figure class="sw"><span class="sw-a vel" data-c="ink"><canvas class="fx" data-mat="swatch" data-hand></canvas></span><figcaption>乌木黑</figcaption></figure>
+          <figure class="sw"><span class="sw-a vel" data-c="champagne"><canvas class="fx" data-mat="swatch" data-hand></canvas></span><figcaption>香槟</figcaption></figure>
+          <figure class="sw"><span class="sw-a vel" data-c="rose"><canvas class="fx" data-mat="swatch" data-hand></canvas></span><figcaption>灰粉</figcaption></figure>
+          <figure class="sw" data-gl-only><span class="sw-a vel" data-c="caramel"><canvas class="fx" data-mat="swatch" data-weave="1" data-hand></canvas></span><figcaption>灯芯绒</figcaption></figure>
+          <figure class="sw" data-gl-only><span class="sw-a vel" data-c="plum"><canvas class="fx" data-mat="swatch" data-weave="2" data-hand></canvas></span><figcaption>压皱</figcaption></figure>
+          <figure class="sw" data-gl-only><span class="sw-a vel" data-c="navy"><canvas class="fx" data-mat="swatch" data-weave="3" data-hand></canvas></span><figcaption>镜面</figcaption></figure>
+          <figure class="sw" data-gl-only><span class="sw-a vel" data-c="rose"><canvas class="fx" data-mat="swatch" data-weave="4" data-hand></canvas></span><figcaption>烂花</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="emboss" data-part="emboss" data-gl-only>
+      <header><h3>压花丝绒</h3><span>Embossed</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="emb vel" data-c="navy" role="img" aria-label="午夜蓝丝绒上压出来的花样和品牌名"><canvas class="fx" data-mat="emboss" data-art="emboss" data-hand></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="flock" data-part="flock">
+      <header><h3>植绒字</h3><span>Flocked Type</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="flock"><canvas class="fx" data-mat="flock" data-art="flock" data-c="wine" data-hand></canvas><span class="fl-name bn" data-fit=".86">Lumen</span><span class="fl-sub">JOAILLERIE · 珠宝</span></div>
+      </div>
+    </section>
+
+    <section class="spec" id="curtain" data-part="curtain">
+      <header><h3>幕布</h3><span>Stage Curtain</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="curtain" tabindex="0" role="button" aria-pressed="false" aria-label="幕布，点一下拉开">
+          <div class="cur-stage"><span class="cur-name bn" data-fit=".8">Lumen</span></div>
+          <span class="cur-p cur-l vel" data-c="wine"></span><span class="cur-p cur-r vel" data-c="wine"></span><span class="cur-v vel" data-c="wine"></span>
+          <canvas class="fx" data-mat="curtain" data-c="wine"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="tufted" data-part="tufted" data-gl-only>
+      <header><h3>拉扣软包</h3><span>Tufted</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tuft vel" data-c="moss" role="img" aria-label="墨绿丝绒的拉扣软包，按下去会凹一块"><canvas class="fx" data-mat="tufted" data-hand></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="tray" data-part="tray" data-gl-only>
+      <header><h3>戒指托</h3><span>Ring Tray</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tray vel" data-c="ink" role="img" aria-label="黑丝绒戒指托，三枚戒指卡在圆棍之间的缝里"><canvas class="fx" data-mat="tray" data-hand></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="rope" data-part="rope">
+      <header><h3>隔离绳</h3><span>Velvet Rope</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="rope" role="img" aria-label="两根铜柱之间垂着一根酒红丝绒绳，碰一下会晃">
+          <canvas class="fx" data-mat="rope" data-c="wine"></canvas>
+          <svg class="rope-css" viewBox="0 0 560 190" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="rope-brass" x1="0" x2="1"><stop offset="0" stop-color="#5e4214"/><stop offset=".35" stop-color="#f3d58e"/><stop offset=".6" stop-color="#b48a3e"/><stop offset="1" stop-color="#4a3410"/></linearGradient></defs>
+            <rect x="67" y="40" width="12" height="136" fill="url(#rope-brass)"/><rect x="481" y="40" width="12" height="136" fill="url(#rope-brass)"/>
+            <ellipse cx="73" cy="178" rx="26" ry="6" fill="url(#rope-brass)"/><ellipse cx="487" cy="178" rx="26" ry="6" fill="url(#rope-brass)"/>
+            <circle cx="73" cy="36" r="11" fill="url(#rope-brass)"/><circle cx="487" cy="36" r="11" fill="url(#rope-brass)"/>
+            <path class="r1" d="M79 56Q280 172 481 56" fill="none" stroke="#c4707b" stroke-width="15" stroke-linecap="round"/>
+            <path class="r2" d="M79 56Q280 172 481 56" fill="none" stroke="#5a0f19" stroke-width="10" stroke-linecap="round"/>
+            <path class="r3" d="M79 56Q280 172 481 56" fill="none" stroke="#3a0710" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="pouch" data-part="pouch" data-gl-only>
+      <header><h3>绒布袋</h3><span>Pouch</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pouch" tabindex="0" role="button" aria-pressed="true" aria-label="绒布袋，点一下拉紧或松开抽绳"><canvas class="fx" data-mat="pouch" data-c="wine"></canvas></div>
+      </div>
+    </section>
+
+    <section class="spec" id="button" data-part="button">
+      <header><h3>按钮</h3><span>Button</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <button class="vbtn vel" type="button" data-c="wine"><canvas class="fx" data-mat="button"></canvas><span>预约试戴</span></button>
+        <button class="vbtn vel" type="button" data-c="ink"><canvas class="fx" data-mat="button"></canvas><span>加入心愿单</span></button>
+        <button class="vbtn vbtn-icon vel" type="button" data-c="navy" aria-label="收藏"><canvas class="fx" data-mat="button"></canvas><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20.3l-1.3-1.2C6 14.9 3 12.1 3 8.7 3 6 5.1 4 7.7 4c1.5 0 3 .7 4.3 1.9C13.3 4.7 14.8 4 16.3 4 18.9 4 21 6 21 8.7c0 3.4-3 6.2-7.7 10.4z"/></svg></button>
+      </div>
+    </section>
+
+    <section class="spec" id="switch" data-part="switch">
+      <header><h3>开关</h3><span>Switch</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="opts">
+          <span class="opt"><button class="vsw" type="button" role="switch" aria-checked="true" aria-labelledby="vsw-a"><span class="vsw-track vel" data-c="wine"><canvas class="fx" data-mat="track"></canvas></span><span class="knob"></span></button><span id="vsw-a">礼盒包装</span></span>
+          <span class="opt"><button class="vsw" type="button" role="switch" aria-checked="false" aria-labelledby="vsw-b"><span class="vsw-track vel" data-c="wine"><canvas class="fx" data-mat="track"></canvas></span><span class="knob"></span></button><span id="vsw-b">刻字服务</span></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="check" data-part="check">
+      <header><h3>勾选</h3><span>Check · Radio</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="cks">
+          <label class="vck"><input type="checkbox" checked><span class="box vel" data-c="ink"><canvas class="fx" data-mat="box"></canvas><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M7 13.6l4.4 4.4 8-9.4"/></svg></span>附赠擦拭布</label>
+          <label class="vck"><input type="checkbox"><span class="box vel" data-c="ink"><canvas class="fx" data-mat="box"></canvas><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M7 13.6l4.4 4.4 8-9.4"/></svg></span>匿名寄送</label>
+          <label class="vck radio"><input type="radio" name="vck-metal" checked><span class="box vel" data-c="wine"><canvas class="fx" data-mat="box" data-weave="1"></canvas><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="5.6"/></svg></span>18K 金</label>
+          <label class="vck radio"><input type="radio" name="vck-metal"><span class="box vel" data-c="wine"><canvas class="fx" data-mat="box" data-weave="1"></canvas><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="5.6"/></svg></span>铂金</label>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="slider" data-part="slider">
+      <header><h3>滑杆</h3><span>Slider</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <label class="vsl" style="--v: 41.67%">
+          <span class="vsl-top"><span>指圈</span><output>13 号</output></span>
+          <span class="vsl-rail"><span class="vsl-track vel" data-c="navy"><canvas class="fx" data-mat="strip"></canvas></span><input type="range" min="8" max="20" value="13" aria-label="指圈"><span class="vsl-thumb"></span></span>
+        </label>
+      </div>
+    </section>
+
+    <section class="spec" id="label" data-part="label">
+      <header><h3>吊牌</h3><span>Hang Tag</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="tag-wrap">
+          <div class="tag vel" data-c="ink"><canvas class="fx" data-mat="tag" data-art="tag" data-hand></canvas><span class="tag-name bn" data-fit=".84">Lumen</span><span class="tag-no">No. 0042</span></div>
+          <span class="tag-hole"></span>
+          <svg class="tag-cord" viewBox="0 0 148 60" aria-hidden="true"><path d="M74 52C70 36 60 18 52 -6"/><path d="M74 52C79 34 88 16 98 -6"/></svg>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>014 · 丝绒</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格当前渲染方式下的 HTML、CSS 和脚本）。
+  // HTML 取页面刚加载时的原样，不带运行时写进去的变量
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    // WebGL 版：丝绒打底 + 画布和渲染器 + 零件自己的样式；CSS 平替：丝绒打底 + 零件自己的样式，HTML 里去掉画布和只有 WebGL 才有的色样。
+    // 打底在前、零件在后，零件的定位才不会被打底的 .vel 盖掉
+    const code = (part, raw) => {
+      const gl = document.documentElement.dataset.pile === 'gl';
+      const html = gl ? raw : raw.replace(/\s*<canvas class="fx[^>]*><\/canvas>/g, '').replace(/\s*<figure[^>]*data-gl-only[^>]*>[\s\S]*?<\/figure>/g, '');
+      const css = pick('style', gl ? ['velvet', 'velvet-gl', part] : ['velvet', part]);
+      const js = pick('script', gl ? ['core', 'velvet-gl', part] : ['core', part]);
+      return `<!-- HTML -->\n${dedent(html)}\n\n<style>\n${css}\n</style>${js ? `\n\n<script>\n${js}\n</` + `script>` : ''}\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__velvetCode = code;   // 测试时用来取每一格的代码
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._raw = raw;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度可能变一点，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="core">
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换；class="bn" 的地方都换成它
+  const BRAND = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+  document.querySelectorAll('.bn').forEach(b => { b.textContent = BRAND; });
+  /* 绒毛的接口：零件脚本往一块丝绒画布上“刷一道”，或者告诉它形状变了。WebGL 版（VelvetGL）接管；
+     CSS 平替没有绒毛可刷，这些都是空操作。坐标是画布里的 CSS 像素 */
+  const Pile = {
+    live: false,
+    // 从 (ax,ay) 刷到 (bx,by)：r 是手指的半宽，k 是刷得多狠（0–1），crush 是顺手压扁多少（会慢慢弹回来）
+    stroke(c, ax, ay, bx, by, r, k = 1, crush = .25) { if (this.live && c) (c._q || (c._q = [])).push([ax, ay, bx, by, r, k, crush]); },
+    // 零件的形状参数变了（按下的深浅、拉开多少……）就调一下，让它重画
+    touch(c) { if (c) c._v = (c._v || 0) + 1; },
+  };
+  // 名字太长时把字号往下缩，不让它冲出零件：data-fit 是最多占父元素宽度的几成。字体到了、零件变宽变窄都重算
+  const fitNames = () => document.querySelectorAll('.bn[data-fit]').forEach(el => {
+    el.style.fontSize = '';
+    const room = el.parentElement.clientWidth * +el.dataset.fit, w = el.scrollWidth;
+    if (room > 0 && w > room) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * room / w).toFixed(2)}px`;
+    const c = el.parentElement.querySelector('canvas.fx');
+    if (c) { c._av = (c._av || 0) + 1; Pile.touch(c); }   // WebGL 版有的字是照着这一行的位置和字号画的，跟着重画
+  });
+  fitNames();
+  document.fonts.ready.then(fitNames);
+  const fitRO = new ResizeObserver(fitNames);
+  document.querySelectorAll('.bn[data-fit]').forEach(el => fitRO.observe(el.parentElement));
+</script>
+
+<script data-part="velvet-gl">
+  // 丝绒共用的 GLSL：哈希噪声、ACES，和丝绒本身的着色。上面的主图和元素库都引用这一段
+  const VELVET_GLSL = `
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec2 h22(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + 1.), f.x), f.y); }
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec2 rot2(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+// 绒毛的纤维轴。N 是布面法线；lean 是画面平面里的倒向，长度 0–1 是倒伏的程度；crush 是被压扁的程度
+vec3 fiberAxis(vec3 N, vec2 lean, float crush) {
+  vec3 T = normalize(vec3(1., 0., 0.) - N * N.x), B = cross(N, T);
+  float m = length(lean);
+  vec3 d = m > 1e-4 ? normalize(T * lean.x + B * lean.y) : T;
+  float b = mix(.12, .8, clamp(m, 0., 1.));   // 绒毛从来不是笔直立着的；刷得再狠也就倒到四五十度
+  b = mix(b, 1.42, crush);                     // 压扁了就差不多贴着布面
+  return N * cos(b) + d * sin(b);
+}
+// 绒毛的细纹：每一小撮纤维的倒向都差一点，顺着倒向拉长成一缕一缕的，再加一点逐像素的乱
+vec2 grain(vec2 q, vec2 lean) {
+  float m = length(lean);
+  vec2 d = m > 1e-3 ? lean / m : vec2(0., 1.);
+  vec2 a = vec2(dot(q, vec2(-d.y, d.x)), dot(q, d));   // 横着、顺着倒向的坐标
+  vec2 clump = vec2(vn(a * vec2(.22, .1)), vn(a * vec2(.22, .1) + 17.)) - .5;
+  vec2 tuft = vec2(vn(a * vec2(1.1, .55) + 5.), vn(a * vec2(1.1, .55) + 41.)) - .5;   // 一小撮一小撮的纤维，一两个像素
+  vec2 fine = vec2(vn(q * 2.1), vn(q * 2.1 + 23.)) - .5;
+  return clump * .1 + tuft * .1 + fine * .08;
+}
+// 丝绒的光：
+//  毛尖之间的缝：视线顺着纤维看进去才看得到，光在里面来回散射、被吸收，颜色深而饱和；
+//  纤维的侧面：视线和纤维夹角越大，侧面把缝挡得越多（按 tanθ 算）。侧面把光散回来，发亮、偏浅 ——
+//  所以正对着看是深色，边缘、倒伏、压扁的地方亮。侧面里最亮的是绕着纤维的那一圈反光（Kajiya-Kay），视线落在这一圈上时最亮。
+// key 是主光到这一点的强度（已乘阴影），amb 是屋里的散射光（已乘遮蔽）
+vec3 velvet(vec3 N, vec3 F, vec3 V, vec3 L, vec3 albedo, vec3 sheen, float key, float amb) {
+  float cv = dot(F, V), sv = sqrt(max(0., 1. - cv * cv));
+  float cl = dot(F, L), sl = sqrt(max(0., 1. - cl * cl));
+  float nl = dot(N, L);
+  float lit = key * smoothstep(-.25, .5, nl);   // 绒毛竖在布面上，光比布面略低时毛尖还接得到
+  float cover = 1. - exp(-1.15 * sv / max(abs(cv), .06));
+  float cone = max(sl * sv - cl * cv, 0.);
+  vec3 deep = albedo * (.25 + .5 * abs(cl)) * (max(nl, 0.) * .7 + .3);
+  vec3 side = sheen * sl * (.2 + .8 * cone * cone * cone) + sheen * pow(cone, 30.) * .5;
+  vec3 c = lit * mix(deep, side, cover);
+  c += amb * mix(albedo * .45, sheen * .7 * sv, cover);
+  return c;
+}`;
+  // 手划过的几段（每帧最多 8 段）：顺着划的方向把绒毛刷倒，手指拖出顺着笔画的细纹；停着不动只压不刷。主图和零件的模拟都用这一段
+  const BRUSH_GLSL = `
+uniform int uN;
+uniform vec4 uSegA[8], uSegB[8];
+// reach(q)：刷过以后绒毛倒到多斜（倒向向量的长度），由引用这一段的着色器先定义
+void brush(vec2 q, inout vec2 lean, inout float crush) {
+  for (int i = 0; i < 8; i++) {
+    if (i >= uN) break;
+    vec2 a = uSegA[i].xy, b = uSegA[i].zw, ab = b - a;
+    float r = uSegB[i].x, k = uSegB[i].y, cr = uSegB[i].z, sd = uSegB[i].w, L2 = dot(ab, ab);
+    float t = L2 > 1e-4 ? clamp(dot(q - a, ab) / L2, 0., 1.) : 0.;
+    float d = length(q - a - ab * t);
+    float rr = r * (1. + .2 * (vn(q * .08 + sd) - .5));
+    float w = 1. - smoothstep(rr * .05, rr, d);
+    w *= w * (3. - 2. * w);
+    if (w <= 0.) continue;
+    if (L2 > .25) {
+      vec2 dir = ab * inversesqrt(L2);
+      float side = dot(q - a, vec2(-dir.y, dir.x));
+      float st = .62 + .38 * vn(vec2(side * .3, sd * 3.1));
+      lean = mix(lean, dir * reach(q), clamp(w * st * k, 0., 1.));
+    }
+    crush = max(crush, w * cr);
+  }
+}`;
+  // 把一张 2D 画布（白字黑底）传成单通道贴图
+  function glMaskTexture(gl, tex, src) {
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, src);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+
+  /* WebGL 版：整页只用一个不显示的 WebGL2 画布（浏览器同时能开的 WebGL 画布有上限）。
+     每个丝绒零件里垫一块 <canvas class="fx" data-mat="…">。每块画布有自己的一张绒毛贴图（每个 CSS 像素一格，存倒向和压扁），
+     手划过、零件脚本刷一道，都往这张图里刷；有变化时按零件的形状逐像素算一遍，拷进那块画布。没变化就不画。
+     data-mat：swatch 色样、button 按钮、track 开关槽、box 勾选框、strip 滑杆、emboss 压花、flock 植绒字、tray 戒指托、
+               pouch 绒布袋、tufted 拉扣软包、curtain 幕布、rope 隔离绳、tag 吊牌。
+     颜色取最近的 data-c；data-weave 是色样的做法（勾选框上是“圆的”）；data-hand：手悬在上面就能刷；data-art：要一张贴图（品牌名、花样）。
+     零件脚本可以往画布上挂：_p（四个数的形状参数）、_init（绒毛贴图建好以后调一次，用来刷出初始状态） */
+  const VelvetGL = (() => {
+    if (/[?&]nogl\b/.test(location.search)) return null;
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
+    if (!gl) return null;
+    const root = document.documentElement;
+    if (!root.hasAttribute('data-pile')) root.dataset.pile = 'gl';
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const VS = `#version 300 es
+in vec2 a;
+void main() { gl_Position = vec4(a, 0., 1.); }`;
+    const SIM = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uPrev;
+uniform vec2 uSim, uBase;
+uniform int uMode;
+uniform float uDt, uSeed;
+${VELVET_GLSL}
+float reach(vec2 q) { return .86; }   // 零件上一刷就倒得很斜：顺着刷亮、逆着刷深，对比最大
+${BRUSH_GLSL}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSim, q = vec2(uv.x, 1. - uv.y) * uSim;
+  vec4 s = texture(uPrev, uv);
+  vec2 lean = s.xy * 2. - 1.;
+  float crush = s.z;
+  if (uMode == 0) {
+    // 新布：顺着一个方向倒，方向和倒伏程度处处差一点
+    lean = rot2(uBase, (vn(q * .02 + uSeed) - .5) * .35) * (.9 + .2 * vn(q * .05 + uSeed));
+    crush = 0.;
+  } else {
+    brush(q, lean, crush);
+    crush = max(0., crush - uDt * .55);   // 压下去的绒毛慢慢弹回来
+  }
+  o = vec4(lean * .5 + .5, crush, 1.);
+}`;
+    const FS = mat => `#version 300 es
+precision highp float;
+#define MAT ${mat}
+out vec4 o;
+uniform sampler2D uPile, uArt;
+uniform vec2 uSize;
+uniform float uDpr, uTop, uWeave, uSeed;
+uniform vec3 uAlb, uShe;
+uniform vec4 uP;
+${VELVET_GLSL}
+const float PI = 3.14159265;
+// 灯：左上方一盏主灯，右下方压得很低的一盏轮廓光；人从稍高一点的地方往下看
+const vec3 LK = vec3(-.62, -.56, .55), LR = vec3(.703, .624, .34), VV = vec3(0., -.215, .977);
+const vec3 GOLD = vec3(1., .72, .36), BRASS = vec3(.86, .62, .3), ROSEG = vec3(.98, .6, .48), PLAT = vec3(.8, .8, .82), PAPER = vec3(.78, .71, .6), CORD = vec3(.72, .5, .22);
+float sdRR(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+float art(vec2 q) { return textureLod(uArt, q / uSize, 0.).r; }   // 不用自动 mip：高度场在循环里会被求很多次
+float artB(vec2 q, float r) { return (2. * art(q) + art(q + vec2(r, 0.)) + art(q - vec2(r, 0.)) + art(q + vec2(0., r)) + art(q - vec2(0., r))) / 6.; }
+// 摄影棚：头顶一大块柔光，左上主灯，右边一条反光板。金属零件照出来的就是它
+vec3 studio(vec3 r) {
+  vec3 c = mix(vec3(.025, .022, .022), vec3(.36, .34, .32), smoothstep(-.35, .75, -r.y));
+  c += vec3(2.6, 2.4, 2.15) * smoothstep(.88, .975, dot(r, normalize(vec3(-.55, -.62, .56))));
+  c += vec3(.9, .85, .78) * smoothstep(.9, .99, dot(r, normalize(vec3(.8, -.15, .58))));
+  c += vec3(.75, .7, .62) * smoothstep(.6, .95, dot(r, normalize(vec3(-.15, .25, .96))));   // 正前方一大块柔光，平放的金箔才照得亮
+  return c;
+}
+vec3 metal(vec3 N, vec3 base) {
+  vec3 r = reflect(-VV, N);
+  float f = pow(1. - max(dot(N, VV), 0.), 5.);
+  return studio(r) * mix(base, vec3(1.), f * .8);
+}
+// 一段圆管（绳子、抽绳、戒圈）的截面：s 是离中线的距离 / 半径，dir 是管子在画面上的走向
+vec3 tubeN(vec2 dir, float s) { vec2 n = vec2(-dir.y, dir.x); return normalize(vec3(n * s, sqrt(max(0., 1. - s * s)))); }
+
+// 每种零件一张高度场。h 高度（像素），a 覆盖，ao 遮蔽，crush 天生压扁的程度，vel 丝绒占多少（其余是 k 号材料：1 金 2 铜 3 纸 4 纱）
+struct G { float h, a, ao, crush, vel, k; };
+G geo(vec2 q) {
+  vec2 c = uSize * .5, p = q - c;
+  G g = G(0., 1., 1., 0., 1., 0.);
+#if MAT == 0
+  {
+    // 色样：花边剪刀剪下来的一块，锯齿往里咬 2.4 像素；布不是平的，剪开的边微微翘
+    vec2 b = c - 4.;
+    float d = sdRR(p, b, 1.5);
+    float along = (b.x - abs(p.x)) < (b.y - abs(p.y)) ? p.y : p.x;
+    d += abs(fract(along / 6.4 + .25) - .5) * 2. * 2.4;
+    g.a = 1. - smoothstep(-.7, .7, d);
+    g.h = 3. + 2.2 * vn(q * .03 + uSeed) + 1.4 * smoothstep(-7., 0., d);
+    if (uWeave > .5 && uWeave < 1.5) g.h += 2.3 * pow(abs(sin(q.x * PI / 6.5)), .7);   // 灯芯绒：一条条竖的绒条
+    else if (uWeave > 1.5 && uWeave < 2.5) { float w = vn(q * .11 + 2.5 * vn(q * .04 + uSeed) + uSeed); g.crush = .55 * smoothstep(.5, .8, w); g.h += 3. * vn(q * .09 + uSeed) + 1.5 * vn(q * .2); }   // 压皱：揉过再压，一小块一小块亮
+    else if (uWeave > 2.5 && uWeave < 3.5) { g.crush = .62; g.h += 2.2 * sin(q.x * .11 + q.y * .03 + 2.5 * vn(q * .025 + uSeed)); }   // 镜面：顺一个方向压平，起伏处像水面一样流光
+    else if (uWeave > 3.5) {
+      // 烂花：绒毛按花样用药水烧掉，烧掉的地方只剩底下一层透光的薄纱（真丝乔其）。花样是散落的五瓣小花，花心留着一点绒；
+      // 烧出来的边不是一刀切的，绒毛参差。每朵花落在一个格子里，位置、大小、转角都差一点
+      float S = 42., best = 1e9;
+      vec2 cq = floor(q / S);
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 cl = cq + vec2(i, j), hh = h22(cl + uSeed);
+        vec2 rel = q - (cl + .5 + (hh - .5) * .55) * S;
+        rel = rot2(rel, hh.x * 6.283);
+        float R = S * (.25 + .12 * hh.y), r = length(rel), a = atan(rel.y, rel.x);
+        float fl = r - R * (.5 + .5 * pow(abs(cos(2.5 * a)), .7));   // 五瓣
+        fl = max(fl, R * .2 - r);   // 花心留着绒
+        best = min(best, fl);
+      }
+      best += (vn(q * .7) - .5) * 1.4;
+      g.vel = smoothstep(-.7, .7, best);
+      g.k = 4.;
+      g.h -= 2.2 * (1. - g.vel);
+    }
+  }
+#elif MAT == 1
+  {
+    // 按钮：包了丝绒的软垫，截面是半圆。按住的地方是指肚压出来的一个坑（uP：按的位置、深浅）：
+    // 坑有十来个像素宽、七八个像素深，迎着灯的那面坑壁背光发暗、对面那面受光，读起来是“凹下去”；整块软垫也跟着塌下去一点
+    float r = c.y - .5, d = sdRR(p, c - .5, r);
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float t = clamp(-d / (r * .9), 0., 1.);
+    vec2 dq = q - uP.xy;
+    float dent = uP.z * exp(-dot(dq, dq) / (r * r * .55)) * t;
+    g.h = r * .5 * sqrt(t * (2. - t)) * (1. - .18 * uP.z) - 10. * dent;
+    g.ao = 1. - .45 * dent;
+  }
+#elif MAT == 2
+  {
+    // 开关槽：外沿一道圆唇，里面往下凹。uP.x 是铜钮现在的位置：钮走过的那一段（钮的左边）绒毛被它顺着压平，贴着槽底，发亮；
+    // 钮往回走是逆着刷，绒毛又竖起来，深。所以开着的时候露出来的是亮的一段，关着是深的
+    float r = c.y - .5, d = sdRR(p, c - .5, r);
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float t = clamp(-d / r, 0., 1.);
+    g.h = 2. * exp(-pow((t - .1) / .08, 2.)) - 4. * smoothstep(.1, .8, t);
+    g.ao = mix(.6, 1., smoothstep(.15, .6, t));
+    g.crush = .62 * smoothstep(uP.x + 4., uP.x - 10., q.x) * smoothstep(.05, .3, t);
+  }
+#elif MAT == 3
+  {
+    // 勾选框：方的（或圆的）小软垫。勾上了就是指甲在绒面上划过的一道：绒毛被压倒、低下去一点，倒下的绒毛侧面对着人，发亮；
+    // 这一道不会自己弹回来，一直留着，直到取消时被抹平。单选是在圆垫正中按出一个圆坑。uP.x 划到哪儿了（0–1），uP.y 这一道还剩多深
+    float r = uWeave > .5 ? c.x - .5 : 6.5, d = sdRR(p, c - .5, r);
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float t = clamp(-d / (min(c.x, c.y) * .75), 0., 1.);
+    g.h = 5. * sqrt(t * (2. - t));
+    float s = uSize.x / 26., m = 0.;
+    if (uWeave > .5) {
+      float R = 5.6 * s * uP.x;
+      m = 1. - smoothstep(R - 1.6 * s, R + .3, length(p));
+    } else {
+      vec2 A = vec2(6.8, 13.6) * s, B = vec2(11.2, 18.) * s, C = vec2(19.4, 8.6) * s;
+      float l1 = length(B - A), l2 = length(C - B), L = (l1 + l2) * uP.x;
+      float d1 = L > .05 ? sdSeg(q, A, A + (B - A) * min(L / l1, 1.)) : 99.;
+      float d2 = L > l1 + .05 ? sdSeg(q, B, B + (C - B) * min((L - l1) / l2, 1.)) : 99.;
+      m = 1. - smoothstep(1.1 * s, 2.2 * s, min(d1, d2));
+    }
+    m *= uP.y;
+    g.h -= 1.6 * s * m;
+    g.crush = .95 * m;
+  }
+#elif MAT == 4
+  {
+    // 滑杆：一条包了丝绒的软条
+    float r = c.y - .5, d = sdRR(p, c - .5, r);
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float t = clamp(-d / (r * .9), 0., 1.);
+    g.h = r * .6 * sqrt(t * (2. - t));
+  }
+#elif MAT == 5
+  {
+    // 压花：一块软板，花样和字被热模压下去 1.8 像素，压过的绒毛扁了
+    float d = sdRR(p, c - .5, 10.);
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float t = clamp(-d / 12., 0., 1.);
+    g.h = 6. * sqrt(t * (2. - t)) + 1.5 * vn(q * .02) - 1.8 * artB(q, 1.2);
+    g.crush = .92 * smoothstep(.2, .8, art(q));
+  }
+#elif MAT == 6
+  {
+    // 植绒字：卡纸上凸起的一层短绒，边是毛的
+    float d = sdRR(p, c - .5, 6.);
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float m = artB(q, 1.1), mb = artB(q, 2.6);
+    g.vel = smoothstep(.22, .6, m + (vn(q * 1.9 + uSeed) - .5) * .34);   // 边上的短绒参差不齐
+    g.k = 3.;
+    g.h = 2.6 * smoothstep(.0, .9, mb) + .3 * vn(q * .7);
+  }
+#elif MAT == 7
+  {
+    // 戒指托：外面一圈圆边框，里面五根圆棍，棍和棍之间是夹戒指的缝
+    float d = sdRR(p, c - .5, 10.), e = -d, fw = 13.;
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float fr = 10. * pow(sin(PI * clamp(e / fw, 0., 1.)), .6);
+    float P = (uSize.y - 2. * fw) / 5., f = fract((q.y - fw) / P);
+    float roll = 11. * sqrt(max(0., 1. - pow(f * 2. - 1., 2.)));
+    float inner = smoothstep(fw - 3., fw + 1., e);
+    g.h = mix(fr, roll, inner);
+    g.ao = mix(1., .3 + .7 * smoothstep(0., .14, min(f, 1. - f)), inner);
+  }
+#elif MAT == 8
+  {
+    // 绒布袋（侧面看）：袋身鼓着，袋口被抽绳勒细，上面张开一圈荷叶边。uP.x：0 收紧，1 松开
+    float op = uP.x, W = uSize.x, Hh = uSize.y;
+    float neckY = Hh * .3, bot = Hh * .965;
+    float belly = min(W * .44, (bot - neckY) * .5), neck = mix(W * .085, W * .2, op);
+    float hw, cut = 1.;
+    if (q.y >= neckY) {
+      // 袋身：抽绳底下很快撑开，两边微微鼓；袋底是偏平的圆角（超椭圆），不是气球那样一路收圆 ——
+      // 收圆的那一段短，转下去的那道亮边才窄，贴着袋底，像丝绒的边，不像缎子上的一大片反光
+      float yb = (q.y - neckY) / (bot - neckY), flare = smoothstep(-.06, .5, yb), bt = max(yb - .8, 0.) / .2;
+      hw = mix(neck, belly, flare) * (1. + .05 * sin(clamp(yb, 0., 1.) * PI)) * pow(max(0., 1. - bt * bt * bt), 1. / 3.);
+      float x = p.x / max(hw, 1.), prof = sqrt(max(0., 1. - x * x));
+      float thick = mix(neck * 1.1, belly * .6, flare) * pow(max(0., 1. - pow(bt, 2.4)), .5);
+      // 抽绳勒出来的褶，往下慢慢散开；紧贴着绳子的那一点褶还没鼓起来，和上面的荷叶边接得上，不会在绳子边上断出一道亮线
+      g.h = thick * prof + (6.5 - 3.5 * op) * smoothstep(0., .06, yb) * (1. - smoothstep(0., .6, yb)) * sin(x * (7. - 2. * op) * PI + 1.4 * vn(vec2(yb * 2.5, 3.))) * prof;
+    } else {
+      float top = Hh * mix(.07, .18, op), yf = clamp((neckY - q.y) / (neckY - top), 0., 1.);
+      hw = mix(neck, mix(W * .34, W * .25, op), pow(yf, .62));
+      float x = p.x / max(hw, 1.);
+      float edge = top + 5. * sin(p.x * .16 + 1.) + 3. * sin(p.x * .37 + .4) + 4. * (1. - op) * abs(sin(x * 6. * PI + .5));
+      cut = smoothstep(-.7, .7, q.y - edge);
+      g.h = mix(neck * 1.1, hw * .45, smoothstep(0., .35, yf)) * sqrt(max(0., 1. - x * x)) + (4. + 3.5 * (1. - op)) * sin(x * 6. * PI + .5) * smoothstep(0., .25, yf);   // 绳子底下和袋身一样厚，往上才收薄
+      g.ao = mix(.5, 1., smoothstep(0., 10., q.y - edge));   // 袋口上沿底下透出一点里面的暗
+    }
+    g.a = (1. - smoothstep(-.7, .7, abs(p.x) - hw)) * cut * step(q.y, bot);   // 袋底以下宽度是 0，不截掉会剩一根细线
+  }
+#elif MAT == 9
+  {
+    // 拉扣软包：转 45° 的菱形格子，每个格子是一块鼓起来的垫子，四个角被扣子拽进去。外面一圈滚边。uP：按下的位置、深浅
+    float d = sdRR(p, c - .5, 14.), e = -d;
+    g.a = 1. - smoothstep(-.7, .7, d);
+    float P = clamp(min(uSize.x, uSize.y) / 4.4, 46., 72.);
+    vec2 rq = vec2(p.x + p.y, p.y - p.x) * .70710678 / P + .5;
+    vec2 f = fract(rq) - .5;
+    float pil = cos(f.x * PI) * cos(f.y * PI);
+    vec2 cn = (rq - floor(rq + .5)) * P;
+    float db = length(cn);
+    float h = 14. * pow(max(pil, 0.), .55) - 8. * exp(-db * db / 60.);
+    float bt = 5.;
+    if (db < bt + 1.) h = max(h, -8. + 4.5 * sqrt(max(0., 1. - pow(db / bt, 2.))));
+    g.ao = mix(.45, 1., smoothstep(2., 14., db));
+    float rimW = 15.;
+    float rim = 13. * sqrt(max(0., 1. - pow(1. - clamp(e / rimW, 0., 1.), 2.)));
+    float k = smoothstep(rimW - 2., rimW + 8., e);
+    // 手按下去的坑：深 22 像素、半径四十来像素。布被指头往坑里拽，坑沿一圈起放射状的细褶；
+    // 迎着灯的坑壁背光、对面的坑壁受光，坑底照不进光 —— 读起来是凹下去，而不是亮了一块
+    vec2 dq = q - uP.xy;
+    float rr = length(dq), press = uP.z * exp(-rr * rr / 1500.) * k;
+    vec2 dn = dq / max(rr, 1e-3);
+    float creases = uP.z * k * sin(atan(dq.y, dq.x) * 7. + 3.2 * vn(dn * 2.3 + 4.)) * smoothstep(10., 26., rr) * exp(-rr * rr / 2400.) * (.55 + .45 * vn(dn * 3.1 + 9.));   // 褶子粗细、深浅不匀
+    g.h = mix(rim, h + 4., k) - 22. * press + 1.8 * creases;
+    g.ao = mix(1., g.ao, k) * mix(.7, 1., smoothstep(rimW - 3., rimW + 3., abs(e - rimW) + rimW - 3.)) * (1. - .55 * press) * (1. - .25 * max(-creases, 0.));
+  }
+#elif MAT == 10
+  {
+    // 幕布：两幅，一道道竖褶，上面收得密、往下散开；顶上一条帷幔，下沿钉一根金色饰绳。uP.x：0 合上，1 拉开
+    float op = uP.x, vh = max(uSize.y * .11, 24.), cy = vh + 2.5;
+    float cover = 1. - .74 * op, pw = c.x * cover + 3.;
+    if (q.y < vh) {
+      // 帷幔：一排对褶，下沿往里收
+      float u = fract(q.x / 22.);
+      g.h = 7. * sqrt(max(0., 1. - pow(u * 2. - 1., 2.))) + 2. - 5. * smoothstep(vh - 7., vh, q.y);
+      g.ao = .55 + .45 * smoothstep(0., .25, min(u, 1. - u));
+    } else if (q.y < cy + 3.6) {
+      // 饰绳：一根拧出斜纹的金绳，底下是还看得见的那一截幕布
+      float s = (q.y - cy) / 3.4;
+      g.k = 1.; g.vel = 0.;
+      g.h = 8. + 3.4 * sqrt(max(0., 1. - s * s)) + .9 * sin((q.x + q.y * 1.8) * 1.4);
+    } else {
+      float side = p.x < 0. ? -1. : 1., xo = side < 0. ? q.x : uSize.x - q.x, u = xo / pw, y01 = (q.y - vh) / (uSize.y - vh);
+      float ph = u * 4.2 * 2. * PI * (1. + .3 * (1. - y01)) + side * 1.1 + .8 * vn(vec2(u * 2., y01 * 1.5) + side * 5.);
+      float amp = (7. + 7. * y01) / sqrt(cover);
+      float w = .5 + .5 * sin(ph);
+      g.h = amp * w * w * (3. - 2. * w) + 6. * sqrt(max(0., 1. - pow(max(u - .95, 0.) / .05, 2.))) * step(.95, u);
+      float hem = uSize.y - 3. - 3. * w;
+      g.a = (1. - smoothstep(-.7, .7, xo - pw)) * (1. - smoothstep(-.7, .7, q.y - hem));
+      g.ao = .45 + .55 * w;   // 褶的谷底照不到光
+    }
+  }
+#elif MAT == 12
+  {
+    // 吊牌：顶上两个角斜着剪掉，开一个扣眼；品牌名烫金，压进去 0.8 像素，周围一圈绒毛被压扁
+    float d = sdRR(p, c - 1., 8.);
+    float cy = uSize.y * .15, cx = uSize.x * .24, nl = length(vec2(1. / cx, 1. / cy));
+    d = max(d, max((1. - q.x / cx - q.y / cy) / nl, (1. - (uSize.x - q.x) / cx - q.y / cy) / nl));
+    vec2 hc = vec2(c.x, 30.);
+    float dh = length(q - hc);
+    g.a = (1. - smoothstep(-.7, .7, d)) * smoothstep(4., 5., dh);
+    float t = clamp(-d / 9., 0., 1.);
+    float m = art(q), mb = artB(q, 1.);
+    g.h = 3.5 * sqrt(t * (2. - t)) - .8 * mb;
+    g.crush = .55 * smoothstep(.1, .6, artB(q, 2.2));
+    g.vel = 1. - smoothstep(.3, .7, m);
+    g.k = 1.;
+    if (dh < 8.6) { g.vel = 0.; g.k = 2.; g.h = 3. + 2.5 * sqrt(max(0., 1. - pow((dh - 6.4) / 2.3, 2.))); }   // 铜扣眼：一个圆环
+  }
+#endif
+  return g;
+}
+#if MAT == 8
+// 抽绳的几何：袋颈那一圈是一个扁椭圆（c 中心、R 半轴），K 是前面打结的地方，a0–a3、b0–b3 是两根绳头的三次曲线。
+// 收紧时袋颈细、拽出来的绳头长；松开时圈大、绳头短
+struct Cord { vec2 c, R, K, a0, a1, a2, a3, b0, b1, b2, b3; float cr; };
+Cord cordGeo() {
+  float op = uP.x, W = uSize.x, Hh = uSize.y, neck = mix(W * .085, W * .2, op);
+  Cord k;
+  k.cr = clamp(W * .014, 2.4, 4.2);
+  k.R = vec2(neck + k.cr * .5, (neck + k.cr) * .24);
+  k.c = vec2(W * .5, Hh * .3 - k.R.y * .45);
+  k.K = k.c + vec2(k.R.x * sin(.38), k.R.y * cos(.38));
+  float L = mix(Hh * .36, Hh * .2, op);
+  k.a0 = k.K + vec2(-.2, 1.2) * k.cr; k.a1 = k.a0 + vec2(W * .015, L * .35); k.a2 = k.a0 + vec2(W * .058, L * .68); k.a3 = k.a0 + vec2(W * .03, L);
+  k.b0 = k.K + vec2(1.4, .9) * k.cr; k.b1 = k.b0 + vec2(W * .06, L * .28); k.b2 = k.b0 + vec2(W * .1, L * .6); k.b3 = k.b0 + vec2(W * .128, L * .84);
+  return k;
+}
+vec2 bez(vec2 a, vec2 b, vec2 c, vec2 d, float t) { float u = 1. - t; return u * u * u * a + 3. * u * u * t * b + 3. * u * t * t * c + t * t * t * d; }
+// 离一条三次曲线（采成 10 段折线）最近的距离；dir 是那一段的走向，side 是落在哪一边，along 是从起点量过来的长度
+float bezNear(vec2 q, vec2 a, vec2 b, vec2 c, vec2 d, out vec2 dir, out float side, out float along) {
+  vec2 prev = a;
+  float acc = 0., best = 1e9;
+  dir = vec2(0., 1.); side = 0.; along = 0.;
+  for (int i = 1; i <= 10; i++) {
+    vec2 cur = bez(a, b, c, d, float(i) / 10.), ab = cur - prev;
+    float l = max(length(ab), 1e-4), t = clamp(dot(q - prev, ab) / (l * l), 0., 1.);
+    vec2 rel = q - prev - ab * t;
+    float dd = length(rel);
+    if (dd < best) { best = dd; dir = ab / l; side = dot(rel, vec2(-dir.y, dir.x)); along = acc + l * t; }
+    acc += l; prev = cur;
+  }
+  return best;
+}
+// 丝绳的颜色：三股拧在一起，每股是斜着绕过去的一道鼓棱，股和股之间是暗缝；丝线顺着股走，高光是一条条斜的短亮线。
+// n 是圆管的法线，dir 是绳子在画面上的走向，along 沿绳的长度，s 横截面上的位置（-1–1）
+vec3 cordCol(vec3 n, vec2 dir, float along, float s, float cr) {
+  float ph = fract((along + s * cr * .9) / (cr * 2.1)), ply = sin(ph * PI);
+  vec3 td = vec3(dir, 0.);
+  vec3 pn = normalize(n + td * cos(ph * PI) * .6);
+  vec3 fib = normalize(td + cross(n, td) * .7);
+  float tl = dot(fib, LK), tv = dot(fib, VV);
+  float kk = max(0., sqrt(max(0., 1. - tl * tl)) * sqrt(max(0., 1. - tv * tv)) - tl * tv);
+  return CORD * (max(dot(pn, LK), 0.) * .95 + .2) * (.5 + .5 * ply) + vec3(1., .86, .6) * pow(kk, 22.) * .6 * ply;
+}
+// 抽绳投在袋子上的影子用：离绳子中线多远（圈只算前半圈）
+float cordField(vec2 q) {
+  Cord k = cordGeo();
+  vec2 p = q - k.c, g = p / (k.R * k.R), dir;
+  float f = length(p / k.R), d = p.y > 0. ? abs((f - 1.) * f / max(length(g), 1e-4)) : 1e3, side, along;
+  d = min(d, bezNear(q, k.a0, k.a1, k.a2, k.a3, dir, side, along));
+  d = min(d, bezNear(q, k.b0, k.b1, k.b2, k.b3, dir, side, along));
+  return min(d, length(q - k.K - vec2(.3, .3) * k.cr) - k.cr * .7);
+}
+#endif
+// 压在丝绒上面的东西：戒指托上的戒指、绒布袋的抽绳。返回已经算好光的颜色和覆盖
+vec4 overlay(vec2 q) {
+  vec4 r = vec4(0.);
+#if MAT == 7
+  {
+    float fw = 13., P = (uSize.y - 2. * fw) / 5.;
+    for (int i = 0; i < 3; i++) {
+      // 三枚戒指：卡在第 1、2、3 道缝里，下半截插在缝里看不见
+      float fi = float(i);
+      vec2 ctr = vec2(uSize.x * (i == 0 ? .27 : i == 1 ? .64 : .43), fw + (fi + 1.) * P);
+      float R = P * .86, ry = R * .9, bw = 3.3 + (i == 1 ? .5 : 0.);   // 戒圈差不多正对着人，下面三分之一插在缝里
+      ctr.y -= ry * .32;
+      vec2 d = (q - ctr) / vec2(R, ry);
+      float e = length(d);
+      float s = (e - 1.) * R / bw;
+      float below = q.y - (fw + (fi + 1.) * P) + 1.;
+      if (abs(s) < 1.25 && below < 0.) {
+        vec2 dir = normalize(vec2(-d.y * R, d.x * ry));
+        vec3 n = tubeN(dir, clamp(s, -1., 1.));
+        vec3 base = i == 0 ? GOLD : i == 1 ? PLAT : ROSEG;
+        float cov = 1. - smoothstep(.85, 1.2, abs(s));
+        cov *= smoothstep(0., -1.2, below);
+        vec3 col = metal(n, base) * (.75 + .25 * smoothstep(-1., 0., -d.y));   // 后半圈（画面上方）在前半圈后面，暗一点
+        r = vec4(col, cov) * cov + r * (1. - cov);
+      }
+      // 第二枚戒指顶上镶一颗圆钻。从斜上方看：中间八边形的台面照见头顶的柔光；四周一圈三角刻面、一圈风筝形刻面，
+      // 每一面照见的东西不一样 —— 有的亮得发白，有的几乎是黑的，个别几面把白光拆成彩色（火彩）。四个爪扣着腰线，底下一个小托连到戒圈上
+      if (i == 1) {
+        vec2 sc = ctr + vec2(0., -ry - 5.5);
+        float SR = 7.;
+        // 托：上宽下窄的一个小杯，从钻底接到戒圈顶
+        vec2 bq = q - vec2(sc.x, sc.y + SR * .45);
+        float bh = (ctr.y - ry + 1.) - (sc.y + SR * .45);
+        if (bq.y > -.5 && bq.y < bh) {
+          float hw = mix(SR * .72, 2., clamp(bq.y / bh, 0., 1.)), sx = bq.x / hw;
+          if (abs(sx) < 1.2) {
+            vec3 n = normalize(vec3(sx, .3, sqrt(max(0., 1. - sx * sx))));
+            float cov = (1. - smoothstep(.88, 1.1, abs(sx))) * smoothstep(-.5, .3, bq.y);
+            r = vec4(metal(n, PLAT) * .85, 1.) * cov + r * (1. - cov);
+          }
+        }
+        vec2 sd = (q - sc) / vec2(SR, SR * .78);
+        float dl = length(sd);
+        if (dl < 1.2) {
+          vec2 a8 = abs(sd);
+          float oct = max(max(a8.x, a8.y), (a8.x + a8.y) * .7071);   // 八边形的“半径”
+          float ang = atan(sd.y, sd.x) + PI;
+          float ring = oct < .48 ? 0. : dl < .76 ? 1. : 2.;
+          float sec = floor(ang / (PI / 4.) + (ring == 1. ? .5 : 0.)) + (ring == 2. ? floor(fract(ang / (PI / 4.)) * 2.) * 8. : 0.);
+          float hb = h12(vec2(sec + ring * 17., 7.3));
+          vec3 col = mix(vec3(.02, .025, .035), vec3(3., 3.05, 3.2), smoothstep(.35, .8, hb));
+          if (ring == 0.) col = mix(vec3(.25, .27, .32), vec3(2.6), smoothstep(.35, -.45, sd.x + sd.y * .8));   // 台面：左上照见柔光
+          else if (h12(vec2(sec * 3.1 + ring, 2.9)) > .78) col = mix(vec3(1.), clamp(abs(fract(hb * 2.7 + vec3(0., .667, .333)) * 6. - 3.) - 1., 0., 1.), .7) * 2.4;   // 火彩
+          col *= 1. - .6 * smoothstep(.86, .98, dl);   // 腰线是一圈细暗边
+          float cov = 1. - smoothstep(.94, 1.06, dl);
+          r = vec4(col, 1.) * cov + r * (1. - cov);
+        }
+        // 四个爪：扣在腰线上的小圆头
+        for (int k = 0; k < 4; k++) {
+          float a = (float(k) + .5) * PI * .5;
+          vec2 pd = (q - sc - vec2(cos(a), sin(a) * .78) * SR * .97) / 1.35;
+          float pl = length(pd);
+          if (pl < 1.2) {
+            vec3 n = normalize(vec3(pd, sqrt(max(0., 1. - pl * pl))));
+            float cov = 1. - smoothstep(.85, 1.1, pl);
+            r = vec4(metal(n, PLAT), 1.) * cov + r * (1. - cov);
+          }
+        }
+      }
+    }
+  }
+#elif MAT == 8
+  {
+    // 抽绳：一根拧出来的丝绳贴着收拢的袋颈绕一圈 —— 从斜上方看，前半圈是往下兜的一道弧，后半圈藏在袋颈后面；
+    // 在前面偏右打一个结，两个绳头软软地顺着袋身垂下来，末端各打一个小结、散开一撮流苏
+    Cord k = cordGeo();
+    float cr = k.cr;
+    // 绕在袋颈上那一圈：椭圆的前半圈。后半圈只在袋颈两边露出来的那一点看得见
+    {
+      vec2 p = q - k.c, g = p / (k.R * k.R);
+      float f = length(p / k.R), d = (f - 1.) * f / max(length(g), 1e-4), s = d / cr;
+      if (abs(s) < 1.3 && (p.y > 0. || geo(q).a < .5)) {
+        vec2 gn = normalize(g), dir = vec2(-gn.y, gn.x);
+        vec3 n = normalize(vec3(gn * clamp(s, -1., 1.), sqrt(max(0., 1. - s * s))));
+        float along = atan(p.x / k.R.x, p.y / k.R.y) * k.R.x;
+        vec3 col = cordCol(n, dir, along, s, cr) * (p.y > 0. ? 1. : .55);   // 绕到后面的那一点在暗处
+        float cov = 1. - smoothstep(cr - .6, cr + .4, abs(d));
+        r = vec4(col, 1.) * cov + r * (1. - cov);
+      }
+    }
+    // 两根绳头：顺着鼓起来的袋身垂下，末端一个小结、一撮散开的流苏
+    for (int i = 0; i < 2; i++) {
+      vec2 a = i == 0 ? k.a0 : k.b0, b = i == 0 ? k.a1 : k.b1, c = i == 0 ? k.a2 : k.b2, e = i == 0 ? k.a3 : k.b3;
+      vec2 dir; float side, along = 0.;
+      float d = bezNear(q, a, b, c, e, dir, side, along);
+      if (d < cr * 1.3) {
+        float s = side / cr;
+        vec3 n = tubeN(dir, clamp(s, -1., 1.));
+        float cov = 1. - smoothstep(cr - .6, cr + .4, d);
+        r = vec4(cordCol(n, dir, along + float(i) * 7., s, cr), 1.) * cov + r * (1. - cov);
+      }
+      vec2 te = normalize(e - c), tp = vec2(-te.y, te.x);
+      // 流苏：从结底下散开，越往下越宽，丝线一根根分得开，末端参差不齐
+      vec2 tq = q - e - te * cr * 1.5;
+      float u = dot(tq, te), v = dot(tq, tp), tl = cr * 4.2;
+      if (u > -1. && u < tl + 2.) {
+        float hw = mix(cr * .95, cr * 1.75, clamp(u / tl, 0., 1.));
+        float len = tl * (.78 + .22 * vn(vec2(v * 1.7, float(i) * 9.)));
+        float cov = (1. - smoothstep(hw - .6, hw + .4, abs(v))) * (1. - smoothstep(len - 1., len, u)) * smoothstep(-1., 0., u);
+        if (cov > 0.) {
+          float sx = clamp(v / hw, -1., 1.), th = .55 + .45 * sin(v * 3.4 + 2. * vn(vec2(v * .8, 3.)));
+          vec3 n = normalize(vec3(tp * sx, sqrt(1. - sx * sx)));
+          vec3 col = CORD * (max(dot(n, LK), 0.) * .85 + .16) * th * mix(1., .7, u / tl);
+          r = vec4(col, 1.) * cov + r * (1. - cov);
+        }
+      }
+      // 绳头上的小结
+      vec2 kd = (q - e - te * cr * .55) / (cr * 1.45);
+      float kl = length(kd);
+      if (kl < 1.15) {
+        vec3 n = normalize(vec3(kd, sqrt(max(0., 1. - kl * kl)) + .1));
+        float cov = 1. - smoothstep(.9, 1.06, kl);
+        r = vec4(cordCol(n, normalize(vec2(1., 1.2)), dot(kd, vec2(.8, .6)) * cr * 2., kd.x, cr), 1.) * cov + r * (1. - cov);
+      }
+    }
+    // 结：两团鼓包错开叠在一起，股纹各朝各的方向
+    for (int j = 0; j < 2; j++) {
+      vec2 kc = k.K + (j == 0 ? vec2(-.7, -.15) : vec2(1.05, .75)) * cr, kr = (j == 0 ? vec2(1.85, 1.45) : vec2(1.6, 1.4)) * cr;
+      vec2 kd = (q - kc) / kr;
+      float kl = length(kd);
+      if (kl < 1.15) {
+        vec3 n = normalize(vec3(kd, sqrt(max(0., 1. - kl * kl)) + .12));
+        vec2 dir = j == 0 ? normalize(vec2(1., -.35)) : normalize(vec2(.45, 1.));
+        float cov = 1. - smoothstep(.9, 1.05, kl);
+        r = vec4(cordCol(n, dir, dot(q - kc, dir), dot(q - kc, vec2(-dir.y, dir.x)) / cr, cr), 1.) * cov + r * (1. - cov);
+      }
+    }
+  }
+#endif
+  return r;
+}
+#if MAT == 11
+// 隔离绳整格：两根铜柱，柱子之间垂一根丝绒圆绳。铜柱是一整套车出来的回转体：底下一个矮穹顶的底座带一圈竖边，
+// 柱身上下各一道箍，顶上一颗球；朝绳子那一侧焊一个小吊环。绳头套着铜帽（头上是圆的），铜帽伸出一根弯钩挂进吊环。
+// uP.x 是被碰了以后的摆，uP.y 是顺带的 S 形扭
+vec4 over(vec4 c, vec3 rgb, float cov) { return vec4(mix(c.rgb, rgb, cov), max(c.a, cov)); }
+// 回转体：在画面上离中轴 dx、半径 R、半径沿 y 的变化率 m（往下变宽为正）的那一点，铜面朝哪
+vec3 revN(float dx, float R, float m) { float s = clamp(dx / R, -1., 1.); return normalize(vec3(s, -m, sqrt(max(0., 1. - s * s)))); }
+void rope(vec2 q, out vec3 col, out float a) {
+  float W = uSize.x, Hh = uSize.y, x1 = W * .13, x2 = W * .87, topY = Hh * .2, baseY = Hh * .935;
+  float ay = topY + 14., ax1 = x1 + 15., ax2 = x2 - 15.;   // 绳头（铜帽的尖）挂在离柱子 15 像素的地方
+  vec4 c = vec4(0.);
+  for (int i = 0; i < 2; i++) {
+    float xi = i == 0 ? x1 : x2, sx = i == 0 ? 1. : -1., dx = q.x - xi;
+    // 底座：矮穹顶（顶上和柱子一样粗，往下越来越平地摊开），底下一圈 3 像素的竖边
+    float y0 = baseY - 13., y1 = baseY - 1.5;
+    if (q.y > y0 && q.y < y1) {
+      float t = (q.y - y0) / (y1 - y0), R = 4.8 + 22.2 * (1. - pow(1. - t, 2.2)), m = 22.2 * 2.2 * pow(1. - t, 1.2) / (y1 - y0);
+      c = over(c, metal(revN(dx, R, m), BRASS), 1. - smoothstep(R - .7, R + .4, abs(dx)));
+    } else if (q.y >= y1 && q.y < baseY + 1.8) {
+      float v = (q.y - y1) / 3.3, R = 27. - .8 * v * v;   // 竖边下沿倒一点圆角
+      c = over(c, metal(revN(dx, R, -.5 * v), BRASS) * .9, (1. - smoothstep(R - .7, R + .4, abs(dx))) * (1. - smoothstep(baseY + .8, baseY + 1.8, q.y)));
+    }
+    // 柱身
+    if (q.y > topY && q.y <= y0 + .5) c = over(c, metal(revN(dx, 4.6, 0.), BRASS), 1. - smoothstep(4.2, 5., abs(dx)));
+    // 两道箍：截面是半圆的一圈凸棱
+    for (int j = 0; j < 2; j++) {
+      float yc = j == 0 ? topY + 8. : y0 - 1.5, v = (q.y - yc) / 2.2;
+      if (abs(v) < 1.) { float R = 4.6 + 2.1 * sqrt(1. - v * v), m = 2.1 * -v / max(sqrt(1. - v * v), .15) / 2.2; c = over(c, metal(revN(dx, R, m), BRASS), 1. - smoothstep(R - .6, R + .4, abs(dx))); }
+    }
+    // 顶上的球
+    vec2 bc = q - vec2(xi, topY - 3.);
+    float br = 9.5, bl = length(bc);
+    if (bl < br + 1.) c = over(c, metal(normalize(vec3(bc / br, sqrt(max(0., 1. - bl * bl / (br * br))))), BRASS), 1. - smoothstep(br - .6, br + .5, bl));
+    // 吊环：贴着柱子朝绳子那一边，一个对着人的小圆环
+    vec2 E = vec2(xi + sx * 8.4, ay - 4.), eq = q - E;
+    float er = length(eq) - 3.2;
+    if (abs(er) < 1.5) c = over(c, metal(normalize(vec3(normalize(eq) * clamp(er / 1.05, -1., 1.), sqrt(max(0., 1. - er * er / 1.1)))), BRASS), 1. - smoothstep(.75, 1.25, abs(er)));
+    // 弯钩：从铜帽尖伸出来，往下兜一下再往上穿进吊环。下半截在环前面，上半截绕到环后面（先画的环盖住它）
+    vec2 T = vec2(xi + sx * 15.5, ay), P1 = vec2(xi + sx * 7.5, ay + 4.5), P2 = E + vec2(0., -1.);
+    float best = 1e9; vec2 bd = vec2(1., 0.), prev = T;
+    for (int k = 1; k <= 6; k++) {
+      float t = float(k) / 6.; vec2 cur = mix(mix(T, P1, t), mix(P1, P2, t), t), ab = cur - prev;
+      float l = max(length(ab), 1e-4), h = clamp(dot(q - prev, ab) / (l * l), 0., 1.), dd = length(q - prev - ab * h);
+      if (dd < best) { best = dd; bd = ab / l; }
+      prev = cur;
+    }
+    if (best < 1.9 && (q.y > E.y + 1.2 || abs(er) > 1.05)) {
+      vec2 pn = vec2(-bd.y, bd.x);
+      c = over(c, metal(tubeN(bd, clamp(best * sign(dot(q - T, pn) + 1e-4) / 1.4, -1., 1.)), BRASS), 1. - smoothstep(1.1, 1.6, best));
+    }
+  }
+  // 绳子：两头挂在吊环上，中间垂下来（抛物线近似悬链线）
+  float sag = Hh * .36 + uP.x;
+  float tx = clamp((q.x - ax1) / (ax2 - ax1), 0., 1.);
+  float yc = ay + sag * 4. * tx * (1. - tx) + uP.y * sin(tx * PI * 2.);
+  float sl = (sag * 4. * (1. - 2. * tx) + uP.y * PI * 2. * cos(tx * PI * 2.)) / (ax2 - ax1);
+  vec2 dir = normalize(vec2(1., sl));
+  float R = 7.5, d = (q.y - yc) / sqrt(1. + sl * sl);
+  float endA = min(q.x - ax1, ax2 - q.x) * sqrt(1. + sl * sl);   // 顺着绳子量，离绳头多远
+  float FR = R * 1.1, FL = 13.;   // 铜帽：比绳子粗一圈，长 13 像素，头上是半个球
+  if (endA > -1. && abs(d) < FR + 1.5) {
+    vec3 rc; float cov;
+    if (endA < FL) {
+      float u = max(FR - endA, 0.), rr = sqrt(max(0., FR * FR - u * u));   // 头上那半个球：越往尖上越细
+      float s = d / max(rr, .01);
+      vec2 along = endA < (ax2 - ax1) * .5 ? dir : -dir;
+      vec3 n = normalize(vec3(vec2(-dir.y, dir.x) * clamp(s, -1., 1.) * rr / FR, 0.) - vec3(along, 0.) * u / FR + vec3(0., 0., sqrt(max(0., 1. - s * s)) * rr / FR));
+      float lip = smoothstep(FL - 3., FL - 1.5, endA) * (1. - smoothstep(FL - 1., FL, endA));   // 帽口一道凸边
+      n = normalize(n - vec3(along, 0.) * lip * .6);
+      rc = metal(n, BRASS) * (.85 + .15 * smoothstep(0., 3., endA));
+      cov = (1. - smoothstep(rr - .6, rr + .4, abs(d))) * smoothstep(-1., 0., endA);
+    } else {
+      // 丝绒圆绳：绒毛顺着绳子方向轻轻倒，纤维差不多就是截面的法线 —— 中间正对着人，暗；上下两条边斜着，亮
+      float s = d / R;
+      vec3 n = tubeN(dir, clamp(s, -1., 1.));
+      vec2 lean = dir * .35 + grain(vec2(dot(q, dir), s * R) * 1.6, dir * .35);
+      vec3 F = fiberAxis(n, lean, 0.);
+      rc = velvet(n, F, VV, LK, uAlb, uShe, 1.7, .34) + velvet(n, F, VV, LR, uAlb, uShe, .5, 0.) * vec3(1., .93, .9);
+      rc *= .55 + .45 * smoothstep(FL, FL + 6., endA);   // 刚出铜帽的那一截被帽沿压着，暗一点
+      cov = 1. - smoothstep(R - .6, R + .4, abs(d));
+    }
+    c = over(c, rc, cov);
+  }
+  col = c.rgb; a = c.a;
+}
+#endif
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uTop - gl_FragCoord.y) / uDpr;
+  vec3 col;
+  float a;
+#if MAT == 11
+  rope(q, col, a);
+#else
+  {
+    G g = geo(q);
+    vec4 ov = overlay(q);
+    if (g.a < .003 && ov.a < .003) { o = vec4(0.); return; }
+    // 法线：往右、往下各挪一点看高度差（少求两次高度场，着色器编译快很多）
+    vec3 N = normalize(vec3(-(geo(q + vec2(.8, 0.)).h - g.h) / .8, -(geo(q + vec2(0., .8)).h - g.h) / .8, 1.));
+    // 主灯的影子：往灯那边看两步，有更高的地方挡着就暗
+    vec2 ld = normalize(LK.xy);
+    float sh = 1. - .7 * max(smoothstep(-1., 3., geo(q + ld * 3.5).h - g.h - 2.2), smoothstep(-1., 3., geo(q + ld * 8.).h - g.h - 5.));
+    vec4 st = texture(uPile, vec2(q.x / uSize.x, 1. - q.y / uSize.y));
+    vec2 lean = st.xy * 2. - 1.;
+    float crush = max(st.z, g.crush);
+#if MAT == 0
+    if (uWeave > 1.5 && uWeave < 2.5) lean = rot2(lean, (vn(q * .045 + uSeed) - .5) * 6.);   // 压皱：倒向乱成一块一块
+#endif
+    float gk = 1.;
+#if MAT == 1
+    gk = .4;   // 按钮小而圆：纤维正好顺着视线的那一条对倒向的细微变化最敏感，细纹太重会碎成一片像脏污的暗斑
+#endif
+    lean += grain(q + uSeed * 37., lean) * (1. - .6 * crush) * gk;
+    vec3 F = fiberAxis(N, lean, crush);
+    vec3 alb = uAlb * (.97 + .06 * vn(q * .06 + uSeed));
+    vec3 vc = velvet(N, F, VV, LK, alb, uShe, 1.7 * sh, .34 * g.ao) + velvet(N, F, VV, LR, alb, uShe, .5 * g.ao, 0.) * vec3(1., .93, .9);
+#if MAT == 8
+    vc *= 1. - .55 * (1. - smoothstep(.2, 2.6, cordField(q - vec2(1.6, 2.8)) / cordGeo().cr));   // 抽绳往右下投一道软影
+#endif
+    vec3 oc = vec3(0.);
+    float nl = max(dot(N, LK), 0.), gauze = 1.;
+    if (g.k > .5 && g.k < 1.5) { vec3 n = normalize(N + vec3(vec2(vn(q * .35), vn(q * .35 + 3.)) - .5, 0.) * .12); oc = metal(n, GOLD) * mix(1., sh, .5); }   // 金箔、金饰边：箔面有一点点起伏
+    else if (g.k < 2.5 && g.k > 1.5) oc = metal(N, BRASS);
+    else if (g.k < 3.5 && g.k > 2.5) oc = PAPER * (.96 + .08 * vn(q * 1.3)) * (nl * 1.15 * sh + .32 * g.ao);   // 卡纸
+    else if (g.k > 3.5) {
+      // 纱：经纬两向的细丝织成的平纹，丝本身也染了色、带一点丝光；丝和丝之间是空的，透出底下的东西
+      float tx = abs(sin(q.x * PI / 1.6)), ty = abs(sin(q.y * PI / 1.6 + .7)), w = .5 * (tx + ty);
+      gauze = .36 + .08 * w + .05 * vn(q * .3);   // 纱织得密，细纹几乎看不出，只是一层薄薄的、颜色均匀的透光
+      oc = (uAlb * .8 + uShe * .45) * (nl * 1.1 + .4) * (.9 + .15 * w);
+    }
+    vec3 base = mix(oc, vc, g.vel);
+    float ga = g.a * (g.k > 3.5 ? mix(gauze, 1., g.vel) : 1.);   // 纱是半透明的
+    a = ov.a + ga * (1. - ov.a);
+    col = a > 0. ? (ov.rgb * ov.a + base * ga * (1. - ov.a)) / a : vec3(0.);
+  }
+#endif
+  col = pow(aces(col * .85), vec3(1. / 2.2)) + (h12(gl_FragCoord.xy) - .5) / 255.;
+  o = vec4(col * a, a);
+}`;
+
+    // 颜色：线性空间的绒毛深处（a）和侧面反光（s）
+    const COLORS = {
+      wine: { a: [.17, .009, .021], s: [.46, .05, .07] },
+      navy: { a: [.008, .016, .06], s: [.1, .15, .36] },
+      moss: { a: [.016, .04, .018], s: [.13, .24, .11] },
+      ink: { a: [.006, .006, .007], s: [.13, .125, .14] },
+      champagne: { a: [.36, .25, .13], s: [.62, .5, .36] },
+      rose: { a: [.34, .12, .12], s: [.66, .38, .37] },
+      caramel: { a: [.2, .07, .012], s: [.5, .24, .08] },
+      plum: { a: [.07, .01, .06], s: [.3, .08, .26] },
+    };
+    const MATS = { swatch: 0, button: 1, track: 2, box: 3, strip: 4, emboss: 5, flock: 6, tray: 7, pouch: 8, tufted: 9, curtain: 10, rope: 11, tag: 12 };
+    // 新布的绒毛往哪边倒：大多倒向画面上方（朝着看的人，颜色深）；开关槽、滑杆倒向左边（往右刷就亮）；幕布倒向下方。
+    // 绒布袋缝的时候绒毛朝上（袋口），正面才是深的、两边亮；朝下倒的话整片发亮，像缎子
+    const BASE = { track: [-.62, 0], strip: [-.62, 0], pouch: [0, -.4], curtain: [0, .62], flock: [0, .1] };
+
+    const mk = (vs, fs) => {
+      const p = gl.createProgram(), sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; };
+      sh(gl.VERTEX_SHADER, vs); p.fs = sh(gl.FRAGMENT_SHADER, fs);
+      gl.bindAttribLocation(p, 0, 'a');
+      gl.linkProgram(p);
+      return p;
+    };
+    const pcx = gl.getExtension('KHR_parallel_shader_compile');
+    // 每种零件单独编一个小程序（只留自己那一段高度场）：全塞进一个着色器的话，D3D 上要编十几秒。
+    // 页面上有主图时，等主图画出第一帧再编，免得和它抢
+    let simP = null, progs = null;
+    const compile = () => { if (!simP) { simP = mk(VS, SIM); progs = Object.values(MATS).map(m => mk(VS, FS(m))); } };
+    if (!document.querySelector('.stage canvas')) compile();
+    else { addEventListener('velvet-hero-ready', compile, { once: true }); setTimeout(compile, 2500); }
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    let ready = false, failed = false;
+    const US = {}, UD = [];
+    // 着色器在后台编译：编完之前什么都不碰（查状态、取 uniform 位置都会让主线程停下来等它）。零件的程序各自编好各自开画
+    const done = p => !pcx || gl.getProgramParameter(p, pcx.COMPLETION_STATUS_KHR);
+    const check = p => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { failed = true; console.error(gl.getShaderInfoLog(p.fs) || gl.getProgramInfoLog(p)); if (api.onFail) api.onFail(); return false; } return true; };
+    function glReady() {
+      if (ready) return true;
+      if (failed || !simP || !done(simP) || !check(simP)) return false;
+      ['uPrev', 'uSim', 'uBase', 'uMode', 'uDt', 'uSeed', 'uN', 'uSegA', 'uSegB'].forEach(n => { US[n] = gl.getUniformLocation(simP, n); });
+      ready = true;
+      return true;
+    }
+    function drawReady(m) {
+      if (UD[m]) return true;
+      const p = progs[m];
+      if (failed || !done(p) || !check(p)) return false;
+      UD[m] = { p };
+      ['uPile', 'uArt', 'uSize', 'uDpr', 'uTop', 'uWeave', 'uSeed', 'uAlb', 'uShe', 'uP'].forEach(n => { UD[m][n] = gl.getUniformLocation(p, n); });
+      return true;
+    }
+    const simTex = (w, h) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, fb };
+    };
+    const blank = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, blank);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
+
+    // 贴图：按零件的实际像素画白字黑底；大小或字体变了才重画
+    const SERIF = '"Playfair Display", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif';
+    const fit = (g, text, weight, maxW, maxH) => {
+      g.font = `${weight} 100px ${SERIF}`;
+      const m = g.measureText(text), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      return Math.max(6, Math.min(100 * maxW / Math.max(w, 1), 100 * maxH / Math.max(h, 1)));
+    };
+    const centerText = (g, text, cx, cy) => {   // 按字形实际的外框居中
+      const m = g.measureText(text);
+      g.fillText(text, cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    };
+    const ART = {
+      // 压花：四周一圈压线，中间品牌名，两边各一朵对称的卷草
+      emboss(g, w, h) {
+        g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round';
+        g.lineWidth = 1.6;
+        g.beginPath(); g.roundRect(9, 9, w - 18, h - 18, 6); g.stroke();
+        g.beginPath(); g.roundRect(14, 14, w - 28, h - 28, 4); g.stroke();
+        g.font = `700 ${fit(g, BRAND, 700, w * .5, h * .34)}px ${SERIF}`;
+        centerText(g, BRAND, w / 2, h / 2);
+        // 两边各一枝横着长的卷草：一根微微起伏的茎，中间垂一片叶子，末端往上卷一个涡。按 100×50 的框设计，再缩放到剩下的地方；
+        // 地方太窄（名字长、格子窄）就不画，免得挤成一团或者贴着字
+        const m = g.measureText(BRAND), half = (m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2;
+        const room = w / 2 - half - 18 - 22, k = Math.min(room, (h - 40) / .56) / 100;
+        if (room >= 46) for (const s of [-1, 1]) {
+          const x0 = w / 2 + s * (half + 18), cy = h / 2 + 2, P = (u, v) => [x0 + s * u * k, cy + v * k];
+          g.lineWidth = Math.max(1.4, 2.4 * Math.min(1, k * 1.4));
+          g.beginPath();
+          g.moveTo(...P(0, 0));
+          g.bezierCurveTo(...P(22, -9), ...P(44, 9), ...P(68, 1));
+          g.bezierCurveTo(...P(82, -3), ...P(92, -12), ...P(86, -20));
+          g.bezierCurveTo(...P(80, -27), ...P(70, -22), ...P(73, -15));
+          g.bezierCurveTo(...P(75, -11), ...P(80, -12), ...P(80, -16));
+          g.stroke();
+          // 叶子：从茎上垂下来，尖朝外
+          g.beginPath();
+          g.moveTo(...P(36, 2));
+          g.bezierCurveTo(...P(40, 16), ...P(54, 20), ...P(62, 15));
+          g.bezierCurveTo(...P(54, 9), ...P(46, 4), ...P(36, 2));
+          g.fill();
+          g.beginPath(); g.arc(...P(0, 0), Math.max(1.6, 2.6 * Math.min(1, k * 1.4)), 0, 7); g.fill();
+        }
+      },
+      // 植绒字：品牌名，和 DOM 里那行字放在同一个位置、同样大小
+      flock(g, w, h, c) {
+        const el = c.parentElement.querySelector('.fl-name');
+        const r = el.getBoundingClientRect(), cr = c.getBoundingClientRect(), cs = getComputedStyle(el);
+        g.fillStyle = '#fff';
+        g.font = `900 ${cs.fontSize} ${SERIF}`;
+        g.textBaseline = 'alphabetic';
+        const m = g.measureText(BRAND);
+        const x = r.left - cr.left + (r.width - m.width) / 2, y = r.top - cr.top + (r.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+        g.fillText(BRAND, x, y);
+      },
+      // 吊牌：烫金的品牌名、编号和底下一道短线 —— 都照着 DOM 里那两行字的位置、字号、字距画（和植绒字一样），
+      // 画布淡入时和上面的 CSS 字叠在同一个地方，不会出现两层错开的重影
+      tag(g, w, h, c) {
+        const cr = c.getBoundingClientRect();
+        g.fillStyle = '#fff';
+        g.textBaseline = 'alphabetic';
+        for (const el of c.parentElement.querySelectorAll('.tag-name, .tag-no')) {
+          const r = el.getBoundingClientRect(), cs = getComputedStyle(el), text = el.textContent;
+          g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing;
+          const m = g.measureText(text);
+          // 行高 1 的一行字，基线在 (行高 + 字体上伸 - 下伸) / 2；元素宽度连着末尾的字距，从左边起画就和 DOM 对齐
+          g.fillText(text, r.left - cr.left, r.top - cr.top + (r.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
+          if (el.classList.contains('tag-no')) g.fillRect(r.left - cr.left + r.width / 2 - 14, r.bottom - cr.top + 12, 28, 1.4);
+        }
+        g.letterSpacing = '0px';
+      },
+    };
+    const artCanvas = document.createElement('canvas'), artCtx = artCanvas.getContext('2d', { willReadFrequently: false });
+
+    const items = new Map(), vis = new Set();
+    const io = new IntersectionObserver(es => es.forEach(e => (e.isIntersecting ? vis.add(e.target) : vis.delete(e.target))), { rootMargin: '120px' });
+    document.querySelectorAll('canvas.fx').forEach((c, i) => {
+      const ds = c.dataset, host = c.closest('[data-c]');
+      const col = COLORS[(host && host.dataset.c) || 'wine'] || COLORS.wine;
+      items.set(c, {
+        ctx: c.getContext('2d'), mat: MATS[ds.mat] ?? 0, base: BASE[ds.mat] || [0, -.62], col, weave: +(ds.weave || 0), seed: (i * 7.31) % 41,
+        hand: 'hand' in ds, art: ART[ds.art], artTex: null, artKey: '', W: 0, H: 0, S: null, cur: 0, key: '', busyUntil: 0,
+      });
+      io.observe(c);
+    });
+
+    let fontsSeen = 0;
+    document.fonts.addEventListener('loadingdone', () => { fontsSeen++; });
+
+    function simPass(it, mode, segs, dt) {
+      gl.useProgram(simP);
+      const from = it.S[it.cur], to = it.S[1 - it.cur];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
+      gl.viewport(0, 0, it.W, it.H);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, from.t);
+      gl.uniform1i(US.uPrev, 0);
+      gl.uniform2f(US.uSim, it.W, it.H);
+      gl.uniform2f(US.uBase, it.base[0], it.base[1]);
+      gl.uniform1i(US.uMode, mode);
+      gl.uniform1f(US.uDt, dt || 0);
+      gl.uniform1f(US.uSeed, it.seed);
+      gl.uniform1i(US.uN, segs ? segs.length : 0);
+      if (segs && segs.length) {
+        const A = new Float32Array(32), B = new Float32Array(32);
+        segs.forEach((s, i) => { A.set([s[0], s[1], s[2], s[3]], i * 4); B.set([s[4], s[5], s[6], s[7] ?? (i * 3.7 + it.seed)], i * 4); });
+        gl.uniform4fv(US.uSegA, A); gl.uniform4fv(US.uSegB, B);
+      }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      it.cur = 1 - it.cur;
+    }
+    // 绒毛贴图：零件大小变了就重建（刷过的痕迹不留），建好以后让零件脚本刷出它的初始状态
+    function ensure(c, it, w, h) {
+      const W = Math.max(2, Math.min(1024, Math.round(w))), H = Math.max(2, Math.min(1024, Math.round(h)));
+      if (it.S && it.W === W && it.H === H) return;
+      if (it.S) it.S.forEach(s => { gl.deleteTexture(s.t); gl.deleteFramebuffer(s.fb); });
+      it.W = W; it.H = H; it.S = [simTex(W, H), simTex(W, H)]; it.cur = 0;
+      simPass(it, 0);
+      c._q = [];
+      if (c._init) c._init(true);
+      it.busyUntil = performance.now() + 100;
+    }
+
+    // ---------- 手 ----------
+    // 鼠标悬在带 data-hand 的丝绒上就是手指轻轻擦过；按住拖是整只手压着刷；触屏上按着拖动也算按住
+    const hand = { x: 0, y: 0, has: false, down: false };
+    const rects = new Map();
+    addEventListener('pointermove', e => {
+      const firm = e.buttons > 0, mouse = e.pointerType === 'mouse';
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of evs.length ? evs : [e]) {
+        const x = ev.clientX, y = ev.clientY;
+        if (hand.has && (mouse || firm) && Pile.live) {
+          const len = Math.hypot(x - hand.x, y - hand.y);
+          if (len > .4 && len < 200) {
+            for (const [c, r] of rects) {
+              const it = items.get(c);
+              if (!it.hand || !it.S) continue;
+              const m = firm ? 22 : 14;
+              if (Math.max(x, hand.x) < r.left - m || Math.min(x, hand.x) > r.right + m || Math.max(y, hand.y) < r.top - m || Math.min(y, hand.y) > r.bottom + m) continue;
+              (c._q || (c._q = [])).push(firm
+                ? [hand.x - r.left, hand.y - r.top, x - r.left, y - r.top, 18, .85, .6]
+                : [hand.x - r.left, hand.y - r.top, x - r.left, y - r.top, 12, Math.min(.5, .1 + len / 40), .25]);
+            }
+          }
+        }
+        hand.x = x; hand.y = y; hand.has = true;
+      }
+    }, { passive: true });
+    document.addEventListener('pointerout', e => { if (!e.relatedTarget) hand.has = false; });
+    addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') hand.has = false; });
+
+    const api = { enabled: true };
+    let last = performance.now();
+    requestAnimationFrame(function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.max(0, Math.min(now - last, 50)) / 1000;
+      last = now;
+      Pile.live = api.enabled && !failed;
+      if (!api.enabled || !glReady() || !vis.size) { rects.clear(); return; }
+      const dpr = Math.min(devicePixelRatio || 1, 2), jobs = [];
+      rects.clear();
+      for (const c of vis) { const r = c.getBoundingClientRect(); rects.set(c, r); jobs.push([c, r, c.offsetWidth, c.offsetHeight]); }   // 先量完再画
+      let mw = cv.width, mh = cv.height;
+      for (const [, , w, h] of jobs) { mw = Math.max(mw, Math.ceil(w * dpr)); mh = Math.max(mh, Math.ceil(h * dpr)); }
+      if (mw > cv.width || mh > cv.height) { cv.width = mw; cv.height = mh; }
+      for (const [c, r, w, h] of jobs) {
+        if (!w || !h) continue;
+        const it = items.get(c);
+        ensure(c, it, w, h);
+        // 这一帧的笔画：每 8 段一遍；有压扁的就接着跑几秒，让它弹回来
+        const q = c._q;
+        if (q && q.length) {
+          while (q.length) simPass(it, 1, q.splice(0, 8), dt);
+          it.busyUntil = now + 2600;
+          it.simVer = (it.simVer || 0) + 1;
+        } else if (now < it.busyUntil) { simPass(it, 1, null, dt); it.simVer = (it.simVer || 0) + 1; }
+        const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+        const key = `${W}x${H}|${it.simVer || 0}|${c._v || 0}|${fontsSeen}`;
+        if (key === it.key || !drawReady(it.mat)) continue;
+        it.key = key;
+        if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+        const UD_ = UD[it.mat];
+        gl.useProgram(UD_.p);
+        gl.activeTexture(gl.TEXTURE1);
+        if (it.art) {
+          const tk = `${W}x${H}|${fontsSeen}|${BRAND}|${c._av || 0}`;
+          if (tk !== it.artKey) {
+            artCanvas.width = W; artCanvas.height = H;
+            artCtx.setTransform(1, 0, 0, 1, 0, 0);
+            artCtx.fillStyle = '#000'; artCtx.fillRect(0, 0, W, H);
+            artCtx.setTransform(W / w, 0, 0, H / h, 0, 0);
+            it.art(artCtx, w, h, c);
+            if (!it.artTex) it.artTex = gl.createTexture();
+            glMaskTexture(gl, it.artTex, artCanvas);
+            it.artKey = tk;
+          }
+          gl.bindTexture(gl.TEXTURE_2D, it.artTex);
+        } else gl.bindTexture(gl.TEXTURE_2D, blank);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, cv.height - H, W, H);   // 画在左上角，拷的时候从 (0,0) 取
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, it.S[it.cur].t);
+        gl.uniform1i(UD_.uPile, 0); gl.uniform1i(UD_.uArt, 1);
+        gl.uniform2f(UD_.uSize, w, h);
+        gl.uniform1f(UD_.uDpr, W / w);
+        gl.uniform1f(UD_.uTop, cv.height);
+        gl.uniform1f(UD_.uWeave, it.weave);
+        gl.uniform1f(UD_.uSeed, it.seed);
+        gl.uniform3fv(UD_.uAlb, it.col.a); gl.uniform3fv(UD_.uShe, it.col.s);
+        gl.uniform4fv(UD_.uP, c._p || [0, 0, 0, 0]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        it.ctx.clearRect(0, 0, W, H);
+        it.ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+        // 画好第一帧以后先淡入（底下还垫着 CSS 的样子，两层交叉过渡），淡完才把 CSS 样子撤掉；不然形状、颜色会跳一下
+        if (!('in' in c.dataset)) { c.dataset.in = ''; setTimeout(() => { c.dataset.on = ''; }, REDUCED ? 0 : 450); }
+      }
+    });
+    // 换回 WebGL 时：CSS 平替期间零件的状态可能变了（开关拨过、滑杆拖过），绒毛贴图全部按当前状态重建
+    api.reset = () => { items.forEach((it, c) => { it.W = 0; it.key = ''; }); };
+    return api;
+  })();
+</script>
+
+<script data-part="button">
+  // 按钮：按住的那一块绒毛被压扁（发亮），软垫凹下去一点；松手软垫马上弹回来，绒毛要一两秒才慢慢立起来
+  document.querySelectorAll('.vbtn').forEach(btn => {
+    const c = btn.querySelector('canvas.fx');
+    let raf = 0, amt = 0, target = 0, at = [0, 0], hold = false, last = 0;
+    const step = now => {
+      const dt = Math.min(now - last, 50) / 1000;
+      last = now;
+      amt += (target - amt) * (1 - Math.exp(-dt * (target ? 32 : 10)));
+      if (hold) Pile.stroke(c, at[0], at[1], at[0], at[1], btn.offsetHeight * .4, 0, .6 * amt);   // 指肚底下的绒毛跟着压扁一些；按着不放就一直保持
+      if (c) { c._p = [at[0], at[1], amt, 0]; Pile.touch(c); }
+      raf = hold || Math.abs(target - amt) > .002 ? requestAnimationFrame(step) : 0;
+    };
+    const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+    const press = (x, y) => { at = [x, y]; target = 1; hold = true; kick(); };
+    const up = () => { if (hold) { hold = false; target = 0; kick(); } };
+    btn.addEventListener('pointerdown', e => { const r = btn.getBoundingClientRect(); press(e.clientX - r.left, e.clientY - r.top); });
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+    btn.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !hold) press(btn.offsetWidth / 2, btn.offsetHeight / 2); });
+    btn.addEventListener('keyup', up);
+    btn.addEventListener('blur', up);
+  });
+</script>
+
+<script data-part="switch">
+  // 开关：铜钮滑过去，顺手把槽里的绒毛刷倒。开 = 往右刷（绒毛背着左上的灯倒，侧面受光，亮），关 = 往左刷（深）
+  document.querySelectorAll('.vsw').forEach(sw => {
+    const c = sw.querySelector('canvas.fx'), knob = sw.querySelector('.knob');
+    const ends = () => [sw.offsetHeight / 2, sw.offsetWidth - sw.offsetHeight / 2, sw.offsetHeight / 2];   // 钮停的两头、槽的中线
+    const all = (on, k) => { const [a, b, y] = ends(); Pile.stroke(c, on ? a - 8 : b + 8, y, on ? b + 8 : a - 8, y, sw.offsetHeight * .62, k, 0); };
+    // 绒毛贴图建好时（第一次画、窗口变了、从 CSS 平替换回来）：按当前状态把整条槽刷一遍
+    let raf = 0;
+    const knobX = () => { const kr = knob.getBoundingClientRect(), sr = sw.getBoundingClientRect(); return kr.left + kr.width / 2 - sr.left; };
+    // 着色器按 _p[0]（钮的位置）把钮走过的那一段画成压平的
+    const put = x => { if (c) { c._p = [x, 0, 0, 0]; Pile.touch(c); } };
+    if (c) c._init = () => { put(knobX()); all(sw.getAttribute('aria-checked') === 'true', 1); };
+    put(knobX());
+    sw.addEventListener('click', () => {
+      const on = sw.getAttribute('aria-checked') !== 'true';
+      let prev = c ? knobX() : 0;   // 钮动之前的位置（动效减弱时钮一下就到，也要从这儿刷过去）
+      sw.setAttribute('aria-checked', String(on));
+      if (!c) return;
+      // 跟着钮走：每一帧从钮上一帧的位置刷到这一帧的位置，钮回弹时也跟着回刷一点
+      const y = ends()[2];
+      const t0 = performance.now();
+      cancelAnimationFrame(raf);
+      const step = now => {
+        const x = knobX();
+        if (Math.abs(x - prev) > .3) Pile.stroke(c, prev, y, x, y, sw.offsetHeight * .62, .9, .4);
+        prev = x;
+        put(x);
+        if (now - t0 < 650) raf = requestAnimationFrame(step);
+        else all(on, .45);   // 收尾再轻轻顺一遍
+      };
+      raf = requestAnimationFrame(step);
+    });
+  });
+</script>
+
+<script data-part="check">
+  // 勾选：勾上时手指在小软垫上划一个勾，划过的地方绒毛被压倒、低下去一点，倒下的绒毛侧面对着人，亮 —— 这一道一直留着；
+  // 取消时从右往左一把抹平。单选：在圆垫正中按出一个圆坑。
+  // 画布上的 _p = [划到哪儿 0–1, 这一道还剩多深 0–1]，着色器照着它画出勾和圆坑；顺着笔画倒的那层绒毛由 Pile.stroke 刷
+  document.querySelectorAll('.vck').forEach(lab => {
+    const input = lab.querySelector('input'), c = lab.querySelector('canvas.fx'), round = lab.classList.contains('radio'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 每一笔是 [起点, 终点]（26×26 的格子里）。勾是连着的两笔；单选是指肚在圆垫正中从上往下一行一行往右搓
+    const DOT = [-3.2, -1.6, 0, 1.6, 3.2].map(dy => { const hw = Math.max(.3, Math.sqrt(5.6 * 5.6 - dy * dy) - 2.2); return [[13 - hw, 13 + dy], [13 + hw, 13 + dy]]; });
+    const TICK = [[[6.8, 13.6], [11.2, 18]], [[11.2, 18], [19.4, 8.6]]];
+    let x = input.checked ? 1 : 0, y = x, raf = 0, rafS = 0;
+    const put = () => { if (c) { c._p = [x, y, 0, 0]; Pile.touch(c); } };
+    put();
+    // 绒毛顺着笔画倒：勾上时一笔一笔划出来（和压痕同一个节奏），取消时从右往左一把抹过去
+    const brush = (on, instant) => {
+      if (!c) return;
+      cancelAnimationFrame(rafS);
+      const s = c.parentElement.offsetWidth / 26, w = 26 * s;
+      if (!on) { [.3, .7].forEach(f => Pile.stroke(c, w + 4, w * f, -4, w * f, w * .42, 1, .2)); return; }
+      const r = (round ? 2.2 : 2.5) * s, segs = [];
+      let total = 0;
+      for (const [a, b] of round ? DOT : TICK) {
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * s;
+        segs.push([[a[0] * s, a[1] * s], [b[0] * s, b[1] * s], total, l]);
+        total += l;
+      }
+      if (instant) { segs.forEach(([a, b]) => Pile.stroke(c, a[0], a[1], b[0], b[1], r, 1, 0)); return; }
+      const t0 = performance.now();
+      let done = 0;
+      const step = now => {
+        const d = Math.min(1, (now - t0) / 320) * total;
+        for (const [a, b, s0, l] of segs) {
+          const f0 = (Math.max(done, s0) - s0) / l, f1 = (Math.min(d, s0 + l) - s0) / l;
+          if (f1 > f0) Pile.stroke(c, a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0, a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1, r, 1, .3);
+        }
+        done = d;
+        if (d < total) rafS = requestAnimationFrame(step);
+      };
+      rafS = requestAnimationFrame(step);
+    };
+    // 压痕：勾上时 0.32 秒划完；取消时 0.42 秒里被抹平
+    const mark = on => {
+      cancelAnimationFrame(raf);
+      if (on) { x = 0; y = 1; }
+      const t0 = performance.now(), y0 = y;
+      const step = now => {
+        const k = reduced ? 1 : Math.min(1, (now - t0) / (on ? 320 : 420));
+        if (on) x = k; else y = y0 * (1 - k * k * (3 - 2 * k));
+        if (!on && k >= 1) x = 0;
+        put();
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    };
+    const set = on => { mark(on); brush(on, reduced); };
+    if (c) c._init = () => { if (input.checked) brush(true, true); };
+    lab._clear = () => set(false);
+    input.addEventListener('change', () => {
+      set(input.checked);
+      // 单选：同一组里原来选中的那个被取消了，浏览器不给它发 change，这里替它抹平
+      if (round && input.checked) document.querySelectorAll(`input[type="radio"][name="${input.name}"]`).forEach(o => { const l = o.closest('.vck'); if (o !== input && l._clear && l._on) l._clear(); });
+      lab._on = input.checked;
+      if (round) document.querySelectorAll(`input[type="radio"][name="${input.name}"]`).forEach(o => { o.closest('.vck')._on = o.checked; });
+    });
+    lab._on = input.checked;
+  });
+</script>
+
+<script data-part="slider">
+  // 滑杆：拖动时铜珠从上一个位置刷到新位置 —— 往右是顺着刷（亮），往左是逆着刷（又变深），亮的那一段就是读数
+  document.querySelectorAll('.vsl').forEach(sl => {
+    const input = sl.querySelector('input'), out = sl.querySelector('output'), c = sl.querySelector('canvas.fx'), track = sl.querySelector('.vsl-track');
+    const frac = v => (v - input.min) / (input.max - input.min);
+    const xAt = v => frac(v) * track.offsetWidth;
+    const thumb = sl.querySelector('.vsl-thumb');
+    const thumbX = () => { const a = thumb.getBoundingClientRect(), b = track.getBoundingClientRect(); return a.left + a.width / 2 - b.left; };
+    if (c) c._init = () => { const h = track.offsetHeight; Pile.stroke(c, -8, h / 2, xAt(+input.value), h / 2, h * .9, 1, 0); };
+    // 铜珠滑过去（键盘一格一格跳时也有一小段过渡），每一帧从它上一帧的位置刷到这一帧的位置
+    let raf = 0, px = 0, until = 0;
+    const follow = now => {
+      const x = thumbX(), h = track.offsetHeight;
+      if (Math.abs(x - px) > .3) Pile.stroke(c, px, h / 2, x, h / 2, h * .9, 1, .35);
+      px = x;
+      raf = now < until ? requestAnimationFrame(follow) : 0;
+    };
+    input.addEventListener('input', () => {
+      const v = +input.value;
+      if (c && !raf) px = thumbX();
+      sl.style.setProperty('--v', `${(frac(v) * 100).toFixed(2)}%`);
+      out.textContent = `${v} 号`;
+      if (!c) return;
+      until = performance.now() + 220;
+      if (!raf) raf = requestAnimationFrame(follow);
+    });
+  });
+</script>
+
+<script data-part="pouch">
+  // 绒布袋：点一下拉紧或松开抽绳。_p[0] 从 0（收紧）到 1（松开），用一个欠阻尼的弹簧走过去，收口的时候褶子会晃一下
+  document.querySelectorAll('.pouch').forEach(el => {
+    const c = el.querySelector('canvas.fx'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let x = 0, v = 0, target = 0, raf = 0, last = 0;
+    if (c) c._p = [0, 0, 0, 0];
+    const step = now => {
+      const dt = Math.min(now - last, 50) / 1000;
+      last = now;
+      if (reduced) { x = target; v = 0; }
+      else for (let i = 0; i < 4; i++) { const h = dt / 4; v += (70 * (target - x) - 2 * .5 * Math.sqrt(70) * v) * h; x += v * h; }
+      if (c) { c._p = [Math.min(1.06, Math.max(-.06, x)), 0, 0, 0]; Pile.touch(c); }
+      raf = Math.abs(target - x) + Math.abs(v) > .001 ? requestAnimationFrame(step) : 0;
+    };
+    const toggle = () => {
+      target = target ? 0 : 1;
+      el.setAttribute('aria-pressed', String(!target));
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+    };
+    el.addEventListener('click', toggle);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+</script>
+
+<script data-part="tufted">
+  // 拉扣软包：按下去软垫凹一块，跟着手指走；松手弹回来，带一点过冲
+  document.querySelectorAll('.tuft').forEach(el => {
+    const c = el.querySelector('canvas.fx'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let amt = 0, vel = 0, target = 0, at = [0, 0], raf = 0, last = 0;
+    const step = now => {
+      const dt = Math.min(now - last, 50) / 1000;
+      last = now;
+      if (reduced) { amt = target; vel = 0; }
+      else for (let i = 0; i < 4; i++) { const h = dt / 4; vel += (260 * (target - amt) - 2 * .32 * Math.sqrt(260) * vel) * h; amt += vel * h; }
+      if (c) { c._p = [at[0], at[1], amt, 0]; Pile.touch(c); }
+      if (target) Pile.stroke(c, at[0], at[1], at[0], at[1], 26, 0, .35 * Math.min(1, amt));   // 坑底那一小块绒毛被压扁一些（压得太狠会整块发亮，看着像亮了一块而不是凹下去），按着不放就一直扁着
+      raf = target || Math.abs(amt) + Math.abs(vel) > .002 ? requestAnimationFrame(step) : 0;
+    };
+    const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+    const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    el.addEventListener('pointerdown', e => { at = local(e); target = 1; kick(); });
+    el.addEventListener('pointermove', e => { if (target) at = local(e); });
+    const up = () => { if (target) { target = 0; kick(); } };
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+  });
+</script>
+
+<script data-part="curtain">
+  // 幕布：点一下拉开，再点一下合上。WebGL 版按 _p[0]（拉开多少）重算褶子，收拢时褶更密更深；CSS 平替是两幅布往两边一收
+  document.querySelectorAll('.curtain').forEach(el => {
+    const c = el.querySelector('canvas.fx'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let x = 0, from = 0, target = 0, t0 = 0, raf = 0;
+    const ease = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const step = now => {
+      const t = reduced ? 1 : Math.min(1, (now - t0) / 1100);
+      x = from + (target - from) * ease(t);
+      if (c) { c._p = [x, 0, 0, 0]; Pile.touch(c); }
+      raf = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    const toggle = () => {
+      target = target ? 0 : 1;
+      from = x;
+      t0 = performance.now();
+      el.classList.toggle('open', !!target);
+      el.setAttribute('aria-pressed', String(!!target));
+      el.setAttribute('aria-label', target ? '幕布，点一下合上' : '幕布，点一下拉开');
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(step);
+    };
+    el.addEventListener('click', toggle);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+</script>
+
+<script data-part="rope">
+  // 隔离绳：手从绳子上划过去就推它一下，绳子上下摆几下停住，顺带一点 S 形的扭。WebGL 版改 _p（垂度、扭），CSS 平替改 SVG 的路径
+  document.querySelectorAll('.rope').forEach(el => {
+    const c = el.querySelector('canvas.fx'), paths = el.querySelectorAll('.rope-css path'), reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let s = 0, v = 0, w = 0, wv = 0, raf = 0, last = 0, prev = null;
+    // 绳子中线，和着色器里的一样：两头挂在柱子上，中间垂下来
+    const geo = () => { const W = el.offsetWidth, H = el.offsetHeight; return { W, H, x1: W * .13 + 15, x2: W * .87 - 15, ay: H * .2 + 14, sag: H * .36 }; };
+    const svg = () => {
+      const { W, H } = geo(), k = 190 / H, x1 = 560 * .13 + 7, x2 = 560 * .87 - 7, ay = 190 * .2 + 14, sag = (H * .36 + s) * k;
+      const d = `M${x1.toFixed(1)} ${ay.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${(ay + 2 * sag).toFixed(1)} ${x2.toFixed(1)} ${ay.toFixed(1)}`;
+      paths.forEach(p => p.setAttribute('d', d));
+    };
+    const step = now => {
+      const dt = Math.min(now - last, 50) / 1000;
+      last = now;
+      const damp = reduced ? 30 : 1.3;
+      for (let i = 0; i < 4; i++) {
+        const h = dt / 4;
+        v += (-55 * s - damp * v) * h; s += v * h;
+        wv += (-150 * w - damp * 1.6 * wv) * h; w += wv * h;
+      }
+      if (c) { c._p = [s, w, 0, 0]; Pile.touch(c); }
+      svg();
+      raf = Math.abs(s) + Math.abs(v) + Math.abs(w) + Math.abs(wv) > .02 ? requestAnimationFrame(step) : 0;
+    };
+    el.addEventListener('pointermove', e => {
+      const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, g = geo();
+      const t = (x - g.x1) / (g.x2 - g.x1);
+      if (prev && t > 0 && t < 1) {
+        const ry = g.ay + (g.sag + s) * 4 * t * (1 - t) + w * Math.sin(t * Math.PI * 2);
+        // 这一下从绳子的一边划到了另一边：按划的方向和快慢推一把，推在哪儿就扭向哪边
+        if ((prev[1] - ry) * (y - ry) <= 0 && Math.abs(y - prev[1]) > .5) {
+          const push = Math.max(-26, Math.min(26, (y - prev[1]) * 2.2));
+          v += push * 6 * (4 * t * (1 - t));
+          wv += push * 5 * Math.sin(t * Math.PI * 2);
+          if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); }
+        }
+      }
+      prev = [x, y];
+    });
+    el.addEventListener('pointerleave', () => { prev = null; });
+  });
+</script>
+
+<script>
+  // 元素库的渲染方式：默认 WebGL；没有 WebGL2（或着色器编译失败）时只能用 CSS 平替
+  (() => {
+    const seg = document.querySelector('.seg'), btns = [...seg.querySelectorAll('button')];
+    const set = m => {
+      document.documentElement.dataset.pile = m;
+      if (VelvetGL) {
+        const was = VelvetGL.enabled;
+        VelvetGL.enabled = m === 'gl';
+        if (!was && VelvetGL.enabled) VelvetGL.reset();
+      }
+      btns.forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+    };
+    if (!VelvetGL) { seg.hidden = true; set('css'); return; }
+    VelvetGL.onFail = () => { seg.hidden = true; set('css'); };
+    btns.forEach(b => b.addEventListener('click', () => set(b.dataset.mode)));
+    set('gl');
+  })();
+</script>
+
+
+<script>
+  // 主图：桌上一只打开的首饰盒，从正上方稍靠前往下看。外圈是漆面盒沿，里口包一道铜边；往里是包着丝绒的盒壁，落进一道缝，
+  // 缝里面是鼓起来的软垫。盒子是一张解析的高度场；绒毛的倒向存在一张贴图里（每个 CSS 像素一格），手划过去就往这张图里刷一道。
+  // 开场一只看不见的手掌从左往右抹过垫子：掌心过处，品牌名笔画里的绒毛倒向下方、其余倒向上方，字就显出来了
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('gl'), smoothBtn = document.getElementById('smooth');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const brand = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+    const BRAND_FONT = px => `900 ${px}px "Playfair Display", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif`;
+    // alpha: true：着色器编好、画出第一帧之前画布是透明的，露出底下 CSS 画的那只盒子；不透明的画布一建出来就是黑的
+    const gl = /[?&]nogl\b/.test(location.search) ? null : cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
+
+    // 盒子的尺寸（CSS 像素），按画面短边定。着色器、2D 兜底、CSS 垫底的那只盒子都用这一套
+    function boxGeo(W, H) {
+      const s = Math.min(W, H), cl = (v, a, b) => Math.min(Math.max(v, a), b);
+      const g = {
+        mt: cl(s * .05, 14, 44),     // 桌面露出来的边
+        ro: cl(s * .028, 9, 22),     // 盒子外框圆角
+        rw: cl(s * .022, 8, 18),     // 漆面盒沿宽
+        lip: cl(s * .008, 3, 6),     // 铜边宽
+        ww: cl(s * .05, 16, 42),     // 盒壁（丝绒）宽
+        gw: cl(s * .009, 3, 7),      // 盒壁和垫子之间的缝
+        sw: cl(s * .13, 36, 100),    // 垫子的肩
+        sh: cl(s * .02, 6, 18),      // 盒子投在桌上的影子往右下偏多少
+      };
+      g.bO = [W / 2 - g.mt, H / 2 - g.mt];
+      g.bF = [g.bO[0] - g.rw - g.lip - g.ww, g.bO[1] - g.rw - g.lip - g.ww];
+      g.cr = Math.min(g.sw * 1.15, g.bF[0] - g.gw, g.bF[1] - g.gw);   // 垫子圆角不小于肩宽，往里退的等高线才一直是圆的，角上不会折出一道棱
+      g.rF = g.cr * .55;   // 缝外沿的圆角：往外的盒壁、铜边都是它的等距线，所以处处是圆的；比垫子的圆角小一些，角上的缝宽一点，像真的盒子
+      g.HW = g.ww * .9; g.HC = g.sw * .6; g.HR = g.HW + 2.5;
+      return g;
+    }
+    // 珍珠串的中线：控制点按垫子的半宽半高算（垫子中心为原点）。一整串项链摊在垫子上，绕着品牌名围成一圈：
+    // 顶上从字的上方横过去，两边顺着垂下来，在字底下兜住，左右不完全对称；两头在顶上偏右用一个金扣扣在一起。
+    // 闭合的 Catmull-Rom 采样成 40 个点，扣头占弧长 0 附近那一段，珠子从扣头两边起按弧长一颗挨一颗地放（珠子之间打一个丝线结）
+    const PEARL_N = 40;
+    function pearlPath(G, W, H) {
+      const hx = G.bF[0] - G.gw, hy = G.bF[1] - G.gw, cx = W / 2, cy = H / 2;
+      const r = Math.min(Math.max(Math.min(W, H) * .0155, 5.5), 13);
+      const P = [[.12, -.615], [-.15, -.665], [-.46, -.645], [-.7, -.47], [-.815, -.12], [-.79, .29], [-.6, .63], [-.26, .81], [.11, .82], [.45, .7], [.69, .44], [.775, .07], [.75, -.33], [.57, -.585], [.34, -.655]].map(([u, v]) => [cx + u * hx, cy + v * hy]);
+      const n = P.length, pts = [];
+      for (let i = 0; i < PEARL_N; i++) {
+        const t = i / (PEARL_N - 1) * n, k = Math.floor(t) % n, f = t - Math.floor(t);
+        const p0 = P[(k - 1 + n) % n], p1 = P[k], p2 = P[(k + 1) % n], p3 = P[(k + 2) % n];
+        pts.push([0, 1].map(j => .5 * (2 * p1[j] + (p2[j] - p0[j]) * f + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * f * f + (3 * p1[j] - p0[j] - 3 * p2[j] + p3[j]) * f * f * f)));
+      }
+      const S = [0];
+      for (let i = 1; i < PEARL_N; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const Lt = S[PEARL_N - 1], cl = r * 1.25, s0 = cl + r * 1.14;   // 扣头半长；第一颗珠子的珠心离扣头中间多远
+      const cnt = Math.floor((Lt - 2 * s0) / (r * 2.2)) + 1, sp = (Lt - 2 * s0) / (cnt - 1);   // 珠子之间留一个丝线结的空，均匀摊开
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), m = r * 2.6;
+      return { r, pts, sp, s0, cl, Lt, cnt, pp: new Float32Array(pts.flat()), ps: new Float32Array(S), pearl: [r, sp, PEARL_N, cnt], pearl2: [s0, cl, Lt, 0], box: [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m] };
+    }
+    // 沿着珍珠串中线走到弧长 s 的那一点和走向（2D 兜底画珠子用）
+    function pearlAt(pr, s) {
+      const { pts, ps } = pr;
+      let i = 1;
+      while (i < pts.length - 1 && ps[i] < s) i++;
+      const a = pts[i - 1], b = pts[i], l = ps[i] - ps[i - 1] || 1, t = (s - ps[i - 1]) / l;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    }
+    // CSS 垫底的那只盒子用同一套尺寸
+    const cssBox = g => {
+      g.rO = g.rF + g.ww + g.lip;
+      for (const k of ['mt', 'ro', 'rw', 'lip', 'ww', 'gw', 'rO', 'cr', 'sw']) stage.style.setProperty(`--${k}`, `${g[k].toFixed(1)}px`);
+      stage.toggleAttribute('data-tight', g.mt < 40);
+    };
+
+    const VS = `#version 300 es
+in vec2 a;
+void main() { gl_Position = vec4(a, 0., 1.); }`;
+
+    // 绒毛状态：r g 是倒向（×0.5+0.5），b 是压扁的程度
+    const SIM = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uPrev, uMask;
+uniform vec2 uSim, uCss;
+uniform int uMode;
+uniform float uDt, uFade, uFadeIn, uEdge;
+uniform vec4 uPalm, uCush;
+uniform vec3 uPalmR;
+${VELVET_GLSL}
+// 视线在这一点往画面上方歪多少（弧度）：相机在画面上方、离得不远（和 FS 里的 cam 一样），越往画面下方看得越斜
+float viewTilt(vec2 q) { return atan((q.y + .55 * uCss.y) / (1.5 * max(uCss.x, uCss.y) - 60.)); }
+// 绒毛刚好顺着视线时倒向向量的长度（fiberAxis 里倒伏角 = .12 + .68 × 长度）。这时看进去全是纤维之间的缝，最深
+float alignedM(vec2 q) { return clamp((viewTilt(q) - .12) / .68, .08, .9); }
+// 主图上刷子把绒毛刷到差不多“顺着视线”那么斜（垫子有起伏，略多一点更稳）：往上刷最深，往下刷最亮，往两边刷居中
+float reach(vec2 q) { return alignedM(q) + .1; }
+${BRUSH_GLSL}
+float sdRR(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+// 字以外的布：绒毛朝着看的人倒，倒得比视线还斜一截 —— 看进去大半是纤维之间的缝，深，又不是最深：
+// 手往上一刷，绒毛被理顺、立起来一点，正好顺着视线（reach），留下一道更深的痕；往下、往两边刷都是亮的痕
+vec2 bgLean(vec2 q) { return rot2(vec2(0., -min(alignedM(q) + .46, 1.)), (vn(q * .004 + 3.) - .5) * .3) * (.92 + .16 * vn(q * .01)); }
+// 刷好以后的样子：字里倒向下方（背着人倒，看到的是纤维侧面，亮），其余和上面一样
+vec2 finalLean(vec2 q) {
+  // 字边不是一刀切的：边上的绒毛倒到一半，模糊一点再抖一点。抖和糊的幅度按字号缩放（uEdge），手机上字小，衬线才不会被糊掉
+  vec2 j = ((vec2(vn(q * .3), vn(q * .3 + 5.)) - .5) * 1.2 + (vec2(vn(q * .07), vn(q * .07 + 9.)) - .5) * 1.6) * uEdge;
+  float m = 0.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) m += texture(uMask, (q + j + vec2(x, y) * 1.4 * uEdge) / uCss).r;
+  m /= 9.;
+  vec2 fg = rot2(vec2(0., .74), (vn(vec2(q.x * .05, q.y * .006)) - .5) * .16 + (vn(q * .008 + 2.) - .5) * .5);   // 字是一笔一笔往下刷的，带一点竖纹
+  return mix(bgLean(q), fg, smoothstep(.08, .92, m));
+}
+// 手掌这一帧扫过的地方：掌是一个竖着的椭圆，从上一帧的位置挪到这一帧的位置；边缘不齐（指缝、掌根）
+float palm(vec2 q) {
+  vec2 R = uPalmR.xy, a = uPalm.xy, b = uPalm.zw;
+  vec2 qa = (q - a) / R, ba = (b - a) / R;
+  float t = clamp(dot(qa, ba) / max(dot(ba, ba), 1e-6), 0., 1.);
+  vec2 rel = qa - ba * t;
+  float d = length(rel) + .06 * sin(rel.y * 9. + 1.3) + .12 * (vn(q * .045) - .5);
+  return (1. - smoothstep(.68, 1., d)) * uPalmR.z;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSim, q = vec2(uv.x, 1. - uv.y) * uCss;
+  vec4 s = texture(uPrev, uv);
+  vec2 lean = s.xy * 2. - 1.;
+  float crush = s.z;
+  if (uMode == 0) {
+    // 起始：整块布都顺着一个方向倒，和刷好以后字外面的布一样，开场那一抹只把字抹出来
+    lean = bgLean(q);
+    crush = 0.;
+  } else if (uMode == 1) {
+    // 手掌只抹垫子，掌心压下去一点，过后慢慢弹回来；抚平时盒壁上的手印跟着慢慢退掉
+    float cm = smoothstep(0., 12., -sdRR(q - uCss * .5, uCush.xy, uCush.z));
+    float w = palm(q) * cm, f = max(w, uFade * (1. - cm) + uFadeIn * cm);   // uFadeIn：抚平时整块垫子也跟着慢慢退回去，手掌边上没抹干净的地方不留痕
+    if (f > 0.) lean = mix(lean, finalLean(q), f);
+    crush = max(crush - uDt * .55, w * .42);
+  } else if (uMode == 2) {
+    brush(q, lean, crush);
+    crush = max(0., crush - uDt * .55);   // 压下去的绒毛慢慢弹回来
+  } else {
+    // 直接给刷好的样子：动效减弱时开场就是它；窗口变了也直接回到它
+    lean = finalLean(q);
+    crush = 0.;
+  }
+  o = vec4(lean * .5 + .5, crush, 1.);
+}`;
+
+    const FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform sampler2D uPile;
+uniform vec2 uCss, uRes;
+uniform vec4 uB1, uB2, uB3, uB4;
+uniform vec3 uL;
+uniform float uDpr, uExp, uEnv;
+uniform vec2 uPP[40];
+uniform float uPS[40];
+uniform vec4 uPearl, uPearl2, uPBox;
+${VELVET_GLSL}
+// 盒子的尺寸（CSS 像素）：
+//  uB1 = 缝外沿的半宽、半高、圆角，盒壁宽     uB2 = 铜边宽、缝宽、垫子肩宽、垫子圆角
+//  uB3 = 盒壁高、垫子高、盒沿高                uB4 = 盒子外框半宽、半高、圆角，影子偏移
+float sdRR(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+// 高度场：缝外沿往外是盒壁（从缝底陡陡地起来，到上沿圆过去），再往外是铜边和漆面盒沿；缝往里是鼓起来的垫子。
+// 盒壁和垫子各占各的地方，交界都落在缝底（高度 0），没有两个面硬碰出来的折角。gap 是离缝底多远，用来压暗缝里
+float height(vec2 q, out float gap) {
+  vec2 p = q - uCss * .5;
+  float ww = uB1.w, gw = uB2.y, sw = uB2.z;
+  float dF = sdRR(p, uB1.xy, uB1.z), dC = -sdRR(p, uB1.xy - gw, uB2.w);
+  float h = 0.;
+  if (dF > ww) h = sdRR(p, uB4.xy, uB4.z) > 0. ? -80. : uB3.x + (uB3.z - uB3.x) * smoothstep(ww, ww + uB2.x, dF);
+  else if (dF > 0.) { float u = 1. - dF / ww; h = uB3.x * (1. - u * u * u); }
+  else if (dC > 0.) {
+    // 垫子：肩是圆着鼓起来的，中间也不是平的 —— 里面的棉填得不匀，有几处很缓的起伏。都是处处光滑的函数，丝绒对法线很敏感，一点折角都会显成一道线
+    float t = min(dC / sw, 1.), u = 1. - t;
+    vec2 r = p / (uB1.xy - gw);
+    float dome = 9. * max(0., 1. - dot(r, r) * .7) + 6. * vn(q * .008 + 4.) + 3. * vn(q * .02);
+    h = uB3.y * (1. - u * u * u) + dome * t * t * (3. - 2. * t);
+  }
+  gap = min(max(dF, 0.) + max(dC, 0.), 99.);
+  return h;
+}
+float height(vec2 q) { float g; return height(q, g); }
+// 主光照过来的阴影：沿着光的方向往回走几步，有更高的地方挡着就暗；越远的遮挡边越虚
+float shadow(vec2 q, float h, vec3 L) {
+  vec2 dir = normalize(L.xy);
+  float tanE = L.z / length(L.xy), s = 1.;
+  for (int i = 1; i <= 9; i++) {
+    float d = float(i * i) * 1.7;
+    float over = height(q + dir * d) - (h + d * tanE);
+    s = min(s, 1. - smoothstep(-2. - d * .06, 3. + d * .1, over));
+  }
+  return s;
+}
+// 摄影棚：屋里越往上越亮，左上一盏主灯，头顶靠前一大块柔光，右下一盏压低的轮廓光。漆面和铜边照出来的就是它
+// 头顶靠前那块柔光箱是长方形的：漆面上照出来是一块边缘清楚、四角圆的反光
+vec3 studio(vec3 r, vec3 L) {
+  vec3 c = mix(vec3(.006, .005, .005), vec3(.07, .065, .062), smoothstep(-.1, .95, r.z));
+  c += vec3(3.2, 3., 2.7) * smoothstep(.94, .99, dot(r, L));
+  vec2 u = r.xy / max(r.z, .05) - vec2(-.22, .28);
+  float box = smoothstep(.03, -.012, sdRR(u, vec2(.09, .05), .025)) * step(0., r.z);
+  c += vec3(2.1, 2., 1.85) * box * (1. - .55 * smoothstep(0., .1, length(u / vec2(1., .55))));   // 柔光箱中间亮、往边上暗一点
+  c += vec3(.4, .37, .34) * smoothstep(.9, .99, dot(r, normalize(vec3(.62, .55, .3))));
+  return c;
+}
+// 同一个摄影棚，灯和柔光箱的边缘放软：铜边只有几个像素宽，照见的高光太窄会落在像素之间，断成一串亮点
+vec3 studioSoft(vec3 r, vec3 L) {
+  vec3 c = mix(vec3(.006, .005, .005), vec3(.07, .065, .062), smoothstep(-.1, .95, r.z));
+  c += vec3(2.1, 1.98, 1.78) * smoothstep(.8, .99, dot(r, L));
+  vec2 u = r.xy / max(r.z, .05) - vec2(-.22, .28);
+  c += vec3(1.5, 1.42, 1.3) * smoothstep(.12, -.06, sdRR(u, vec2(.09, .05), .025)) * step(0., r.z);
+  c += vec3(.4, .37, .34) * smoothstep(.8, .99, dot(r, normalize(vec3(.62, .55, .3))));
+  return c;
+}
+// 盒外的桌面：深色哑光，有一点细纹；盒子往右下投一块软影，贴着盒子还有一圈接触阴影
+vec3 table(vec2 q, vec2 p, vec3 L, float fall) {
+  float dO = sdRR(p, uB4.xy, uB4.z), so = uB4.w;
+  float sd = sdRR(p + normalize(L.xy) * so * vec2(.8, 1.1), uB4.xy, uB4.z);
+  float sh = mix(.1, 1., smoothstep(-so * .5, so * 2.6, sd)) * mix(.3, 1., smoothstep(0., so * .7, dO));
+  float g = .9 + .2 * vn(q * .8) * vn(q * .21) + .1 * vn(q * .015);
+  return vec3(.017, .0135, .013) * g * (fall * 1.5 * L.z * sh + .2 * mix(.5, 1., sh));
+}
+// 铜边和漆面盒沿
+vec3 rim(vec2 q, vec2 p, float dF, float dO, vec3 cam, vec3 L, float fall) {
+  float ww = uB1.w, lip = uB2.x;
+  vec3 V = normalize(cam - vec3(q, uB3.z));
+  vec2 e = vec2(.5, 0.);
+  if (dF < ww + lip) {
+    // 铜边：一道半圆的铜条，往外的方向就是缝外沿那个圆角矩形的梯度
+    vec2 g = normalize(vec2(sdRR(p + e.xy, uB1.xy, uB1.z) - sdRR(p - e.xy, uB1.xy, uB1.z), sdRR(p + e.yx, uB1.xy, uB1.z) - sdRR(p - e.yx, uB1.xy, uB1.z)));
+    // 截面只取半圆中间的一段：两边贴着盒壁、盒沿的地方不是真的转到水平（那里照见的全是黑的，会在边上缺一道口）
+    float s = clamp((dF - ww) / lip * 2. - 1., -1., 1.) * .88;
+    vec3 n = normalize(vec3(g * s, sqrt(1. - s * s)));
+    float f = pow(1. - max(dot(n, V), 0.), 5.);
+    vec3 r = reflect(-V, n);
+    return (studioSoft(r, L) + vec3(.16, .14, .12) * smoothstep(-.3, .8, r.z)) * mix(vec3(.86, .6, .28), vec3(1.), f * .8) * (.6 + .4 * fall);
+  }
+  // 漆面盒沿：平的，外沿倒一个小圆角
+  vec2 g = normalize(vec2(sdRR(p + e.xy, uB4.xy, uB4.z) - sdRR(p - e.xy, uB4.xy, uB4.z), sdRR(p + e.yx, uB4.xy, uB4.z) - sdRR(p - e.yx, uB4.xy, uB4.z)));
+  float bev = min(4., uB1.w * .2), s = clamp((dO + bev) / bev, 0., 1.);
+  vec3 n = normalize(vec3(g * sin(s * 1.35), cos(s * 1.35)));
+  float f = .045 + .955 * pow(1. - max(dot(n, V), 0.), 5.);
+  vec3 base = vec3(.009, .0025, .003) * (max(dot(n, L), 0.) * 1.6 * fall + .2);   // 黑里透一点红的漆
+  return base + studio(reflect(-V, n), L) * f;
+}
+// ---------- 珍珠 ----------
+// 一串珍珠：中线是一条闭合的折线 uPP（uPS 是每个点的弧长），珠子沿着它一颗挨一颗。
+// uPearl = 半径、间距、折线点数、珠子颗数；uPearl2 = 第一颗珠心的弧长、扣头半长、整圈长；uPBox 是外框，框外不用算
+// 找离 q 最近的那一颗：返回 (到珠心的距离, 这颗的半径)，珠心写进 ctr、序号写进 id；
+// bs 是 q 落在中线上的弧长，side 是 q 离中线多远（带正负，正的在走向的左手边），tg 是那一段的走向
+vec2 pearlNear(vec2 q, out vec2 ctr, out float id, out float bs, out float side, out vec2 tg) {
+  float best = 1e9;
+  vec2 bp = vec2(0.);
+  bs = 0.; side = 0.; tg = vec2(1., 0.);
+  for (int i = 0; i < 39; i++) {
+    if (float(i) >= uPearl.z - 1.) break;
+    vec2 a = uPP[i], ab = uPP[i + 1] - a;
+    float l = max(length(ab), 1e-4), t = clamp(dot(q - a, ab) / (l * l), 0., 1.);
+    vec2 rel = q - a - ab * t;
+    float d = length(rel);
+    if (d < best) { best = d; bs = uPS[i] + l * t; bp = a + ab * t; tg = ab / l; side = dot(rel, vec2(-tg.y, tg.x)); }
+  }
+  id = clamp(floor((bs - uPearl2.x) / uPearl.y + .5), 0., uPearl.w - 1.);
+  // 珠心：按这颗珠子的弧长在折线上取（不能从最近那一段沿切线外推：拐弯的地方两段推出来的珠心对不上，珠子会被切掉一块）
+  float sc = uPearl2.x + id * uPearl.y;
+  ctr = uPP[0];
+  for (int i = 0; i < 39; i++) {
+    if (float(i) >= uPearl.z - 1.) break;
+    if (sc <= uPS[i + 1]) { ctr = mix(uPP[i], uPP[i + 1], (sc - uPS[i]) / max(uPS[i + 1] - uPS[i], 1e-4)); break; }
+  }
+  return vec2(length(q - ctr), uPearl.x * (.93 + .13 * h12(vec2(id, 3.7))));   // 天然珠子大小差一点
+}
+// 珍珠层：光钻进一层层的珠母里来回，出来是柔和的白，掠射的地方泛出粉、绿的晕彩（伴色）；表面又是一面小凸镜，
+// 朝上照见摄影棚（左上一个清楚的亮点、头顶一块方的柔光），朝四周照见的是红丝绒 —— 所以珠子边上泛红。
+// 每颗的底色不一样：奶白、带粉、偏银、微微发金；珠面也不是完美的球，有一点点起伏
+vec3 pearl(vec2 q, vec2 c, float r, float id, vec3 cam, vec3 L, float fall, float dC) {
+  vec2 d = (q - c) / r;
+  float z = sqrt(max(0., 1. - dot(d, d)));
+  vec3 N = normalize(vec3(d, z) + vec3(vn(d * 2.6 + id * 7.) - .5, vn(d * 2.6 + id * 7. + 11.) - .5, 0.) * .07);
+  float gap, hc = height(c, gap);
+  vec3 V = normalize(cam - vec3(q, hc + r * (1. + z))), R = reflect(-V, N);
+  float nv = max(dot(N, V), 0.), f = .05 + .95 * pow(1. - nv, 5.);
+  float h1 = h12(vec2(id, 1.3)), h2 = h12(vec2(id, 8.1));
+  vec3 tint = h1 < .42 ? vec3(.88, .84, .77) : h1 < .72 ? vec3(.91, .8, .79) : h1 < .9 ? vec3(.82, .84, .87) : vec3(.9, .83, .69);
+  tint *= .93 + .12 * h2;
+  vec3 orient = .5 + .5 * cos(6.283 * (nv * 1.5 + h2) + vec3(0., 2.1, 4.2));   // 伴色：随着看的角度在粉、绿、金之间变
+  float wrap = max(0., (dot(N, L) + .3) / 1.3);   // 光透进珠层一点，明暗交界是软的
+  vec3 dif = tint * (wrap * .46 * fall + .05) + orient * .11 * pow(1. - nv, 1.3) * fall;
+  dif += vec3(.16, .022, .032) * pow(1. - z, 1.5);   // 底下红丝绒反上来的光：珠子贴着布的那一圈泛红
+  vec3 env = mix(vec3(.13, .014, .022), studio(R, L), smoothstep(.05, .45, R.z));
+  float rl = max(dot(R, L), 0.);
+  vec3 col = dif * (1. - f) + env * (.24 + .76 * f) + vec3(1., .96, .92) * (pow(rl, 70.) * 1.4 + pow(rl, 7.) * .2) * fall;   // 光泽：一个清楚的亮点 + 一圈柔光
+  return col * mix(.2, 1., smoothstep(-2., r * 1.6, dC));
+}
+// 扣头：一个金色的橄榄形小扣，中间一道接缝，扣身刻着细斜纹。a 是沿着中线离扣头中间多远，side 离中线多远
+vec4 claspCol(float a, float side, vec2 tg, float r, vec3 cam, vec3 q3, vec3 L, float fall) {
+  float u = a / uPearl2.y, rad = r * .5 * pow(max(0., 1. - u * u * u * u), .5);
+  float s = side / max(rad, .01);
+  if (abs(u) > 1.05 || abs(s) > 1.2) return vec4(0.);
+  vec2 pd = vec2(-tg.y, tg.x);
+  vec3 n = normalize(vec3(pd * clamp(s, -1., 1.) + tg * u * u * u * .9, sqrt(max(0., 1. - s * s)) + .05));
+  vec3 V = normalize(cam - q3), R = reflect(-V, n);
+  float fr = pow(1. - max(dot(n, V), 0.), 5.);
+  float eng = (.82 + .18 * sin((a * 2.2 + side * 1.6) * 1.9)) * (1. - .55 * (1. - smoothstep(.04, .1, abs(u))));   // 斜纹、接缝
+  vec3 col = (studio(R, L) + vec3(.34, .3, .25) * smoothstep(-.3, .8, R.z)) * mix(vec3(1., .72, .36), vec3(1.), fr * .8) * eng * (.6 + .4 * fall);
+  return vec4(col, (1. - smoothstep(rad - .6, rad + .4, abs(side))) * (1. - smoothstep(1., 1.05, abs(u))));
+}
+vec3 velvetAt(vec2 q, vec3 cam, vec3 L, float fall, float psh) {
+  float gap;
+  float h = height(q, gap);
+  float hx = height(q + vec2(.75, 0.)) - height(q - vec2(.75, 0.)), hy = height(q + vec2(0., .75)) - height(q - vec2(0., .75));
+  vec3 N = normalize(vec3(-hx / 1.5, -hy / 1.5, 1.));
+  vec4 s = texture(uPile, vec2(q.x / uCss.x, 1. - q.y / uCss.y));
+  vec2 lean = s.xy * 2. - 1.;
+  float crush = s.z;
+  lean += grain(q, lean) * (1. - .6 * crush);
+  vec3 F = fiberAxis(N, lean, crush);
+  vec3 V = normalize(cam - vec3(q, h));
+  float sh = shadow(q, h, L) * psh;
+  float ao = mix(.2, 1., smoothstep(0., 9., gap)) * mix(.6, 1., psh);   // 压缝里，还有珠子底下
+  float dens = .97 + .06 * vn(q * .04) + .04 * vn(q * .5);   // 染色和绒毛密度不是处处一样
+  vec3 albedo = vec3(.15, .008, .019) * dens, sheen = vec3(.42, .08, .1);
+  vec3 col = velvet(N, F, V, L, albedo, sheen, 1.5 * fall * sh, .22 * ao);
+  // 右下方压得很低的一盏轮廓光：照不亮正面，只把背光那一侧的边缘勾出来
+  col += velvet(N, F, V, normalize(vec3(.62, .55, .3)), albedo, sheen, .5 * ao, 0.) * vec3(1., .93, .9);
+  // 屋里四面八方来的散射光：丝绒只在斜着看到纤维侧面的地方把它反回来 —— 所以四条边都亮，正对着人的地方是深的
+  float cv = dot(F, V), sv = sqrt(max(0., 1. - cv * cv)), cover = 1. - exp(-1.15 * sv / max(abs(cv), .06));
+  col += sheen * uEnv * cover * cover * ao * (.7 + .3 * fall);
+  return col;
+}
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uDpr, p = q - uCss * .5;
+  vec3 L = normalize(uL);
+  // 相机在画面上方、离得不远：看的人站在盒子前面往下看，远处（画面上方）看得斜一些
+  vec3 cam = vec3(uCss.x * .5, -uCss.y * .55, max(uCss.x, uCss.y) * 1.5);
+  // 主光是左上方一盏大柔光箱：离它越远越暗一点，像实拍那样有一点光的衰减
+  vec2 lc = vec2(-.1, -.35) * uCss;
+  float fall = 1.3 - .7 * smoothstep(.2, 1.6, length((q - lc) / uCss.y) * .62);
+  float px = 1. / uDpr, dF = sdRR(p, uB1.xy, uB1.z), dO = sdRR(p, uB4.xy, uB4.z);
+  float aT = clamp(dO / px + .5, 0., 1.), aV = clamp((uB1.w - dF) / px + .5, 0., 1.);   // 这个像素里桌面、丝绒各占多少（边上抗锯齿）
+  vec3 col = vec3(0.);
+  if (aT > 0.) col += aT * table(q, p, L, fall);
+  if (aT < 1.) {
+    vec3 bx = vec3(0.);
+    if (aV > 0.) {
+      // 珍珠压在丝绒上：珠子底下和背光那一侧有一小块影子。珠子之间是穿珠子的丝线，每两颗之间打一个结；两头在金扣上扣住
+      float psh = 1., ap = 0., pid = 0., dCq = 0., pbs = 0., pside = 0., ca = 1e3;
+      vec2 pc = vec2(0.), pn = vec2(1e9, 1.), ptg = vec2(1., 0.);
+      if (all(greaterThan(q, uPBox.xy)) && all(lessThan(q, uPBox.zw))) {
+        pn = pearlNear(q, pc, pid, pbs, pside, ptg);
+        float ds = length(q - pc + normalize(L.xy) * pn.y * .5);
+        psh = mix(.3, 1., smoothstep(pn.y * .5, pn.y * 1.45, ds)) * mix(.5, 1., smoothstep(pn.y * .8, pn.y * 1.2, pn.x));
+        ca = pbs < uPearl2.z * .5 ? pbs : pbs - uPearl2.z;   // 离扣头中间多远（沿着中线，扣头跨在起点和终点之间）
+        float r0 = uPearl.x;
+        if (abs(ca) < uPearl2.y * 1.3) psh *= mix(.72, 1., smoothstep(r0 * .3, r0 * .95, abs(pside + r0 * .25)));
+        psh *= mix(.75, 1., smoothstep(r0 * .1, r0 * .35, abs(pside)));   // 丝线底下一道细影
+        dCq = -sdRR(p, uB1.xy - uB2.y, uB2.w);
+        ap = clamp((pn.y - pn.x) / px + .5, 0., 1.) * clamp(dCq / px + .5, 0., 1.);   // 越过垫子边的那一截滑进缝里，看不见
+      }
+      vec3 vc = ap < 1. ? velvetAt(q, cam, L, fall, psh) : vec3(0.);
+      if (ca < 1e3 && ap < 1.) {
+        // 丝线和结：线细，结是珠子之间鼓起的一小团
+        float r0 = uPearl.x, ks = mod(pbs - uPearl2.x - uPearl.y * .5, uPearl.y) - uPearl.y * .5;
+        float tw = r0 * mix(.1, .2, 1. - smoothstep(0., r0 * .2, abs(ks))) * step(uPearl2.y, abs(ca));
+        float tc = 1. - smoothstep(tw - .5, tw + .5, abs(pside));
+        if (tc > 0.) {
+          float sx = clamp(pside / max(tw, .1), -1., 1.);
+          vec3 n = normalize(vec3(vec2(-ptg.y, ptg.x) * sx, sqrt(1. - sx * sx)));
+          vc = mix(vc, vec3(.62, .57, .48) * (max(dot(n, L), 0.) * .7 * fall + .08), tc);
+        }
+      }
+      if (ap > 0.) vc = mix(vc, pearl(q, pc, pn.y, pid, cam, L, fall, dCq), ap);
+      if (abs(ca) < uPearl2.y * 1.1) { vec4 k = claspCol(ca, pside, ptg, uPearl.x, cam, vec3(q, uB3.y + uPearl.x), L, fall); vc = mix(vc, k.rgb, k.a); }
+      bx += aV * vc;
+    }
+    if (aV < 1.) {
+      // 铜边只有几个像素宽、截面是半圆，法线变得很快，高光会落在像素中间：一个像素里取四个点平均（转过角度的网格），
+      // 外沿的台阶和零星的亮点就没了。盒沿也一起取，外沿那一道倒角同样细
+      vec3 rc = vec3(0.);
+      for (int k = 0; k < 4; k++) {
+        vec2 o = (k == 0 ? vec2(.125, .375) : k == 1 ? vec2(.375, -.125) : k == 2 ? vec2(-.125, -.375) : vec2(-.375, .125)) * px;
+        vec2 po = p + o;
+        rc += rim(q + o, po, sdRR(po, uB1.xy, uB1.z), sdRR(po, uB4.xy, uB4.z), cam, L, fall);
+      }
+      bx += (1. - aV) * rc * .25;
+    }
+    col += (1. - aT) * bx;
+  }
+  col = pow(aces(col * uExp), vec3(1. / 2.2));
+  o = vec4(col + (h12(gl_FragCoord.xy) - .5) / 255., 1.);
+}`;
+
+    if (!gl) { fallback2d(); return; }
+    const pcx = gl.getExtension('KHR_parallel_shader_compile');
+    const mk = (vs, fs) => {
+      const p = gl.createProgram(), sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; };
+      sh(gl.VERTEX_SHADER, vs); p.fs = sh(gl.FRAGMENT_SHADER, fs);
+      gl.bindAttribLocation(p, 0, 'a');
+      gl.linkProgram(p);
+      return p;
+    };
+    const simP = mk(VS, SIM), drawP = mk(VS, FS);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    let ready = false;
+    const U = {};
+    // 着色器放到后台编译：编译完之前不碰要等它的调用
+    function glReady() {
+      if (ready) return true;
+      if (pcx && (!gl.getProgramParameter(simP, pcx.COMPLETION_STATUS_KHR) || !gl.getProgramParameter(drawP, pcx.COMPLETION_STATUS_KHR))) return false;
+      for (const p of [simP, drawP]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(p.fs) || gl.getProgramInfoLog(p));
+      for (const [p, names] of [[simP, ['uPrev', 'uMask', 'uSim', 'uCss', 'uMode', 'uN', 'uDt', 'uFade', 'uFadeIn', 'uEdge', 'uPalm', 'uPalmR', 'uCush', 'uSegA', 'uSegB']], [drawP, ['uPile', 'uCss', 'uRes', 'uB1', 'uB2', 'uB3', 'uB4', 'uL', 'uDpr', 'uExp', 'uEnv', 'uPP', 'uPS', 'uPearl', 'uPearl2', 'uPBox']]]) {
+        U[p === simP ? 'sim' : 'draw'] = Object.fromEntries(names.map(n => [n, gl.getUniformLocation(p, n)]));
+      }
+      ready = true;
+      return true;
+    }
+
+    const tex = (w, h) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, fb };
+    };
+    const maskTex = gl.createTexture();
+    let W = 0, H = 0, DPR = 1, SW = 0, SH = 0, S = [], cur = 0, G = null, textBox = null, edge = 1;
+    let dirty = true;   // 绒毛变过、窗口变过：动效减弱时灯不晃，只有这时才需要重画
+
+    // 品牌名画成一张遮罩：白字黑底，按垫子中间那块平的地方能放多大放多大
+    function drawMask() {
+      const c = document.createElement('canvas');
+      c.width = SW; c.height = SH;   // 和绒毛贴图一样细：高像素密度的屏上字边才不糊
+      const g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+      g.setTransform(SW / W, 0, 0, SH / H, 0, 0);
+      const fx = G.bF[0] - G.gw - G.sw * .55, fy = G.bF[1] - G.gw - G.sw * .55;   // 垫子平的那块（半宽、半高）
+      const maxW = 2 * fx * (W < 680 ? .8 : .68), maxH = 2 * fy * .46;   // 底下要给珍珠串留地方
+      g.font = BRAND_FONT(100);
+      const m = g.measureText(brand), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      const px = Math.max(10, Math.min(100 * maxW / Math.max(w, 1), 100 * maxH / Math.max(h, 1)));
+      g.font = BRAND_FONT(px);
+      const m2 = g.measureText(brand);
+      // 按字形实际的外框居中
+      const tw = m2.actualBoundingBoxRight + m2.actualBoundingBoxLeft, th = m2.actualBoundingBoxAscent + m2.actualBoundingBoxDescent;
+      const x = W / 2 - (m2.actualBoundingBoxRight - m2.actualBoundingBoxLeft) / 2, y = H / 2 + (m2.actualBoundingBoxAscent - m2.actualBoundingBoxDescent) / 2;
+      g.fillStyle = '#fff';
+      g.fillText(brand, x, y);
+      textBox = { cx: W / 2, cy: H / 2, w: tw, h: th };
+      edge = Math.min(1, Math.max(.35, th / 150));   // 字边抖、糊的幅度跟着字号走
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+
+    function layout() {
+      W = stage.clientWidth;
+      H = cv.clientHeight;
+      DPR = Math.min(devicePixelRatio || 1, 1.75);
+      cv.width = Math.round(W * DPR);
+      cv.height = Math.round(H * DPR);
+      G = boxGeo(W, H);
+      G.pearls = pearlPath(G, W, H);
+      cssBox(G);
+      // 绒毛贴图：高像素密度的屏（手机）上按设备像素建，字边和刷痕才清楚；桌面上每个 CSS 像素一格；总数超过 240 万格就缩一点
+      const k = Math.min(Math.max(1, DPR), Math.sqrt(2.4e6 / (W * H)));
+      SW = Math.max(1, Math.round(W * k)); SH = Math.max(1, Math.round(H * k));
+      for (const o of S) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.fb); }
+      S = [tex(SW, SH), tex(SW, SH)];
+      cur = 0;
+      dirty = true;
+    }
+
+    // 跑一遍绒毛的模拟：读 S[cur]，写到另一张
+    function simPass(mode, x) {
+      const u = U.sim;
+      gl.useProgram(simP);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, S[1 - cur].fb);
+      gl.viewport(0, 0, SW, SH);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S[cur].t);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      gl.uniform1i(u.uPrev, 0); gl.uniform1i(u.uMask, 1);
+      gl.uniform2f(u.uSim, SW, SH); gl.uniform2f(u.uCss, W, H);
+      gl.uniform1i(u.uMode, mode);
+      gl.uniform1f(u.uDt, x.dt ?? 0);
+      gl.uniform1f(u.uFade, x.fade ?? 0);
+      gl.uniform1f(u.uFadeIn, x.fadeIn ?? 0);
+      gl.uniform1f(u.uEdge, edge);
+      gl.uniform4fv(u.uPalm, x.palm || [0, 0, 0, 0]);
+      gl.uniform3fv(u.uPalmR, x.palmR || [1, 1, 0]);
+      gl.uniform4f(u.uCush, G.bF[0] - G.gw, G.bF[1] - G.gw, G.cr, 0);
+      const segs = x.segs || [];
+      gl.uniform1i(u.uN, segs.length);
+      if (segs.length) {
+        const A = new Float32Array(32), B = new Float32Array(32);
+        segs.forEach((g, i) => { A.set([g.ax, g.ay, g.bx, g.by], i * 4); B.set([g.r, g.k, g.c, g.seed], i * 4); });
+        gl.uniform4fv(u.uSegA, A); gl.uniform4fv(u.uSegB, B);
+      }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      cur = 1 - cur;
+      dirty = true;
+    }
+
+    // 主光：左上方，压得比较低，丝绒的倒向在掠射光下才分得清；开着动效时慢慢晃一点，像有人在拿着灯
+    function lightDir(t) {
+      const az = Math.PI * 1.27 + (REDUCED ? 0 : .1 * Math.sin(t * .23) + .04 * Math.sin(t * .61 + 1)), el = .5 + (REDUCED ? 0 : .04 * Math.sin(t * .31 + 2));
+      return [Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)];
+    }
+    function render(now) {
+      const u = U.draw;
+      gl.useProgram(drawP);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S[cur].t);
+      gl.uniform1i(u.uPile, 0);
+      gl.uniform2f(u.uCss, W, H); gl.uniform2f(u.uRes, cv.width, cv.height);
+      gl.uniform4f(u.uB1, G.bF[0], G.bF[1], G.rF, G.ww);
+      gl.uniform4f(u.uB2, G.lip, G.gw, G.sw, G.cr);
+      gl.uniform4f(u.uB3, G.HW, G.HC, G.HR, 0);
+      gl.uniform4f(u.uB4, G.bO[0], G.bO[1], G.ro, G.sh);
+      gl.uniform3fv(u.uL, lightDir(now / 1000));
+      gl.uniform1f(u.uDpr, cv.width / W);
+      gl.uniform1f(u.uExp, .85);
+      gl.uniform1f(u.uEnv, .5);
+      gl.uniform2fv(u.uPP, G.pearls.pp); gl.uniform1fv(u.uPS, G.pearls.ps);
+      gl.uniform4fv(u.uPearl, G.pearls.pearl); gl.uniform4fv(u.uPearl2, G.pearls.pearl2); gl.uniform4fv(u.uPBox, G.pearls.box);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // ---------- 手 ----------
+    // 鼠标悬在布上就是手指轻轻擦过；按住是整只手压着刷，刷得重、压得深。触屏上按着拖动就是按住刷
+    const hand = { last: null, segs: [], seed: 1, touched: false, lastAt: -1e9 };
+    const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const push = (p, firm) => {
+      if (hand.last) {
+        const [ax, ay] = hand.last, len = Math.hypot(p[0] - ax, p[1] - ay);
+        if (len < .5 && !firm) return;
+        hand.segs.push(firm
+          ? { ax, ay, bx: p[0], by: p[1], r: 30, k: .85, c: .62, seed: hand.seed }
+          : { ax, ay, bx: p[0], by: p[1], r: 19, k: Math.min(.55, .1 + len / 50), c: .28, seed: hand.seed });
+        if (len > 2) { hand.touched = true; }
+      }
+      hand.last = p;
+      hand.lastAt = performance.now();
+    };
+    cv.addEventListener('pointerenter', e => { hand.last = local(e); hand.seed = Math.random() * 100; });
+    cv.addEventListener('pointerleave', () => { hand.last = null; });
+    cv.addEventListener('pointerdown', e => {
+      hand.last = local(e); hand.seed = Math.random() * 100;
+      push(local(e), true);
+    });
+    cv.addEventListener('pointermove', e => {
+      const firm = e.buttons > 0 || e.pointerType !== 'mouse';
+      if (!firm && e.pointerType !== 'mouse') return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of evs.length ? evs : [e]) push(local(ev), firm);
+    });
+    cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') hand.last = null; });
+
+    // ---------- 开场和抚平：一只看不见的手掌抹过垫子 ----------
+    // 开场：沿着品牌名那一条从左抹到右，一趟；抚平：上半、下半各一趟，一去一回，盒壁上的手印跟着慢慢退掉
+    let sweep = null;
+    function startSweep(opening) {
+      smoothBtn.classList.remove('on');
+      hand.touched = false;
+      if (REDUCED) { simPass(3, {}); sweep = null; return; }
+      const hx = G.bF[0] - G.gw, hy = G.bF[1] - G.gw, cx = W / 2, cy = H / 2;
+      // 抚平的两趟手掌各管半块垫子，掌心的范围在中线上重叠一截，不留没抹到的缝
+      const ry = opening ? Math.min(hy * .95, textBox.h * .62 + 12) : hy * .7, rx = ry * .62, x0 = cx - hx - rx, x1 = cx + hx + rx;
+      const passes = opening ? [{ y: textBox.cy, a: x0, b: x1, dur: 2100 }] : [{ y: cy - hy * .42, a: x0, b: x1, dur: 1150 }, { y: cy + hy * .42, a: x1, b: x0, dur: 1150 }];
+      sweep = { t0: performance.now(), passes, rx, ry, opening, prev: null, pi: -1 };
+    }
+    function sweepStep(now, dt) {
+      const P = sweep.passes;
+      let t = now - sweep.t0, i = 0;
+      while (i < P.length - 1 && t > P[i].dur) { t -= P[i].dur; i++; }
+      const ps = P[i], k = Math.min(1, t / ps.dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;   // 起手慢、收手慢
+      // 手不是沿着尺子走的：中间微微拱起一点（抚平时往垫子中线那边拱）
+      const x = ps.a + (ps.b - ps.a) * e, y = ps.y + sweep.ry * .12 * Math.sin(e * Math.PI) * (sweep.opening ? -1 : i % 2 ? -1 : 1);
+      if (sweep.pi !== i) { sweep.prev = [x, y]; sweep.pi = i; }   // 换一趟是抬手重新落下，不连上一趟
+      const last = i === P.length - 1 && k >= 1;
+      simPass(1, { dt, palm: [sweep.prev[0], sweep.prev[1], x, y], palmR: [sweep.rx, sweep.ry, 1], fade: sweep.opening ? 0 : last ? 1 : 1 - Math.exp(-dt * 2.4), fadeIn: sweep.opening ? 0 : last ? 1 : 1 - Math.exp(-dt * 1.2) });
+      sweep.prev = [x, y];
+      // 抹完以后，手掌压扁的那一片还要一两秒才弹回来：接着跑弹回的模拟，不然会定在半扁的样子
+      if (last) { sweep = null; hand.lastAt = now; }
+    }
+    smoothBtn.addEventListener('click', () => { if (ready && !sweep) startSweep(false); });
+
+    let visible = true, last = performance.now(), started = false, primed = false, failed = false;
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; }), { rootMargin: '200px 0px' }).observe(stage);
+    let fontsOK = false;
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(now - last, 50) / 1000;
+      last = now;
+      if (failed) return;
+      try { if (!glReady()) return; } catch (err) { console.error(err); failed = true; fallback2d(); return; }
+      if (!primed) {
+        // 第一帧：整块布还没刷过，先画出来垫着；字体到了再开场
+        simPass(0, {});
+        drawMask();
+        render(now);
+        primed = true;
+        dispatchEvent(new Event('velvet-hero-ready'));   // 元素库等这一帧画完再编它的着色器
+      }
+      if (!started && fontsOK) { started = true; drawMask(); startSweep(true); }
+      if (sweep) sweepStep(now, dt);
+      if (hand.segs.length || now - hand.lastAt < 4000) {
+        // 有新的笔画，或者刚划过、压下去的绒毛还在弹回来（手掌抹的那一遍已经让它弹过了，这里不再算时间）
+        let d = sweep ? 0 : dt;
+        if (!hand.segs.length) simPass(2, { dt: d, segs: [] });
+        while (hand.segs.length) { simPass(2, { dt: d, segs: hand.segs.splice(0, 8) }); d = 0; }
+        if (hand.touched && !sweep) smoothBtn.classList.add('on');
+      }
+      // 动效减弱时灯是定住的：画面没变就不重画
+      if (visible && (dirty || !REDUCED)) { render(now); dirty = false; }
+    }
+
+    // 没有 WebGL2、或者着色器编不过：换一块 2D 画布，画一只不会动的盒子。
+    // 垫子中间正对着人、偏暗，往边上转过去的那一圈被掠射光照亮；字的绒毛倒向反着，比底子亮一档
+    function fallback2d() {
+      const c = document.createElement('canvas');
+      c.id = cv.id;
+      c.setAttribute('aria-label', cv.getAttribute('aria-label') || '');
+      c.style.cursor = 'default';   // 这块布刷不动，就不显示抓手
+      cv.replaceWith(c);
+      const draw = () => {
+        const W = stage.clientWidth, H = c.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+        c.width = Math.round(W * d); c.height = Math.round(H * d);
+        const g = c.getContext('2d'), b = boxGeo(W, H);
+        cssBox(b);
+        g.setTransform(d, 0, 0, d, 0, 0);
+        const rr = (hx, hy, r) => { const p = new Path2D(); p.roundRect(W / 2 - hx, H / 2 - hy, 2 * hx, 2 * hy, Math.max(0, r)); return p; };
+        const lin = (stops, x1 = W * .7, y1 = H) => { const l = g.createLinearGradient(0, 0, x1, y1); stops.forEach(([o, c]) => l.addColorStop(o, c)); return l; };
+        // 桌面和盒子投下的影子
+        g.fillStyle = '#120e0f'; g.fillRect(0, 0, W, H);
+        g.save();
+        g.shadowColor = 'rgb(0 0 0 / .75)'; g.shadowBlur = b.sh * 2.2; g.shadowOffsetX = b.sh * .55; g.shadowOffsetY = b.sh * .8;
+        g.fillStyle = '#16090b'; g.fill(rr(b.bO[0], b.bO[1], b.ro));
+        g.restore();
+        // 漆面盒沿：左上迎着灯有一片反光
+        g.fillStyle = lin([[0, '#3b2426'], [.3, '#1a0b0d'], [1, '#0c0506']]); g.fill(rr(b.bO[0], b.bO[1], b.ro));
+        // 铜边
+        const o = b.ww + b.lip;
+        g.fillStyle = lin([[0, '#f1d48c'], [.45, '#a57b36'], [1, '#4f3510']]); g.fill(rr(b.bF[0] + o, b.bF[1] + o, b.rF + o));
+        // 盒壁：上沿背光深，往缝里转下去那一段亮
+        g.fillStyle = '#3a0910'; g.fill(rr(b.bF[0] + b.ww, b.bF[1] + b.ww, b.rF + b.ww));
+        g.save();
+        g.clip(rr(b.bF[0] + b.ww, b.bF[1] + b.ww, b.rF + b.ww));
+        g.strokeStyle = 'rgb(206 96 110 / .55)'; g.lineWidth = b.ww * .5; g.filter = `blur(${(b.ww * .2).toFixed(1)}px)`;
+        g.stroke(rr(b.bF[0] + b.ww * .22, b.bF[1] + b.ww * .22, b.rF + b.ww * .22));
+        g.restore();
+        // 缝
+        g.fillStyle = '#140306'; g.fill(rr(b.bF[0], b.bF[1], b.rF));
+        // 垫子：中间深，往四边转下去的那一圈亮。用“外面一圈的影子”渗进来，过渡是连续的
+        const cx = b.bF[0] - b.gw, cy = b.bF[1] - b.gw, cushion = rr(cx, cy, b.cr);
+        g.save();
+        g.clip(cushion);
+        g.fillStyle = lin([[0, '#5e1019'], [1, '#3e0910']]); g.fillRect(0, 0, W, H);
+        const ring = new Path2D();
+        ring.rect(-W, -H, W * 3, H * 3);
+        ring.addPath(cushion);
+        g.shadowColor = 'rgb(222 116 128 / .7)';
+        g.shadowBlur = b.sw * .5;
+        g.fillStyle = '#000';
+        g.fill(ring, 'evenodd');
+        g.restore();
+        // 品牌名：按垫子中间平的那块能放多大放多大
+        const fx = cx - b.sw * .55, fy = cy - b.sw * .55;
+        g.font = BRAND_FONT(100);
+        const t = g.measureText(brand), tw = t.actualBoundingBoxLeft + t.actualBoundingBoxRight, th = t.actualBoundingBoxAscent + t.actualBoundingBoxDescent;
+        const px = Math.max(10, Math.min(100 * 2 * fx * (W < 680 ? .8 : .68) / Math.max(tw, 1), 100 * 2 * fy * .46 / Math.max(th, 1)));
+        g.font = BRAND_FONT(px);
+        const t2 = g.measureText(brand);
+        const x = W / 2 - (t2.actualBoundingBoxRight - t2.actualBoundingBoxLeft) / 2, y = H / 2 + (t2.actualBoundingBoxAscent - t2.actualBoundingBoxDescent) / 2;
+        const tg = g.createLinearGradient(0, y - t2.actualBoundingBoxAscent, 0, y);
+        tg.addColorStop(0, '#c4596a'); tg.addColorStop(1, '#a8404f');
+        g.fillStyle = tg;
+        g.fillText(brand, x, y);
+        // 珍珠串：沿中线一颗挨一颗，每颗一个径向渐变，左上一个高光；两头在金扣上扣住
+        const pr = pearlPath(b, W, H);
+        for (let i = 0; i < pr.cnt; i++) {
+          const [px2, py2] = pearlAt(pr, pr.s0 + i * pr.sp), r = pr.r;
+          g.fillStyle = 'rgb(0 0 0 / .35)'; g.beginPath(); g.arc(px2 + r * .3, py2 + r * .4, r * 1.05, 0, 7); g.fill();
+          const pg = g.createRadialGradient(px2 - r * .35, py2 - r * .4, r * .1, px2, py2, r);
+          pg.addColorStop(0, '#fffaf2'); pg.addColorStop(.45, i % 3 ? '#ddd2c6' : '#e2cfca'); pg.addColorStop(1, '#6e3a3e');
+          g.fillStyle = pg; g.beginPath(); g.arc(px2, py2, r, 0, 7); g.fill();
+        }
+        const [kx, ky, tx, ty] = pearlAt(pr, .01);
+        g.save(); g.translate(kx, ky); g.rotate(Math.atan2(ty, tx));
+        const kg = g.createLinearGradient(0, -pr.r * .5, 0, pr.r * .5);
+        kg.addColorStop(0, '#fbe3a6'); kg.addColorStop(.5, '#b8873a'); kg.addColorStop(1, '#5e4214');
+        g.fillStyle = kg; g.beginPath(); g.ellipse(0, 0, pr.cl, pr.r * .5, 0, 0, 7); g.fill();
+        g.restore();
+      };
+      draw();
+      document.fonts.ready.then(draw);
+      let lw = innerWidth;
+      addEventListener('resize', () => { if (innerWidth !== lw) { lw = innerWidth; draw(); } });
+    }
+
+    const fontCss = document.getElementById('font-css');
+    const cssReady = new Promise(r => { if (fontCss.media === 'all') r(); else { fontCss.addEventListener('load', r); fontCss.addEventListener('error', r); } });
+    const fontsP = cssReady.then(() => Promise.all([document.fonts.load(BRAND_FONT(100), brand)])).catch(() => {});
+    // 字体最多等 2 秒；没到就用系统字体开场，免得一直空着
+    Promise.race([fontsP, new Promise(r => setTimeout(r, 2000))]).then(() => { fontsOK = true; });
+    layout();
+    requestAnimationFrame(loop);
+    let tmr, lastW = innerWidth;
+    addEventListener('resize', () => {
+      if (innerWidth === lastW) return;
+      lastW = innerWidth;
+      clearTimeout(tmr);
+      tmr = setTimeout(() => {
+        layout();
+        if (ready) { sweep = null; simPass(0, {}); drawMask(); if (started) simPass(3, {}); }
+      }, 200);
+    });
+  })();
+</script>
+</body>
+</html>

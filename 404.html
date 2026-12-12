@@ -1,25 +1,84 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="finding">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>没有这一页 · 一千零一页</title>
 <script>
-  // 2026-12 起每页搬进了自己的目录：旧网址 /1001-pages/lake.html 跳到 /1001-pages/lake/，网址参数和 # 定位原样带过去
+  // 旧网址兼容。2026-12 起作品都搬进了 pages/<slug>/。旧网址 <前缀><slug>/、<前缀><slug>/index.html、<前缀><slug>.html
+  // 在 GitHub Pages 上都会落到这一页：先确认 <前缀>pages/<slug>/index.html 真有，再跳到 <前缀>pages/<slug>/，网址参数和 # 定位原样带上。
+  //   · 有没有这一页以线上的文件为准，这里不维护名单，加页不用改这个文件；slug 只认小写字母开头的字母、数字、连字符，保留目录名不认
+  //   · 前缀（/1001-pages/，或自定义域名下的 /）从网址本身截出来，不写死
+  //   · 去确认时带 no-store 和一次性参数，不会被浏览器或 CDN 缓存的旧 404 骗到
+  //   · 新网址 pages/<slug>/ 自己被 CDN 缓存成了 404（上线前有人先打开过，最多十分钟）时，改去 pages/<slug>/index.html，到此为止
+  //   · 跳出去的地方又落回这一页，连着最多两次就停，不会来回跳
   (() => {
-    const m = location.pathname.match(/^(.*\/)([a-z][a-z0-9-]*)\.html$/);
-    if (m && m[2] !== 'index') location.replace(m[1] + m[2] + '/' + location.search + location.hash);
+    const html = document.documentElement;
+    const { protocol, pathname: path, search, hash } = location;
+    const ready = f => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f) : f();
+    const show = (home, maybe) => ready(() => {
+      if (home) document.getElementById('home').href = home;
+      if (maybe) { const a = document.getElementById('maybe'); a.href = maybe; a.parentNode.hidden = false; }
+      html.classList.remove('finding');
+    });
+    if (!/^https?:$/.test(protocol)) return show('index.html');   // 本地双击打开 404.html 时
+    const RESERVED = ['pages', 'catalog', 'sketchbook', 'tools', 'index', '404'];
+    const S = '([a-z][a-z0-9-]*)';
+    const tries = [];
+    let m = path.match(new RegExp(`^(.*/)pages/${S}/?$`));
+    if (m) tries.push({ home: m[1], slug: m[2], go: `${m[1]}pages/${m[2]}/index.html` });
+    for (const re of [`^(.*/)${S}/index\\.html$`, `^(.*/)${S}\\.html$`, `^(.*/)${S}/?$`]) {
+      m = path.match(new RegExp(re));
+      if (m && !RESERVED.includes(m[2])) { tries.push({ home: m[1], slug: m[2], go: `${m[1]}pages/${m[2]}/` }); break; }
+    }
+    const probe = async url => {
+      try {
+        const u = `${url}?_=${Date.now()}`;
+        let r = await fetch(u, { method: 'HEAD', cache: 'no-store' });
+        if (r.status === 405 || r.status === 501) r = await fetch(u, { cache: 'no-store' });
+        return r.ok ? 'yes' : r.status === 404 ? 'no' : 'unknown';
+      } catch { return 'unknown'; }
+    };
+    const hop = to => {
+      try {
+        const K = '1001-pages:404', last = JSON.parse(sessionStorage.getItem(K) || 'null');
+        const n = last && last.path === path && Date.now() - last.t < 10000 ? last.n + 1 : 1;
+        if (n > 2) return false;
+        sessionStorage.setItem(K, JSON.stringify({ path: to.replace(/[?#].*/, ''), n, t: Date.now() }));
+      } catch {}
+      location.replace(to);
+      return true;
+    };
+    (async () => {
+      let maybe = '';
+      for (const t of tries) {
+        const r = await probe(`${t.home}pages/${t.slug}/index.html`);
+        if (r === 'yes' && hop(t.go + search + hash)) return;
+        if (r !== 'no') { maybe = t.go + search + hash; break; }
+      }
+      // 没跳成：往上找站点根（有 catalog/pages.json 的那一层），给“回目录”
+      const ups = [];
+      for (let p = path.replace(/[^/]*$/, ''); p && ups.length < 4; p = p.replace(/[^/]*\/$/, '')) ups.push(p);
+      for (const p of ups) if (await probe(`${p}catalog/pages.json`) === 'yes') return show(p, maybe);
+      show('', maybe);
+    })();
   })();
 </script>
 <style>
   body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 18px; text-align: center; background: #0e0d0c; color: #ece6dc; font: 15px/1.75 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
   h1 { margin: 0; font: 600 28px/1.3 "Songti SC", "SimSun", serif; }
+  p { margin: 0; }
   a { color: #a39b8f; text-decoration: none; border-bottom: 1px solid #6e675d; }
   a:hover { color: #ece6dc; border-bottom-color: #d9a55b; }
+  /* 确认旧网址时先不露出“没有这一页”；脚本出错或太慢，三秒后照样露出来 */
+  .finding body { visibility: hidden; animation: reveal 0s 3s forwards; }
+  @keyframes reveal { to { visibility: visible; } }
 </style>
 </head>
 <body>
   <h1>这一页还没写</h1>
-  <p><a href="/1001-pages/">回目录</a></p>
+  <p hidden>没能确认它在不在，要找的也许是<a id="maybe" href="">这一页</a></p>
+  <p><a id="home" href="/1001-pages/">回目录</a></p>
 </body>
 </html>

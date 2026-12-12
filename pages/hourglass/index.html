@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="zh-CN" data-fx="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>沙漏 · 一千零一页</title>
+<meta name="description" content="一张书桌上的两只沙漏，沙子一粒一粒地算：翻过来沙往下淌，躺倒了就停，拿在手里转到哪里沙就往哪里滑。下面是各种形式的沙漏：转轮、计时、液体、不同的颈、串联、不同的介质、流沙画和加载圈。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500&display=swap">
+<style data-part="core">
+  /* 沙漏的底子：每只沙漏是一个 .hg 盒子，里面一块画布。
+     WebGL 下画布铺满盒子，玻璃、框、沙都在着色器里逐像素画；CSS 平替下框和玻璃由 .hgc 里的几层画，画布只画沙 */
+  :root {
+    --ink: #efe6d8;
+    --muted: #a89a88;
+    --faint: #6f6355;
+    --rule: #332a23;
+    --card: #1c1713;
+    --brass: #c9a25a;
+    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+    --latin: "Cormorant Garamond", Georgia, serif;
+  }
+  .hg { position: relative; flex: none; touch-action: pan-y; cursor: grab; outline: none; -webkit-tap-highlight-color: transparent; }
+  .hg.held { cursor: grabbing; }
+  .hg:focus-visible { outline: 1.5px dashed rgb(239 230 216 / .5); outline-offset: 6px; border-radius: 6px; }
+  .hg > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  .hgc { position: absolute; inset: 0; display: none; pointer-events: none; }
+  html[data-fx="css"] .hgc { display: block; }
+  html[data-fx="css"] .hg > canvas { image-rendering: pixelated; }
+  html[data-fx="css"] .hg[data-med="oil"] > canvas, html[data-fx="css"] .hg[data-med="bubble"] > canvas { image-rendering: auto; filter: blur(.6px); }
+  .hgc svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .hgc .gf { fill: rgb(220 235 232 / .045); }
+  .hgc .gs { fill: none; stroke: rgb(214 230 226 / .42); }
+  .hgc .hl { fill: none; stroke: rgb(255 255 255 / .2); stroke-linecap: round; }
+  .hgc .wl { fill: rgb(214 222 226 / .5); }
+  /* 一排沙漏，每只底下一行字 */
+  .hrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 22px 30px; margin: 0; }
+  .hrow figure { display: grid; justify-items: center; gap: 14px; margin: 0; }
+  @media (max-width: 699px) { .hrow { column-gap: 14px; } }
+  .hrow figcaption { font: 500 12.5px/1 var(--sans); color: var(--muted); letter-spacing: .04em; }
+  /* 框：胡桃木、黄铜、青铜端盖、画框 */
+  .hgc .cap { position: absolute; left: 0; right: 0; top: 0; border-radius: 3px 3px 5px 5px; }
+  .hgc .cap.b { top: auto; bottom: 0; border-radius: 5px 5px 3px 3px; }
+  .hgc .col { position: absolute; }
+  .hg[data-frame="wood"] .hgc .cap, .hg[data-frame="wood"] .hgc .col {
+    background: repeating-linear-gradient(90deg, transparent 0 7px, rgb(0 0 0 / .1) 7px 8px, transparent 8px 13px), linear-gradient(90deg, #2a170c, #6a3f22 22%, #8a5631 34%, #5b351c 60%, #2a170c);
+  }
+  .hg[data-frame="wood"] .hgc .cap { box-shadow: inset 0 2px 0 rgb(255 220 180 / .12), inset 0 -3px 0 rgb(0 0 0 / .35); }
+  .hg[data-frame="brass"] .hgc .cap, .hg[data-frame="brass"] .hgc .col {
+    background: linear-gradient(90deg, #5a3f16, #c99a4c 18%, #fff0c4 28%, #d6a955 40%, #8a6426 70%, #4a3210);
+  }
+  .hg[data-frame="brass"] .hgc .cap { box-shadow: inset 0 2px 0 rgb(255 245 210 / .5), inset 0 -3px 0 rgb(0 0 0 / .3); }
+  .hg[data-frame="cap"] .hgc .cap { background: linear-gradient(90deg, #2c2016, #8a6a45 25%, #c8a477 33%, #6d5033 62%, #2c2016); box-shadow: inset 0 1px 0 rgb(255 230 190 / .3); }
+  .hg[data-frame="flat"] .hgc .frm { position: absolute; inset: 0; border-radius: 6px; border: var(--b) solid #120f0d; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), 0 1px 0 rgb(255 255 255 / .05); background: linear-gradient(160deg, rgb(255 255 255 / .06), transparent 40%) border-box; }
+  .hg[data-frame="flat"] .hgc .pane { position: absolute; inset: var(--b); background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .07) 38%, transparent 46%); }
+</style>
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; background: #120e0b; }
+  body { margin: 0; background: #120e0b; color: var(--ink); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：书桌上的两只沙漏 ---------- */
+  .hero-head { position: absolute; z-index: 5; left: 0; top: 0; padding: 22px clamp(16px, 4vw, 48px) 0; }
+  .hero-head h1 { margin: 0; font: 700 20px/1 var(--serif); letter-spacing: .12em; color: #e9dcc6; }
+  .stage {
+    --floor: 84%;
+    position: relative; overflow: hidden; height: clamp(600px, 90vh, 980px);
+    background:
+      radial-gradient(70% 55% at 30% 30%, rgb(255 206 150 / .10), transparent 70%),
+      radial-gradient(40% 40% at 86% 36%, rgb(255 150 70 / .07), transparent 70%),
+      linear-gradient(#1d1713, #15100d 70%);
+  }
+  /* 左上角窗子投到墙上的光 */
+  .sun { position: absolute; left: 6%; top: 8%; width: 30%; height: 46%; transform: skewX(-16deg) rotate(-4deg); filter: blur(10px); opacity: .5; pointer-events: none;
+    background:
+      linear-gradient(90deg, transparent 47%, #15100d 47% 53%, transparent 53%),
+      linear-gradient(transparent 46%, #15100d 46% 52%, transparent 52%),
+      radial-gradient(closest-side, rgb(255 214 160 / .34), rgb(255 200 140 / .14) 70%, transparent);
+  }
+  /* 桌面：胡桃木，往远处暗下去 */
+  .table { position: absolute; left: 0; right: 0; top: calc(var(--floor) - 9%); bottom: 0; pointer-events: none;
+    background:
+      radial-gradient(60% 70% at 38% 0%, rgb(255 200 140 / .12), transparent 70%),
+      repeating-linear-gradient(178.6deg, transparent 0 9px, rgb(0 0 0 / .12) 9px 10px, transparent 10px 23px, rgb(255 220 180 / .025) 23px 24px),
+      linear-gradient(#2d1b10, #3b2414 18%, #24150c);
+    box-shadow: inset 0 1px 0 rgb(255 220 170 / .18), inset 0 10px 24px -12px rgb(0 0 0 / .6);
+  }
+  .table::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgb(255 220 170 / .4) 30%, rgb(255 220 170 / .15) 70%, transparent); }
+  .stage .hg { position: absolute; left: 0; bottom: calc(100% - var(--floor)); }
+  .stage .hg.big { left: 44%; height: min(62vh, 600px, 120vw); aspect-ratio: .44; z-index: 2; }
+  .stage .hg.small { left: max(66%, calc(44% + min(62vh, 600px, 120vw) * .22 + 36px + min(25vh, 240px, 50vw) * .23)); bottom: calc(100% - var(--floor) - 3.6%); height: min(25vh, 240px, 50vw); aspect-ratio: .46; z-index: 3; }
+  @media (max-width: 640px) {
+    .stage .hg.big { left: 37%; height: min(58vh, 110vw); }
+    .stage .hg.small { left: 79%; height: min(22vh, 44vw); }
+  }
+  /* 影子：往右后方拖，里面有一团透过玻璃聚起来的暖光 */
+  .shadow { position: absolute; left: 0; top: 0; width: 100px; height: 26px; border-radius: 50%; pointer-events: none; z-index: 1;
+    background: radial-gradient(closest-side, rgb(0 0 0 / .62), rgb(0 0 0 / .3) 60%, transparent);
+  }
+  .shadow::after { content: ""; position: absolute; left: 52%; top: 28%; width: 30%; height: 44%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 196 120 / .32), transparent); filter: blur(2px); }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1440px; margin: 0 auto; padding: 40px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 700 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .06em; }
+  .seg { position: relative; display: inline-flex; padding: 3px; border-radius: 999px; background: #0f0c0a; box-shadow: inset 0 1px 3px rgb(0 0 0 / .6), 0 1px 0 rgb(255 255 255 / .05); }
+  .seg .pill { position: absolute; top: 3px; bottom: 3px; left: 3px; width: 0; border-radius: 999px; background: linear-gradient(#3a2f25, #2a221b); box-shadow: inset 0 1px 0 rgb(255 230 190 / .14), 0 2px 6px -2px rgb(0 0 0 / .7); }
+  .seg.ready .pill { transition: left .3s cubic-bezier(.3, 1.2, .5, 1), width .3s cubic-bezier(.3, 1.2, .5, 1); }
+  .seg button { position: relative; z-index: 1; height: 30px; padding: 0 14px; border: 0; background: none; color: var(--muted); font: 500 12.5px/1 var(--sans); white-space: nowrap; cursor: pointer; transition: color .2s; }
+  .seg button[aria-checked="true"] { color: var(--ink); }
+  .seg button:disabled { opacity: .4; cursor: default; }
+  .seg button:focus-visible { outline: 1.5px solid var(--ink); outline-offset: -2px; border-radius: 999px; }
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "wheel wheel timer"
+      "wheel wheel liquid"
+      "necks necks cascade"
+      "media media cascade"
+      "art   art   spinner";
+  }
+  @media (max-width: 1079px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "wheel wheel" "timer liquid" "necks necks" "media media" "art art" "cascade spinner"; }
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #6d5a45; }
+  .spec[data-part="wheel"] { grid-area: wheel; }
+  .spec[data-part="timer"] { grid-area: timer; }
+  .spec[data-part="liquid"] { grid-area: liquid; }
+  .spec[data-part="necks"] { grid-area: necks; }
+  .spec[data-part="cascade"] { grid-area: cascade; }
+  .spec[data-part="media"] { grid-area: media; }
+  .spec[data-part="art"] { grid-area: art; }
+  .spec[data-part="spinner"] { grid-area: spinner; }
+  .spec header { display: flex; align-items: baseline; gap: 9px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 14px/1.3 var(--serif); letter-spacing: .06em; }
+  .spec header > span:not(.acts) { font: italic 500 13px/1 var(--latin); letter-spacing: .04em; color: var(--faint); }
+  .spec header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 150px; padding: 22px 20px 26px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: #2a231d; }
+  .cp:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #8fbf86; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 699px) {
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 20px 12px 24px; }
+  }
+</style>
+<style data-part="wheel">
+  /* 转轮：六只沙漏当辐条装在一只黄铜轮子里，轮子自己慢慢转，每只沙漏轮流翻过来淌沙；拖它就是用手拨轮子 */
+  .hwheel { position: relative; width: min(100%, 500px); aspect-ratio: 1 / 1.16; touch-action: pan-y; cursor: grab; }
+  .hwheel.held { cursor: grabbing; }
+  .hwheel > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+  .hwheel .hg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .hwheel .wc { position: absolute; display: none; pointer-events: none; }
+  html[data-fx="css"] .hwheel .wc { display: block; }
+  .hwheel .w-post { left: 50%; top: 43%; bottom: 5%; width: 4.5%; transform: translateX(-50%); background: linear-gradient(90deg, #1c110a, #5b371e 35%, #3a2213 70%, #1c110a); border-radius: 3px; }
+  .hwheel .w-base { left: 26%; right: 26%; bottom: 1.5%; height: 5%; border-radius: 6px 6px 10px 10px; background: linear-gradient(90deg, #1c110a, #6a4123 30%, #4a2c17 65%, #1c110a); box-shadow: inset 0 2px 0 rgb(255 220 180 / .14); }
+  .hwheel .w-rim { left: 3%; top: 2.6%; width: 94%; aspect-ratio: 1; border-radius: 50%;
+    background: conic-gradient(from 210deg, #5a3f16, #e8c27a, #fff0c4, #b88a3e, #5a3f16, #9c7534, #e8c27a, #5a3f16);
+    -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4.3%), #000 calc(100% - 4.2%)); mask: radial-gradient(closest-side, transparent calc(100% - 4.3%), #000 calc(100% - 4.2%));
+  }
+  .hwheel .w-hub { left: 36%; top: 38.6%; width: 28%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, #2a2520 0 26%, #8a6426 27% 30%, transparent 31%), repeating-radial-gradient(circle, rgb(0 0 0 / .08) 0 2px, transparent 2px 4px), conic-gradient(from 200deg, #6a4a1a, #f0d090, #b88a3e, #6a4a1a, #c99a4c, #6a4a1a);
+    box-shadow: 0 4px 14px rgb(0 0 0 / .5);
+  }
+</style>
+<style data-part="timer">
+  /* 计时：三只校好时间的沙漏，十五秒、半分钟、一分钟；按一下翻过来重新计 */
+  .htimer figure:nth-child(1) .hg { width: 56px; height: 128px; }
+  .htimer figure:nth-child(2) .hg { width: 70px; height: 156px; }
+  .htimer figure:nth-child(3) .hg { width: 84px; height: 188px; }
+</style>
+<style data-part="liquid">
+  /* 液体：一只是蓝色的油一滴一滴往下落，一只是琥珀色的液体往下淌、气泡往上冒 */
+  .hliquid .hg { width: 76px; height: 196px; }
+</style>
+<style data-part="necks">
+  /* 颈：四只一样多的沙，只有颈口宽窄不同；按任意一只，四只一起翻 */
+  .hnecks .hg { width: 64px; height: 156px; }
+</style>
+<style data-part="cascade">
+  /* 串联：一根玻璃吹出三节、五节，沙一节一节往下漏 */
+  .hcascade { gap: 22px 40px; }
+  .hcascade figure:nth-child(1) .hg { width: 92px; height: 380px; }
+  .hcascade figure:nth-child(2) .hg { width: 64px; height: 380px; }
+  @media (max-width: 1079px) { .hcascade figure .hg { height: 300px !important; } }
+</style>
+<style data-part="media">
+  /* 介质：同一只无框玻璃，装黄沙、铁砂、分层彩沙、玻璃珠，淌法和堆法都不一样 */
+  .hmedia .hg { width: 68px; height: 158px; }
+</style>
+<style data-part="art">
+  /* 流沙画：两片玻璃夹着清水、彩沙和一个气泡，中间一道隔板开了几个小口；翻过来，沙从小口落下去堆成山 */
+  .hart { width: min(100%, 470px); aspect-ratio: 1.55; height: auto; }
+</style>
+<style data-part="spinner">
+  /* 加载：沙淌完了自己翻过来，一直转。五种尺寸，深浅底都能用 */
+  .hspin { display: grid; gap: 12px; width: 100%; }
+  .hspin .row { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 18px 14px; border-radius: 12px; background: #120e0b; box-shadow: inset 0 1px 3px rgb(0 0 0 / .5); }
+  .hspin .row.light { background: #efe8dc; box-shadow: inset 0 1px 3px rgb(0 0 0 / .15); }
+  .hspin .hg { cursor: default; }
+  .hspin .row.light .hgc .gs { stroke: rgb(60 45 30 / .5); }
+  .hspin .row.light .hgc .hl { stroke: rgb(255 255 255 / .6); }
+  .hspin .s16 { width: 8px; height: 16px; }
+  .hspin .s24 { width: 11px; height: 24px; }
+  .hspin .s32 { width: 15px; height: 32px; }
+  .hspin .s48 { width: 22px; height: 48px; }
+  .hspin .s64 { width: 29px; height: 64px; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 071</a>
+
+<header class="hero-head">
+  <h1>沙漏</h1>
+</header>
+
+<div class="stage" id="stage">
+  <div class="sun" aria-hidden="true"></div>
+  <div class="table" aria-hidden="true"></div>
+  <i class="shadow" aria-hidden="true"></i>
+  <i class="shadow" aria-hidden="true"></i>
+  <div class="hg big" data-shape="classic" data-frame="wood" data-med="hero" data-neck="2" data-fill=".64" data-start="bottom" data-rest="90" data-sps="100" data-dur="50" data-cell="1.8" aria-label="大沙漏，按一下翻过来，拖着能转"><canvas></canvas></div>
+  <div class="hg small" data-shape="classic" data-frame="brass" data-med="iron" data-neck="1" data-fill=".6" data-start="bottom" data-rest="90" data-dur="30" aria-label="小沙漏，按一下翻过来，拖着能转"><canvas></canvas></div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+    <div class="seg" id="fx-mode" role="radiogroup" aria-label="渲染方式"><i class="pill" aria-hidden="true"></i><button type="button" role="radio" aria-checked="true" data-v="gl">WebGL</button><button type="button" role="radio" aria-checked="false" data-v="css">CSS 平替</button></div>
+  </div>
+  <div class="grid">
+    <section class="spec" id="wheel" data-part="wheel">
+      <header><h3>转轮</h3><span>Hourglass Wheel</span></header>
+      <div class="demo">
+        <div class="hwheel" aria-label="沙漏转轮，拖着能拨">
+          <canvas class="back"></canvas>
+          <i class="wc w-post"></i><i class="wc w-base"></i>
+          <div class="hg" data-shape="classic" data-frame="cap" data-med="tint" data-tint="#ecd3a0" data-neck="1" data-fill=".55"><canvas></canvas></div>
+          <div class="hg" data-shape="classic" data-frame="cap" data-med="tint" data-tint="#d9704a" data-neck="1" data-fill=".55"><canvas></canvas></div>
+          <div class="hg" data-shape="classic" data-frame="cap" data-med="tint" data-tint="#3f8f8a" data-neck="1" data-fill=".55"><canvas></canvas></div>
+          <div class="hg" data-shape="classic" data-frame="cap" data-med="tint" data-tint="#f3efe6" data-neck="1" data-fill=".55"><canvas></canvas></div>
+          <div class="hg" data-shape="classic" data-frame="cap" data-med="tint" data-tint="#9a4f86" data-neck="1" data-fill=".55"><canvas></canvas></div>
+          <div class="hg" data-shape="classic" data-frame="cap" data-med="tint" data-tint="#e0a73a" data-neck="1" data-fill=".55"><canvas></canvas></div>
+          <i class="wc w-rim"></i><i class="wc w-hub"></i>
+          <canvas class="front"></canvas>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="timer" data-part="timer">
+      <header><h3>计时</h3><span>Sand Timers</span></header>
+      <div class="demo">
+        <div class="hrow htimer">
+          <figure><div class="hg" data-shape="free" data-frame="none" data-med="tint" data-tint="#f1ebe0" data-neck="1" data-fill=".5" data-dur="15" aria-label="十五秒沙漏，按一下翻过来"><canvas></canvas></div><figcaption>15 秒</figcaption></figure>
+          <figure><div class="hg" data-shape="classic" data-frame="wood" data-med="hero" data-neck="1" data-fill=".55" data-dur="30" aria-label="三十秒沙漏，按一下翻过来"><canvas></canvas></div><figcaption>30 秒</figcaption></figure>
+          <figure><div class="hg" data-shape="classic" data-frame="brass" data-med="tint" data-tint="#a8322b" data-neck="1" data-fill=".58" data-dur="60" aria-label="一分钟沙漏，按一下翻过来"><canvas></canvas></div><figcaption>1 分</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="liquid" data-part="liquid">
+      <header><h3>液体</h3><span>Liquid Timers</span></header>
+      <div class="demo">
+        <div class="hrow hliquid">
+          <figure><div class="hg" data-shape="classic" data-frame="cap" data-med="oil" data-neck="2" data-fill=".5" data-dur="24" aria-label="油滴沙漏，按一下翻过来"><canvas></canvas></div><figcaption>油滴</figcaption></figure>
+          <figure><div class="hg" data-shape="classic" data-frame="cap" data-med="bubble" data-neck="2" data-fill=".86" data-dur="18" aria-label="气泡沙漏，按一下翻过来"><canvas></canvas></div><figcaption>气泡</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="necks" data-part="necks">
+      <header><h3>颈口</h3><span>Necks</span></header>
+      <div class="demo">
+        <div class="hrow hnecks">
+          <figure><div class="hg" data-shape="classic" data-frame="cap" data-med="hero" data-neck="1" data-fill=".55" data-group="race" data-cell="1.7" aria-label="针孔颈沙漏，按一下四只一起翻"><canvas></canvas></div><figcaption>针孔</figcaption></figure>
+          <figure><div class="hg" data-shape="classic" data-frame="cap" data-med="hero" data-neck="2" data-fill=".55" data-group="race" data-cell="1.7" aria-label="细颈沙漏，按一下四只一起翻"><canvas></canvas></div><figcaption>细颈</figcaption></figure>
+          <figure><div class="hg" data-shape="classic" data-frame="cap" data-med="hero" data-neck="3" data-fill=".55" data-group="race" data-cell="1.7" aria-label="中颈沙漏，按一下四只一起翻"><canvas></canvas></div><figcaption>中颈</figcaption></figure>
+          <figure><div class="hg" data-shape="classic" data-frame="cap" data-med="hero" data-neck="5" data-fill=".55" data-group="race" data-cell="1.7" aria-label="宽颈沙漏，按一下四只一起翻"><canvas></canvas></div><figcaption>宽颈</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="cascade" data-part="cascade">
+      <header><h3>串联</h3><span>Cascade</span></header>
+      <div class="demo">
+        <div class="hrow hcascade">
+          <figure><div class="hg" data-shape="three" data-frame="wood" data-med="layer" data-neck="2" data-fill=".7" aria-label="三节沙漏，按一下翻过来"><canvas></canvas></div><figcaption>三节</figcaption></figure>
+          <figure><div class="hg" data-shape="five" data-frame="cap" data-med="tint" data-tint="#7fb0d8" data-neck="1" data-fill=".8" aria-label="五节沙漏，按一下翻过来"><canvas></canvas></div><figcaption>五节</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="media" data-part="media">
+      <header><h3>介质</h3><span>Media</span></header>
+      <div class="demo">
+        <div class="hrow hmedia">
+          <figure><div class="hg" data-shape="free" data-frame="none" data-med="sand" data-neck="2" data-fill=".55" aria-label="黄沙沙漏，按一下翻过来"><canvas></canvas></div><figcaption>黄沙</figcaption></figure>
+          <figure><div class="hg" data-shape="free" data-frame="none" data-med="iron" data-neck="2" data-fill=".55" aria-label="铁砂沙漏，按一下翻过来"><canvas></canvas></div><figcaption>铁砂</figcaption></figure>
+          <figure><div class="hg" data-shape="free" data-frame="none" data-med="layer" data-neck="2" data-fill=".6" aria-label="彩沙沙漏，按一下翻过来"><canvas></canvas></div><figcaption>彩沙</figcaption></figure>
+          <figure><div class="hg" data-shape="free" data-frame="none" data-med="beads" data-neck="2" data-fill=".55" aria-label="玻璃珠沙漏，按一下翻过来"><canvas></canvas></div><figcaption>玻璃珠</figcaption></figure>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="sand-art" data-part="art">
+      <header><h3>流沙画</h3><span>Sand Picture</span></header>
+      <div class="demo">
+        <div class="hg hart" data-shape="flat" data-frame="flat" data-med="art" data-neck="2" data-fill=".5" data-cell="1.8" aria-label="流沙画，按一下翻过来"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="spinner" data-part="spinner">
+      <header><h3>加载</h3><span>Spinner</span></header>
+      <div class="demo">
+        <div class="hspin">
+          <div class="row" role="status" aria-label="加载中">
+            <div class="hg s16" data-shape="classic" data-frame="cap" data-med="sand" data-neck="1" data-fill=".5" data-cell="1" data-dur="1.4" data-auto><canvas></canvas></div>
+            <div class="hg s24" data-shape="classic" data-frame="cap" data-med="sand" data-neck="1" data-fill=".5" data-cell="1" data-dur="1.6" data-auto><canvas></canvas></div>
+            <div class="hg s32" data-shape="classic" data-frame="cap" data-med="sand" data-neck="1" data-fill=".5" data-cell="1" data-dur="1.8" data-auto><canvas></canvas></div>
+            <div class="hg s48" data-shape="classic" data-frame="cap" data-med="sand" data-neck="1" data-fill=".5" data-cell="1.2" data-dur="2" data-auto><canvas></canvas></div>
+            <div class="hg s64" data-shape="classic" data-frame="cap" data-med="sand" data-neck="1" data-fill=".5" data-cell="1.4" data-dur="2.2" data-auto><canvas></canvas></div>
+          </div>
+          <div class="row light" role="status" aria-label="加载中">
+            <div class="hg s16" data-shape="classic" data-frame="cap" data-med="iron" data-neck="1" data-fill=".5" data-cell="1" data-dur="1.4" data-auto><canvas></canvas></div>
+            <div class="hg s24" data-shape="classic" data-frame="cap" data-med="iron" data-neck="1" data-fill=".5" data-cell="1" data-dur="1.6" data-auto><canvas></canvas></div>
+            <div class="hg s32" data-shape="classic" data-frame="cap" data-med="iron" data-neck="1" data-fill=".5" data-cell="1" data-dur="1.8" data-auto><canvas></canvas></div>
+            <div class="hg s48" data-shape="classic" data-frame="cap" data-med="iron" data-neck="1" data-fill=".5" data-cell="1.2" data-dur="2" data-auto><canvas></canvas></div>
+            <div class="hg s64" data-shape="classic" data-frame="cap" data-med="iron" data-neck="1" data-fill=".5" data-cell="1.4" data-dur="2.2" data-auto><canvas></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>071 · 沙漏</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、沙漏的底子和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样，不带脚本后来改过的状态
+  (() => {
+    const ICON_LINK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>';
+    const ICON_COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>';
+    const ICON_OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', ['engine', part]);
+      return `<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelector('header').insertAdjacentHTML('beforeend', `<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICON_LINK}${ICON_OK}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICON_COPY}${ICON_OK}</button></span>`);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：前一两秒页面可能还在变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="engine">
+  // 沙漏的内核，各格共用。
+  //   沙是一格一格算的：玻璃里画成网格，每格是空气、清液、油、沙粒或玻璃。每一步每粒沙先顺着重力走，堵住了斜着滑，
+  //   液体还会横着淌；比它轻的东西被它挤开换个位置（所以油能穿过清水往下落，气泡往上冒）。重力方向跟着沙漏转的角度走，
+  //   转到哪个角度沙就往哪边滑。往空处落时越落越快，一步能走好几格。
+  //   颈口可以限流（data-dur 秒数），这样计时沙漏就准；油、气泡是攒够一小团才放过去，所以是一滴一滴的。
+  //   HG.glass(el, o)  把一个 .hg 交给内核：读 data-* 定形状、框、介质、颈宽、沙量；指针就是手，按一下翻过来，拖着能转
+  //   HG.mode('gl' | 'css')  WebGL 逐像素画玻璃、框和每一粒沙；CSS 平替用几层 CSS 和 SVG 画玻璃和框，画布只画沙
+  const HG = (() => {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const AIR = 0, CLEAR = 1, OIL = 2, GRAIN = 3, WALLIN = 254, WALL = 255;
+    const DENS = new Uint8Array(256);
+    DENS[CLEAR] = 1; DENS[OIL] = 2; DENS[GRAIN] = 3; DENS[WALLIN] = 255; DENS[WALL] = 255;
+    const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+    let rs = (Math.random() * 4294967295) >>> 0 || 1;
+    const rnd = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; };
+    const TAU = Math.PI * 2;
+    // 介质。id 给着色器；mover 是会自己走的那种；diag 堵住时斜着滑的概率（小了堆得陡）；lat 横着淌的概率；
+    // visc 在液体里每一步能往下挪的概率（越小越慢）；cell 颗粒比默认大几倍
+    const MEDIA = {
+      hero: { id: 0, mover: GRAIN, diag: .9, lat: 0 },
+      sand: { id: 1, mover: GRAIN, diag: .9, lat: 0 },
+      iron: { id: 2, mover: GRAIN, diag: .8, lat: 0 },
+      layer: { id: 3, mover: GRAIN, diag: .85, lat: 0 },
+      beads: { id: 4, mover: GRAIN, diag: 1, lat: .3, cell: 2.3 },
+      tint: { id: 5, mover: GRAIN, diag: .9, lat: 0 },
+      oil: { id: 6, mover: OIL, diag: 1, lat: .7, visc: .45, burst: 9 },
+      bubble: { id: 7, mover: CLEAR, diag: 1, lat: .8, burst: 6, air: true },
+      art: { id: 8, mover: GRAIN, diag: .75, lat: 0, visc: .3, air: true },
+    };
+    // 玻璃的样子：m 是几节，end 是两头接端盖还是自己封成圆顶，flat 是两片平玻璃
+    const SHAPES = { classic: { m: 2, end: 'cap' }, free: { m: 2, end: 'dome' }, three: { m: 3, end: 'cap' }, five: { m: 5, end: 'cap' }, flat: { m: 2, flat: true } };
+    const FRAMES = { none: 0, wood: 1, brass: 2, cap: 3, flat: 4 };
+    const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    const DPR = () => Math.min(devicePixelRatio || 1, 2);
+    // 一节玻璃泡的半径（0..1）。d 是离颈口多远：颈口处收成一点，六成处最鼓，再往外收到端盖或者封成圆顶
+    const bulb = (d, dome) => d < .6 ? Math.sqrt(Math.max(0, 1 - ((d - .6) / .6) ** 2)) : Math.sqrt(Math.max(0, 1 - ((d - .6) / (dome ? .4 : .47)) ** 2));
+    // 颈口两边是漏斗：壁比沙的休止角陡，沙才淌得干净，不会在颈口上积一圈
+    function radius(sh, u, rn, Rmax, hg) {
+      if (sh.flat) return Rmax;
+      const m = sh.m, z = (u + 1) / 2 * m, k = Math.min(m - 1, Math.max(0, Math.floor(z))), s = z - k;
+      const cone = .8 * (2 * hg / m) / Math.max(1, Rmax - rn);
+      const smin = (a, b, q = .3) => { const h = Math.max(q - Math.abs(a - b), 0) / q; return Math.min(a, b) - h * h * q / 4; };
+      let f;
+      if (k > 0 && k < m - 1) f = smin(Math.sqrt(Math.max(0, 1 - (2 * s - 1) ** 2)) * .92, Math.min(s, 1 - s) * cone);
+      else if (k === 0) f = smin(bulb(1 - s, sh.end === 'dome'), (1 - s) * cone);
+      else f = smin(bulb(s, sh.end === 'dome'), s * cone);
+      f = Math.max(0, f);
+      return Math.sqrt(rn * rn + ((Rmax - rn) * f) ** 2);
+    }
+    // 车出来的立柱：两头粗，中间一颗球，两边各一道箍。v 是 0..1 的高度
+    const colR = v => { const u = Math.abs(v * 2 - 1); return .42 + .58 * Math.max(Math.min(1, Math.max(0, (u - .8) / .17)) ** 2, .85 * Math.exp(-u * u * 70), .62 * Math.exp(-(((u - .5) * 10) ** 2))); };
+
+    const all = [], wheels = [];
+    const root = document.documentElement;
+    const io = new IntersectionObserver(es => es.forEach(e => { const it = all.find(i => i.el === e.target) || wheels.find(w => w.el === e.target); if (it) it.visible = e.isIntersecting; }), { rootMargin: '0px' });
+    const ease = u => u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+    const back = u => { const c = 1.4; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
+
+    class Glass {
+      constructor(el, o = {}) {
+        const d = el.dataset;
+        Object.assign(this, { el, o, cv: el.querySelector('canvas') });
+        this.g = this.cv.getContext('2d');
+        this.sh = SHAPES[d.shape] || SHAPES.classic;
+        this.frame = d.frame || 'wood';
+        this.medName = d.med || 'sand';
+        this.med = MEDIA[this.medName] || MEDIA.sand;
+        this.neck = Math.max(1, +(d.neck || 2));
+        this.fillF = +(d.fill || .55);
+        this.startCh = d.start || 'top';
+        this.dur = +(d.dur || 0);
+        this.cellF = +(d.cell || 0);
+        this.sps = +(d.sps || 72);
+        this.tint = hex(d.tint || '#e8c98f');
+        this.restStep = (+(d.rest || 180)) * Math.PI / 180;
+        this.auto = d.auto != null;
+        this.group = d.group || null;
+        this.seed = Math.round(rnd() * 97);
+        Object.assign(this, { ang: 0, gx: 0, gy: 1, tw: null, lift: 0, acc: 0, idle: 0, asleep: false, need: true, visible: false, tok: 0, open: 0, W: 0, H: 0, stamp: 0 });
+        if (!o.passive) this.hand();
+        new ResizeObserver(() => this.fit()).observe(el);
+        io.observe(el);
+        all.push(this);
+      }
+      fit() {
+        const W = this.el.offsetWidth, H = this.el.offsetHeight;
+        if (!W || !H || (W === this.W && H === this.H)) return;
+        this.W = W; this.H = H;
+        this.build();
+        this.seedContent();
+        this.styleCanvas();
+        if (root.dataset.fx === 'css') this.decor();
+        this.asleep = false; this.idle = 0; this.need = true;
+        this.place();
+      }
+      // 按盒子大小定玻璃、端盖、立柱的尺寸，再把玻璃里面划成网格
+      build() {
+        const { W, H, frame, sh } = this, flat = !!sh.flat, posts = frame === 'wood' || frame === 'brass';
+        const cap = posts ? Math.round(H * .065) : frame === 'cap' ? Math.max(2, Math.round(H * .05)) : 0;
+        const colW = posts ? Math.max(3, W * .085) : 0;
+        const gt = Math.min(4, Math.max(.8, W * .016));
+        const border = flat ? Math.max(6, Math.min(W, H) * .055) : 0;
+        const hg = flat ? H / 2 - border : H / 2 - cap - (frame === 'none' ? 1 : 0);
+        const Rmax = flat ? W / 2 - border : W / 2 - (colW ? colW + W * .035 : 0) - gt - .5;
+        let cell = this.cellF || Math.max(1, Math.min(2, H / 110));
+        if (this.med.cell) cell *= this.med.cell;
+        const neck = this.neck, rn = flat ? 0 : neck * cell / 2 + .3 * cell;
+        const rows = Math.max(4, Math.floor(2 * hg / cell));
+        const half = Math.max(1, Math.floor(Rmax / cell - (neck % 2) * .5));
+        const cols = flat ? Math.max(4, Math.floor(2 * Rmax / cell)) : 2 * half + (neck % 2);
+        const ox = -cols * cell / 2, oy = -rows * cell / 2;
+        const P = new Float32Array(512);
+        for (let i = 0; i < 512; i++) P[i] = radius(sh, i / 511 * 2 - 1, rn, Rmax, hg);
+        const n = cols * rows, G = new Uint8Array(n * 2), S = new Uint8Array(n), M = new Uint8Array(n), N = new Uint8Array(n), C = new Uint8Array(n);
+        const m = sh.m, neckRows = [];
+        for (let k = 1; k < m; k++) neckRows.push(Math.round(((-1 + 2 * k / m) * hg - oy) / cell - .5));
+        for (let j = 0; j < rows; j++) {
+          const y = oy + (j + .5) * cell, u = y / hg, r = radius(sh, u, rn, Rmax, hg);
+          const ch = Math.min(m - 1, Math.max(0, Math.floor((u + 1) / 2 * m)));
+          const isNeck = neckRows.includes(j);
+          for (let i = 0; i < cols; i++) {
+            const x = ox + (i + .5) * cell, k = j * cols + i;
+            const inside = flat || Math.abs(x) + .5 * cell <= r + .2 * cell;
+            G[k * 2] = inside ? AIR : WALL;
+            C[k] = ch;
+            if (inside && isNeck) N[k] = 1;
+          }
+        }
+        // 流沙画：中间一道两格厚的玻璃隔板，开四个小口
+        if (flat) {
+          const j0 = Math.floor(rows / 2) - 1;
+          const holes = [-.64, -.22, .18, .6].map(f => Math.round((f * Rmax - ox) / cell - .5));
+          for (let j = j0; j < j0 + 2; j++) for (let i = 0; i < cols; i++) {
+            if (holes.some(h => i >= h && i < h + neck)) continue;
+            G[(j * cols + i) * 2] = WALLIN;
+          }
+        }
+        Object.assign(this, { cap, colW, gt, hg, Rmax, cell, rn, rows, cols, ox, oy, P, G, S, M, N, C, m, profDirty: true, img: null });
+      }
+      // 开头的沙：放在第一节（start=top，马上就开始淌）或者最后一节（start=bottom，已经淌完）
+      seedContent() {
+        const { G, C, cols, m, medName } = this, med = this.med;
+        const ch = this.startCh === 'top' ? 0 : m - 1, n = cols * this.rows;
+        const isIn = k => G[k * 2] !== WALL && G[k * 2] !== WALLIN;
+        if (medName === 'oil' || medName === 'art') for (let k = 0; k < n; k++) if (isIn(k)) G[k * 2] = CLEAR;
+        const cells = [];
+        for (let k = 0; k < n; k++) if (isIn(k) && C[k] === ch) cells.push(k);
+        // 流沙画另一半顶上留一个气泡
+        if (medName === 'art') {
+          const other = [];
+          for (let k = 0; k < n; k++) if (isIn(k) && C[k] !== ch) other.push(k);
+          other.sort((a, b) => a - b);
+          for (let q = 0; q < other.length * .12; q++) G[other[q] * 2] = AIR;
+        }
+        const key = new Float32Array(n);
+        cells.forEach(k => { key[k] = Math.floor(k / cols) + rnd() * .7; });
+        cells.sort((a, b) => key[b] - key[a]);
+        const count = Math.round(cells.length * this.fillF);
+        const type = med.mover;
+        for (let q = 0; q < count; q++) {
+          const k = cells[q], f = q / count;
+          let v = rnd() * 255;
+          if (medName === 'layer') v = Math.min(4, Math.floor(f * 5)) * 51 + rnd() * 44;
+          if (medName === 'art') v = (Math.floor(f * 8 + Math.sin(k % cols * .09) * .6) % 3 + 3) % 3 * 85 + rnd() * 60;
+          G[k * 2] = type; G[k * 2 + 1] = v;
+        }
+        this.total = count;
+        // 不定时长的按颈口宽度限流：流量大约跟颈宽的 1.6 次方走（颗粒越大，同样体积里粒数越少）。流沙画不限，靠水的阻力
+        this.rate = this.dur ? count / this.dur : medName === 'art' ? 0 : 25 * (this.neck * this.cell) ** 1.6 / this.cell ** 2;
+        this.burst = med.burst || 1;
+        this.tok = 0; this.open = 0;
+      }
+      setAng(a) {
+        this.ang = a;
+        this.gx = Math.sin(a); this.gy = Math.cos(a);
+        this.asleep = false; this.idle = 0; this.need = true;
+        this.place();
+      }
+      place() {
+        this.el.style.transform = this.o.place ? this.o.place(this) : `rotate(${this.ang}rad)`;
+      }
+      tween(a1, d, fn, lift = 0) { this.tw = { a0: this.ang, a1, t0: performance.now(), d, fn, lift }; }
+      // 翻过来：转到下一个竖直的角度；在一个组里的一起翻
+      flip(fromGroup) {
+        if (this.group && !fromGroup) { all.filter(g => g.group === this.group).forEach(g => g.flip(true)); return; }
+        const base = this.tw ? this.tw.a1 : this.ang;
+        const a1 = (Math.floor(base / Math.PI + 1e-3) + 1) * Math.PI;
+        this.tween(a1, reduced ? 220 : 760, ease, this.o.lift || 0);
+      }
+      // 松手：落到最近的稳当角度（主图里能躺倒，躺倒了沙就停）
+      settle() {
+        const a1 = Math.round(this.ang / this.restStep) * this.restStep;
+        this.tween(a1, reduced ? 160 : 420, back);
+      }
+      // 指针就是手：按一下翻过来，按住拖着转
+      hand() {
+        const el = this.el;
+        if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+        if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+        el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.flip(); } });
+        el.addEventListener('pointerdown', e => {
+          if (e.button) return;
+          el.setPointerCapture(e.pointerId);
+          const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          let last = Math.atan2(e.clientY - cy, e.clientX - cx), drag = false;
+          const mv = ev => {
+            if (!drag && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
+            if (!drag) { drag = true; this.tw = null; el.classList.add('held'); }
+            const a = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+            let dd = a - last;
+            dd -= Math.round(dd / TAU) * TAU;
+            last = a;
+            this.setAng(this.ang + dd);
+          };
+          const up = ev => {
+            el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+            el.classList.remove('held');
+            if (drag) this.settle(); else if (ev.type === 'pointerup') this.flip();
+          };
+          el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        });
+      }
+      // 能不能从 (x, y) 往 k 方向走一格：那格要在网格里、比自己轻；挤开液体要看黏度
+      dest(x, y, k, dn, t, go) {
+        const nx = x + DX[k], ny = y + DY[k];
+        if (nx < 0 || ny < 0 || nx >= this.cols || ny >= this.rows) return -1;
+        const j = ny * this.cols + nx, u = this.G[j * 2];
+        if (DENS[u] >= dn) return -1;
+        if (u !== AIR) { if (t === OIL ? !go : rnd() > (this.med.visc || 1)) return -1; }
+        return j;
+      }
+      step(dt) {
+        const { G, S, M, N, cols, rows, med } = this;
+        const st = this.stamp = this.stamp >= 255 ? 1 : this.stamp + 1;
+        const gx = this.gx, gy = this.gy;
+        const th = Math.atan2(gy, gx) / (Math.PI / 4), k0 = Math.floor(th), fr = th - k0;
+        const gate = this.rate > 0;
+        if (gate) {
+          this.tok = Math.min(this.tok + this.rate * dt, this.burst * 2);
+          if (this.open <= 0 && this.tok >= this.burst) { this.tok -= this.burst; this.open = this.burst; }
+        }
+        const go = rnd() < (med.visc || 1);
+        const byRow = Math.abs(gy) >= Math.abs(gx);
+        const nO = byRow ? rows : cols, nI = byRow ? cols : rows, far = byRow ? gy > 0 : gx > 0;
+        let moved = 0, held = false;
+        for (let a = 0; a < nO; a++) {
+          const o = far ? nO - 1 - a : a, rev = rnd() < .5;
+          for (let b = 0; b < nI; b++) {
+            const q = rev ? nI - 1 - b : b;
+            const x = byRow ? q : o, y = byRow ? o : q, i = y * cols + x;
+            const t = G[i * 2];
+            if (t === AIR || t >= WALLIN || M[i] === st) continue;
+            if (t === CLEAR && !med.air) continue;
+            const dn = DENS[t], gated = gate && N[i] === 1 && t === med.mover;
+            if (gated && this.open <= 0) { held = true; continue; }
+            const k = (rnd() < fr ? k0 + 1 : k0) & 7;
+            let j = this.dest(x, y, k, dn, t, go), sp = 0;
+            if (j < 0) {
+              if (rnd() < med.diag) {
+                const s = rnd() < .5 ? 1 : 7;
+                j = this.dest(x, y, (k + s) & 7, dn, t, go);
+                if (j < 0) j = this.dest(x, y, (k + 8 - s) & 7, dn, t, go);
+              }
+              const lat = t === GRAIN ? med.lat : .8;
+              if (j < 0 && lat && rnd() < lat) {
+                const s = rnd() < .5 ? 2 : 6;
+                j = this.dest(x, y, (k + s) & 7, dn, t, go);
+                if (j < 0) j = this.dest(x, y, (k + 8 - s) & 7, dn, t, go);
+              }
+              if (j < 0) { S[i] = 0; continue; }
+            } else if (G[j * 2] === AIR) {
+              // 往空处落：越落越快，一步走好几格
+              sp = Math.min(S[i] + 1, 40);
+              let jx = j % cols, jy = (j / cols) | 0;
+              for (let s = 1 + (sp >> 3); s > 1; s--) {
+                const nx = jx + DX[k], ny = jy + DY[k];
+                if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) break;
+                const jj = ny * cols + nx;
+                if (G[jj * 2] !== AIR) break;
+                j = jj; jx = nx; jy = ny;
+              }
+            }
+            const a2 = i * 2, b2 = j * 2, tt = G[b2], tv = G[b2 + 1];
+            G[b2] = t; G[b2 + 1] = G[a2 + 1]; G[a2] = tt; G[a2 + 1] = tv;
+            S[j] = sp; S[i] = 0; M[j] = st; M[i] = st;
+            if (gated) this.open--;
+            moved++;
+          }
+        }
+        if (moved) { this.need = true; this.idle = 0; }
+        else if (!held && ++this.idle > 2) this.asleep = true;
+      }
+      update(now, dt) {
+        const tw = this.tw;
+        if (tw) {
+          const u = Math.min(1, (now - tw.t0) / tw.d);
+          this.lift = tw.lift ? Math.sin(Math.PI * u) * tw.lift : 0;
+          this.setAng(tw.a0 + (tw.a1 - tw.a0) * tw.fn(u));
+          if (u >= 1) { this.tw = null; this.lift = 0; this.ang = tw.a1; this.place(); }
+        }
+        if (!this.G) return;
+        if (!this.asleep) {
+          this.acc = Math.min(this.acc + dt * this.sps, 3);
+          while (this.acc >= 1 && !this.asleep) { this.acc--; this.step(1 / this.sps); }
+        }
+        if (this.auto && this.asleep && !this.tw) {
+          if (!this.sleepT) this.sleepT = now;
+          else if (now - this.sleepT > 260) { this.sleepT = 0; this.flip(); }
+        } else this.sleepT = 0;
+        if (this.need) { this.need = false; this.render(); }
+      }
+      render() {
+        if (root.dataset.fx === 'gl' && GLR) GLR.glass(this); else cpu(this);
+      }
+      // WebGL 下画布铺满盒子；平替下画布只盖住网格那一块，一格一个像素
+      styleCanvas() {
+        const s = this.cv.style;
+        if (root.dataset.fx === 'gl' && GLR) { s.left = s.top = '0'; s.width = s.height = '100%'; }
+        else { s.left = this.W / 2 + this.ox + 'px'; s.top = this.H / 2 + this.oy + 'px'; s.width = this.cols * this.cell + 'px'; s.height = this.rows * this.cell + 'px'; }
+      }
+      // 平替的玻璃和框：一层 SVG 画玻璃的轮廓和高光，几个 div 画端盖和立柱
+      decor() {
+        const key = `${this.W}x${this.H}`;
+        if (this.decorKey === key) return;
+        this.decorKey = key;
+        this.el.querySelectorAll('.hgc').forEach(e => e.remove());
+        const { W, H, cap, colW, hg, gt, P, Rmax } = this, flat = !!this.sh.flat;
+        const R = u => P[Math.max(0, Math.min(511, Math.round((u + 1) / 2 * 511)))];
+        const f = v => v.toFixed(1);
+        let path = '', hl = '', wall = '';
+        if (flat) {
+          const b = W / 2 - Rmax;
+          wall = `<rect class="wl" x="${f(b)}" y="${f(H / 2 - this.cell)}" width="${f(W - 2 * b)}" height="${f(this.cell * 2)}"/>`;
+          const back = `<div class="hgc" style="--b:${f(b)}px"><div class="pane"></div></div>`;
+          const front = `<div class="hgc" style="--b:${f(b)}px"><svg viewBox="0 0 ${W} ${H}">${wall}</svg><div class="frm"></div></div>`;
+          this.cv.insertAdjacentHTML('beforebegin', back);
+          this.cv.insertAdjacentHTML('afterend', front);
+          return;
+        }
+        const pts = [];
+        for (let i = 0; i <= 96; i++) { const u = -1 + 2 * i / 96; pts.push([R(u) + gt / 2, u * hg]); }
+        path = 'M' + pts.map(([x, y]) => `${f(W / 2 + x)} ${f(H / 2 + y)}`).join('L') + 'L' + [...pts].reverse().map(([x, y]) => `${f(W / 2 - x)} ${f(H / 2 + y)}`).join('L') + 'Z';
+        // 高光：左边一道竖的，只画在玻璃鼓起来的地方
+        let seg = [];
+        const segs = [];
+        for (let i = 0; i <= 96; i++) {
+          const u = -1 + 2 * i / 96, r = R(u);
+          if (r > Rmax * .5) seg.push(`${f(W / 2 - r * .52)} ${f(H / 2 + u * hg)}`);
+          else if (seg.length) { segs.push(seg); seg = []; }
+        }
+        if (seg.length) segs.push(seg);
+        hl = segs.filter(s => s.length > 3).map(s => 'M' + s.slice(2, -2).join('L')).join('');
+        const sw = Math.max(1.2, Rmax * .09);
+        let cols = '';
+        const colPoly = () => { const a = [], b = []; for (let i = 0; i <= 40; i++) { const v = i / 40, w = colR(v) * 50; a.push(`${f(50 + w)}% ${f(v * 100)}%`); b.unshift(`${f(50 - w)}% ${f(v * 100)}%`); } return `polygon(${a.concat(b).join(',')})`; };
+        if (colW) {
+          const cp = colPoly(), st = (x, extra = '') => `<i class="col" style="left:${f(W / 2 + x - colW / 2)}px;top:${cap}px;bottom:${cap}px;width:${f(colW)}px;clip-path:${cp};${extra}"></i>`;
+          cols = st(-(W / 2 - colW / 2)) + st(W / 2 - colW / 2);
+          this.cv.insertAdjacentHTML('beforebegin', `<div class="hgc">${st(0, 'filter:brightness(.45)')}<svg viewBox="0 0 ${W} ${H}"><path class="gf" d="${path}"/></svg></div>`);
+        } else this.cv.insertAdjacentHTML('beforebegin', `<div class="hgc"><svg viewBox="0 0 ${W} ${H}"><path class="gf" d="${path}"/></svg></div>`);
+        const caps = cap ? `<i class="cap" style="height:${cap}px"></i><i class="cap b" style="height:${cap}px"></i>` : '';
+        this.cv.insertAdjacentHTML('afterend', `<div class="hgc"><svg viewBox="0 0 ${W} ${H}"><path class="gs" d="${path}" style="stroke-width:${f(gt)}"/><path class="hl" d="${hl}" style="stroke-width:${f(sw)}"/></svg>${cols}${caps}</div>`);
+      }
+    }
+
+    /* ---------- 平替：画布一格一个像素，按格子画沙的颜色和一点明暗 ---------- */
+    const LAYERS = [[204, 92, 61], [242, 225, 184], [46, 133, 140], [224, 163, 51], [107, 61, 102]];
+    const ART = [[18, 18, 20], [237, 232, 219], [31, 107, 133]];
+    function cpu(it) {
+      const { cols, rows, G, P, hg, oy, ox, cell } = it, id = it.med.id;
+      if (it.cv.width !== cols || it.cv.height !== rows || !it.img) { it.cv.width = cols; it.cv.height = rows; it.img = it.g.createImageData(cols, rows); }
+      const px = it.img.data, tint = it.tint.map(v => v * 255);
+      for (let j = 0; j < rows; j++) {
+        const y = oy + (j + .5) * cell, r = P[Math.max(0, Math.min(511, Math.round((y / hg + 1) / 2 * 511)))];
+        for (let i = 0; i < cols; i++) {
+          const k = j * cols + i, t = G[k * 2], v = G[k * 2 + 1] / 255, o = k * 4;
+          const xr = it.sh.flat ? 0 : (ox + (i + .5) * cell) / Math.max(r, 1);
+          const sh = .62 + .38 * Math.cos(Math.min(1, Math.abs(xr)) * 1.25) - (xr > 0 ? .08 * xr : 0);
+          let c = null, a = 0;
+          if (t === GRAIN) {
+            a = 255;
+            if (id === 0) c = [242 - v * 40, 212 - v * 48, 160 - v * 58];
+            else if (id === 1) c = [234 - v * 50, 182 - v * 54, 108 - v * 42];
+            else if (id === 2) c = [30 + v * 34, 30 + v * 34, 33 + v * 36];
+            else if (id === 3) c = LAYERS[Math.min(4, Math.floor(v * 5))];
+            else if (id === 4) c = v > .9 ? [216, 140, 52] : v > .82 ? [64, 106, 216] : [178, 216, 220];
+            else if (id === 8) c = ART[Math.min(2, Math.floor(v * 3))];
+            else c = tint.map(q => q * (.82 + .3 * v));
+          } else if (t === OIL) { c = [22, 72, 204]; a = 240; }
+          else if (t === CLEAR) { c = id === 7 ? [236, 138, 28] : [180, 214, 222]; a = id === 7 ? 220 : 34; }
+          else if (t === WALLIN) { c = [205, 214, 220]; a = 120; }
+          if (c) { px[o] = c[0] * sh; px[o + 1] = c[1] * sh; px[o + 2] = c[2] * sh; px[o + 3] = a; }
+          else px[o + 3] = 0;
+        }
+      }
+      it.g.putImageData(it.img, 0, 0);
+    }
+
+    /* ---------- WebGL：一张共用的画布逐像素画，画完拷到各自的画布上 ---------- */
+    const VS = `#version 300 es
+in vec2 aP; out vec2 vUv;
+void main() { vUv = aP * .5 + .5; gl_Position = vec4(aP, 0., 1.); }`;
+    const FS = `precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 o;
+uniform sampler2D uG;     // 网格：r 是这一格装的什么，g 是每粒自己的随机数
+uniform sampler2D uP;     // 玻璃的半径，从上到下 512 个
+uniform vec2 uBox;
+uniform float uDpr, uAng;
+uniform int uKind;        // 0 沙漏，1 转轮的轮圈和轮毂，2 转轮的支架
+uniform ivec2 uGS;
+uniform vec2 uOrig, uGv;
+uniform float uCell, uHg, uRmax, uCap, uColW, uGt, uSeed;
+uniform int uFrame, uMed, uShape;
+uniform vec3 uTint;
+uniform vec4 uRing;       // 轮圈外半径、内半径、轮毂半径、轮心 y
+
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 h22(vec2 p) { float a = h21(p); return vec2(a, h21(p + a * 17.13 + 3.7)); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
+vec2 rot(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
+void over(inout vec4 acc, vec3 c, float a) { acc.rgb = c * a + acc.rgb * (1. - a); acc.a = a + acc.a * (1. - a); }
+void glow(inout vec4 acc, vec3 c) { acc.rgb += c; acc.a = clamp(max(acc.a, max(acc.r, max(acc.g, acc.b))), 0., 1.); }
+
+// 屋里的光：左上一扇窗（有窗棂），右边一盏暖灯，底下桌面反上来一点
+vec3 env(vec3 d) {
+  vec3 c = vec3(.05, .042, .036);
+  float wx = smoothstep(-.9, -.8, d.x) * (1. - smoothstep(-.3, -.2, d.x));
+  float wy = smoothstep(-.98, -.86, d.y) * (1. - smoothstep(.2, .34, d.y));
+  float mull = clamp(1. - .85 * (1. - smoothstep(.008, .024, abs(d.x + .55))) - .85 * (1. - smoothstep(.008, .024, abs(d.y + .36))), 0., 1.);
+  c += vec3(4.2, 3.8, 3.2) * wx * wy * mull * smoothstep(-.2, .3, d.z);
+  vec2 q = d.xy - vec2(.7, -.26);
+  c += vec3(2.4, 1.3, .55) * exp(-dot(q, q) * 22.);
+  c += vec3(.5, .3, .17) * smoothstep(.3, .9, d.y);
+  return c;
+}
+vec3 tone(vec3 c) { return 1. - exp(-c); }
+
+ivec2 GS;
+vec2 cellAt(ivec2 c) {
+  if (c.x < 0 || c.y < 0 || c.x >= GS.x || c.y >= GS.y) return vec2(255., 0.);
+  vec2 t = texelFetch(uG, c, 0).rg;
+  return vec2(floor(t.r * 255. + .5), t.g);
+}
+float isGr(ivec2 c) { return cellAt(c).x == 3. ? 1. : 0.; }
+float ind(ivec2 c, float lo, float hi) { float t = cellAt(c).x; return t >= lo && t <= hi ? 1. : 0.; }
+float bil(vec2 g, float lo, float hi) {
+  g -= .5; ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
+  return mix(mix(ind(i, lo, hi), ind(i + ivec2(1, 0), lo, hi), f.x), mix(ind(i + ivec2(0, 1), lo, hi), ind(i + ivec2(1, 1), lo, hi), f.x), f.y);
+}
+// 液体是一团一团的：把格子糊开再取等值线
+float field(vec2 g, float lo, float hi) {
+  return bil(g, lo, hi) * .36 + (bil(g + vec2(.9, 0), lo, hi) + bil(g - vec2(.9, 0), lo, hi) + bil(g + vec2(0, .9), lo, hi) + bil(g - vec2(0, .9), lo, hi)) * .16;
+}
+float R(float y) {
+  float f = clamp(y / uHg * .5 + .5, 0., 1.) * 511.;
+  int i = int(floor(f));
+  return mix(texelFetch(uP, ivec2(i, 0), 0).r, texelFetch(uP, ivec2(min(i + 1, 511), 0), 0).r, f - float(i));
+}
+
+vec3 grainCol(float v, ivec2 ci) {
+  float h = h21(vec2(ci) * 1.37 + uSeed * 3.1);
+  if (uMed == 0) { vec3 c = mix(vec3(.96, .86, .66), vec3(.80, .62, .40), v); if (h > .975) c = vec3(.38, .28, .2); else if (h < .025) c = vec3(1., .98, .94); return c; }
+  if (uMed == 1) { vec3 c = mix(vec3(.93, .73, .43), vec3(.72, .50, .27), v); if (h > .97) c = vec3(.32, .22, .15); return c; }
+  if (uMed == 2) return mix(vec3(.09, .09, .1), vec3(.22, .22, .24), v);
+  if (uMed == 3) { int k = int(v * 5.); vec3 c = k == 0 ? vec3(.80, .36, .24) : k == 1 ? vec3(.95, .88, .72) : k == 2 ? vec3(.18, .52, .55) : k == 3 ? vec3(.88, .64, .2) : vec3(.42, .24, .40); return c * (.9 + .2 * h); }
+  if (uMed == 4) return h > .9 ? vec3(.88, .55, .2) : h > .82 ? vec3(.25, .42, .88) : vec3(.72, .86, .88);
+  if (uMed == 8) { int k = int(v * 3.); return k == 0 ? vec3(.07, .07, .08) : k == 1 ? vec3(.93, .91, .86) : vec3(.12, .42, .52); }
+  return uTint * (.82 + .3 * v);
+}
+
+// 框的材质：胡桃木、黄铜、青铜端盖、黑漆画框
+vec3 frameMat(vec3 n, vec2 gq, vec3 L, float groove) {
+  vec3 rl = reflect(vec3(0, 0, -1), n), rw = vec3(rot(rl.xy, uAng), rl.z);
+  float dif = max(dot(n, L), 0.);
+  if (uFrame == 1) {
+    float g = fbm(gq + uSeed);
+    float rings = smoothstep(.35, .5, fract(g * 9.)) * .18;
+    vec3 base = mix(vec3(.20, .10, .05), vec3(.46, .27, .14), g) * (1. - rings) * groove;
+    float sp = pow(max(dot(reflect(-L, n), vec3(0, 0, 1)), 0.), 28.);
+    return base * (.22 + 1.05 * dif) + tone(env(rw)) * .07 + vec3(1., .9, .75) * sp * .28;
+  }
+  if (uFrame == 2) {
+    vec3 base = vec3(.95, .72, .38) * groove;
+    return base * (tone(env(rw) * .9) * .95 + .06 + .22 * dif);
+  }
+  if (uFrame == 3) {
+    vec3 base = vec3(.62, .44, .26) * groove;
+    return base * (tone(env(rw) * .7) * .7 + .1 + .35 * dif);
+  }
+  return vec3(.05, .045, .04) * (.4 + .8 * dif) + tone(env(rw)) * .1;
+}
+// 立柱的轮廓：车出来的，两头粗，中间一颗球，两边各一道箍。返回（法线 x，覆盖度）
+vec2 column(vec2 p, float xc, float px) {
+  if (abs(p.y) > uHg + 1.) return vec2(0);
+  float u = abs(p.y / uHg);
+  float sh = max(pow(clamp((u - .8) / .17, 0., 1.), 2.), max(.85 * exp(-u * u * 70.), .62 * exp(-pow((u - .5) * 10., 2.))));
+  float rc = uColW * .5 * (.42 + .58 * sh), dx = p.x - xc;
+  return vec2(clamp(dx / rc, -1., 1.), clamp((rc - abs(dx)) / px + .5, 0., 1.));
+}
+// 端盖的轮廓：一块车圆的厚片，靠玻璃那头收一道颈，有两道车出来的槽。返回（法线 xy，槽，覆盖度）
+vec4 capGeo(vec2 p, float px) {
+  float W2 = uBox.x * .5, H2 = uBox.y * .5, ay = abs(p.y);
+  if (ay < H2 - uCap) return vec4(0);
+  float v = (H2 - ay) / uCap;
+  bool posts = uFrame == 1 || uFrame == 2;
+  float body = posts ? .74 : .8;
+  float cr = v < body ? W2 * (1. - .07 * pow(abs(v / body * 2. - 1.), 6.)) : W2 * (posts ? .84 : .72);
+  cr *= .94 + .06 * sqrt(clamp(v / .1, 0., 1.));
+  float a = clamp((cr - abs(p.x)) / px + .5, 0., 1.) * clamp((H2 - ay) / px + .5, 0., 1.);
+  float ny = ((v < .1 ? -(1. - v / .1) * .8 : 0.) + (abs(v - body) < .06 ? .5 : 0.)) * sign(p.y);
+  float groove = 1. - .45 * exp(-pow((v - .3) * uCap / .9, 2.)) - .35 * exp(-pow((v - .52) * uCap / .9, 2.));
+  return vec4(clamp(p.x / cr, -1., 1.), ny, groove, a);
+}
+
+// 玻璃里面装的东西
+vec4 content(vec2 p, float r, float px, vec3 L, out float solid) {
+  vec4 acc = vec4(0);
+  solid = 0.;
+  vec2 g = (p - uOrig) / uCell;
+  ivec2 ci = ivec2(floor(g));
+  vec2 f = fract(g);
+  vec2 cv = cellAt(ci);
+  float ty = cv.x;
+  float xr = uShape == 1 ? 0. : clamp(p.x / max(r, 1.), -1., 1.);
+  vec3 nb = vec3(xr * .9, 0., sqrt(1. - xr * xr * .81));
+  float body = .38 + .78 * max(dot(nb, L), 0.);
+  float aa = px / uCell;
+#if LIQ
+  if (uMed >= 6) {
+    // 液体：把格子糊开取等值线，一团一团的。油滴沙漏看油，气泡沙漏看液体，流沙画看水和气泡的分界
+    float lf = uMed == 6 ? field(g, 2., 2.) : uMed == 7 ? field(g, 1., 2.) : field(g, 1., 3.);
+    float lm = smoothstep(.5 - aa * 1.5, .5 + aa * 1.5, lf);
+    if (uMed == 7) {
+      over(acc, vec3(.95, .56, .12) * body, .8 * lm);
+      glow(acc, vec3(1., .86, .6) * exp(-pow((lf - .5) * 6., 2.)) * .35);
+      solid = lm * .8;
+    } else {
+      over(acc, vec3(.70, .84, .88), uMed == 6 ? .1 : .1 * lm);
+      if (uMed == 8) glow(acc, vec3(.9, .95, 1.) * exp(-pow((lf - .5) * 7., 2.)) * .12);
+    }
+    if (uMed == 6 && lm > 0.) {
+      float e = .8;
+      vec2 gr = vec2(bil(g + vec2(e, 0), 2., 2.) - bil(g - vec2(e, 0), 2., 2.), bil(g + vec2(0, e), 2., 2.) - bil(g - vec2(0, e), 2., 2.));
+      vec3 n = normalize(vec3(-gr * 1.3 + nb.xy * .6, .7));
+      vec3 rr = reflect(vec3(0, 0, -1), n);
+      vec3 c = vec3(.06, .25, .78) * (.3 + .95 * max(dot(n, L), 0.)) + vec3(.9, .95, 1.) * pow(max(dot(rr, L), 0.), 24.) * .9;
+      c += vec3(.2, .5, 1.) * pow(1. - n.z, 2.) * .4;
+      over(acc, c, lm * .94);
+      solid = lm * .9;
+    }
+  }
+#endif
+  if (ty == 254.) { over(acc, vec3(.82, .86, .88) * (.7 + .3 * body), .5); glow(acc, vec3(.25) * smoothstep(.75, 1., 1. - f.y)); solid = .5; }
+  if (ty == 3.) {
+    float v = cv.y;
+    vec2 hj = h22(vec2(ci) + uSeed);
+    bool bead = uMed == 4;
+    vec2 q = f - .5 - (hj - .5) * (bead ? .06 : .3);
+    float rad = bead ? .49 : .52 + .14 * hj.x;
+    float d = length(q) / rad;
+    float gm = 1. - smoothstep(1. - aa / rad, 1. + aa / rad, d);
+    float n4 = isGr(ci + ivec2(1, 0)) + isGr(ci - ivec2(1, 0)) + isGr(ci + ivec2(0, 1)) + isGr(ci - ivec2(0, 1));
+    ivec2 up = ivec2(round(-uGv * 1.45));
+    float exposed = 1. - isGr(ci + up);
+    vec3 base = grainCol(v, ci);
+    vec3 gn = normalize(vec3(q / rad * .95, sqrt(max(1. - d * d, .05))));
+    float lit = body * (.74 + .36 * dot(gn, L)) + .2 * exposed;
+    vec3 gc = base * lit;
+    if (uMed == 2) {
+      vec3 fn = normalize(vec3((h22(vec2(ci) * 3.1 + uSeed) - .5) * 1.8, 1.));
+      float sp = pow(max(dot(reflect(vec3(0, 0, -1), fn), L), 0.), 16.);
+      gc = base * (.6 + .5 * lit) + vec3(1., .96, .88) * sp * 1.4;
+    }
+    if (bead) {
+      vec3 rr = reflect(vec3(0, 0, -1), gn);
+      float dl = max(dot(gn, L), 0.);
+      gc = base * (.28 + .5 * dl) * (.6 + .5 * body) + vec3(1.) * pow(max(dot(rr, L), 0.), 36.) * 1.2 + base * .5 * pow(1. - gn.z, 2.) + base * .35 * smoothstep(.2, .9, -dot(gn.xy, L.xy) );
+    }
+    vec3 col = gc;
+    float al = gm;
+    if (!bead && n4 > 2.5) { col = mix(base * body * .36, gc, gm); al = 1.; }
+    // 埋在里面的沙看不出一格一格：颜色往平均色拉，再按屏幕像素撒细碎的明暗，铁砂还有一闪一闪的小亮点
+    if (!bead && n4 > 3.5) {
+      vec2 sp = floor(p * uDpr);
+      float nz = h21(sp + uSeed) - .5, nz2 = h21(floor(p * uDpr * .5) + 7.3) - .5;
+      float mk = uMed == 3 || uMed == 8 ? .1 : .55;
+      vec3 mean = uMed == 0 ? vec3(.88, .73, .52) : uMed == 1 ? vec3(.83, .61, .35) : uMed == 2 ? vec3(.15, .15, .16) : uMed == 5 ? uTint * .97 : base;
+      col = mix(base, mean, mk) * (body * .92 + .06 * exposed + nz * .26 + nz2 * .14);
+      if (uMed == 2) col += vec3(1., .95, .85) * step(.988, h21(sp * 1.31 + floor(uAng * 4.) + uSeed)) * 1.2;
+      al = 1.;
+    }
+    over(acc, col, al);
+    solid = max(solid, al);
+  }
+  return acc;
+}
+
+#if KIND == 0
+// 一只沙漏从后往前叠：后面的立柱 → 玻璃里的东西 → 玻璃 → 前面的立柱和端盖。
+// 玻璃里的东西和框的材质每个像素各只算一次（着色器写成一处调用，D3D 才编得动）
+vec4 hourglass(vec2 p, float px, vec3 L) {
+  vec4 acc = vec4(0);
+  float W2 = uBox.x * .5, H2 = uBox.y * .5, ax = abs(p.x), ay = abs(p.y);
+  bool posts = uFrame == 1 || uFrame == 2, pane = uShape == 1;
+  float r = uRmax, dr = 0.;
+  if (!pane) { r = R(p.y); dr = (R(p.y + 1.) - R(p.y - 1.)) * .5; }
+  float ro = r + uGt;
+  bool inG = ay < uHg && (!pane || ax < uRmax);
+  // 后面那根立柱：透过玻璃看，被玻璃放大一点，暗一些
+  if (posts) {
+    vec2 bc = column(vec2(inG && ax < r ? p.x * .72 : p.x, p.y), 0., px);
+    if (bc.y > 0.) {
+      vec3 base = uFrame == 1 ? vec3(.30, .17, .09) : vec3(.66, .48, .22);
+      over(acc, base * (.14 + .4 * max(dot(vec3(bc.x, 0., sqrt(1. - bc.x * bc.x)), L), 0.)), bc.y);
+    }
+  }
+  if (pane && inG) over(acc, vec3(.06, .07, .075), .55);
+  float solid = 0.;
+  if (inG && ax < r + 1.) {
+    vec4 c = content(p, r, px, L, solid);
+    float ia = pane ? 1. : clamp((r - ax) / px + .5, 0., 1.);
+    over(acc, c.rgb / max(c.a, 1e-4), c.a * ia);
+    solid *= ia;
+  }
+  // 玻璃：平的只有一层淡淡的反光；圆的按曲面算菲涅尔、前后两层反射，边上厚的地方发暗发绿
+  vec3 refl = vec3(0);
+  float cov = 0.;
+  if (pane) {
+    if (inG) {
+      vec3 n = normalize(vec3(p.x / uBox.x * .25, p.y / uBox.y * .25, 1.));
+      vec3 rl = reflect(vec3(0, 0, -1), n);
+      refl = env(vec3(rot(rl.xy, uAng), rl.z)) * .06 + vec3(.05) * smoothstep(.06, 0., abs((p.x + p.y * .6) / uBox.x + .2));
+      cov = 1.;
+    }
+  } else if (ay < uHg) {
+    cov = clamp((ro - ax) / px + .5, 0., 1.);
+    if (cov > 0.) {
+      float zo = sqrt(max(ro * ro - p.x * p.x, 0.)), zi = sqrt(max(r * r - p.x * p.x, 0.));
+      vec3 n = normalize(vec3(p.x / ro, -dr, zo / ro));
+      float sm = clamp(36. / uBox.x, 1., 4.);
+      over(acc, vec3(.05, .075, .068), (1. - exp(-(zo - zi) * .1 * sm)) * min(.95, .7 + .07 * sm) * cov);
+      vec3 rf = reflect(vec3(0, 0, -1), n);
+      refl = env(vec3(rot(rf.xy, uAng), rf.z)) * (.045 + .955 * pow(1. - n.z, 5.));
+      vec3 nb = normalize(vec3(-p.x / ro, dr, zo / ro));
+      vec3 rb = reflect(vec3(0, 0, -1), nb);
+      refl += env(vec3(rot(rb.xy, uAng), rb.z)) * (.045 + .955 * pow(1. - nb.z, 5.)) * .5 * (1. - solid);
+      refl += vec3(.24, .22, .2) * pow(1. - n.z, 2.2) * .7;
+    }
+  }
+  if (cov > 0.) glow(acc, tone(refl) * cov);
+  // 前面的框：找出这个像素落在哪一块上，再算一次材质
+  vec3 fn = vec3(0, 0, 1);
+  vec2 gq = vec2(0);
+  float groove = 1., fa = 0.;
+  if (pane) {
+    float e = min(W2 - ax, H2 - ay), i = max(ax - uRmax, ay - uHg);
+    if (!inG && e > -px) {
+      float t = clamp(i / (W2 - uRmax), 0., 1.);
+      vec2 dir = mix(vec2(0., sign(p.y)), vec2(sign(p.x), 0.), step(ay - uHg, ax - uRmax));
+      fn = normalize(vec3(dir * (clamp((t - .7) / .3, 0., 1.) - 1. + clamp(t / .3, 0., 1.)) * .9, 1.));
+      gq = p * .02; groove = 1. - .3 * exp(-pow((t - .5) * 8., 2.)); fa = clamp(e / px + .5, 0., 1.);
+    }
+  } else {
+    if (posts) {
+      vec2 c1 = column(p, sign(p.x) * (W2 - uColW * .5), px);
+      if (c1.y > 0.) { fn = vec3(c1.x, 0., sqrt(1. - c1.x * c1.x)); gq = vec2(p.x * .3, p.y * .018); fa = c1.y; }
+    }
+    if (uCap > 0.) {
+      vec4 cg = capGeo(p, px);
+      if (cg.w > 0.) { fn = normalize(vec3(cg.x, cg.y, sqrt(max(1. - cg.x * cg.x, 0.)))); gq = vec2(p.x * .022, p.y * .5); groove = cg.z; fa = cg.w; }
+    }
+  }
+  if (fa > 0.) over(acc, frameMat(fn, gq, L, groove), fa);
+  return acc;
+}
+
+#endif
+#if KIND == 1
+// 转轮：黄铜轮圈和轮毂（会转），下面一根木柱一块底座（不转）
+vec4 ring(vec2 p, float px, vec3 Lw) {
+  vec4 acc = vec4(0);
+  vec2 c = vec2(0., uRing.w), d = p - c;
+  float rho = length(d), Ro = uRing.x, Ri = uRing.y, Rh = uRing.z;
+  if (uKind == 2) {
+    float pw = Ro * .045, by = uBox.y * .5;
+    float baseH = uBox.y * .05, baseW = uBox.x * .24;
+    if (p.y > c.y && p.y < by - baseH * .6) {
+      float nx = clamp(p.x / pw, -1., 1.);
+      float a = clamp((pw - abs(p.x)) / px + .5, 0., 1.);
+      vec3 n = vec3(nx, 0., sqrt(1. - nx * nx));
+      float g = fbm(vec2(p.x * .3, p.y * .02) + 3.);
+      vec3 col = mix(vec3(.18, .09, .045), vec3(.42, .25, .13), g) * (.25 + 1. * max(dot(n, Lw), 0.));
+      over(acc, col, a);
+    }
+    float yb = by - baseH * 1.3;
+    if (p.y > yb) {
+      float v = (p.y - yb) / (baseH * 1.3);
+      float w = baseW * (.86 + .14 * smoothstep(0., .35, v));
+      float a = clamp((w - abs(p.x)) / px + .5, 0., 1.) * clamp((by - 2. - p.y) / px + .5, 0., 1.);
+      float nx = clamp(p.x / w, -1., 1.);
+      vec3 n = normalize(vec3(nx, v < .35 ? -.8 * (1. - v / .35) : 0., sqrt(1. - nx * nx)));
+      float g = fbm(vec2(p.x * .018, p.y * .3) + 9.);
+      vec3 col = mix(vec3(.2, .1, .05), vec3(.46, .28, .15), g) * (.25 + 1. * max(dot(n, Lw), 0.)) + tone(env(reflect(vec3(0, 0, -1), n))) * .05;
+      over(acc, col, a);
+    }
+    return acc;
+  }
+  float ph = atan(d.y, d.x) - uAng;
+  // 轮圈：截面是圆的，带一圈刻度，六颗铆钉
+  if (rho > Ri - 1. && rho < Ro + 1.) {
+    float t = clamp((rho - (Ro + Ri) * .5) / ((Ro - Ri) * .5), -1., 1.);
+    vec2 e = d / max(rho, 1e-3);
+    vec3 n = normalize(vec3(e * t, sqrt(1. - t * t)));
+    float tick = smoothstep(.06, 0., abs(fract(ph / 6.2831853 * 72.) - .5) - .44) * smoothstep(.2, .5, t) * .4;
+    vec3 rw = reflect(vec3(0, 0, -1), n);
+    vec3 col = vec3(.95, .72, .38) * (tone(env(rw) * .9) * .95 + .06 + .2 * max(dot(n, Lw), 0.)) * (1. - tick);
+    float sp = fract(ph / 6.2831853 * 6. + .5) - .5;
+    vec2 rv = vec2(sp * 6.2831853 / 6. * (Ro + Ri) * .5, rho - (Ro + Ri) * .5);
+    float rr = (Ro - Ri) * .22, dr = length(rv);
+    if (dr < rr) {
+      vec3 rn = normalize(vec3(rot(rv / rr, ph + uAng) , sqrt(max(1. - dr * dr / rr / rr, 0.))));
+      col = vec3(.9, .7, .4) * (tone(env(reflect(vec3(0, 0, -1), rn))) * .9 + .1);
+    }
+    float a = clamp((Ro - rho) / px + .5, 0., 1.) * clamp((rho - Ri) / px + .5, 0., 1.);
+    over(acc, col, a);
+  }
+  // 轮毂：车出来的同心纹，当中一颗钢的轴帽，六颗螺丝
+  if (rho < Rh + 1.) {
+    vec3 n = normalize(vec3(d / Rh * .45, 1.));
+    vec3 rw = reflect(vec3(0, 0, -1), n);
+    float rings = .9 + .1 * sin(rho * 2.2);
+    vec3 col = vec3(.93, .7, .37) * (tone(env(rw) * .9) * .9 + .1 + .15 * max(dot(n, Lw), 0.)) * rings;
+    float sp = fract(ph / 6.2831853 * 6.) - .5;
+    vec2 sv = vec2(sp * 6.2831853 / 6. * Rh * .68, rho - Rh * .68);
+    if (length(sv) < Rh * .07) col *= .45 + .55 * smoothstep(0., 1., -sv.y / (Rh * .07) + .3);
+    if (rho < Rh * .3) {
+      vec3 an = normalize(vec3(d / (Rh * .3) * .9, sqrt(max(1. - rho * rho / (Rh * Rh * .09), .05))));
+      col = vec3(.2, .19, .18) * (.4 + .6 * max(dot(an, Lw), 0.)) + tone(env(reflect(vec3(0, 0, -1), an))) * .5;
+    }
+    float ed = smoothstep(Rh - 3., Rh, rho);
+    col *= 1. - ed * .35;
+    over(acc, col, clamp((Rh - rho) / px + .5, 0., 1.));
+  }
+  return acc;
+}
+#endif
+
+void main() {
+  vec2 p = vec2((vUv.x - .5) * uBox.x, (.5 - vUv.y) * uBox.y);
+  float px = 1. / uDpr;
+  GS = uGS;
+  vec3 Lw = normalize(vec3(-.5, -.75, .5));
+#if KIND == 1
+  o = ring(p, px, Lw);
+#else
+  vec3 L = vec3(rot(Lw.xy, -uAng), Lw.z);
+  o = hourglass(p, px, L);
+#endif
+}`;
+    const GLR = (() => {
+      try {
+        const c = document.createElement('canvas');
+        const gl = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false });
+        if (!gl) return null;
+        // 着色器按用途分三份编：颗粒沙漏、液体沙漏、转轮。合成一份太大，有的显卡驱动编不过
+        const sh = (t, src) => { const q = gl.createShader(t); gl.shaderSource(q, src); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(q)); return q; };
+        const vs = sh(gl.VERTEX_SHADER, VS);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const NAMES = ['uBox', 'uDpr', 'uAng', 'uKind', 'uGS', 'uOrig', 'uGv', 'uCell', 'uHg', 'uRmax', 'uCap', 'uColW', 'uGt', 'uSeed', 'uFrame', 'uMed', 'uShape', 'uTint', 'uRing'];
+        const progs = {};
+        const use = key => {
+          let P = progs[key];
+          if (!P) {
+            const p = gl.createProgram();
+            gl.attachShader(p, vs);
+            gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es
+#define KIND ${key === 'r' ? 1 : 0}
+#define LIQ ${key === 'l' ? 1 : 0}
+` + FS));
+            gl.linkProgram(p);
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+            gl.useProgram(p);
+            const at = gl.getAttribLocation(p, 'aP');
+            gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+            const u = {};
+            NAMES.forEach(n => { u[n] = gl.getUniformLocation(p, n); });
+            gl.uniform1i(gl.getUniformLocation(p, 'uG'), 0);
+            gl.uniform1i(gl.getUniformLocation(p, 'uP'), 1);
+            P = progs[key] = { p, u };
+          }
+          gl.useProgram(P.p);
+          return P.u;
+        };
+        // 先绑上和以后同样格式的纹理再链接，不然第一次画的时候 D3D 要按新格式重编，大着色器会编挂
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        const mk = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST)); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)); return t; };
+        gl.activeTexture(gl.TEXTURE0); const dG = mk(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1, 1, 0, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array(2));
+        gl.activeTexture(gl.TEXTURE1); const dP = mk(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array(1));
+        use('l'); use('r');
+        let u = use('g');
+        const begin = (cv, w, h) => {
+          const dpr = DPR(), W = Math.round(w * dpr), H = Math.round(h * dpr);
+          if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+          if (c.width < W || c.height < H) { c.width = Math.max(c.width, W); c.height = Math.max(c.height, H); }
+          gl.viewport(0, 0, W, H);
+          gl.uniform2f(u.uBox, w, h); gl.uniform1f(u.uDpr, W / w);
+          return [W, H];
+        };
+        const end = (g, W, H) => { gl.drawArrays(gl.TRIANGLES, 0, 3); g.globalCompositeOperation = 'copy'; g.drawImage(c, 0, c.height - H, W, H, 0, 0, W, H); };
+        return {
+          glass(it) {
+            u = use(it.med.id >= 6 ? 'l' : 'g');
+            const [W, H] = begin(it.cv, it.W, it.H);
+            gl.activeTexture(gl.TEXTURE0);
+            if (!it.tg) it.tg = mk(); else gl.bindTexture(gl.TEXTURE_2D, it.tg);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, it.cols, it.rows, 0, gl.RG, gl.UNSIGNED_BYTE, it.G);
+            gl.activeTexture(gl.TEXTURE1);
+            if (!it.tp) { it.tp = mk(); it.profDirty = true; } else gl.bindTexture(gl.TEXTURE_2D, it.tp);
+            if (it.profDirty) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, 512, 1, 0, gl.RED, gl.FLOAT, it.P); it.profDirty = false; }
+            gl.uniform1i(u.uKind, 0);
+            gl.uniform1f(u.uAng, it.ang);
+            gl.uniform2i(u.uGS, it.cols, it.rows);
+            gl.uniform2f(u.uOrig, it.ox, it.oy);
+            gl.uniform2f(u.uGv, it.gx, it.gy);
+            gl.uniform1f(u.uCell, it.cell); gl.uniform1f(u.uHg, it.hg); gl.uniform1f(u.uRmax, it.Rmax);
+            gl.uniform1f(u.uCap, it.cap); gl.uniform1f(u.uColW, it.colW); gl.uniform1f(u.uGt, it.gt); gl.uniform1f(u.uSeed, it.seed);
+            gl.uniform1i(u.uFrame, FRAMES[it.frame] ?? 1); gl.uniform1i(u.uMed, it.med.id); gl.uniform1i(u.uShape, it.sh.flat ? 1 : 0);
+            gl.uniform3f(u.uTint, ...it.tint);
+            end(it.g, W, H);
+          },
+          ring(w, cv, g, kind) {
+            u = use('r');
+            const [W, H] = begin(cv, w.W, w.H);
+            gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dG);
+            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dP);
+            gl.uniform1i(u.uKind, kind);
+            gl.uniform1f(u.uAng, w.ang);
+            gl.uniform2i(u.uGS, 1, 1);
+            gl.uniform4f(u.uRing, w.Ro, w.Ri, w.Rh, w.cy - w.H / 2);
+            end(g, W, H);
+          },
+        };
+      } catch (e) { return null; }
+    })();
+    if (!GLR) root.dataset.fx = 'css';
+
+    /* ---------- 转轮：六只沙漏当辐条，轮子自己慢慢转，手拨一下就快转一阵 ---------- */
+    class Wheel {
+      constructor(el) {
+        this.el = el;
+        this.cb = el.querySelector('canvas.back'); this.cf = el.querySelector('canvas.front');
+        this.gb = this.cb.getContext('2d'); this.gf = this.cf.getContext('2d');
+        this.ang = 0; this.vel = .1; this.base = .1; this.visible = false; this.need = true; this.W = 0;
+        const n = el.querySelectorAll('.hg').length;
+        this.glasses = [...el.querySelectorAll('.hg')].map((e, i) => {
+          const g = new Glass(e, { passive: true, place: q => this.xf(q) });
+          g.slot = i * TAU / n;
+          return g;
+        });
+        el.addEventListener('pointerdown', e => {
+          if (e.button) return;
+          el.setPointerCapture(e.pointerId);
+          const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + this.cy * r.width / this.W;
+          let last = Math.atan2(e.clientY - cy, e.clientX - cx), lt = performance.now();
+          this.drag = true; el.classList.add('held');
+          const mv = ev => {
+            const a = Math.atan2(ev.clientY - cy, ev.clientX - cx), now = performance.now();
+            let dd = a - last; dd -= Math.round(dd / TAU) * TAU;
+            this.ang += dd;
+            this.vel = this.vel * .6 + dd / Math.max(.008, (now - lt) / 1000) * .4;
+            last = a; lt = now;
+          };
+          const up = () => { this.drag = false; el.classList.remove('held'); if (performance.now() - lt > 120) this.vel = 0; el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+          el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        });
+        new ResizeObserver(() => this.fit()).observe(el);
+        io.observe(el);
+        wheels.push(this);
+      }
+      fit() {
+        const W = this.el.offsetWidth, H = this.el.offsetHeight;
+        if (!W || W === this.W) return;
+        Object.assign(this, { W, H, Ro: W * .47, Ri: W * .47 - Math.max(8, W * .042), Rh: W * .14, cy: W * .5 + 2 });
+        const L = this.Ri - this.Rh + 6, gw = L * .3;
+        this.rc = (this.Ri + this.Rh) / 2;
+        this.glasses.forEach(g => { g.el.style.width = gw.toFixed(1) + 'px'; g.el.style.height = L.toFixed(1) + 'px'; });
+        this.need = this.needBack = true;
+      }
+      xf(g) {
+        const th = g.ang + Math.PI / 2;
+        return `translate(${(this.W / 2 + this.rc * Math.cos(th) - g.W / 2).toFixed(2)}px, ${(this.cy + this.rc * Math.sin(th) - g.H / 2).toFixed(2)}px) rotate(${g.ang}rad)`;
+      }
+      update(now, dt) {
+        if (!this.drag) { this.vel += (this.base - this.vel) * Math.min(1, dt * .7); this.ang += this.vel * dt * (reduced ? .3 : 1); }
+        this.glasses.forEach(g => g.setAng(this.ang + g.slot - Math.PI / 2));
+        const gl = root.dataset.fx === 'gl' && GLR;
+        if (gl) {
+          if (this.needBack) { GLR.ring(this, this.cb, this.gb, 2); this.needBack = false; }
+          GLR.ring(this, this.cf, this.gf, 1);
+        } else {
+          this.el.querySelector('.w-rim').style.transform = `rotate(${this.ang}rad)`;
+          this.el.querySelector('.w-hub').style.transform = `rotate(${this.ang}rad)`;
+        }
+      }
+      clear() { [this.cb, this.cf].forEach(c => { c.width = c.width; }); this.needBack = true; }
+    }
+
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      for (const w of wheels) if (w.visible && w.W) w.update(now, dt);
+      for (const it of all) if (it.visible || it.tw) it.update(now, dt);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    function mode(m) {
+      if (m === 'gl' && !GLR) m = 'css';
+      root.dataset.fx = m;
+      all.forEach(it => { if (!it.G) return; it.img = null; it.styleCanvas(); if (m === 'css') it.decor(); it.need = true; });
+      wheels.forEach(w => { w.clear(); if (m === 'gl') { w.el.querySelector('.w-rim').style.transform = ''; } });
+    }
+    return { glass: (el, o) => new Glass(el, o), wheel: el => new Wheel(el), mode, gl: !!GLR, all, reduced };
+  })();
+</script>
+
+<script data-part="hero">
+  // 主图：桌上一大一小两只沙漏。它们总是贴着桌面：转到哪个角度，就按转过的外框算出离桌面多高，躺倒也是躺在桌上。
+  // 翻的时候稍微提起来一点；影子跟着外框变宽变窄
+  (() => {
+    const stage = document.getElementById('stage');
+    const shadows = stage.querySelectorAll('.shadow');
+    const els = [...stage.querySelectorAll('.hg')];
+    const glasses = els.map((el, i) => {
+      const sh = shadows[i];
+      const g = HG.glass(el, {
+        lift: i ? 26 : 46,
+        place(q) {
+          const c = Math.abs(Math.cos(q.ang)), s = Math.abs(Math.sin(q.ang));
+          const hy = q.H / 2 * c + q.W / 2 * s, hx = q.W / 2 * c + q.H / 2 * s;
+          const dy = q.H / 2 - hy - q.lift;
+          const k = Math.max(0, 1 - q.lift / 60);
+          sh.style.width = (hx * 2.5).toFixed(1) + 'px';
+          sh.style.height = Math.max(14, hx * .32).toFixed(1) + 'px';
+          sh.style.transform = `translate(${(el.offsetLeft - hx * .95).toFixed(1)}px, ${(el.offsetTop + q.H - Math.max(14, hx * .32) * .55).toFixed(1)}px)`;
+          sh.style.opacity = (.35 + .65 * k).toFixed(3);
+          return `translateX(-50%) translateY(${dy.toFixed(2)}px) rotate(${q.ang}rad)`;
+        },
+      });
+      return g;
+    });
+    addEventListener('resize', () => glasses.forEach(g => g.place()));
+    // 开场：沙原本都在下面，大的先被翻过来，小的跟着
+    let touched = false;
+    stage.addEventListener('pointerdown', () => { touched = true; }, { once: true });
+    setTimeout(() => { if (!touched) glasses[0].flip(); }, 650);
+    setTimeout(() => { if (!touched) glasses[1].flip(); }, 1500);
+  })();
+</script>
+
+<script data-part="wheel">
+  document.querySelectorAll('.hwheel').forEach(el => HG.wheel(el));
+</script>
+<script data-part="timer">
+  document.querySelectorAll('.htimer .hg').forEach(el => HG.glass(el));
+</script>
+<script data-part="liquid">
+  document.querySelectorAll('.hliquid .hg').forEach(el => HG.glass(el));
+</script>
+<script data-part="necks">
+  document.querySelectorAll('.hnecks .hg').forEach(el => HG.glass(el));
+</script>
+<script data-part="cascade">
+  document.querySelectorAll('.hcascade .hg').forEach(el => HG.glass(el));
+</script>
+<script data-part="media">
+  document.querySelectorAll('.hmedia .hg').forEach(el => HG.glass(el));
+</script>
+<script data-part="art">
+  document.querySelectorAll('.hart').forEach(el => HG.glass(el));
+</script>
+<script data-part="spinner">
+  document.querySelectorAll('.hspin .hg').forEach(el => HG.glass(el, { passive: true }));
+</script>
+
+<script>
+  // 元素库标题旁：WebGL 和 CSS 平替
+  (() => {
+    const seg = document.getElementById('fx-mode'), pill = seg.querySelector('.pill'), bs = [...seg.querySelectorAll('button')];
+    const sync = () => { const b = bs.find(x => x.getAttribute('aria-checked') === 'true'); pill.style.left = b.offsetLeft + 'px'; pill.style.width = b.offsetWidth + 'px'; };
+    const pickV = v => { bs.forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === v))); sync(); HG.mode(v); };
+    bs.forEach(b => b.addEventListener('click', () => pickV(b.dataset.v)));
+    new ResizeObserver(sync).observe(seg);
+    requestAnimationFrame(() => seg.classList.add('ready'));
+    if (!HG.gl) { bs[0].disabled = true; pickV('css'); }
+  })();
+</script>
+</body>
+</html>

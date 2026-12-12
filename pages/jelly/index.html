@@ -1,0 +1,3316 @@
+<!doctype html>
+<html lang="zh-CN" class="wait">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>果冻 · 一千零一页</title>
+<meta name="description" content="窗边桌上一只白瓷盘，盘里是品牌名形状的果冻，模子倒出来的，顶面平、边缘略圆，一个字母一种口味。按真实光学逐像素算：透光、折射、按路程吸收，光穿过果冻在盘子上投出带颜色的焦散；指针是手指，戳一下字母弹起来晃好一阵，按住压扁，松手弹回。下面是一套用果冻本身做的界面元素。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：主图最多等它两秒，没到就先用系统字体倒模 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Noto+Sans+SC:wght@700&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ece8e1;
+    /* 格子的底：一块麻布色，白瓷砖放上去才分得出来 */
+    --panel: #e4ddd2;
+    --line: #d6cdbf;
+    --text: #2a2521;
+    --muted: #6d645b;
+    --faint: #9d9387;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --round: "Baloo 2", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录。压在逆光的桌面上：深棕字，底下垫一层很淡的亮边，木纹深的地方也读得出 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: rgb(40 26 14 / .8); text-shadow: 0 0 6px rgb(240 222 196 / .75); text-decoration: none; transition: color .2s;
+  }
+  .folio:hover, .folio:focus-visible { color: #24170c; }
+
+  /* ---------- 主图：窗边桌上的果冻 ---------- */
+  .hero-head { position: absolute; top: 0; left: 0; z-index: 5; display: flex; align-items: baseline; padding: 22px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 19px/1 var(--sans); letter-spacing: .12em; color: #2d1e12; text-shadow: 0 0 8px rgb(240 222 196 / .6); }
+  /* 高度在这里定死：等字体、编着色器的时候页面不会跳 */
+  .stage {
+    position: relative; overflow: hidden;
+    height: clamp(400px, 56vw, 900px); height: clamp(400px, min(56vw, 100svh), 900px);
+    /* 和桌面同色：画布第一帧出来以前露着的就是它（逆光的橡木桌，远处被窗光照亮） */
+    background: #8f6844 linear-gradient(180deg, #c49c72 0%, #a77d55 38%, #8a6241 78%, #6e4c32 100%);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  /* 竖屏：字排成两行，盘子方一些，舞台拉高 */
+  @media (max-width: 599px) {
+    .stage { height: clamp(420px, 128vw, 720px); height: clamp(420px, min(128vw, calc(100svh - 40px)), 720px); }
+  }
+  .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; }
+  .stage canvas:focus-visible { box-shadow: inset 0 0 0 2px #7a4b33; }
+  /* 第一帧画好才露出来，从桌面的底色里淡进来 */
+  #hero { opacity: 0; transition: opacity .6s ease-out; }
+  #hero.on { opacity: 1; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { #hero { transition: none; } }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib h2 { margin: 0 0 30px; font: 700 clamp(30px, 3.4vw, 44px)/1 var(--sans); letter-spacing: .04em; }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .spec { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #c98f6c; }
+  .spec header { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 72px 0 14px; container-type: inline-size; }
+  .spec h3 { flex: none; margin: 0; font: 600 13.5px/18px var(--sans); white-space: nowrap; }
+  .spec header > span:not(.acts) { white-space: nowrap; font: 600 10px/18px var(--round); letter-spacing: .14em; color: #8a7f72; text-transform: uppercase; }
+  /* 格子里放东西的地方：果冻那一层（.jelly）铺满它，瓷色的底一直画到格子边上 */
+  .demo { position: relative; flex: 1; min-height: 0; display: grid; padding: 0; border-radius: 0 0 11px 11px; overflow: hidden; margin-top: 6px; }
+  .demo > .jelly { width: 100%; height: 100%; }
+  html.wait .demo { opacity: 0; animation: lib-in .6s 3s forwards; }
+  @keyframes lib-in { to { opacity: 1; } }
+  .spec header .acts { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #d9d1c4; }
+  .cp:focus-visible { outline: 2px solid #c0603e; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #c0603e; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 600 11.5px/1 var(--round); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+</style>
+<style>
+  /* 元素库的版面：窗口宽 ≥1500 六列、1080–1499 四列、820–1079 三列、560–819 两列、更窄一列；每种列数一张铺满的版面。
+     按钮、开关、角标、提示这几格里的东西小，只占一列；标签栏、进度条、表情回应、口味选择占两列 */
+  .grid {
+    grid-template-areas:
+      "tabs tabs progress progress react react"
+      "button switch badge toast flavor flavor";
+  }
+  .spec[data-part="tabs"] { grid-area: tabs; }
+  .spec[data-part="progress"] { grid-area: progress; }
+  .spec[data-part="button"] { grid-area: button; }
+  .spec[data-part="switch"] { grid-area: switch; }
+  .spec[data-part="react"] { grid-area: react; }
+  .spec[data-part="badge"] { grid-area: badge; }
+  .spec[data-part="flavor"] { grid-area: flavor; }
+  .spec[data-part="toast"] { grid-area: toast; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas:
+        "tabs tabs progress progress"
+        "button switch badge toast"
+        "react react flavor flavor";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        "tabs tabs button"
+        "progress progress switch"
+        "react react badge"
+        "flavor flavor toast";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas: "tabs tabs" "progress progress" "button switch" "react react" "badge toast" "flavor flavor";
+    }
+  }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+</style>
+<style data-part="jelly-lib">
+  /* 果冻元素：每一格垫一块画布，画的是格子底上平放着的一块上了釉的白瓷砖（四边留 9 像素，砖有厚度、投一道影子）：
+     钴蓝的釉下彩花纹、压出来的槽，窗棂和叶子的影子落在砖上，釉面映着窗；果冻就放在砖上。
+     果冻透光、会折射，透过它看得见底下的花纹被弯过去；太阳从左上方照过来，果冻落在瓷上的影子是带颜色的，里面聚着亮的光斑和亮线。
+     字、按钮都是上面一层真的 DOM，放在砖的范围里。--porcelain 是瓷的颜色，--under 是砖外面格子底的颜色（画布按它画，和外面接得上） */
+  .jelly { --porcelain: #eef0ec; --under: var(--panel, #e4ddd2); position: relative; isolation: isolate; box-sizing: border-box; background: var(--under); }
+  .jelly *, .jelly *::before, .jelly *::after { box-sizing: border-box; }
+  .jelly > canvas.fx { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; pointer-events: none; }
+</style>
+<style data-part="button">
+  /* 果冻按钮：一块樱桃果冻做的按钮，压在钴蓝细格的瓷面上。按下去压扁、四周鼓出来，手指按的地方凹一块；
+     松手弹回来，拉长一下再晃几下。放“加入购物车”“立即下单”这种要人按的地方；圆的放收藏、点赞这类图标按钮 */
+  .jb-set { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 18px 20px; width: 100%; min-height: 200px; padding: 30px 30px 36px; }
+  .jb { position: relative; display: grid; place-items: center; height: 62px; padding: 0 32px; border: 0; border-radius: 22px; background: none; color: #fff; font: 700 17px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: .04em; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .jb:focus-visible { outline: 2px solid #b8402a; outline-offset: 5px; }
+  .jb.round { width: 62px; padding: 0; border-radius: 50%; }
+  .jb .jb-l { display: block; white-space: nowrap; text-shadow: 0 1px 1px rgb(90 0 10 / .35); transform-origin: 50% 70%; pointer-events: none; }
+  .jb.round .jb-l { width: 26px; height: 26px; }
+  .jb.round .jb-l path { fill: #fff; }
+</style>
+<style data-part="switch">
+  /* 弹性开关：瓷面上压出一道槽，果冻块在槽里滑。拨过去的时候底面被拖着走、顶上那截甩在后面，到了再晃回来；
+     开着是青柠果冻、槽里上了一层青瓷釉，关着是一块几乎透明的琼脂。放设置页的开关项 */
+  /* 一列设置项：整列居中，每一行左对齐 */
+  .jsw-list { display: grid; justify-content: center; align-content: center; gap: 15px; width: 100%; min-height: 200px; padding: 26px 22px 30px; }
+  .jsw-row { display: flex; align-items: center; gap: 14px; font: 500 14.5px/1.4 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #4b433c; cursor: pointer; }
+  .jsw { position: relative; flex: none; width: 80px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .jsw:focus-visible { outline: 2px solid #6b8f2a; outline-offset: 4px; }
+</style>
+<style data-part="progress">
+  /* 胶囊进度条：一根玻璃管躺在瓷面上压出的浅槽里，管底下的瓷上印着钴蓝的刻度，里面灌着橙子果冻；
+     进度往前跳的时候，果冻的前头冲过去一点再弹回来。进度从外面给：元素上的 jellyValue（0 到 1）。放上传、下载、安装这类进度 */
+  .jpg-wrap { display: grid; place-items: center; width: 100%; min-height: 200px; }
+  .jpg { display: grid; gap: 15px; width: min(100%, 520px); padding: 28px 30px 44px; align-content: center; }
+  .jpg-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font: 500 14px/1.2 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #5d544b; }
+  .jpg-v { font: 700 19px/1 "Baloo 2", "Segoe UI", sans-serif; color: #c2560e; font-variant-numeric: tabular-nums; }
+  .jpg-tube { height: 38px; border-radius: 19px; }
+</style>
+<style data-part="tabs">
+  /* 果冻标签栏：瓷面上压出一道长槽，选中的那一格垫着一块葡萄果冻。换一格的时候果冻滑过去，滑得快的时候被拉长，
+     停下来顶上那截再晃两下。放顶部分类、底部导航、分段选择 */
+  .jtab-wrap { display: grid; place-items: center; width: 100%; min-height: 200px; }
+  .jtab { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(calc(100% - 64px), 540px); margin: 26px 32px 32px; padding: 8px; }
+  .jtab button { height: 58px; border: 0; background: none; font: 600 16.5px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #5f564d; cursor: pointer; transition: color .25s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .jtab button[aria-selected="true"] { color: #fff; text-shadow: 0 1px 1px rgb(40 0 50 / .45); }
+  .jtab button:focus-visible { outline: 2px solid #7b3ea0; outline-offset: -2px; border-radius: 12px; }
+</style>
+<style data-part="react">
+  /* 软糖表情回应：心、星、笑脸、小花四颗软糖，各自坐在瓷上画的一圈钴蓝花环里。顶是鼓的，像一块小透镜，光斑里聚出亮核。
+     点一下软糖弹一下、数字加一，再点一下取消。放评论、动态下面的表情回应 */
+  .jrx { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 12px 22px; width: 100%; min-height: 200px; padding: 28px 24px 34px; }
+  /* 两颗一组：窄的时候折成两行两颗，不会剩一颗落单 */
+  .jrx-pair { display: flex; gap: 18px; }
+  .jrx-b { display: flex; align-items: center; gap: 10px; height: 86px; padding: 0 6px 0 2px; border: 0; background: none; cursor: pointer; font: 600 16px/1 "Baloo 2", "Segoe UI", sans-serif; color: #5f564e; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .jrx-b:focus-visible { outline: 2px solid #b8402a; outline-offset: 2px; border-radius: 12px; }
+  .jrx-g { display: block; width: 74px; height: 74px; pointer-events: none; }
+  .jrx-b[aria-pressed="true"] { color: #2a2521; }
+  .jrx-n { min-width: 2.1em; text-align: left; }
+</style>
+<style data-part="badge">
+  /* 数字角标：瓷面上用钴蓝釉下彩画的购物袋和铃铛（线条微微凸起），角上一颗软糖顶着数字。
+     数字一变，软糖从小鼓起来、晃一晃。放购物车、消息这类图标的角上 */
+  .jbg-wrap { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; align-content: center; gap: 26px 40px; width: 100%; min-height: 200px; padding: 34px 26px 30px; }
+  .jbg { position: relative; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .jbg:focus-visible { outline: 2px solid #b8402a; outline-offset: 4px; }
+  .jbg-icon { position: absolute; left: 6px; top: 16px; width: 64px; height: 64px; }
+  .jbg-dot { position: absolute; right: -10px; top: -8px; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 9px; font: 800 18px/1 "Baloo 2", "Segoe UI", sans-serif; color: #fff; text-shadow: 0 1px 1px rgb(90 0 10 / .45); font-variant-numeric: tabular-nums; }
+  .jbg-dot span { display: block; }
+</style>
+<style data-part="flavor">
+  /* 口味选择：五块果冻当单选，排在瓷上画的一道钴蓝双线上。选中的那块往上长高一截、晃一晃，名字跟着换。
+     放商品规格、主题色这类“选一个”的地方 */
+  /* 窄的格子里五块一起缩（按格子的宽度算），一排总放得下 */
+  .jfl-wrap { display: grid; justify-items: center; align-content: center; gap: 22px; width: 100%; min-height: 200px; padding: 32px 22px 30px; container-type: inline-size; }
+  .jfl { display: flex; gap: min(16px, 3cqw); }
+  .jfl button { width: min(68px, calc((100cqw - 44px - 4 * min(16px, 3cqw)) / 5)); aspect-ratio: 1; padding: 0; border: 0; border-radius: 16px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .jfl button:focus-visible { outline: 2px solid #7a6a5c; outline-offset: 4px; }
+  .jfl-name { margin: 0; font: 600 14.5px/1.3 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #4b433c; letter-spacing: .08em; }
+  .jfl-name b { margin-left: .4em; font-weight: 700; color: var(--fl, #6b2f8c); transition: color .3s; }
+</style>
+<style data-part="toast">
+  /* 弹出提示：一块蓝莓果冻做的气泡，冒在一幅青花山水的瓷板上；冒出来的时候从小鼓起来、冲过头再缩回，停一会儿缩回去。
+     放“已保存”“已加入购物车”这类轻提示 */
+  .jts { display: grid; justify-items: center; align-content: center; gap: 22px; width: 100%; min-height: 200px; padding: 38px 22px 26px; }
+  .jts-msg { display: flex; align-items: center; gap: 8px; height: 58px; padding: 0 22px; font: 600 15px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #fff; text-shadow: 0 1px 1px rgb(0 30 80 / .45); white-space: nowrap; }
+  .jts-msg svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .jts-go { height: 38px; padding: 0 20px; border: 1px solid #d3c9bb; border-radius: 19px; background: #fbfaf7; font: 600 14px/1 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: #3e3731; cursor: pointer; box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 1px 2px rgb(60 40 20 / .1); }
+  .jts-go:hover { background: #fff; }
+  .jts-go:focus-visible { outline: 2px solid #2d6fb8; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<a class="folio" href="../../index.html">一千零一页 · 057</a>
+
+<header class="hero-head">
+  <h1>果冻</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="hero" tabindex="0" role="img" aria-label="窗边桌上的白瓷盘里，放着品牌名形状的果冻，一个字母一种口味，透光，在盘子上投出带颜色的光斑。指针是手指：戳一下字母弹起来晃一阵，按住压扁，松手弹回"></canvas>
+</div>
+
+<script>
+  /* ---------- 主图：窗边桌上，白瓷盘里倒出来的果冻字 ----------
+     全是逐像素光线追踪，单位是厘米。盘子的井底是 z = 0，x 朝右、y 朝里（远离看的人）、z 朝上。
+     字母：用浏览器把每个字画出来，算成二维距离场，往上挤出高度、顶边倒圆角，就是模子倒出来的一块果冻。
+     每个字母自己一套弹簧（左右前后的剪切、压扁拉长、扭转），着色器里把采样点倒推回没变形的样子再查距离场。
+     光：早上的太阳从桌子后面那扇窗斜照进来（逆光），窗棂的影子落在桌上。
+     焦散：从太阳那边打一张光线网格穿过果冻（折射进去、按路程吸收、再折射出来）落到盘面上，
+     落点的网格三角形面积变小的地方光就聚起来——一张照着果冻实时算的光斑图；没被果冻挡的地方就是普通的日光。
+     看的那一遍：视线碰到果冻 → 菲涅尔反射窗户和屋里 + 折射进去 → 在果冻里走到另一面（或者碰到盘底）→ 折射出来看到盘子和桌子。
+     画面静下来以后每帧换一个子像素位置再算一遍、累加起来，边缘和细花纹慢慢变干净；字母一动就重新累加 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('hero');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const BRAND = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+    const CJK = /[⺀-鿿豈-﫿＀-￯]/;
+    const stat = window.__jellyStat = { t0: performance.now() };
+    // 网址加 ?nogl 可以看开不了 WebGL2 时的样子
+    const gl = /[?&]nogl\b/.test(location.search) ? null : cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
+    const okGL = !!(gl && gl.getExtension('EXT_color_buffer_float'));
+    const ready = () => { document.documentElement.classList.remove('wait'); dispatchEvent(new Event('jelly-hero')); };
+
+    /* ======================= 着色器 ======================= */
+    const VS_FULL = `#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+
+    // 字母的距离场、变形、步进。Windows 上 WebGL 走 D3D：循环上限都用 uniform，不让编译器整段展开；循环里取样都用 textureLod
+    const GL_SDF = `
+uniform sampler2D uSdf;
+uniform vec2 uSdfPx;
+uniform int uN;
+uniform vec4 uLA[12];   // xy 字块左下角（静止时的世界坐标），zw 字的中心
+uniform vec4 uLT[12];   // xy 字块在图集里的起点，zw 每厘米多少 uv
+uniform vec4 uLK[12];   // xy 字块多大（厘米），zw 这个字的气泡从第几个起、有几个
+uniform vec4 uLB[12];   // 变形以后还能碰到的范围（xy 最小、xy 最大）
+uniform vec4 uLD[12];   // 顶面相对底面的错动 x、y，压扁量（负的是拉长），扭转
+uniform vec4 uLP[12];   // 手指按下去的位置 xy，按下去多深，按的范围
+uniform vec4 uLS[12];   // 吸收系数（每厘米），w 是变形以后距离场要打的折扣
+uniform vec4 uJ;        // 果冻高、顶边圆角、底边圆角、拔模斜度
+uniform vec3 uL;        // 指向太阳
+uniform int uSteps, uStepsIn;
+
+vec4 cubicW(float v) { vec4 n = vec4(1., 2., 3., 4.) - v; vec4 s = n * n * n; float x = s.x, y = s.y - 4. * s.x, z = s.z - 4. * s.y + 6. * s.x; return vec4(x, y, z, 6. - x - y - z) / 6.; }
+float glyphRaw(int i, vec2 w) {
+  vec4 A = uLA[i], T = uLT[i], K = uLK[i];
+  vec2 lp = w - A.xy, cl = clamp(lp, vec2(0.), K.xy);
+  return textureLod(uSdf, T.xy + cl * T.zw, 0.).r + length(lp - cl);
+}
+// 三次 B 样条插值（四次双线性取样拼出来）：只在算法线时用。双线性插出来的距离场一格一格是平的，
+// 窗户的倒影在圆角上会断成台阶；三次的法线是连续的
+float glyphSmooth(int i, vec2 w) {
+  vec4 A = uLA[i], T = uLT[i], K = uLK[i];
+  vec2 lp = w - A.xy, cl = clamp(lp, vec2(0.), K.xy);
+  vec2 uv = (T.xy + cl * T.zw) * uSdfPx - .5, f = fract(uv);
+  uv -= f;
+  vec4 xc = cubicW(f.x), yc = cubicW(f.y);
+  vec4 c = uv.xxyy + vec2(-.5, 1.5).xyxy, s = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
+  vec4 o = (c + vec4(xc.yw, yc.yw) / s) / uSdfPx.xxyy;
+  float s0 = textureLod(uSdf, o.xz, 0.).r, s1 = textureLod(uSdf, o.yz, 0.).r, s2 = textureLod(uSdf, o.xw, 0.).r, s3 = textureLod(uSdf, o.yw, 0.).r;
+  float sx = s.x / (s.x + s.y), sy = s.z / (s.z + s.w);
+  return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy) + length(lp - cl);
+}
+// 二维字形往上挤出 H：顶边倒大一点的圆角（模子的内角），底边也是圆的（软的果冻搁在盘子上，脚下圆鼓鼓地坐着）；
+// 模子口大底小，倒扣出来顶面比底面小一圈
+float extrude(float d2, float z) {
+  float H = uJ.x, h = clamp(z / H, 0., 1.);
+  // 软的东西立不直：腰上微微鼓出来一点，脚下往外摊，宽的地方顶面中间微微塌下去。
+  // 圆鼓鼓的脚和腰是两片透镜：太阳从后面穿过来，在字脚前面的盘子上聚出一道亮线
+  d2 += uJ.w * h - .16 * (1. - h) * (1. - h) * (1. - h) - .1 * sin(3.1415927 * h);
+  z += .045 * smoothstep(-.5, -1.4, d2) * h;
+  bool top = z > H * .5;
+  float r = top ? uJ.y : uJ.z, zc = top ? z - H : -z;
+  vec2 w = vec2(d2 + r, zc + r);
+  return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - r;
+}
+// 变形以后的一点倒推回静止时的位置：底面粘在盘子上不动，越往上错得越多（smoothstep，顶上一截整块走）；
+// 压扁时往四周鼓（中段鼓得最多，体积大致不变）；手指按的地方顶面凹下去
+vec3 toRest(int i, vec3 p) {
+  vec4 A = uLA[i], D = uLD[i], P = uLP[i];
+  float sq = 1. - D.z, h = clamp(p.z / (uJ.x * sq), 0., 1.), f = h * h * (3. - 2. * h);
+  vec2 v = p.xy - A.zw - D.xy * f;
+  float a = -D.w * f, ca = cos(a), sa = sin(a);
+  v = vec2(ca * v.x - sa * v.y, sa * v.x + ca * v.y);
+  v /= 1. + D.z * (.25 + 1.5 * h * (1. - h));
+  vec2 rp = v + A.zw, dp = rp - P.xy;
+  float z = p.z / sq + P.z * exp(-dot(dp, dp) / (P.w * P.w)) * smoothstep(.2, 1., h);
+  return vec3(rp, z);
+}
+float dLetter(int i, vec3 p) { vec3 r = toRest(i, p); return extrude(glyphRaw(i, r.xy), r.z) * uLS[i].w; }
+float dLetterS(int i, vec3 p) { vec3 r = toRest(i, p); return extrude(glyphSmooth(i, r.xy), r.z); }
+float dJelly(vec3 p, out int id) {
+  float d = 1e3, zb = max(p.z - uJ.x * 1.5, 0.);
+  id = -1;
+  for (int i = 0; i < uN; i++) {
+    vec4 B = uLB[i];
+    float bd = length(vec3(max(max(B.xy - p.xy, p.xy - B.zw), 0.), zb));
+    if (bd >= d) continue;
+    float di = bd > .5 ? bd : dLetter(i, p);
+    if (di < d) { d = di; id = i; }
+  }
+  return d;
+}
+bool marchJelly(vec3 ro, vec3 rd, float t0, float t1, out float t, out int id) {
+  t = t0; id = -1;
+  float d = 1e3;
+  for (int k = 0; k < uSteps; k++) {
+    d = dJelly(ro + rd * t, id);
+    if (d < .002) return id >= 0;
+    t += d;
+    if (t > t1) return false;
+  }
+  return d < .03 && id >= 0;
+}
+// 四面体四个方向取差分。写成上限是 uniform 的循环：D3D 的编译器会把每次调用整段内联，写成四次就是四份
+uniform int uFour;
+vec3 nJelly(int i, vec3 p) {
+  vec3 n = vec3(0.);
+  for (int k = 0; k < uFour; k++) {
+    vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.);
+    n += e * dLetterS(i, p + e * .008);
+  }
+  // 倒模出来的面不是镜面：模子上的细小起伏、表面一层水膜不匀，窗的倒影边上带一点点波（太大了平顶上的窗影会碎成一排排点）
+  vec3 q = p * 5.3 + float(i) * 3.7;
+  n = normalize(n + vec3(0., 0., 1e-6)) * 2.;
+  // 平的顶面不加：倒模的顶面是光滑的，一加起伏，映在上面的窗会被打成一串串规则的小圈
+  return normalize(n + .028 * (1. - smoothstep(.8, .97, abs(n.z) * .5)) * vec3(sin(q.y * 1.7 + sin(q.z * 2.3)), sin(q.z * 1.9 + sin(q.x * 2.1)), sin(q.x * 1.6 + sin(q.y * 2.6))));
+}
+// 在果冻里面走，直到碰到另一面；bottom 表示是往下碰到了盘子（底面贴着瓷，没有空气）
+float marchIn(int i, vec3 p, vec3 d, out bool bottom) {
+  float tb = d.z < -1e-4 ? -p.z / d.z : 1e3, t = 0., eps = .0012 * uLS[i].w;
+  bottom = false;
+  // 距离场变形以后打了折（uLS.w），出口的门槛也跟着打折，不然刚进去就以为到了另一面
+  for (int k = 0; k < uStepsIn; k++) {
+    float s = -dLetter(i, p + d * t);
+    if (s < eps) break;
+    t += max(s, .003 * uLS[i].w);
+    if (t >= tb) { bottom = true; return tb; }
+  }
+  if (p.z + d.z * t < .03 && d.z < 0.) { bottom = true; return min(tb, t + .03); }
+  return t;
+}
+float fres(float c) { return .02 + .98 * pow(1. - c, 5.); }
+// 折射进去以后在果冻里走：碰到另一面出不去（全反射）就再走一段，最多 uLegs 段。
+// q、d 进来是起点和方向，出去是最后到的点和最后在里面的方向；dout 出去的方向，ne 出口的法线；
+// bottom：碰到盘底；lost：几段都全反射，没出去
+uniform int uLegs;
+float traverse(int i, inout vec3 q, inout vec3 d, out vec3 dout, out vec3 ne, out bool bottom, out bool lost) {
+  float len = 0.;
+  lost = false; bottom = false; dout = d; ne = vec3(0., 0., 1.);
+  for (int leg = 0; leg < uLegs; leg++) {
+    float l = marchIn(i, q, d, bottom);
+    len += l; q += d * l;
+    if (bottom) return len;
+    ne = nJelly(i, q);
+    q -= ne * dLetterS(i, q);          // 贴到光滑（三次插值）的那个面上，出口的位置和法线对得上
+    dout = refract(d, -ne, 1.34);
+    // 快到全反射的时候（反射率过半）也跟着反射回去走：只拿透出去的那一小份，光凭空少了一大半，笔画交接处会冒黑点
+    if (dot(dout, dout) > 1e-5 && fres(clamp(dot(d, ne), 0., 1.)) < .5) return len;
+    d = reflect(d, -ne); q -= ne * .008;
+  }
+  // 几段都全反射、没走出去（多半在笔画交接的窄缝里）：这点光在果冻里来回折，最后大半往下落到盘底。
+  // 就按落在这一点正下方的那块瓷算（和旁边一样是被果冻染透的深色）；拿还在里面的方向去查窗户，会映出一块黑的窗框
+  float dz = max(q.z, 0.);
+  bottom = true; q.z = 0.; dout = vec3(0., 0., -1.);
+  return len + dz;
+}
+`;
+
+    // 光：窗户、窗外、屋里；太阳穿过窗户在桌上留下的光斑和窗棂影子。只在烤贴图时用（环境图、日光图），每帧不算
+    const GL_LIGHT = `
+uniform vec4 uWin;    // 墙在 y 多远，窗洞左、右，竖棂从哪儿排起
+uniform vec4 uWin2;   // 窗台高、窗顶高、横档高、竖棂间距
+uniform vec3 uSunC, uSkyC, uRoomC;
+float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1., 0.)), u.x), mix(hash12(i + vec2(0., 1.)), hash12(i + vec2(1., 1.)), u.x), u.y);
+}
+float fbm(vec2 p) { float s = 0., a = .5; for (int k = 0; k < 5; k++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
+// 墙面上一点 wp = (x, z) 落在窗洞里返回 1
+float winOpen(vec2 wp, float pen) {
+  return smoothstep(-pen, pen, wp.x - uWin.y) * smoothstep(-pen, pen, uWin.z - wp.x) * smoothstep(-pen, pen, wp.y - uWin2.x) * smoothstep(-pen, pen, uWin2.y - wp.y);
+}
+float winBars(vec2 wp, float pen) {
+  float m = mod(wp.x - uWin.w, uWin2.w), bx = min(m, uWin2.w - m), bz = abs(wp.y - uWin2.z);
+  return max(1. - smoothstep(1.9 - pen, 1.9 + pen, bx), 1. - smoothstep(2.2 - pen, 2.2 + pen, bz));
+}
+// 窗台右边一盆绿植：叶子挡掉一片片的光
+float leaves(vec2 wp, float pen) {
+  vec2 c = vec2(uWin.z - uWin2.w * .45, uWin2.x);
+  vec2 q = (wp - c) / vec2(uWin2.w * .55, 46.);
+  float reg = smoothstep(1.05, .55, length(q * vec2(1., 1.25) - vec2(0., .55)));
+  float n = fbm(wp * .085 + 4.), w = .02 + pen * .012;
+  return 1. - reg * smoothstep(.5 - w, .5 + w, n) * .92;
+}
+// 太阳照到 p 的那一份（窗洞、窗棂、叶子）。离窗越远影子越虚
+float gobo(vec3 p) {
+  float k = (uWin.x - p.y) / uL.y;
+  vec2 wp = vec2(p.x + uL.x * k, p.z + uL.z * k);
+  float pen = .12 + k * .0095;
+  return winOpen(wp, pen) * (1. - winBars(wp, pen)) * leaves(wp, pen);
+}
+// 环境：桌子后面那堵墙和窗户，窗外是早上的天和远处虚掉的树；其余方向是屋里被窗光照着的白墙
+vec3 envProc(vec3 d) {
+  vec3 c = uRoomC * (.5 + .3 * clamp(d.z, 0., 1.));
+  if (d.y > .02) {
+    float k = uWin.x / d.y;
+    vec2 wp = vec2(d.x * k, d.z * k);
+    float pen = .8, o = winOpen(wp, pen), b = winBars(wp, pen);
+    float hz = clamp((wp.y - uWin2.x) / (uWin2.y - uWin2.x), 0., 1.);
+    // 窗外比屋里亮得多（真实的窗大概亮上百倍）：果冻平的顶面只反射百分之二三，也映得出一格格窗
+    vec3 sky = mix(vec3(1., .97, .92) * 13., vec3(.58, .74, 1.) * 9., smoothstep(.1, 1., hz));
+    float tr = smoothstep(.45, .6, fbm(wp * .025 + 3.) + .52 - hz * 1.05);
+    vec3 tree = mix(vec3(.2, .28, .15), vec3(.46, .52, .3), vnoise(wp * .05)) * 4.;
+    vec3 out_ = mix(sky, tree, tr * .92) * leaves(wp, pen);
+    vec3 wall = uRoomC * (.62 + .1 * smoothstep(0., 1., d.z));
+    // 窗框、窗棂背着光，是深色的，窗格的形状靠它们认出来
+    c = mix(wall, mix(out_, uRoomC * .16, b), o);
+  }
+  c = mix(c, vec3(.36, .24, .15) * .5, smoothstep(0., -.2, d.z));
+  // 太阳：比真的大一圈、暗一些，能量差不多；烤进环境图以后，糊的反光按多级缩略取，亮斑自然就摊开了
+  c += uSunC * 150. * smoothstep(.99988, .99994, dot(d, uL));
+  return c;
+}
+`;
+
+    // 盘子：圆角长方的白瓷浅盘，外沿一圈花边（半圆的扇贝边），沿上一圈凸起的小珠子
+    const GL_PLATE = `
+uniform vec4 uPl;    // 半长、半宽、转角半径、扇贝的间距
+uniform vec4 uPl2;   // 盘沿高、从外沿到井底的宽、桌面高、扇贝的深浅
+uniform int uPlSteps, uPlRef;
+float sdRR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
+// 沿着外沿量的弧长（四个象限对称）：用来排扇贝和花边
+float perim(vec2 p) {
+  vec2 a = abs(p), b = uPl.xy;
+  float r = uPl.z;
+  vec2 q = a - (b - r);
+  if (q.x > 0. && q.y > 0.) return b.y - r + r * atan(q.y, q.x);
+  if (q.x > q.y) return a.y;
+  return b.y - r + r * 1.5707963 + (b.x - r - a.x);
+}
+// 外沿（带扇贝）的距离，ph 是数到第几个扇贝。扇贝只管外沿那一圈：往里一点就淡掉，盘沿内侧和井壁是光滑的圆角长方
+float plateOut(vec2 p, out float ph) {
+  ph = perim(p) / uPl.w;
+  float u = fract(ph) * 2. - 1., d = sdRR(p, uPl.xy, uPl.z);
+  float v = 1. - u * u;
+  return d + uPl2.w * (1. - v * v) * (1. - smoothstep(.3, 1.6, -d));
+}
+// 盘子顶面的高度：r 是离外沿多远
+// 外沿是一道圆珠边（直径 0.4），往里是微微往外翘的平沿，再顺着井壁下到井底。
+// 珠边的圆心比平沿低 0.15：珠边的顶、底和里面平沿的顶、底（厚 0.4）正好接上，不留台阶（台阶在前沿会露出一排黑线）
+const float RHO = .2, BEAD = .15;
+float plateTop(vec2 p, out float r, out float ph) {
+  r = -plateOut(p, ph);
+  float zr = uPl2.x, rw = uPl2.y, c0 = rw * .56, zc = zr + .05 - RHO;
+  float z = r < RHO ? zc + sqrt(max(0., RHO * RHO - (RHO - r) * (RHO - r))) : zr + .05 * (1. - smoothstep(RHO, c0, r));
+  float u = (fract(ph) - .5) * uPl.w;
+  z += .045 * exp(-((r - .78) * (r - .78) + u * u) / .03) * step(RHO, r);
+  return mix(z, 0., smoothstep(c0, rw, r));
+}
+float plateBot(float r, float zt) {
+  float zc = uPl2.x + .05 - RHO;
+  return r < RHO ? zc - sqrt(max(0., RHO * RHO - (RHO - r) * (RHO - r))) : r < uPl2.y * .56 + .4 ? zt - .4 : uPl2.z;
+}
+bool inPlate(vec3 p) {
+  float r, ph, zt = plateTop(p.xy, r, ph);
+  return r > 0. && p.z < zt && p.z > plateBot(r, zt);
+}
+// 视线和盘子、桌面：kind 0 桌面，1 盘子顶面，2 盘子外沿的侧壁，3 盘沿底下。
+// 先等步长往前，碰到盘子就在同一个循环里对半找边；法线也在一个循环里取四次高度。重的函数各只有一处调用，D3D 编得快
+bool tracePlate(vec3 ro, vec3 rd, out float t, out vec3 n, out int kind) {
+  kind = 0; n = vec3(0., 0., 1.);
+  float zT = uPl2.z, zTop = uPl2.x + .12;
+  t = rd.z < -1e-4 ? (zT - ro.z) / rd.z : 1e9;
+  if (rd.z > -1e-4 && ro.z > zTop) return false;
+  float ta = ro.z > zTop ? (zTop - ro.z) / rd.z : 0., tb = min(t, 1e3);
+  vec2 a = ro.xy + rd.xy * ta, b = ro.xy + rd.xy * tb, B = uPl.xy + .2;
+  if ((a.x > B.x && b.x > B.x) || (a.x < -B.x && b.x < -B.x) || (a.y > B.y && b.y > B.y) || (a.y < -B.y && b.y < -B.y)) return t < 1e8;
+  float dt = (tb - ta) / float(uPlSteps), lo = ta, hi = ta;
+  bool found = false;
+  int rf = 0;
+  for (int k = 1; k <= uPlSteps + uPlRef; k++) {
+    float tc = found ? .5 * (lo + hi) : ta + dt * float(k);
+    bool ins = inPlate(ro + rd * tc);
+    if (found) { if (ins) hi = tc; else lo = tc; if (++rf >= uPlRef) break; }
+    else if (ins) { found = true; lo = tc - dt; hi = tc; }
+    else if (k >= uPlSteps) break;
+  }
+  if (!found) return t < 1e8;
+  t = hi;
+  vec3 q = ro + rd * lo, h = ro + rd * t;
+  // 四次取高度：h、h 往 x 挪一点、往 y 挪一点、出发前那一点 q
+  vec4 Z, R;
+  for (int k = 0; k < 4; k++) {
+    vec2 s = k == 3 ? q.xy : h.xy + (k == 1 ? vec2(.008, 0.) : k == 2 ? vec2(0., .008) : vec2(0.));
+    float rr, pp, z = plateTop(s, rr, pp);
+    if (k == 0) { Z.x = z; R.x = rr; } else if (k == 1) { Z.y = z; R.y = rr; } else if (k == 2) { Z.z = z; R.z = rr; } else { Z.w = z; R.w = rr; }
+  }
+  if (R.x < RHO) {
+    // 圆珠边：法线在（离外沿多远, 高度）这个截面里沿着半径
+    vec2 g = normalize(vec2(R.x - R.y, R.x - R.z) + 1e-7);
+    kind = q.z >= Z.w ? 1 : 2;
+    n = normalize(vec3(g * (RHO - R.x), h.z - (uPl2.x + .05 - RHO)) + vec3(0., 0., 1e-6));
+  } else if (q.z >= Z.w) {
+    kind = 1;
+    n = normalize(vec3(Z.x - Z.y, Z.x - Z.z, .008));
+  } else { kind = 3; n = vec3(0., 0., -1.); }
+  return true;
+}
+`;
+
+    // 每帧用的光：日光图（窗、窗棂、叶子、盘子的影子、遮蔽）、环境图（等距柱状投影，带多级缩略当糊的反光）
+    const GL_SHADE = `
+uniform sampler2D uLight, uEnv;
+uniform vec4 uLR;
+uniform vec3 uSunC, uSkyC, uRoomC;
+vec4 lightAt(vec2 xy, float lod) { return textureLod(uLight, (xy - uLR.xy) / (uLR.zw - uLR.xy), lod); }
+// 太阳照不照得到空中一点 p：顺着这根光线投到盘面上查（同一根光线，窗户、叶子挡没挡都一样）
+float sunVis(vec3 p) { return lightAt(p.xy - uL.xy * (p.z / uL.z), 0.).r; }
+vec3 envMap(vec3 d, float lod) {
+  vec2 uv = vec2(atan(d.x, d.y) * .15915494 + .5, acos(clamp(d.z, -1., 1.)) * .31830989);
+  return textureLod(uEnv, uv, lod).rgb;
+}
+vec3 ambient(vec3 n) {
+  float w = clamp(dot(n, normalize(vec3(-.25, .85, .45))) * .5 + .5, 0., 1.);
+  return mix(uRoomC * .42, uSkyC, w * w) * (.55 + .45 * clamp(n.z * .5 + .5, 0., 1.));
+}
+`;
+
+    // 烤环境图：每个纹素一个方向（方位角从 -y 起转一圈，天顶角从上到下）
+    const FS_ENVB = `#version 300 es
+precision highp float;
+uniform vec3 uL;
+uniform vec2 uSize;
+${GL_LIGHT}
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float az = (uv.x - .5) * 6.2831853, th = uv.y * 3.1415927;
+  o = vec4(envProc(vec3(sin(th) * sin(az), sin(th) * cos(az), cos(th))), 1.);
+}`;
+    // 烤日光图：r 盘子表面晒得到多少（窗 × 盘沿自己的影子），g 桌面（窗 × 盘子的影子），b 桌面贴着盘子那一圈的遮蔽，a 盘子井壁、盘沿脚下的遮蔽
+    const FS_LIGHTB = `#version 300 es
+precision highp float; precision highp int;
+uniform vec3 uL;
+uniform vec2 uSize;
+uniform vec4 uLR;
+${GL_LIGHT}
+${GL_PLATE}
+out vec4 o;
+void main() {
+  vec2 xy = mix(uLR.xy, uLR.zw, gl_FragCoord.xy / uSize);
+  float r, ph, r2, p2, zt = plateTop(xy, r, ph);
+  vec3 pp = vec3(xy, max(zt, 0.));
+  float sp = 1., st = 1.;
+  for (int k = 1; k <= 8; k++) {
+    vec3 q = pp + uL * (.4 * float(k));
+    float z2 = plateTop(q.xy, r2, p2);
+    if (r2 > 0.) sp = min(sp, smoothstep(-.05, .1, q.z - z2));
+  }
+  for (int k = 0; k < 4; k++) {
+    vec2 q = xy + uL.xy * (.15 + .3 * float(k) - uPl2.z) / uL.z;
+    st = min(st, smoothstep(-.3, .5, plateOut(q, p2)));
+  }
+  o = vec4(gobo(pp) * sp, gobo(vec3(xy, uPl2.z)) * st, mix(.4, 1., smoothstep(0., 2.2, -r)), mix(.55, 1., smoothstep(0., 1.4, r)));
+}`;
+    // 烤盘子上钴蓝的画：顺着扇贝走的弧线、一排圆点、两道细线；井底靠边一道粗线一道细线，往里一圈垂花
+    const FS_PAINTB = `#version 300 es
+precision highp float; precision highp int;
+uniform vec2 uSize;
+${GL_PLATE}
+out vec4 o;
+void main() {
+  vec2 xy = mix(-uPl.xy - .3, uPl.xy + .3, gl_FragCoord.xy / uSize);
+  float r, ph;
+  plateTop(xy, r, ph);
+  float w = (uPl.x + .3) * 2. / uSize.x;
+  float u = fract(ph) - .5, x = u * uPl.w, rw = uPl2.y, m = 0.;
+  float arc = .55 + .3 * (1. - sqrt(max(0., 1. - 4. * u * u)));
+  m = max(m, 1. - smoothstep(.035, .035 + w, abs(r - arc)));
+  m = max(m, 1. - smoothstep(.1, .1 + w, length(vec2(x, r - 1.28))));
+  m = max(m, (1. - smoothstep(.045, .045 + w, length(vec2(abs(x) - .45, r - 1.42)))) * .9);
+  m = max(m, 1. - smoothstep(.028, .028 + w, abs(r - 1.78)));
+  m = max(m, 1. - smoothstep(.028, .028 + w, abs(r - 1.92)));
+  m = max(m, 1. - smoothstep(.05, .05 + w, abs(r - rw - .3)));
+  m = max(m, 1. - smoothstep(.022, .022 + w, abs(r - rw - .5)));
+  // 一道垂花弧线（不带圆点：透过拱形的字一折射，弧线配圆点像一只只眼睛）
+  float sw = rw + .83 + .21 * cos(u * 6.2831853);
+  m = max(m, (1. - smoothstep(.03, .03 + w, abs(r - sw))) * step(rw + .5, r));
+  // 手画的釉下彩：浓淡不匀，笔触边上淡一点
+  m *= .78 + .22 * fract(sin(dot(floor(xy * 9.), vec2(12.9898, 78.233))) * 43758.5453) * .6 + .1 * sin(xy.x * 3.1 + xy.y * 2.3);
+  o = vec4(m * step(0., r), 0., 0., 1.);
+}`;
+
+    // 光子：从太阳那边往下打一张网格，每个格点是一根光线。存落到井底平面（z = 0）的位置、透过多少光
+    const FS_PHOTON = `#version 300 es
+precision highp float; precision highp int;
+${GL_SDF}
+${GL_SHADE}
+uniform vec4 uCR;      // 焦散图管的范围（井底平面上）
+uniform vec2 uPN;      // 网格多少点
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+void main() {
+  vec2 pc = mix(uCR.xy, uCR.zw, (gl_FragCoord.xy - .5) / (uPN - 1.));
+  vec3 ro = vec3(pc, 0.) + uL * (uJ.x * 1.55 / uL.z), rd = -uL;
+  float t; int id;
+  o0 = vec4(pc, 0., 0.); o1 = vec4(0.);
+  if (!marchJelly(ro, rd, 0., uJ.x * 1.6 / uL.z, t, id)) return;
+  vec3 p = ro + rd * t, n = nJelly(id, p);
+  p -= rd * (dLetterS(id, p) / min(dot(rd, n), -.25));
+  float F = fres(clamp(-dot(rd, n), 0., 1.));
+  vec3 d = refract(rd, n, 1. / 1.34), q = p - n * .008, dout, ne;
+  bool bottom, lost;
+  float len = traverse(id, q, d, dout, ne, bottom, lost);
+  vec2 land = q.xy;
+  float keep = (1. - F) * sunVis(p);
+  if (!bottom) {
+    keep *= lost || dout.z > -.02 ? 0. : 1. - fres(clamp(dot(d, ne), 0., 1.));
+    land = q.xy + dout.xy * (q.z / max(-dout.z, .02));
+  }
+  o0 = vec4(land, 1., 0.);
+  o1 = vec4(keep * exp(-uLS[id].rgb * len), 0.);
+}`;
+
+    // 光子网格画到焦散图上：每个三角形按落点画，原来的面积除以落点的面积就是聚光的倍数（三角形被挤小，光就亮）。
+    // 被拉得极长的三角形（光从圆角上扇开）分到的光本来就少，直接丢掉，免得画出一根根细丝
+    const VS_MESH = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D uP0, uP1;
+uniform ivec2 uPNi;
+uniform vec4 uCR;
+uniform vec2 uCN;
+out vec2 vOld; out vec3 vT; out float vHit;
+void main() {
+  int cell = gl_VertexID / 6, c = gl_VertexID - cell * 6;
+  int cx = cell % (uPNi.x - 1), cy = cell / (uPNi.x - 1);
+  ivec2 o = c == 0 ? ivec2(0, 0) : c == 1 || c == 3 ? ivec2(1, 0) : c == 2 || c == 5 ? ivec2(0, 1) : ivec2(1, 1);
+  ivec2 ij = ivec2(cx, cy) + o;
+  vec4 a = texelFetch(uP0, ij, 0), b = texelFetch(uP1, ij, 0);
+  vOld = vec2(ij) / vec2(uPNi - 1) * uCN;
+  vHit = a.z; vT = b.rgb;
+  gl_Position = vec4((a.xy - uCR.xy) / (uCR.zw - uCR.xy) * 2. - 1., 0., 1.);
+}`;
+    const FS_MESH = `#version 300 es
+precision highp float;
+in vec2 vOld; in vec3 vT; in float vHit;
+out vec4 o;
+void main() {
+  if (vHit < .999) discard;
+  vec2 dx = dFdx(vOld), dy = dFdy(vOld);
+  float k = abs(dx.x * dy.y - dx.y * dy.x);
+  if (k < .025) discard;
+  o = vec4(vT * min(k, 16.), 0.);
+}`;
+    // 焦散图稍微糊一点（太阳不是一个点，窗玻璃也有点不平；糊多了亮线和亮核就没了），顺手把“被果冻挡掉的直射光”并进 a 通道
+    const FS_BLUR = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D uSrc, uHit;
+uniform vec2 uDir, uCN, uPN;
+uniform int uFirst;
+out vec4 o;
+float hitAt(vec2 px) {
+  vec2 g = px / uCN * (uPN - 1.);
+  ivec2 i = ivec2(floor(g)), m = ivec2(uPN) - 1;
+  vec2 f = fract(g);
+  float a = texelFetch(uHit, clamp(i, ivec2(0), m), 0).z, b = texelFetch(uHit, clamp(i + ivec2(1, 0), ivec2(0), m), 0).z;
+  float c = texelFetch(uHit, clamp(i + ivec2(0, 1), ivec2(0), m), 0).z, d = texelFetch(uHit, clamp(i + ivec2(1, 1), ivec2(0), m), 0).z;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void main() {
+  vec2 px = gl_FragCoord.xy;
+  vec4 s = vec4(0.);
+  float wsum = 0.;
+  for (int k = -5; k <= 5; k++) {
+    float w = exp(-float(k * k) / 2.6);
+    vec2 q = px + uDir * float(k);
+    vec4 v = texelFetch(uSrc, ivec2(clamp(q, vec2(0.), uCN - 1.)), 0);
+    if (uFirst == 1) v.a = hitAt(q);
+    s += v * w; wsum += w;
+  }
+  o = s / wsum;
+}`;
+
+    // 果冻旁边瓷面的遮蔽：字形的二维距离场（顶面错开的一半算进去）离得越近越暗。和光斑图同一个范围
+    const FS_AOB = `#version 300 es
+precision highp float; precision highp int;
+${GL_SDF}
+uniform vec4 uCR;
+uniform vec2 uCN;
+out vec4 o;
+void main() {
+  vec2 xy = mix(uCR.xy, uCR.zw, gl_FragCoord.xy / uCN);
+  float m = 1e3;
+  for (int i = 0; i < uN; i++) {
+    vec4 B = uLB[i];
+    if (xy.x < B.x - 1. || xy.x > B.z + 1. || xy.y < B.y - 1. || xy.y > B.w + 1.) continue;
+    m = min(m, glyphRaw(i, xy - uLD[i].xy * .5));
+  }
+  o = vec4(.45 + .55 * smoothstep(-.1, .9, m), 0., 0., 1.);
+}`;
+
+    // 桌面：几块胡桃木板拼的，顺着 x 方向；一张贴图管 120 厘米见方，四方连续。只烤一次，带多级缩略（远处、近处按景深虚掉）
+    const FS_WOOD = `#version 300 es
+precision highp float;
+uniform vec2 uPx;
+out vec4 o;
+float hp(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// 周期噪声：格点按 per 取模，左右上下接得上
+float pn(vec2 p, vec2 per) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+  vec2 a = mod(i, per), b = mod(i + 1., per);
+  return mix(mix(hp(a), hp(vec2(b.x, a.y)), u.x), mix(hp(vec2(a.x, b.y)), hp(b), u.x), u.y);
+}
+void main() {
+  vec2 p = gl_FragCoord.xy / uPx * 120.;
+  float PW = 15., pl = floor(p.y / PW), py = p.y - pl * PW, sd = hp(vec2(pl, 7.));
+  // 弦切板：年轮是同心圆柱被斜着切开，板面上是一串拉长的弧；再加一点顺着纹理的扭动
+  float x = p.x;
+  float wob = (pn(vec2(x * .05, pl * 3.1), vec2(6., 1e4)) - .5) * 3. + (pn(vec2(x * .2, pl * 5.3), vec2(24., 1e4)) - .5) * .8;
+  float cy = (sd - .5) * 26. + 7.5;
+  float rr = sqrt((py - cy + wob) * (py - cy + wob) + 30. + 14. * sin(x * .0523599 * 2. + sd * 6.)) * .9;
+  float ring = fract(rr * .62 + sd * 3.);
+  float late = smoothstep(.5, .92, ring) * (1. - smoothstep(.93, 1., ring));
+  // 顺纹的细纤维、导管（一道道短的暗划痕）、木射线（浅色的小斑）
+  float fib = pn(vec2(x * .5, py * 9.), vec2(60., 1e4)), fib2 = pn(vec2(x * 1.5, py * 24.), vec2(180., 1e4));
+  float pore = smoothstep(.7, .9, pn(vec2(x * 1.6, py * 6. + rr * 3.), vec2(192., 1e4))) * (.35 + .65 * late);
+  float ray = smoothstep(.86, .97, pn(vec2(x * .35, py * 1.4 + sd * 40.), vec2(42., 1e4)));
+  vec3 c = mix(vec3(.25, .145, .078), vec3(.12, .066, .034), late * .85);
+  c *= .8 + .25 * fib + .12 * fib2;
+  c = mix(c, vec3(.055, .032, .018), pore * .6);
+  c = mix(c, vec3(.32, .2, .11), ray * .3);
+  c *= .88 + .2 * sd + .08 * (pn(vec2(x * .03, pl), vec2(3.6, 1e4)) - .5);
+  // 板缝，和每块板上一道接头
+  float gap = min(py, PW - py);
+  c *= mix(.3, 1., smoothstep(.04, .2, gap));
+  float jx = abs(mod(x - sd * 120., 120.) - 60.);
+  c *= mix(.4, 1., smoothstep(.03, .15, jx));
+  o = vec4(clamp(c, 0., 1.), 1.);
+}`;
+
+    // 看的那一遍拆成两段：先算果冻（碰没碰到、折射穿过去、表面反射、气泡），把接下来要追的两条光线写进四张贴图；
+    // 再算盘子和桌子。两段各自小一半，在后台同时编（D3D 的编译器对大着色器是越大越慢，一整段要编两三秒）
+    const FS_JELLY = `#version 300 es
+precision highp float; precision highp int;
+${GL_SDF}
+${GL_SHADE}
+uniform vec3 uCam, uCX, uCY, uCZ;
+uniform vec2 uRes, uJit;
+uniform vec4 uJB;
+uniform vec4 uBub[32];
+uniform float uTanV;
+uniform int uEnter;
+uniform float uHaze;
+layout(location = 0) out vec4 o0;   // 折射那条光线的起点；w：0 没碰到果冻，否则字的序号 + 1，碰到盘底再加 64
+layout(location = 1) out vec4 o1;   // 折射光线、反射光线的方向（八面体编码）
+layout(location = 2) out vec4 o2;   // 折射光线带走多少（rgb），反射的分量（w）
+layout(location = 3) out vec4 o3;   // 果冻自己散出来的光和气泡的反光（rgb），视线到果冻的距离（w）
+vec2 octE(vec3 n) {
+  n /= abs(n.x) + abs(n.y) + abs(n.z);
+  vec2 s = vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
+  return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * s;
+}
+void main() {
+  vec2 ndc = (gl_FragCoord.xy + uJit) / uRes * 2. - 1.;
+  vec3 rd = normalize(uCZ + uCX * ndc.x * uTanV * uRes.x / uRes.y + uCY * ndc.y * uTanV), ro = uCam;
+  o0 = vec4(ro, 0.); o1 = vec4(octE(rd), 0., 0.); o2 = vec4(1., 1., 1., 0.); o3 = vec4(0.);
+  // 先找果冻（包围盒里步进）；盘沿不会挡在果冻前面，所以不用先算盘子
+  vec3 b0 = vec3(uJB.xy, 0.), b1 = vec3(uJB.zw, uJ.x * 1.5);
+  vec3 ia = (b0 - ro) / rd, ib = (b1 - ro) / rd, lo = min(ia, ib), hi = max(ia, ib);
+  float t0 = max(max(lo.x, lo.y), lo.z), t1 = min(min(hi.x, hi.y), hi.z);
+  if (!(t0 < t1 && t1 > 0.)) return;
+  // 视线可能不止一次穿进果冻：从一笔里折射出来，穿过字怀里的那点空气（u、n 的内腔，d 的碗和竖笔之间），
+  // 又碰上另一笔。出来以后先看前面一小段还碰不碰得到果冻，碰到就接着折射进去，最多 uEnter 次。
+  // 只算一次的话，这些光线直接去找盘子和窗：字的正中间会透出一道发白的亮条，擦着边出去的还会映出黑色的窗框
+  vec3 eo = ro, ed = rd, W0 = vec3(1.), R0 = ro, D0 = rd, p, n, q0, d0, sig;
+  float ta = max(t0, 0.), tc = t1, tJ = 0., F = 0., len = 0.;
+  int jid = -1, last = -1;
+  bool under = false;
+  for (int e = 0; e < uEnter; e++) {
+    float th;
+    int ih;
+    if (!marchJelly(eo, ed, ta, tc, th, ih)) break;
+    vec3 pe = eo + ed * th, ns = nJelly(ih, pe);
+    if (dot(ns, ed) > 0.) ns = -ns;
+    pe -= ed * (dLetter(ih, pe) / uLS[ih].w / min(dot(ed, ns), -.25));
+    float Fe = fres(clamp(-dot(ed, ns), 0., 1.));
+    // 又碰上一笔，可是擦着边碰上的：大半被反射开，就跟着反射走
+    if (e > 0 && Fe > .5) { R0 = eo = pe + ns * .01; D0 = ed = reflect(ed, ns); ta = 0.; tc = 3.; continue; }
+    vec3 dr = refract(ed, ns, 1. / 1.34), d = dr, q = pe - ns * .008, dout, ne;
+    // 明胶不是玻璃：里面有一点点浑，光走着走着方向就散开一点，透过它看到的东西是微微糊的。
+    // 每帧整幅画面往同一个方向偏一点（跟着子像素抖动走），静下来几十帧一平均，就是一层均匀的柔光，不会留下颗粒
+    d = normalize(d + uHaze * vec3(uJit, fract(uJit.x * 7.13 + uJit.y * 3.71) - .5));
+    bool lost;
+    // 气泡离表面近，用没散开的方向找，小圈才是清楚的
+    if (e == 0) { jid = ih; p = pe; n = ns; F = Fe; tJ = th; q0 = q; d0 = dr; sig = uLS[ih].rgb; }
+    float le = traverse(ih, q, d, dout, ne, under, lost);
+    if (e == 0) len = le;
+    W0 *= exp(-uLS[ih].rgb * le) * (1. - Fe);
+    last = ih;
+    if (under) { R0 = q; D0 = vec3(0., 0., -1.); break; }
+    W0 *= lost ? .5 : 1. - fres(clamp(dot(d, ne), 0., 1.));
+    R0 = q + ne * .01; D0 = normalize(dout);
+    if (lost) break;
+    eo = R0; ed = D0; ta = 0.; tc = ed.z < -1e-3 ? min(3., -eo.z / ed.z) : 3.;
+  }
+  if (jid < 0) return;
+  vec3 acc = vec3(0.);
+  // 封在里面的小气泡：空气球。从果冻里看过去，球的边上全反射，一圈亮一圈暗（朝上的那边映着窗，朝下的映着盘子和果冻自己）
+  ivec2 br = ivec2(uLK[jid].zw);
+  float tb = 1e3;
+  vec3 nb = vec3(0., 0., 1.);
+  for (int k = 0; k < br.y; k++) {
+    vec4 B = uBub[br.x + k];
+    vec3 oc = q0 - B.xyz;
+    float b = dot(oc, d0), h = b * b - dot(oc, oc) + B.w * B.w;
+    if (h < 0.) continue;
+    float tt = -b - sqrt(h);
+    if (tt > 0. && tt < tb) { tb = tt; nb = (oc + d0 * tt) / B.w; }
+  }
+  if (tb < len) {
+    float cb = clamp(-dot(d0, nb), 0., 1.), st = sqrt(1. - cb * cb) * 1.34;
+    float Fb = (st >= 1. ? 1. : fres(sqrt(1. - st * st))) * .9;
+    W0 *= 1. - Fb;
+    vec3 rb = reflect(d0, nb);
+    // 朝下反射：看到的是被果冻染了色的盘底，暗；朝上：窗和屋里
+    vec3 seen = rb.z > 0. ? envMap(rb, 1.5) * .7 : uRoomC * .25 * exp(-sig * 1.5);
+    acc += Fb * exp(-sig * (tb + .5)) * (1. - F) * seen;
+  }
+  // 明胶有一点点浑：光在里面散开一些，逆光时整块微微透亮（往前散射得多）
+  float cs = dot(rd, uL), hg = (1. - .2025) / pow(1. + .2025 - .9 * cs, 1.5) * .25;
+  acc += (1. - F) * exp(-sig * (.6 + len * .45)) * (1. - exp(-.2 * len)) * (uSunC * sunVis(p) * hg + ambient(n) * .55);
+  // 落到盘底的是最后穿过的那一笔（盘面上按它的字形算底下那块瓷）
+  o0 = vec4(R0, float(last + 1) + (under ? 64. : 0.));
+  o1 = vec4(octE(D0), octE(reflect(rd, n)));
+  o2 = vec4(W0, F);
+  o3 = vec4(acc, tJ);
+}`;
+
+    const FS_SURF = `#version 300 es
+precision highp float; precision highp int;
+${GL_SDF}
+${GL_PLATE}
+${GL_SHADE}
+uniform vec3 uCam, uCX, uCY, uCZ;
+uniform vec2 uRes, uJit;
+uniform float uTanV, uPix, uFocus;
+uniform sampler2D uCau, uWood, uPaint, uAoJ, uJ0, uJ1, uJ2, uJ3;
+uniform vec4 uCR;
+uniform vec2 uPaintPx;
+out vec4 o;
+vec3 octD(vec2 e) {
+  vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y));
+  float t = max(-n.z, 0.);
+  n.xy += vec2(n.x >= 0. ? -t : t, n.y >= 0. ? -t : t);
+  return normalize(n);
+}
+// 太阳落到 p 上的那一份：a 是被果冻挡掉的直射光，rgb 是穿过果冻聚到这里的光（都按投到井底平面上查）
+vec4 cau(vec3 p, float lod) {
+  vec2 uv = (p.xy - uL.xy * (p.z / uL.z) - uCR.xy) / (uCR.zw - uCR.xy);
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return vec4(0.);
+  return textureLod(uCau, uv, lod);
+}
+// 果冻旁边的瓷面被果冻挡掉一部分天光：每帧和光斑图一起烤一张（见 FS_AOB），这里只查
+float aoJelly(vec2 xy) {
+  vec2 uv = (xy - uCR.xy) / (uCR.zw - uCR.xy);
+  if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return 1.;
+  return textureLod(uAoJ, uv, 0.).r;
+}
+/* 盘子、桌面的漫反射颜色。kind：0 桌面、1 盘子顶面、2 盘子外沿、3 盘沿底下、4 果冻底下贴着的那块瓷（jid 是哪个字）。
+   foot 是一个像素在这里多宽（厘米），blur 是景深虚掉的宽度。sw、lod：镜面反射的分量和糊的程度，外面再查一次环境图 */
+vec3 shadeSurf(vec3 p, vec3 n, int kind, float foot, float blur, int jid, out float sw, out float lod) {
+  vec3 alb;
+  float fw = max(foot, blur);
+  vec4 lm = lightAt(p.xy, max(0., log2(blur / ((uLR.z - uLR.x) / 1536.))));
+  float vis, ao;
+  if (kind == 0) {
+    alb = textureLod(uWood, p.xy / 120. + .5, log2(max(fw, 1e-3) / .0586)).rgb;
+    vis = lm.g; ao = lm.b; lod = 4.6;
+  } else {
+    float m = textureLod(uPaint, (p.xy + uPl.xy + .3) / (2. * uPl.xy + .6), log2(max(fw, 1e-4) * uPaintPx.x / (2. * uPl.x + .6))).r;
+    alb = mix(vec3(.875, .87, .85), vec3(.1, .19, .47), m * .85);
+    vis = lm.r; ao = lm.a; lod = 1.4;
+    if (kind == 2) { alb *= .96; ao = 1.; }
+  }
+  vec4 c = cau(p, 0.);
+  vec3 sun = uSunC * vis * (max(dot(n, uL), 0.) * (1. - c.a) + c.rgb * max(n.z, 0.) * uL.z);
+  // 太阳从后面来，穿过字的光大半在正面全反射、落在字自己的前脚底下，聚得很亮；白瓷把它反上来，在果冻里来回走，
+  // 从前脚、字怀里漏出去。把光斑图糊开（几毫米到一厘米）加在影子里的盘面上：字脚前面、两笔之间是一片带颜色的亮光，
+  // 比直晒的盘面还亮。只加在被果冻挡住直射的地方，太阳底下那一侧不加（加了就是一圈发光的光晕）
+  if (kind == 1) sun += uSunC * vis * (cau(p, 3.).rgb + cau(p, 4.5).rgb) * smoothstep(.3, .9, c.a) * uL.z;
+  vec3 amb = ambient(n);
+  if (kind == 4) {
+    // 果冻底下贴着的瓷：太阳要先穿过它上面那截果冻才到这里。明胶有一点浑，走了几厘米，圆角聚的光早就散匀了，
+    // 不查光斑图，按路程算：从这一点顺着（折射进果冻以后的）太阳方向往回走，在字形里走到边上就是从后壁出去，
+    // 走不到边就是从顶面出去，取短的。太阳在后面，所以字的前脚底下路最长、最暗——看的人透过前壁往下看到的正是这一块
+    vec3 rp = toRest(jid, vec3(p.xy, .02));
+    vec2 sd = normalize(uL.xy);
+    float e = smoothstep(-.05, -.9, glyphRaw(jid, rp.xy)), s2 = 0., top = uJ.x * .8;
+    for (int k = 0; k < uFour * 2; k++) {
+      float g = glyphRaw(jid, rp.xy + sd * s2);
+      if (g > -.03 || s2 > top) break;
+      s2 += max(-g, .04);
+    }
+    // 折射进去以后太阳离竖直 39° 上下：水平走 0.63、往上 0.78
+    float lenS = min(s2, top) / .63;
+    vec3 sg = uLS[jid].rgb;
+    // 一路上还有一部分光被散到旁边去了（每厘米两三成），浅色的口味也是越往里越暗
+    sun = uSunC * vis * exp(-(sg * 1.1 + .28) * lenS) * .92 * uL.z;
+    amb *= exp(-sg * mix(2., 3.4, e)) * mix(.6, .35, e);
+  } else if (kind != 0) {
+    ao *= aoJelly(p.xy);
+    // 盘沿底下：太阳照不到，只有桌面反上来的一点暖光
+    if (kind == 3) { ao *= .55; sun *= 0.; amb = mix(amb, vec3(.42, .3, .2) * uSunC.r * .18, .6); }
+  }
+  sw = kind == 4 ? 0. : ao;
+  return alb * (sun + amb * ao);
+}
+void main() {
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec4 A = texelFetch(uJ0, ip, 0), B = texelFetch(uJ1, ip, 0), C = texelFetch(uJ2, ip, 0), E = texelFetch(uJ3, ip, 0);
+  int code = int(A.w + .5);
+  bool hj = code > 0, under = code >= 64;
+  int jid = hj ? code - (under ? 64 : 0) - 1 : -1;
+  vec2 ndc = (gl_FragCoord.xy + uJit) / uRes * 2. - 1.;
+  vec3 rd = normalize(uCZ + uCX * ndc.x * uTanV * uRes.x / uRes.y + uCY * ndc.y * uTanV);
+  vec3 acc = E.rgb;
+  // 所有光线都走这一个循环：追盘子、算颜色、查环境图都只有一处调用。没碰到果冻的像素只有视线本身（方向用原值，不走半精度）
+  for (int k = 0; k < (hj ? 2 : 1); k++) {
+    vec3 d_ = !hj ? rd : octD(k == 0 ? B.xy : B.zw), o_ = k == 0 ? A.xyz : uCam + rd * E.w + d_ * .01, w_ = k == 0 ? C.rgb : vec3(C.w);
+    // 穿过果冻出来、直接看到窗户的光线（擦着笔画交接处的窄缝出来，往上斜）：明胶有点浑、表面一层水膜不平，
+    // 透过去的窗是糊的，查多级缩略里糊的那一级。用清楚的那级，窗台上那盆绿植、窗框会在字中间映出一块块黑
+    float t, sw = 1., lod = hj && k == 0 ? 4. : 0.;
+    vec3 n = vec3(0., 0., 1.), col = vec3(0.), ed = d_;
+    int kind = 4;
+    bool hit = true;
+    if (k == 0 && under) t = 0.;
+    else hit = tracePlate(o_, d_, t, n, kind);
+    if (hit) {
+      vec3 p = o_ + d_ * t;
+      float foot = ((hj ? E.w * uPix : 0.) + t * uPix) / max(-d_.z, .2), blur = !hj ? max(0., abs(t - uFocus) - 12.) * .05 : 0.;
+      col = shadeSurf(p, n, kind, foot, blur, jid, sw, lod);
+      float F = kind == 0 ? .02 : .045;
+      F += (1. - F) * pow(1. - clamp(-dot(d_, n), 0., 1.), 5.);
+      col *= 1. - F; sw *= F * (kind == 0 ? .6 : 1.);
+      ed = reflect(d_, n);
+    }
+    acc += w_ * (col + sw * envMap(ed, lod));
+  }
+  // 万一哪里算出了 NaN（距离场的脊线上梯度为零之类），别让它污染累加的平均值：min/max 在 D3D 上遇到 NaN 取另一个数
+  o = vec4(min(max(acc, vec3(0.)), vec3(6e4)), 1.);
+}`;
+
+    // 显示：累加出来的平均值 → 曝光、胶片式的高光压缩、伽马；加一点抖动，免得暗部出色带
+    const FS_SHOW = `#version 300 es
+precision highp float;
+uniform sampler2D uAcc;
+uniform vec2 uRes;
+uniform float uExpo, uFrame;
+out vec4 o;
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+void main() {
+  vec3 c = texelFetch(uAcc, ivec2(gl_FragCoord.xy), 0).rgb * uExpo;
+  vec2 v = gl_FragCoord.xy / uRes - .5;
+  c *= 1. - .28 * dot(v, v);
+  c = pow(aces(c), vec3(1. / 2.2));
+  float h = fract(sin(dot(gl_FragCoord.xy + uFrame * 7.1, vec2(12.9898, 78.233))) * 43758.5453);
+  o = vec4(c + (h - .5) / 255., 1.);
+}`;
+
+    /* ======================= 字形距离场 ======================= */
+    // 一维距离平方变换（Felzenszwalb–Huttenlocher），横竖各一遍就是二维
+    function edt1d(g, off, stride, len, f, v, z) {
+      v[0] = 0; z[0] = -1e20; z[1] = 1e20; f[0] = g[off];
+      for (let q = 1, k = 0, s = 0; q < len; q++) {
+        f[q] = g[off + q * stride];
+        const q2 = q * q;
+        do { const r = v[k]; s = (f[q] - f[r] + q2 - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1);
+        k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+      }
+      for (let q = 0, k = 0; q < len; q++) { while (z[k + 1] < q) k++; const r = v[k], d = q - r; g[off + q * stride] = f[r] + d * d; }
+    }
+    function edt(g, w, h) {
+      const n = Math.max(w, h), f = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
+      for (let x = 0; x < w; x++) edt1d(g, x, w, h, f, v, z);
+      for (let y = 0; y < h; y++) edt1d(g, y * w, 1, w, f, v, z);
+    }
+    // 按笔画的抗锯齿灰度做亚像素距离：边上半透明的像素按透明度往里往外挪半格，轮廓才是圆滑的
+    function sdfOf(alpha, w, h, close, dil) {
+      const n = w * h, out = new Float64Array(n), inn = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const a = alpha[i * 4 + 3] / 255;
+        if (a >= .999) { out[i] = 0; inn[i] = 1e20; } else if (a <= .001) { out[i] = 1e20; inn[i] = 0; } else { const d = .5 - a; out[i] = d > 0 ? d * d : 0; inn[i] = d < 0 ? d * d : 0; }
+      }
+      edt(out, w, h); edt(inn, w, h);
+      const s = new Float32Array(n);
+      for (let i = 0; i < n; i++) s[i] = Math.sqrt(out[i]) - Math.sqrt(inn[i]) - dil;
+      // 闭运算：笔画之间窄于两倍 close 的尖缝（N 的斜笔和竖笔夹出来的那道）填上。模子的尖角倒不出那么细的缝，
+      // 光线在发丝细的缝里也走不出来。先往外胀 close，再从胀出去的轮廓往里量（轮廓附近按距离做亚像素种子），
+      // 量出来的减回 close 就是闭运算以后的距离；和原来的取小，处处连续，只有尖缝那里变了
+      const g = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const f = s[i] - close;
+        g[i] = f >= .5 ? 0 : f <= -.5 ? 1e20 : (f < 0 ? f * f : 0);
+      }
+      edt(g, w, h);
+      // 只改胀出去的轮廓里面那些点（g > 0）。胀出去的轮廓外面不动：那里 g 是 0，套这个式子会把所有往外的距离都封在
+      // close + 0.5 像素，中文字 close 小，字块四周离得远的地方也只有一两毫米，脚下往外一摊就成了垫在字底下的一整块薄片
+      for (let i = 0; i < n; i++) if (s[i] > 0 && g[i] > 0) s[i] = Math.min(s[i], close - Math.sqrt(g[i]) + .5);
+      // 再横竖各糊一遍高斯（σ ≈ 2.4 像素）：拿抗锯齿的灰度估出来的距离，沿着弯的轮廓有几个像素一周期的细波纹，
+      // 位置差得不多，可法线会跟着一起一伏，透过果冻和圆角一放大，顶边就是一排锯齿。距离场在直边附近是线性的，糊了不变；
+      // 弯的地方轮廓只挪零点零几毫米，拐角变圆一点（模子倒出来本来就是圆的）
+      const R = 6, K = [];
+      let ks = 0;
+      for (let i = -R; i <= R; i++) { K.push(Math.exp(-i * i / (2 * 2.4 * 2.4))); ks += K[K.length - 1]; }
+      const t = new Float32Array(n), u = new Float32Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let a = 0;
+        for (let i = -R; i <= R; i++) a += s[y * w + Math.min(w - 1, Math.max(0, x + i))] * K[i + R];
+        u[y * w + x] = a / ks;
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let a = 0;
+        for (let i = -R; i <= R; i++) a += u[Math.min(h - 1, Math.max(0, y + i)) * w + x] * K[i + R];
+        t[y * w + x] = a / ks;
+      }
+      return t;
+    }
+    const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+    /* ======================= 场景 ======================= */
+    // 口味（吸收系数，每厘米）：樱桃、橙子、青柠、葡萄、柠檬、蓝莓、草莓、桃子；一个字母一种，轮着用
+    const FLAVORS = [[.1, 1.6, 1.3], [.05, .62, 2.], [.82, .3, 2.05], [.62, 1.95, .42], [.03, .15, 1.45], [1.55, .55, .12], [.06, .85, .62], [.05, .5, 1.05]];
+    const J = { H: 3, rt: .45, rb: .4, draft: .12 };
+    const EM = 9, EMPX = 200, TEX = EM / EMPX, CLAMP = 1.7;
+    const L = (() => { const v = [-.32, .78, .54], m = Math.hypot(...v); return v.map(x => x / m); })();
+    const S = { letters: [], atlas: null, bounds: null, plate: null, CR: null, rows: 1 };
+    // 中文字笔画多、细：字放大一成多，笔画再加粗一点，倒出来的果冻块才立得住
+    const fontOf = ch => CJK.test(ch) ? `700 ${Math.round(EMPX * 1.2)}px "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif` : `800 ${EMPX}px "Baloo 2", "Segoe UI", "Arial Rounded MT Bold", sans-serif`;
+
+    // 字形：每个字单独画、单独算距离场，排进一张图集；记下字在纸面上的位置（像素，y 朝下）
+    let glyphCache = null;
+    function makeGlyphs() {
+      const chars = [...BRAND];
+      const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+      const pad = Math.ceil(CLAMP / TEX) + 3, glyphs = [];
+      for (const ch of chars) {
+        if (/\s/.test(ch)) { g.font = fontOf('a'); glyphs.push({ ch, space: true, adv: g.measureText(ch).width || EMPX * .3 }); continue; }
+        g.font = fontOf(ch);
+        const m = g.measureText(ch);
+        const x0 = Math.floor(-m.actualBoundingBoxLeft), x1 = Math.ceil(m.actualBoundingBoxRight), y0 = Math.floor(-m.actualBoundingBoxAscent), y1 = Math.ceil(m.actualBoundingBoxDescent);
+        const w = Math.max(8, x1 - x0) + pad * 2, h = Math.max(8, y1 - y0) + pad * 2;
+        c.width = w; c.height = h;
+        g.font = fontOf(ch); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+        g.fillText(ch, pad - x0, pad - y0);
+        const sdf = sdfOf(g.getImageData(0, 0, w, h).data, w, h, CJK.test(ch) ? EMPX * .01 : EMPX * .045, 0);
+        glyphs.push({ ch, w, h, ox: pad - x0, oy: pad - y0, sdf, adv: m.width, ink: [x0, y0, x1, y1] });
+      }
+      // 图集：一行一行排
+      const AW = 2048;
+      let x = 0, y = 0, rowH = 0;
+      for (const gl_ of glyphs) {
+        if (gl_.space) continue;
+        if (x + gl_.w > AW) { x = 0; y += rowH + 2; rowH = 0; }
+        gl_.ax = x; gl_.ay = y; x += gl_.w + 2; rowH = Math.max(rowH, gl_.h);
+      }
+      const AH = Math.max(4, y + rowH);
+      const data = new Float32Array(AW * AH).fill(CLAMP);
+      for (const gl_ of glyphs) {
+        if (gl_.space) continue;
+        // 图集里 v 朝上（和世界的 y 一致），所以每个字上下翻过来放
+        for (let r = 0; r < gl_.h; r++) for (let q = 0; q < gl_.w; q++) {
+          const v = gl_.sdf[r * gl_.w + q] * TEX;
+          data[(gl_.ay + gl_.h - 1 - r) * AW + gl_.ax + q] = Math.max(-CLAMP, Math.min(CLAMP, v));
+        }
+      }
+      return (glyphCache = { glyphs, data, AW, AH });
+    }
+
+    // 摆字：横屏一行；竖屏、字又多就拆两行（有空格从空格拆）
+    function rowsFor(aspect) {
+      const chars = [...BRAND], n = chars.filter(ch => !/\s/.test(ch)).length, cj = chars.some(ch => CJK.test(ch));
+      if (aspect > 1.05 || n < (cj ? 3 : 5)) return [chars.map((_, i) => i)];
+      const sp = chars.findIndex((ch, i) => i > 0 && /\s/.test(ch));
+      const idx = chars.map((_, i) => i);
+      if (sp > 0) return [idx.slice(0, sp), idx.slice(sp + 1)];
+      const m = Math.ceil(chars.length / 2);
+      return [idx.slice(0, m), idx.slice(m)];
+    }
+    function layout(aspect) {
+      const G = glyphCache, g = document.createElement('canvas').getContext('2d');
+      const rows = rowsFor(aspect), lines = [];
+      const track = .085 * EMPX;
+      for (const row of rows) {
+        let pen = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        const items = [];
+        let prev = '';
+        for (const ci of row) {
+          const gg = G.glyphs[ci];
+          // 字距按前后两个字一起量（带上字偶距），再加一点：果冻块之间要留缝，晃起来才不会撞在一起
+          if (prev) { g.font = fontOf(gg.ch); pen += g.measureText(prev + gg.ch).width - g.measureText(gg.ch).width - g.measureText(prev).width; }
+          if (!gg.space) {
+            items.push({ gi: ci, pen });
+            x0 = Math.min(x0, pen + gg.ink[0]); x1 = Math.max(x1, pen + gg.ink[2]); y0 = Math.min(y0, gg.ink[1]); y1 = Math.max(y1, gg.ink[3]);
+          }
+          pen += gg.adv + track;
+          prev = gg.space ? '' : gg.ch;
+        }
+        lines.push({ items, x0, x1, y0, y1 });
+      }
+      // 世界坐标：每行居中，行距按这一行字的高矮排
+      const gapY = lines.length > 1 ? 2.5 : 1.1;
+      const heights = lines.map(l => (l.y1 - l.y0) * TEX);
+      const total = heights.reduce((a, b) => a + b, 0) + gapY * (lines.length - 1);
+      let top = total / 2;
+      const letters = [];
+      let li = 0;
+      for (const [k, l] of lines.entries()) {
+        const cx = (l.x0 + l.x1) / 2, baseY = top + l.y0 * TEX;   // 这一行基线的世界 y（纸面 y 朝下，世界 y 朝上）
+        for (const it of l.items) {
+          const gg = G.glyphs[it.gi];
+          const penX = (it.pen - cx) * TEX;
+          const ox = penX - gg.ox * TEX, oy = baseY - (gg.h - gg.oy) * TEX;
+          const ink = [penX + gg.ink[0] * TEX, baseY - gg.ink[3] * TEX, penX + gg.ink[2] * TEX, baseY - gg.ink[1] * TEX];
+          letters.push({ g: gg, ox, oy, ink, c: [(ink[0] + ink[2]) / 2, (ink[1] + ink[3]) / 2], sig: FLAVORS[li % FLAVORS.length], idx: li });
+          li++;
+        }
+        top -= heights[k] + gapY;
+      }
+      return letters;
+    }
+
+    // 物理：每个字母几只阻尼弹簧。错动 sx/sy（厘米）、压扁 q（比例，负的是拉长）、扭转 tw（弧度）
+    const SPR = { s: [2 * Math.PI * 2.9, .048], q: [2 * Math.PI * 4.4, .07], t: [2 * Math.PI * 3.6, .06] };
+    if (REDUCED) for (const k in SPR) SPR[k][1] = .35;
+    function makeBody(l) {
+      return { sx: 0, vx: 0, sy: 0, vy: 0, q: 0, vq: 0, tw: 0, vt: 0, press: 0, pt: 0, px: l.c[0], py: l.c[1], dent: 0, dragX: 0, dragY: 0 };
+    }
+    function stepBodies(dt) {
+      let moving = false;
+      const sub = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / sub;
+      for (const l of S.letters) {
+        const b = l.b, size = Math.max(.75, Math.min(1.3, (l.ink[2] - l.ink[0]) / 5));
+        const ws = SPR.s[0] / Math.sqrt(size), wq = SPR.q[0] / Math.sqrt(size), wt = SPR.t[0] / Math.sqrt(size);
+        for (let k = 0; k < sub; k++) {
+          // 按住：压扁、顶面凹下去，拖动时顶面跟着手指错过去
+          const tq = b.press ? .3 * b.pt : 0, tx = b.press ? b.dragX : 0, ty = b.press ? b.dragY : 0;
+          b.vx += (-ws * ws * (b.sx - tx) - 2 * SPR.s[1] * ws * b.vx) * h; b.sx += b.vx * h;
+          b.vy += (-ws * ws * (b.sy - ty) - 2 * SPR.s[1] * ws * b.vy) * h; b.sy += b.vy * h;
+          b.vq += (-wq * wq * (b.q - tq) - 2 * SPR.q[1] * wq * b.vq) * h; b.q += b.vq * h;
+          b.vt += (-wt * wt * b.tw - 2 * SPR.t[1] * wt * b.vt) * h; b.tw += b.vt * h;
+          if (b.press) b.pt = Math.min(1, b.pt + h / .35);
+          b.dent += ((b.press ? .55 * b.pt : 0) - b.dent) * Math.min(1, h * 14);
+        }
+        b.q = Math.max(-.4, Math.min(.42, b.q));
+        b.sx = Math.max(-1.6, Math.min(1.6, b.sx)); b.sy = Math.max(-1.6, Math.min(1.6, b.sy));
+        const e = Math.abs(b.sx) + Math.abs(b.sy) + Math.abs(b.q) * 3 + Math.abs(b.tw) * 3 + (Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vq) * 3 + Math.abs(b.vt) * 3) * .05 + b.dent;
+        if (e > .0025 || b.press) moving = true;
+      }
+      return moving;
+    }
+
+    /* ======================= GL 资源 ======================= */
+    if (!okGL) { fallback(); return; }
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    gl.getExtension('EXT_float_blend');
+    function program(vs, fs) {
+      const p = gl.createProgram(), mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); gl.attachShader(p, sh); return sh; };
+      p.vs = mk(gl.VERTEX_SHADER, vs); p.fs = mk(gl.FRAGMENT_SHADER, fs);
+      gl.linkProgram(p);
+      return { p, ok: false, u: {} };
+    }
+    // 着色器一解析到这里就开编；有 KHR_parallel_shader_compile 时在后台编，每帧只问一声“好了没有”，主线程不停下来等
+    // 大的两段（果冻、盘面）排在最前面先开编
+    const makeProgs = () => ({
+      jelly: program(VS_FULL, FS_JELLY), surf: program(VS_FULL, FS_SURF), photon: program(VS_FULL, FS_PHOTON),
+      wood: program(VS_FULL, FS_WOOD), envb: program(VS_FULL, FS_ENVB), lightb: program(VS_FULL, FS_LIGHTB), paintb: program(VS_FULL, FS_PAINTB),
+      show: program(VS_FULL, FS_SHOW), blur: program(VS_FULL, FS_BLUR), mesh: program(VS_MESH, FS_MESH), aob: program(VS_FULL, FS_AOB),
+    });
+    let P = makeProgs();
+    let failed = false;
+    // 问一组 program 编好没有：每个只问一声“好了没有”，没好的跳过、不等；全好了才返回 true。
+    // 这样烤贴图用的几个小的先好，就先烤，和大的两段的编译叠在一起
+    function progsReady(keys = Object.keys(P)) {
+      let all = true;
+      for (const k of keys) {
+        const q = P[k];
+        if (q.ok) continue;
+        if (PAR && !gl.getProgramParameter(q.p, PAR.COMPLETION_STATUS_KHR)) { all = false; continue; }
+        if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) {
+          console.error('jelly', k, gl.getShaderInfoLog(q.p.fs) || gl.getShaderInfoLog(q.p.vs) || gl.getProgramInfoLog(q.p));
+          failed = true; return false;
+        }
+        const n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(q.p, i), nm = a.name.replace(/\[0\]$/, ''); q.u[nm] = gl.getUniformLocation(q.p, a.name); }
+        q.ok = true;
+        stat['ok_' + k] = Math.round(performance.now() - stat.t0);
+      }
+      return all;
+    }
+    gl.bindVertexArray(gl.createVertexArray());
+    function tex(w, h, ifmt, fmt, type, filter, data = null) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.LINEAR_MIPMAP_LINEAR ? gl.LINEAR : filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      t.w = w; t.h = h;
+      return t;
+    }
+    function fbo(...texs) {
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      texs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+      gl.drawBuffers(texs.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+      f.w = texs[0].w; f.h = texs[0].h;
+      return f;
+    }
+    let woodT = null, sdfT = null, P0, P1, photonF, cauA, cauB, cauC, cauAF, cauBF, cauCF, accT = null, accF = null, jT = [], jF = null, aoT = null, aoF = null;
+    const PN = [0, 0], CN = [0, 0];
+
+    function bakeWood() {
+      woodT = tex(2048, 2048, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      const f = fbo(woodT);
+      gl.viewport(0, 0, 2048, 2048);
+      gl.useProgram(P.wood.p);
+      gl.uniform2f(P.wood.u.uPx, 2048, 2048);
+      gl.disable(gl.BLEND);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindTexture(gl.TEXTURE_2D, woodT);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(f);
+    }
+
+    // 和视角无关的光都先烤成贴图：环境图（窗户、窗外、太阳）、日光图（窗棂和叶子的影子、盘子的影子、遮蔽）、盘子上的画。
+    // 盘子大小、窗户位置跟着品牌名和画面比例走，所以每次重新构图烤一遍；每帧只查贴图
+    let envT = null, lightT = null, paintT = null;
+    const PAINT = [0, 0], LRES = 1536;
+    function bake(q, t, setU, mips) {
+      const f = fbo(t);
+      gl.viewport(0, 0, t.w, t.h);
+      gl.useProgram(q.p);
+      gl.disable(gl.BLEND);
+      setU(q.u);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(f);
+      if (mips) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+    }
+    function lightU(u) {
+      gl.uniform3fv(u.uL, L);
+      gl.uniform4fv(u.uWin, S.win.slice(0, 4)); gl.uniform4fv(u.uWin2, S.win.slice(4, 8));
+      gl.uniform3f(u.uSunC, 3.3, 2.95, 2.5); gl.uniform3f(u.uSkyC, .78, .9, 1.12); gl.uniform3f(u.uRoomC, .78, .7, .6);
+    }
+    function plateU(u) {
+      const p = S.plate;
+      gl.uniform4f(u.uPl, p.A, p.B, p.corner, p.per); gl.uniform4f(u.uPl2, p.zr, p.rw, p.table, p.amp);
+      gl.uniform1i(u.uPlSteps, 40); gl.uniform1i(u.uPlRef, 7);
+    }
+    function bakeScene() {
+      if (!envT) {
+        envT = tex(1024, 512, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      }
+      bake(P.envb, envT, u => { lightU(u); gl.uniform2f(u.uSize, 1024, 512); }, true);
+      if (!lightT) lightT = tex(LRES, LRES, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR);
+      bake(P.lightb, lightT, u => { lightU(u); plateU(u); gl.uniform2f(u.uSize, LRES, LRES); gl.uniform4fv(u.uLR, S.LR); }, true);
+      const p = S.plate, pw = 2048, ph = Math.round(pw * (p.B + .3) / (p.A + .3));
+      if (!paintT || PAINT[1] !== ph) { if (paintT) gl.deleteTexture(paintT); paintT = tex(pw, ph, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR); PAINT[0] = pw; PAINT[1] = ph; }
+      bake(P.paintb, paintT, u => { plateU(u); gl.uniform2f(u.uSize, pw, ph); }, true);
+    }
+
+    /* ======================= 构图 ======================= */
+    let W = 0, Hc = 0, RW = 0, RH = 0, cam = null;
+    function build() {
+      const r = stage.getBoundingClientRect();
+      W = Math.max(1, Math.round(r.width)); Hc = Math.max(1, Math.round(r.height));
+      const aspect = W / Hc;
+      const old = S.letters;
+      S.letters = layout(aspect);
+      // 字的状态留着（窗口缩放时字还在晃）
+      S.letters.forEach((l, i) => { l.b = old[i] && old[i].g === l.g ? old[i].b : makeBody(l); });
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const l of S.letters) { x0 = Math.min(x0, l.ink[0]); y0 = Math.min(y0, l.ink[1]); x1 = Math.max(x1, l.ink[2]); y1 = Math.max(y1, l.ink[3]); }
+      if (!S.letters.length) { x0 = y0 = -3; x1 = y1 = 3; }
+      // 整组字在盘子里居中
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      for (const l of S.letters) { l.ox -= mx; l.oy -= my; l.ink = [l.ink[0] - mx, l.ink[1] - my, l.ink[2] - mx, l.ink[3] - my]; l.c = [l.c[0] - mx, l.c[1] - my]; }
+      x0 -= mx; x1 -= mx; y0 -= my; y1 -= my;
+      S.bounds = [x0, y0, x1, y1];
+      // 盘子：字外面留一圈井底，再加盘沿
+      // 竖屏：井底上下多留一些，盘子方一点，才填得满竖着的画面
+      const tall = aspect < 1.05, rw = tall ? 3.4 : 4.6, A = (x1 - x0) / 2 + (tall ? 1.1 : 1.5) + rw, B = (y1 - y0) / 2 + (tall ? 1.6 : 1.4) + rw;
+      const corner = Math.min(A, B) * .62, zr = 1.05, table = -.58;
+      const qlen = (B - corner) + corner * Math.PI / 2 + (A - corner), nq = Math.max(4, Math.round(qlen / 2.5));
+      S.plate = { A, B, corner, per: qlen / nq, zr, rw, table, amp: .2 };
+      // 焦散图的范围：字的范围，往影子那边（太阳的反方向）伸出去
+      const sx = -L[0] / L[2] * J.H * 1.6, sy = -L[1] / L[2] * J.H * 1.6;
+      S.CR = [Math.min(x0, x0 + sx) - 1.6, Math.min(y0, y0 + sy) - 1.6, Math.max(x1, x1 + sx) + 1.6, Math.max(y1, y1 + sy) + 1.6];
+      const cw = S.CR[2] - S.CR[0], ch = S.CR[3] - S.CR[1];
+      CN[0] = Math.min(1400, Math.max(256, Math.round(cw / .035))); CN[1] = Math.min(1024, Math.max(128, Math.round(CN[0] * ch / cw)));
+      // 光子一格一根：圆角边上聚出来的细亮线要够密的光线才画得出来
+      PN[0] = CN[0]; PN[1] = CN[1];
+      // 气泡：每个字三四颗，大的两毫米上下（一倍屏上也看得出是个小圈），放在笔画够粗的地方，高度在中段
+      S.bub = [];
+      for (const l of S.letters) {
+        const R = rng(l.g.ch.codePointAt(0) * 31 + l.idx * 7), start = S.bub.length;
+        const want = 3 + (R() < .5 ? 1 : 0);
+        for (let tries = 0; tries < 300 && S.bub.length - start < want; tries++) {
+          const gx = R() * l.g.w, gy = R() * l.g.h, d = l.g.sdf[Math.floor(gy) * l.g.w + Math.floor(gx)] * TEX, r = .06 + .15 * R() * R();
+          if (d < -.42 - r) S.bub.push({ x: l.ox + gx * TEX, y: l.oy + (l.g.h - gy) * TEX, z: J.H * (.25 + .5 * R()), r, li: S.letters.indexOf(l) });
+        }
+        l.bub = [start, S.bub.length - start];
+      }
+      S.bub = S.bub.slice(0, 32);
+      // 相机：斜着往下看盘子，焦距偏长（像产品照）；按画面比例退到整只盘子放得下
+      const portrait = aspect < 1.05;
+      const elev = (portrait ? 55 : 40) * Math.PI / 180, fov = (portrait ? 30 : 25) * Math.PI / 180, tanV = Math.tan(fov / 2);
+      const tgt = [0, portrait ? -.5 : -.8, 0];
+      const fwd = [0, Math.cos(elev), -Math.sin(elev)], right = [1, 0, 0], up = [0, Math.sin(elev), Math.cos(elev)];
+      const corners = [];
+      for (const sx2 of [-1, 1]) for (const sy2 of [-1, 1]) for (const z of [table, zr]) corners.push([sx2 * A, sy2 * B, z]);
+      const fitX = portrait ? 1.02 : .94, fitY = portrait ? .86 : .82;
+      let lo = 10, hi = 600;
+      for (let it = 0; it < 40; it++) {
+        const d = (lo + hi) / 2, pos = [tgt[0] - fwd[0] * d, tgt[1] - fwd[1] * d, tgt[2] - fwd[2] * d];
+        let ok = true;
+        for (const c of corners) {
+          const v = [c[0] - pos[0], c[1] - pos[1], c[2] - pos[2]];
+          const z = v[0] * fwd[0] + v[1] * fwd[1] + v[2] * fwd[2], x = (v[0] * right[0] + v[1] * right[1] + v[2] * right[2]) / z / tanV / aspect, y = (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / z / tanV;
+          if (Math.abs(x) > fitX || y > fitY || y < -fitY) { ok = false; break; }
+        }
+        if (ok) hi = d; else lo = d;
+      }
+      const d = hi;
+      cam = { pos: [tgt[0] - fwd[0] * d, tgt[1] - fwd[1] * d, tgt[2] - fwd[2] * d], fwd, right, up, tanV, focus: d };
+      // 窗户：两道竖棂的影子落在盘子左右两边外面，横档的影子落在盘子前头
+      // 窗户：盘子整个落在一格窗的光里；两道竖棂的影子在盘子左右两头外面，再往外各一条窄窄的光，然后是屋里的阴影；
+      // 横档的影子横在盘子前头。wx：桌上（y = 0）一点对应到窗户那面墙上的 x
+      const Yw = 75, k0 = Yw / L[1], wx = x => x + L[0] * k0;
+      const transZ = L[2] * (Yw + B + 5) / L[1];
+      S.win = [Yw, wx(-(A + 17)), wx(A + 26), wx(-(A + 7)), 6, 175, transZ, 2 * (A + 7)];
+      // 日光图管的范围：画面四个角的视线落到桌面上的地方（远处封个顶）
+      const pts = [[-A - 3, -B - 3], [A + 3, B + 3]];
+      for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const dv = [0, 1, 2].map(k => fwd[k] + right[k] * nx * tanV * aspect + up[k] * ny * tanV), tt = (table - cam.pos[2]) / dv[2];
+        if (tt > 0) pts.push([cam.pos[0] + dv[0] * Math.min(tt, 500), cam.pos[1] + dv[1] * Math.min(tt, 500)]);
+      }
+      const lx0 = Math.max(-260, Math.min(...pts.map(q => q[0])) - 4), lx1 = Math.min(260, Math.max(...pts.map(q => q[0])) + 4);
+      const ly0 = Math.max(-260, Math.min(...pts.map(q => q[1])) - 4), ly1 = Math.min(260, Math.max(...pts.map(q => q[1])) + 4);
+      S.LR = [lx0, ly0, lx1, ly1];
+      // 渲染分辨率：像素比封顶 1.5，总像素再封个顶（集成显卡也跑得动），静下来以后靠多帧累加把边缘磨干净
+      const dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.3e6 / (W * Hc)));
+      RW = Math.round(W * dpr); RH = Math.round(Hc * dpr);
+      cv.width = RW; cv.height = RH;
+      allocTargets();
+      bakeScene();
+      S.dirty = true; S.n = 0;
+    }
+    function allocTargets() {
+      const del = t => t && gl.deleteTexture(t), delF = f => f && gl.deleteFramebuffer(f);
+      [accT, P0, P1, cauA, cauB, cauC, aoT, ...jT].forEach(del); [accF, photonF, cauAF, cauBF, cauCF, jF, aoF].forEach(delF);
+      accT = tex(RW, RH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST); accF = fbo(accT);
+      // 果冻那一遍写出来的四张：起点要精确（透过果冻看盘子上的细花纹），用 32 位；其余半精度够了
+      jT = [tex(RW, RH, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST), tex(RW, RH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST), tex(RW, RH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST), tex(RW, RH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST)];
+      jF = fbo(...jT);
+      P0 = tex(PN[0], PN[1], gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST); P1 = tex(PN[0], PN[1], gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST); photonF = fbo(P0, P1);
+      cauA = tex(CN[0], CN[1], gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST); cauAF = fbo(cauA);
+      cauB = tex(CN[0], CN[1], gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.NEAREST); cauBF = fbo(cauB);
+      cauC = tex(CN[0], CN[1], gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, gl.LINEAR_MIPMAP_LINEAR); cauCF = fbo(cauC);
+      aoT = tex(CN[0], CN[1], gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR); aoF = fbo(aoT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    function uploadAtlas() {
+      const G = glyphCache;
+      if (sdfT) gl.deleteTexture(sdfT);
+      sdfT = tex(G.AW, G.AH, gl.R16F, gl.RED, gl.FLOAT, gl.LINEAR, G.data);
+    }
+
+    // 每帧的字母参数：变形以后的范围、距离场折扣、气泡的位置（按同一套变形往前推）
+    const U = { LA: new Float32Array(48), LT: new Float32Array(48), LK: new Float32Array(48), LB: new Float32Array(48), LD: new Float32Array(48), LP: new Float32Array(48), LS: new Float32Array(48), Bub: new Float32Array(128) };
+    function packLetters() {
+      const G = glyphCache;
+      S.letters.forEach((l, i) => {
+        const b = l.b, g = l.g, o = i * 4;
+        U.LA.set([l.ox, l.oy, l.c[0], l.c[1]], o);
+        U.LT.set([g.ax / G.AW, g.ay / G.AH, 1 / (TEX * G.AW), 1 / (TEX * G.AH)], o);
+        U.LK.set([g.w * TEX, g.h * TEX, l.bub[0], l.bub[1]], o);
+        const bul = 1 + Math.max(0, b.q) * .7, hw = (l.ink[2] - l.ink[0]) / 2 * bul + Math.abs(b.sx) + .3 + Math.abs(b.tw) * 4, hh = (l.ink[3] - l.ink[1]) / 2 * bul + Math.abs(b.sy) + .3 + Math.abs(b.tw) * 4;
+        U.LB.set([l.c[0] - hw, l.c[1] - hh, l.c[0] + hw, l.c[1] + hh], o);
+        U.LD.set([b.sx, b.sy, b.q, b.tw], o);
+        U.LP.set([b.px, b.py, b.dent, 1.25], o);
+        // 变形越大，距离场越不准：步子打个折，免得穿过去
+        const slope = (Math.hypot(b.sx, b.sy) * 1.5 + Math.abs(b.tw) * 4) / (J.H * (1 - b.q)) + b.dent * .9;
+        const k = Math.min(1 - Math.max(0, b.q), 1 / (1 + Math.max(0, b.q) * .7)) / Math.sqrt(1 + slope * slope);
+        U.LS.set([l.sig[0], l.sig[1], l.sig[2], .82 * Math.min(1, k)], o);
+      });
+      S.bub.forEach((bb, j) => {
+        const l = S.letters[bb.li], b = l.b, H = J.H * (1 - b.q), h = bb.z / J.H, f = h * h * (3 - 2 * h);
+        const bul = 1 + b.q * (.25 + 1.5 * h * (1 - h));
+        let vx = (bb.x - l.c[0]) * bul, vy = (bb.y - l.c[1]) * bul;
+        const a = b.tw * f, ca = Math.cos(a), sa = Math.sin(a);
+        [vx, vy] = [ca * vx - sa * vy, sa * vx + ca * vy];
+        U.Bub.set([vx + l.c[0] + b.sx * f, vy + l.c[1] + b.sy * f, bb.z * H / J.H, bb.r], j * 4);
+      });
+    }
+    function setCommon(q) {
+      const u = q.u;
+      gl.uniform1i(u.uN, S.letters.length);
+      gl.uniform4fv(u.uLA, U.LA); gl.uniform4fv(u.uLT, U.LT); gl.uniform4fv(u.uLK, U.LK); gl.uniform4fv(u.uLB, U.LB);
+      gl.uniform4fv(u.uLD, U.LD); gl.uniform4fv(u.uLP, U.LP); gl.uniform4fv(u.uLS, U.LS);
+      gl.uniform4f(u.uJ, J.H, J.rt, J.rb, J.draft);
+      gl.uniform3fv(u.uL, L);
+      gl.uniform2f(u.uSdfPx, glyphCache.AW, glyphCache.AH);
+      gl.uniform1i(u.uSteps, 96); gl.uniform1i(u.uStepsIn, 48); gl.uniform1i(u.uFour, 4); gl.uniform1i(u.uLegs, 2);
+      gl.uniform3f(u.uSunC, 3.3, 2.95, 2.5); gl.uniform3f(u.uSkyC, .78, .9, 1.12); gl.uniform3f(u.uRoomC, .78, .7, .6);
+      gl.uniform4fv(u.uLR, S.LR);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sdfT); gl.uniform1i(u.uSdf, 0);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, lightT); gl.uniform1i(u.uLight, 3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, envT); gl.uniform1i(u.uEnv, 4);
+    }
+
+    function causticPass() {
+      // 1. 光子
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, photonF);
+      gl.viewport(0, 0, PN[0], PN[1]);
+      gl.useProgram(P.photon.p);
+      setCommon(P.photon);
+      gl.uniform4fv(P.photon.u.uCR, S.CR);
+      gl.uniform2f(P.photon.u.uPN, PN[0], PN[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 2. 网格落到盘面上，聚光
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cauAF);
+      gl.viewport(0, 0, CN[0], CN[1]);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(gl.FUNC_ADD);
+      gl.useProgram(P.mesh.p);
+      const mu = P.mesh.u;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P0); gl.uniform1i(mu.uP0, 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, P1); gl.uniform1i(mu.uP1, 2);
+      gl.uniform2i(mu.uPNi, PN[0], PN[1]); gl.uniform4fv(mu.uCR, S.CR); gl.uniform2f(mu.uCN, CN[0], CN[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, (PN[0] - 1) * (PN[1] - 1) * 6);
+      gl.disable(gl.BLEND);
+      // 3. 两遍模糊，第一遍顺手并进“被挡掉的直射光”
+      gl.useProgram(P.blur.p);
+      const bu = P.blur.u;
+      gl.uniform2f(bu.uCN, CN[0], CN[1]); gl.uniform2f(bu.uPN, PN[0], PN[1]);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P0); gl.uniform1i(bu.uHit, 1);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cauBF);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cauA); gl.uniform1i(bu.uSrc, 0);
+      gl.uniform2f(bu.uDir, 1, 0); gl.uniform1i(bu.uFirst, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, cauCF);
+      gl.bindTexture(gl.TEXTURE_2D, cauB);
+      gl.uniform2f(bu.uDir, 0, 1); gl.uniform1i(bu.uFirst, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 糊开的光斑（多级缩略）是从字脚漏出来的那片光
+      gl.bindTexture(gl.TEXTURE_2D, cauC); gl.generateMipmap(gl.TEXTURE_2D);
+      // 4. 果冻旁边的遮蔽
+      gl.bindFramebuffer(gl.FRAMEBUFFER, aoF);
+      gl.useProgram(P.aob.p);
+      setCommon(P.aob);
+      gl.uniform4fv(P.aob.u.uCR, S.CR); gl.uniform2f(P.aob.u.uCN, CN[0], CN[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // 子像素抖动：Halton(2,3)
+    const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+    function camU(u, jit) {
+      gl.uniform3fv(u.uCam, cam.pos); gl.uniform3fv(u.uCX, cam.right); gl.uniform3fv(u.uCY, cam.up); gl.uniform3fv(u.uCZ, cam.fwd);
+      gl.uniform2f(u.uRes, RW, RH); gl.uniform2f(u.uJit, jit[0], jit[1]);
+      gl.uniform1f(u.uTanV, cam.tanV); gl.uniform1f(u.uPix, 2 * cam.tanV / RH); gl.uniform1f(u.uFocus, cam.focus);
+    }
+    function mainPass(weight, jit) {
+      // 1. 果冻：每个像素碰没碰到果冻，折射、反射以后接着要追的光线，写进四张贴图
+      gl.disable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, jF);
+      gl.viewport(0, 0, RW, RH);
+      const qj = P.jelly, uj = qj.u;
+      gl.useProgram(qj.p);
+      setCommon(qj);
+      camU(uj, jit);
+      gl.uniform4fv(uj.uBub, U.Bub);
+      gl.uniform1i(uj.uEnter, 3); gl.uniform1f(uj.uHaze, .1);
+      gl.uniform4fv(uj.uJB, [S.bounds[0] - 2, S.bounds[1] - 2, S.bounds[2] + 2, S.bounds[3] + 2]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // 2. 盘子、桌子：把那几条光线追完，按权重累加
+      gl.bindFramebuffer(gl.FRAMEBUFFER, accF);
+      gl.viewport(0, 0, RW, RH);
+      if (weight < 1) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, weight); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); }
+      const q = P.surf, u = q.u;
+      gl.useProgram(q.p);
+      setCommon(q);
+      camU(u, jit);
+      gl.uniform4fv(u.uCR, S.CR);
+      plateU(u);
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, paintT); gl.uniform1i(u.uPaint, 5);
+      gl.uniform2f(u.uPaintPx, PAINT[0], PAINT[1]);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cauC); gl.uniform1i(u.uCau, 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, woodT); gl.uniform1i(u.uWood, 2);
+      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, aoT); gl.uniform1i(u.uAoJ, 10);
+      jT.forEach((t, i) => { gl.activeTexture(gl.TEXTURE6 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u['uJ' + i], 6 + i); });
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.BLEND);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    function showPass() {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, RW, RH);
+      gl.useProgram(P.show.p);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, accT); gl.uniform1i(P.show.u.uAcc, 0);
+      gl.uniform2f(P.show.u.uRes, RW, RH); gl.uniform1f(P.show.u.uExpo, .62); gl.uniform1f(P.show.u.uFrame, S.frame % 64);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    /* ======================= 手指 ======================= */
+    function rayAt(cx, cy) {
+      const r = cv.getBoundingClientRect(), nx = ((cx - r.left) / r.width) * 2 - 1, ny = 1 - ((cy - r.top) / r.height) * 2;
+      const a = W / Hc, d = [0, 0, 0];
+      for (let k = 0; k < 3; k++) d[k] = cam.fwd[k] + cam.right[k] * nx * cam.tanV * a + cam.up[k] * ny * cam.tanV;
+      const m = Math.hypot(...d);
+      return { o: cam.pos, d: d.map(v => v / m) };
+    }
+    function glyphCPU(l, x, y) {
+      const g = l.g, gx = (x - l.ox) / TEX - .5, gy = g.h - (y - l.oy) / TEX - .5;
+      if (gx < 0 || gy < 0 || gx > g.w - 1 || gy > g.h - 1) return CLAMP;
+      const ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy, w = g.w;
+      const s = g.sdf, i0 = iy * w + ix, i1 = Math.min(g.h - 1, iy + 1) * w + ix, dx = ix < w - 1 ? 1 : 0;
+      return ((s[i0] * (1 - fx) + s[i0 + dx] * fx) * (1 - fy) + (s[i1] * (1 - fx) + s[i1 + dx] * fx) * fy) * TEX;
+    }
+    // 指着的是哪个字：从上往下几层水平面上找，先碰到的那个；没碰到字就算点在盘子上
+    function pick(cx, cy) {
+      const { o, d } = rayAt(cx, cy);
+      for (const zf of [1.05, .8, .55, .3, .08]) {
+        const z = J.H * zf, t = (z - o[2]) / d[2], x = o[0] + d[0] * t, y = o[1] + d[1] * t;
+        for (const l of S.letters) {
+          const h = Math.min(1, zf), f = h * h * (3 - 2 * h);
+          const rx = x - l.b.sx * f, ry = y - l.b.sy * f;
+          if (glyphCPU(l, rx, ry) < .12) return { l, x: rx, y: ry };
+        }
+      }
+      const t = (0 - o[2]) / d[2];
+      return { l: null, x: o[0] + d[0] * t, y: o[1] + d[1] * t };
+    }
+    const touch = { id: null, l: null, t0: 0, x0: 0, y0: 0, wx: 0, wy: 0, moved: 0 };
+    function kick(l, x, y, power = 1) {
+      // 戳一下：手指按下去那一下已经把它压扁了一点，一松开整块往上弹（往拉长的方向给一个速度，拉高将近两成），
+      // 再上下、前后左右晃好一阵；戳在字的哪一边，顶面就往另一边甩
+      const b = l.b, w = Math.max(1, (l.ink[2] - l.ink[0]) / 2), h = Math.max(1, (l.ink[3] - l.ink[1]) / 2);
+      const ox = (x - l.c[0]) / w, oy = (y - l.c[1]) / h;
+      const sx = Math.random() < .5 ? -1 : 1;
+      b.vq = Math.min(b.vq, 0) - 6 * power;
+      b.vx += (-ox * 10 + sx * (6 + Math.random() * 4)) * power;
+      b.vy += (-oy * 8 + 5 + Math.random() * 4) * power;
+      b.vt += (ox * oy * 1.5 + (Math.random() - .5) * 1.2) * power;
+      wake();
+    }
+    cv.addEventListener('pointerdown', e => {
+      if (!S.live) return;
+      const hit = pick(e.clientX, e.clientY);
+      touch.id = e.pointerId; touch.l = hit.l; touch.t0 = performance.now(); touch.x0 = e.clientX; touch.y0 = e.clientY; touch.moved = 0;
+      if (hit.l) {
+        const b = hit.l.b;
+        b.press = 1; b.pt = 0; b.px = hit.x; b.py = hit.y; b.dragX = 0; b.dragY = 0;
+        touch.wx = hit.x; touch.wy = hit.y;
+        try { cv.setPointerCapture(e.pointerId); } catch {}
+        wake();
+      }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (e.pointerId !== touch.id || !touch.l) return;
+      touch.moved = Math.max(touch.moved, Math.hypot(e.clientX - touch.x0, e.clientY - touch.y0));
+      // 按着拖：顶面跟着手指错过去（底面粘着盘子不动），最多错一厘米多一点
+      const { o, d } = rayAt(e.clientX, e.clientY), t = (J.H - o[2]) / d[2];
+      const x = o[0] + d[0] * t, y = o[1] + d[1] * t, b = touch.l.b;
+      const dx = (x - touch.wx) * .55, dy = (y - touch.wy) * .55, m = Math.hypot(dx, dy), lim = 1.3;
+      b.dragX = m > lim ? dx / m * lim : dx; b.dragY = m > lim ? dy / m * lim : dy;
+      wake();
+    });
+    const release = e => {
+      if (e.pointerId !== touch.id) return;
+      const l = touch.l, dt = performance.now() - touch.t0;
+      if (l) {
+        const b = l.b;
+        // 快快地点一下当“戳”；按久了就是压下去再松手，压得越实弹得越高
+        if (dt < 220 && touch.moved < 8) { b.press = 0; kick(l, b.px, b.py, 1); }
+        else { b.vq -= 1.2 * b.pt; b.press = 0; }
+        b.pt = 0;
+      } else if (e.type === 'pointerup' && touch.moved < 8) {
+        // 点在盘子上：整盘轻轻震一下，离得近的字晃得多
+        const hit = pick(e.clientX, e.clientY);
+        for (const k of S.letters) {
+          const dd = Math.hypot(k.c[0] - hit.x, k.c[1] - hit.y), p = Math.max(.15, .55 - dd * .03);
+          k.b.vx += (k.c[0] - hit.x) / (dd + 1) * 5 * p; k.b.vy += (k.c[1] - hit.y) / (dd + 1) * 5 * p; k.b.vq += .9 * p;
+        }
+        wake();
+      }
+      touch.id = null; touch.l = null;
+    };
+    cv.addEventListener('pointerup', release);
+    cv.addEventListener('pointercancel', release);
+    // 键盘：回车、空格戳一下下一个字母
+    let kbd = 0;
+    cv.addEventListener('keydown', e => {
+      if ((e.key === 'Enter' || e.key === ' ') && S.letters.length) {
+        e.preventDefault();
+        const l = S.letters[kbd++ % S.letters.length];
+        kick(l, l.c[0] + (Math.random() - .5), l.c[1] + (Math.random() - .5), 1);
+      }
+    });
+
+    // 测试用：读字母的弹簧状态、算某个字母在屏幕上的位置（自动化测试按真实指针戳它）
+    window.__jellyDbg = {
+      state() { return S.letters.map(l => [l.b.sx, l.b.sy, l.b.q, l.b.tw, l.b.dent].map(v => +v.toFixed(4))); },
+      letterAt(i) { const l = S.letters[i], r = cv.getBoundingClientRect(); const p = [l.c[0], l.c[1], J.H]; const v = p.map((x, k) => x - cam.pos[k]); const z = v[0] * cam.fwd[0] + v[1] * cam.fwd[1] + v[2] * cam.fwd[2]; const x = (v[0] * cam.right[0] + v[1] * cam.right[1] + v[2] * cam.right[2]) / z / cam.tanV / (W / Hc), y = (v[0] * cam.up[0] + v[1] * cam.up[1] + v[2] * cam.up[2]) / z / cam.tanV; return [r.left + (x + 1) / 2 * r.width, r.top + (1 - y) / 2 * r.height]; },
+    };
+
+    /* ======================= 主循环 ======================= */
+    let visible = true, raf = 0, last = 0, built = false, fontsOK = false, baked = false;
+    S.frame = 0; S.n = 0;
+    function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; if (visible) wake(); }), { rootMargin: '40px 0px' }).observe(stage);
+    new ResizeObserver(() => { if (built) { const r = stage.getBoundingClientRect(); if (Math.round(r.width) !== W || Math.round(r.height) !== Hc) { build(); wake(); } } }).observe(stage);
+    // 字体最多等两秒；中文名就等思源黑体
+    const want = [`800 100px "Baloo 2"`];
+    if (CJK.test(BRAND)) want.push(`700 100px "Noto Sans SC"`);
+    Promise.race([Promise.all(want.map(f => document.fonts.load(f, BRAND))), new Promise(r => setTimeout(r, 2000))]).catch(() => {}).then(() => { fontsOK = true; wake(); });
+    function frame(now) {
+      raf = 0;
+      if (gl.isContextLost()) return;
+      if (failed) { fallback(); return; }
+      if (!baked) {
+        // 烤贴图用的几个小 program 先编好：字体一到就烤桌面、算字形、烤光，这些和大的两段的编译叠在一起做
+        const small = progsReady(['wood', 'envb', 'lightb', 'paintb']);
+        if (failed) { fallback(); return; }
+        if (small && fontsOK) { bakeWood(); makeGlyphs(); uploadAtlas(); baked = true; build(); built = true; stat.prep = performance.now() - stat.t0; }
+        raf = requestAnimationFrame(frame); return;
+      }
+      if (!progsReady()) { if (failed) fallback(); else raf = requestAnimationFrame(frame); return; }
+      if (!visible) return;
+      const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      S.frame++;
+      const moving = stepBodies(dt);
+      if (moving || S.dirty) {
+        packLetters();
+        causticPass();
+        // 动着的时候新的一帧占一半（边缘留一点点拖影，像快门），静下来以后逐帧平均
+        mainPass(S.dirty || !S.shown ? 1 : .55, [halton(S.frame % 61 + 1, 2) - .5, halton(S.frame % 61 + 1, 3) - .5]);
+        S.n = 1; S.dirty = false;
+      } else if (S.n < 40) {
+        S.n++;
+        const j = [halton(S.n, 2) - .5, halton(S.n, 3) - .5];
+        mainPass(1 / S.n, j);
+      } else { stat.settled = stat.settled || performance.now() - stat.t0; return; }
+      showPass();
+      if (!S.shown) {
+        S.shown = true; S.live = true;
+        cv.classList.add('on');
+        stat.first = performance.now() - stat.t0;
+        setTimeout(ready, 60);
+        // 刚端上桌：盘子放下那一下，字轻轻晃几下（减少动态时不晃）
+        if (!REDUCED) S.letters.forEach((l, i) => { l.b.vx += (i % 2 ? 1 : -1) * 2.2; l.b.vy += 1.6; l.b.vq += .5; });
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    wake();
+    setTimeout(() => { if (!S.shown) ready(); }, 6000);
+    // 显卡上下文丢了又回来（显卡重置、开的页面太多）：着色器、贴图都没了，从编译、烤贴图重新来一遍，字的弹簧状态留着
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); });
+    cv.addEventListener('webglcontextrestored', () => {
+      P = makeProgs(); failed = false; baked = false; built = false;
+      // 扩展也要重新开
+      gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_float_blend'); gl.getExtension('KHR_parallel_shader_compile');
+      gl.bindVertexArray(gl.createVertexArray());
+      woodT = sdfT = envT = lightT = paintT = accT = accF = P0 = P1 = photonF = cauA = cauB = cauC = cauAF = cauBF = cauCF = aoT = aoF = jF = null; jT = []; PAINT[1] = 0;
+      wake();
+    });
+
+    // 开不了 WebGL2（或者着色器编不过）：画一张静态的
+    function fallback() {
+      if (stage.querySelector('.still')) return;
+      const r = stage.getBoundingClientRect(), c = document.createElement('canvas'), dpr = Math.min(devicePixelRatio || 1, 2);
+      c.className = 'still'; c.width = r.width * dpr; c.height = r.height * dpr;
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', cv.getAttribute('aria-label'));
+      cv.style.display = 'none';
+      stage.append(c);
+      const g = c.getContext('2d'), w = r.width, h = r.height;
+      g.scale(dpr, dpr);
+      const bg = g.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#c9a27a'); bg.addColorStop(.5, '#a37854'); bg.addColorStop(1, '#6f4b31');
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      const pw = Math.min(w * .82, h * 1.9), ph = pw * .42, px = (w - pw) / 2, py = h * .52 - ph / 2;
+      g.save(); g.shadowColor = 'rgba(40,24,10,.45)'; g.shadowBlur = 30; g.shadowOffsetY = 18;
+      g.fillStyle = '#efece6'; g.beginPath(); g.roundRect(px, py, pw, ph, ph * .4); g.fill(); g.restore();
+      g.fillStyle = '#f8f6f2'; g.beginPath(); g.roundRect(px + ph * .2, py + ph * .2, pw - ph * .4, ph * .6, ph * .25); g.fill();
+      const cols = ['rgba(200,20,40,.78)', 'rgba(240,120,10,.78)', 'rgba(90,170,30,.78)', 'rgba(120,40,150,.78)', 'rgba(235,200,20,.8)', 'rgba(30,110,210,.78)'];
+      const chars = [...BRAND];
+      let fs = ph * .5;
+      g.font = `800 ${fs}px "Baloo 2", "Microsoft YaHei", sans-serif`;
+      const tw = g.measureText(BRAND).width;
+      if (tw > pw - ph * .6) { fs *= (pw - ph * .6) / tw; g.font = `800 ${fs}px "Baloo 2", "Microsoft YaHei", sans-serif`; }
+      let x = w / 2 - g.measureText(BRAND).width / 2;
+      g.textBaseline = 'middle';
+      chars.forEach((ch, i) => {
+        g.fillStyle = cols[i % cols.length]; g.fillText(ch, x, h * .52);
+        g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.strokeText(ch, x, h * .52 - 1);
+        x += g.measureText(ch).width;
+      });
+      ready();
+    }
+  })();
+</script>
+
+<main class="lib" aria-labelledby="lib-h">
+  <h2 id="lib-h">元素库</h2>
+  <div class="grid">
+    <section class="spec" id="tabs" data-part="tabs">
+      <header><h3>果冻标签栏</h3><span>Jelly Tabs</span></header>
+      <div class="demo">
+        <div class="jelly jtab-wrap">
+          <canvas class="fx"></canvas>
+          <div class="jtab" role="tablist" aria-label="内容分类">
+            <button type="button" role="tab" aria-selected="true">推荐</button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1">关注</button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1">附近</button>
+            <button type="button" role="tab" aria-selected="false" tabindex="-1">收藏</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="progress" data-part="progress">
+      <header><h3>胶囊进度条</h3><span>Capsule Progress</span></header>
+      <div class="demo">
+        <div class="jelly jpg-wrap">
+          <canvas class="fx"></canvas>
+          <div class="jpg">
+            <div class="jpg-top"><span class="jpg-t">正在上传 4 张照片</span><span class="jpg-v">38%</span></div>
+            <div class="jpg-tube" role="progressbar" aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="38"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="react" data-part="react">
+      <header><h3>软糖表情回应</h3><span>Gummy Reactions</span></header>
+      <div class="demo">
+        <div class="jelly jrx">
+          <canvas class="fx"></canvas>
+          <span class="jrx-pair">
+            <button class="jrx-b" type="button" data-shape="heart" data-flavor="cherry" aria-pressed="false" aria-label="喜欢"><span class="jrx-g"></span><span class="jrx-n">128</span></button>
+            <button class="jrx-b" type="button" data-shape="star" data-flavor="lemon" aria-pressed="true" aria-label="收藏"><span class="jrx-g"></span><span class="jrx-n">46</span></button>
+          </span>
+          <span class="jrx-pair">
+            <button class="jrx-b" type="button" data-shape="smile" data-flavor="orange" aria-pressed="false" aria-label="哈哈"><span class="jrx-g"></span><span class="jrx-n">32</span></button>
+            <button class="jrx-b" type="button" data-shape="flower" data-flavor="berry" aria-pressed="false" aria-label="送花"><span class="jrx-g"></span><span class="jrx-n">9</span></button>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="button" data-part="button">
+      <header><h3>果冻按钮</h3><span>Jelly Button</span></header>
+      <div class="demo">
+        <div class="jelly jb-set">
+          <canvas class="fx"></canvas>
+          <button class="jb" type="button" data-flavor="cherry"><span class="jb-l">加入购物车</span></button>
+          <button class="jb round" type="button" data-flavor="grape" aria-label="收藏"><svg class="jb-l" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3l-1.3-1.2C6 14.9 3 12.1 3 8.7 3 6 5.1 4 7.7 4c1.5 0 3 .7 4.3 1.9C13.3 4.7 14.8 4 16.3 4 18.9 4 21 6 21 8.7c0 3.4-3 6.2-7.7 10.4z"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="switch" data-part="switch">
+      <header><h3>弹性开关</h3><span>Jelly Switch</span></header>
+      <div class="demo">
+        <div class="jelly jsw-list">
+          <canvas class="fx"></canvas>
+          <div class="jsw-row"><button class="jsw" type="button" role="switch" aria-checked="true" aria-labelledby="jsw-a"></button><span id="jsw-a">到货提醒</span></div>
+          <div class="jsw-row"><button class="jsw" type="button" role="switch" aria-checked="false" aria-labelledby="jsw-b"></button><span id="jsw-b">夜间模式</span></div>
+          <div class="jsw-row"><button class="jsw" type="button" role="switch" aria-checked="true" aria-labelledby="jsw-c"></button><span id="jsw-c">自动播放</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="badge" data-part="badge">
+      <header><h3>数字角标</h3><span>Gummy Badge</span></header>
+      <div class="demo">
+        <div class="jelly jbg-wrap">
+          <canvas class="fx"></canvas>
+          <button class="jbg" type="button" data-icon="bag" data-flavor="cherry" data-label="购物车，{n} 件商品" aria-label="购物车，3 件商品"><span class="jbg-icon"></span><span class="jbg-dot"><span class="jbg-n">3</span></span></button>
+          <button class="jbg" type="button" data-icon="bell" data-flavor="orange" data-label="{n} 条新消息" aria-label="12 条新消息"><span class="jbg-icon"></span><span class="jbg-dot"><span class="jbg-n">12</span></span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="toast" data-part="toast">
+      <header><h3>弹出提示</h3><span>Jelly Toast</span></header>
+      <div class="demo">
+        <div class="jelly jts">
+          <canvas class="fx"></canvas>
+          <div class="jts-msg" role="status" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span>已保存到相册</span></div>
+          <button class="jts-go" type="button">保存这张照片</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="flavor" data-part="flavor">
+      <header><h3>口味选择</h3><span>Flavor Picker</span></header>
+      <div class="demo">
+        <div class="jelly jfl-wrap">
+          <canvas class="fx"></canvas>
+          <div class="jfl" role="radiogroup" aria-label="口味">
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-flavor="cherry" aria-label="樱桃"></button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-flavor="orange" aria-label="香橙"></button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-flavor="lime" aria-label="青柠"></button>
+            <button type="button" role="radio" aria-checked="true" data-flavor="grape" aria-label="葡萄"></button>
+            <button type="button" role="radio" aria-checked="false" tabindex="-1" data-flavor="lemon" aria-label="柠檬"></button>
+          </div>
+          <p class="jfl-name">口味<b>葡萄</b></p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>057 · 果冻</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，粘进一张空页面就能跑）。
+  // 代码 = 这一格的 HTML（页面刚加载时的原样）+ 果冻底子（jelly-lib 的样式和渲染器）+ 这一格自己的样式和脚本
+  (() => {
+    const ACTS = '<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span>';
+    document.querySelectorAll('.spec > header').forEach(h => h.insertAdjacentHTML('beforeend', ACTS));
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const fonts = document.getElementById('font-css').href;
+    // 单独拿出去：麻布色的底（和瓷砖外面那圈一样），东西居中；盒子一律按边框算宽，粘进哪张页面都不会撑出滚动条
+    const page = [
+      '*, *::before, *::after { box-sizing: border-box; }',
+      'body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 16px; background: #e4ddd2; color: #2a2521; font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }',
+      'body > .jelly { width: min(100%, 640px); }',
+    ].join(String.fromCharCode(10));
+    const code = (sp, raw) => {
+      const part = sp.dataset.part;
+      return `<link rel="stylesheet" href="${fonts}">\n\n<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${page}\n\n${pick('style', ['jelly-lib', part])}\n</style>\n\n<script>\n${pick('script', ['jelly-lib', part])}\n</` + 'script>\n';
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__jellyCode = id => { const sp = document.getElementById(id); return sp && sp._code(); };   // 测试时取每一格的代码
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML;
+      sp._code = () => code(sp, raw);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(sp, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="jelly-lib">
+  /* 果冻元素共用的渲染器（JellyLib）。整页只用一个看不见的 WebGL2 画布（浏览器同时能开的 WebGL 画布有上限）：
+     每一格一块 2D 画布，动着的时候在共用画布上算、拷过去；静下来再补几遍抖过的采样磨干净边缘，然后就不画了，
+     滚出视口也不画，整页都静了连 rAF 都停。
+     一格就是一张照片：格子里平放着一块上了釉的白瓷砖（有厚度，边上倒圆，在格子底上投一道影子），
+     砖面上是钴蓝的釉下彩、压出来的槽，果冻搁在砖上。几乎正上方往下看（视线往画面上方斜一点，正对着人的那面壁露出一条），
+     单位是 CSS 像素，砖面是 z = 0。
+     光：窗在画面左上方，下午的太阳从窗外斜照进来，高 24° 上下，果冻的影子长长地落在右下。窗棂、窗外的叶子在砖面上投下软的影子；
+     釉是亮的，照得出那扇窗（相机按有限远算，砖面上每一点映的方向不一样，一扇窗映成一块带窗棂的亮斑），釉面有起伏和橘皮，
+     映出来的窗棂是弯的。每一格算三遍：
+       1. 光子：每个 CSS 像素 2×2 根光线从太阳那边打下来，碰到果冻就折射进去，按路程吸收（路越长颜色越深），
+          从底下落到瓷面或者从侧面折射出去再落下；记下落点、透过多少光、直射有没有被挡、脚下的遮蔽。
+       2. 光斑：光线网格按落点画成三角形，原来的面积除以落点的面积就是聚光的倍数——影子里带颜色的光斑和亮线，比没挡的瓷面还亮。
+       3. 看：视线碰到果冻 → 菲涅尔反射窗和屋里 + 折射进去，在里面走、碰到封着的小气泡，从底下看到瓷面或者从侧面出去看到旁边的瓷；
+          明胶有一点浑，透过去看到的花纹微微糊，里面迎着光的地方透着一层柔光。瓷面 = 釉色 × 钴料（按浓淡算颜色，
+          浓的地方发紫发黑，有结晶的小黑点，边上往釉里洇开一圈）× 受光 + 釉面反光。
+     看的那一遍按设备像素算，动着的时候每帧两个采样，静下来再分几帧补到十几个（每次子像素抖一下），边缘、圆角上的亮线不起台阶。
+     JellyLib.add(画布, { bodies, layout(w, h), tick(dt), art(g, w, h, C), relief(g, w, h, C), artKey(), tube(), light(tile) }) 返回一个把手，.wake() 让它重画。
+     art 画瓷上的釉下彩：画的是钴料的浓淡（C 里的笔，叠着画会更浓）；relief 画瓷面的凹凸（灰度，128 是平的，越黑越凹）。
+     JellyLib.tile(把手) 返回瓷砖在画布里的范围 [左, 上, 右, 下]；light(tile) 可以挪窗棂影子的位置（竖棂过哪一点 mx my、横档在哪 ty，都按砖的比例）。
+     JellyLib.body({ type, x, y, hx, hy, r, h, re, dome, sig }) 一块果冻：type 0 圆角方块、1 圆、2 心、3 星、4 小花、5 带尾巴的气泡、
+     6 笑脸、7 玻璃管里的一段；x y 中心，hx hy 半宽半高，r 圆角，h 高，re 边上翻圆的宽度，dome 顶面中间鼓起多少，sig 吸收系数（JellyLib.flavor('cherry')）。
+     tx ty 是位置的目标（弹簧拉过去），tq 压扁的目标（负的是拉高），ts 大小的目标；press / release / kick 是手指按、松、戳 */
+  const JellyLib = (() => {
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 口味：每厘米的吸收系数（和主图那盘果冻同一套）。一个 CSS 像素当 0.1 厘米算：二十来像素厚的果冻颜色够正，底下的花纹也透得过来
+    const FLAVOR = { cherry: [.1, 1.6, 1.3], orange: [.05, .62, 2], lime: [.78, .44, 2.1], grape: [.62, 1.95, .42], lemon: [.03, .15, 1.45], berry: [1.55, .55, .12], peach: [.05, .5, 1.05], clear: [.1, .05, .03] };
+    const flavor = k => (FLAVOR[k] || FLAVOR.cherry).map(v => v * .1);
+    // 指向太阳：画面左上方（y 朝下，负的是往画面上方），下午的太阳，高 24° 上下，影子往右下拖出两倍多高那么长。
+    // 扁的果冻块：穿进去的光大半在里面全反射、落在自己脚底下（圆边聚成一道道亮线），白瓷把它反上来，在果冻里来回走，
+    // 从脚边漏出去——所以果冻脚下、影子那一侧贴着一圈带颜色的亮光，比没挡的瓷面还亮；再往外是一层被明胶往前散开的淡色光
+    const L = (() => { const v = [-.52, -.75, .405], m = Math.hypot(...v); return v.map(x => x / m); })();
+    // 窗在哪个方向（从砖面往外看）：和太阳同一侧，低一点
+    const WC = (() => { const v = [-.36, -.7, .62], m = Math.hypot(...v); return v.map(x => x / m); })();
+    const RELH = 4, PS = 2;
+    // 瓷砖：离格子边多远、圆角、边上倒圆的宽度、厚度
+    const TILE = { side: 9, top: 4, r: 12, bev: 3, th: 7 };
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const gl = /[?&]nogl\b/.test(location.search) ? null : cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false });
+    // 四段着色器（光子、光斑网格、看、出图）各自不大，在后台同时编；每段里重的函数都只有一两处调用（D3D 的编译器会把每处调用整段内联）。
+    // 循环上限都是 uniform，免得被整段展开
+    const GL_HEAD = `#version 300 es
+precision highp float; precision highp int;
+uniform vec2 uSize;
+uniform float uTop, uPS;
+uniform int uNB, uSteps, uRef, uFour, uIn;
+uniform vec4 uB0[6], uB1[6], uB2[6], uB3[6], uB4[6], uBR[6];
+uniform vec4 uTube;
+uniform vec3 uL;
+uniform sampler2D uShp;
+const float KT = .2;
+float smin(float a, float b, float k) { float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+float fres(float c) { return .02 + .98 * pow(1. - clamp(c, 0., 1.), 5.); }
+// 心、星、小花：按半径 1 烤好的表（r 距离场，g 中间鼓起来的样子），查一次两样都有
+vec2 shp(int ty, vec2 u) {
+  vec2 c = clamp(u, -1.25, 1.25);
+  vec2 t = textureLod(uShp, vec2((float(ty - 2) + c.x / 2.6 + .5) / 3., c.y / 2.6 + .5), 0.).rg;
+  return vec2(t.r + length(u - c), t.g);
+}
+// 第 i 块的二维形状（负的在里面）和鼓起来的那一份（0 到 1）。p 相对中心、没变形，y 朝下。
+// 鼓起来按“枕头”算：中间高、往边上慢慢低下去，处处光滑；按距离场鼓会沿着中轴起一道 X 形的棱，看着像切了面的硬糖
+vec2 shapeB(int i, vec2 p) {
+  vec4 B0 = uB0[i], B1 = uB1[i];
+  int ty = int(B1.w + .5);
+  vec2 hs = B0.zw;
+  float r = B1.x;
+  if (ty == 1 || ty == 6) return vec2(length(p) - hs.x, max(0., 1. - dot(p, p) / (hs.x * hs.x)));
+  if (ty >= 2 && ty <= 4) { vec2 s = shp(ty, p / hs.x); return vec2(s.x * hs.x - (ty == 2 ? r : 0.), s.y); }
+  vec2 q = abs(p) - hs + r, e = min(abs(p) / hs, 1.);
+  float d = min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r;
+  // 方块的鼓：等高线是圆角方（四次的超椭圆），不会在对角线上起鞍，映出来的窗不会扭成 X
+  e *= e;
+  if (ty == 5) {
+    // 气泡左下角拖一个小尾巴
+    vec2 a = vec2(-hs.x * .5, hs.y - 7.), pa = p - a, ba = vec2(-hs.x * .62, hs.y + 12.) - a;
+    float t = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+    d = smin(d, length(pa - ba * t) - mix(9., 2.5, t), 7.);
+  }
+  return vec2(d, max(0., 1. - sqrt(e.x * e.x + e.y * e.y)));
+}
+// 顶面在静止时的高度。边上从瓷面陡陡地起来（脚下微微摊开，像一滴水坐在盘子上）、圆着翻到顶上（宽 re、高 H），
+// 没有直上直下的侧壁，也没有一道硬棱——软的果冻倒出来就是这样。顶面中间再鼓一点。笑脸压出两个眼窝一道嘴
+float topOf(int i, vec2 v) {
+  vec4 B1 = uB1[i];
+  vec2 sb = shapeB(i, v);
+  float u = -sb.x, H = B1.y, re = B1.z;
+  if (u <= 0.) return u * 4. - .01;
+  float a = 1. - min(u / re, 1.);
+  float t = H * (1. - pow(a, 2.2)) + uB3[i].w * sb.y * smoothstep(0., re, u);
+  if (int(B1.w + .5) == 6) {
+    vec2 w = v / uB0[i].z;
+    float e = min(length(w - vec2(-.33, -.2)), length(w - vec2(.33, -.2)));
+    float m = abs(length(w - vec2(0., -.1)) - .48) + max(0., -w.y + .08) * 3.;
+    t -= H * .3 * (smoothstep(.15, .06, e) + .85 * smoothstep(.075, .025, m));
+  }
+  return t;
+}
+// 空间里一点倒推回第 i 块没变形时的位置：底面粘在瓷上，越往上错得越多；压扁时往四周鼓；手指按的地方凹下去
+vec3 rest(int i, vec3 p) {
+  vec4 B0 = uB0[i], B2 = uB2[i], B4 = uB4[i];
+  float sc = max(B2.w, .02), q = B2.z, Hs = (uB1[i].y + uB3[i].w) * sc * (1. - q);
+  float h = clamp(p.z / Hs, 0., 1.), f = h * h * (3. - 2. * h);
+  vec2 v = (p.xy - B0.xy - B2.xy * f) / ((1. + q * (.25 + 1.4 * h * (1. - h))) * sc);
+  vec2 dd = v - B4.xy;
+  return vec3(v, p.z / ((1. - q) * sc) + B4.z * exp(-dot(dd, dd) / (B4.w * B4.w)) * smoothstep(.3, 1., h));
+}
+// 在第 i 块里面多深（正的在里面）
+float inBody(int i, vec3 p) {
+  vec3 r = rest(i, p);
+  if (int(uB1[i].w + .5) == 7) { vec4 B0 = uB0[i]; return B0.w - length(vec3(max(abs(r.x) - B0.z + B0.w, 0.), r.y, r.z - uTube.w)); }
+  return topOf(i, r.xy) - r.z;
+}
+float scene(vec3 p, out int id) {
+  float m = -1e3;
+  id = -1;
+  for (int i = 0; i < uNB; i++) {
+    vec4 R = uBR[i];
+    if (p.x < R.x || p.x > R.z || p.y < R.y || p.y > R.w) continue;
+    float f = inBody(i, p);
+    if (f > m) { m = f; id = i; }
+  }
+  return m;
+}
+vec3 nrm(vec3 p) {
+  vec3 n = vec3(0.);
+  int id;
+  for (int k = 0; k < uFour; k++) {
+    vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.);
+    n += e * scene(p + e * .35, id);
+  }
+  return -normalize(n + vec3(0., 0., 1e-5));
+}
+// 在第 id 块里面顺着 d 走，直到碰到瓷面（flr）或者走出果冻，返回走了多长。先等步长，出去了就在同一个循环里对半找边
+float walkIn(int id, vec3 q, vec3 d, out bool flr) {
+  float st = max(uB1[id].y, 4.) / 10., a = 0., b = 0.;
+  bool out_ = false;
+  int rr = 0, j;
+  flr = false;
+  for (int k = 0; k < uIn + uRef; k++) {
+    float t = out_ ? .5 * (a + b) : st * float(k + 1);
+    vec3 q2 = q + d * t;
+    if (!out_ && q2.z <= 0.) { flr = true; return q.z / max(-d.z, 1e-3); }
+    bool ins = scene(q2, j) > 0.;
+    if (out_) { if (ins) a = t; else b = t; if (++rr >= uRef) break; }
+    else if (!ins) { out_ = true; a = t - st; b = t; }
+  }
+  return out_ ? b : st * float(uIn);
+}
+// 折射进去以后在果冻里走一段：从底下落到瓷面，或者从侧面、顶面折射出去；出不去（全反射，或者快到全反射、反射率过半）
+// 就拐回去，按往下落到瓷面估。只走一段：再套一层循环，D3D 的编译器要多编好几秒。返回在里面走了多长
+float traverse(int id, inout vec3 q, inout vec3 d, out bool flr, out bool lost, out float Fx) {
+  lost = false; Fx = 0.;
+  float len = walkIn(id, q, d, flr);
+  q += d * len;
+  if (flr) return len;
+  vec3 ne = nrm(q), dout = refract(d, -ne, 1.34);
+  Fx = fres(dot(d, ne));
+  if (dot(dout, dout) > 1e-4 && Fx < .5) { d = normalize(dout); return len; }
+  d = reflect(d, -ne);
+  Fx = 0.;
+  if (d.z < -.05) { float l2 = q.z / -d.z; len += l2; q += d * l2; flr = true; return len; }
+  lost = true;
+  return len;
+}
+`;
+    // 1. 光子：每个 CSS 像素 PS×PS 根。o0 落点 + 有没有落下来，o1 折射下来透过多少；
+    // o2 脚下的遮蔽（带颜色：挡住天光的是透明有色的果冻，被挡的那份天光有一部分穿过果冻、染了色）+ 直射被挡没挡；
+    // o3 被果冻往前散射的那点日光（明胶有点浑，散得不远，落在影子里）
+    const FS_PHOTON = GL_HEAD + `
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+layout(location = 2) out vec4 o2;
+layout(location = 3) out vec4 o3;
+void main() {
+  vec2 f = gl_FragCoord.xy / uPS;
+  vec3 ao = vec3(1.);
+  for (int i = 0; i < uNB; i++) {
+    float sc = uB2[i].w;
+    if (sc < .05) continue;
+    vec4 R = uBR[i];
+    float mg = uB1[i].y * .5 + 4.;
+    if (f.x < R.x - mg || f.x > R.z + mg || f.y < R.y - mg || f.y > R.w + mg) continue;
+    float dd = int(uB1[i].w + .5) == 7 ? length(vec2(max(abs(f.x - uB0[i].x) - uB0[i].z, 0.), f.y - uB0[i].y)) - uB0[i].w : shapeB(i, (f - uB0[i].xy - uB2[i].xy * .3) / sc).x * sc;
+    // 果冻是透明的，挡掉的天光大半穿过它过来了，只是染了色：脚下一圈不是灰的暗边，是淡淡的果冻色
+    float occ = .38 * (1. - smoothstep(-1., uB1[i].y * .5, dd));
+    ao = min(ao, 1. - occ * (1. - .8 * exp(-uB3[i].rgb * uB1[i].y)));
+  }
+  o0 = vec4(f, 0., 0.); o1 = vec4(0.); o2 = vec4(ao, 0.); o3 = vec4(0.);
+  // 这根光线从太阳那边斜着下来，不拐弯的话落在 f。先等步长往下，碰到果冻就对半找边
+  vec3 dir = -uL, o = vec3(f, 0.) + uL * (uTop / uL.z);
+  float dt = uTop / uL.z / float(uSteps), lo = 0., hi = 0.;
+  int id = -1, r = 0;
+  bool inside = false;
+  for (int k = 0; k < uSteps + uRef; k++) {
+    float t = inside ? .5 * (lo + hi) : dt * float(k + 1);
+    int i2;
+    bool v = scene(o + dir * t, i2) > 0.;
+    if (inside) { if (v) hi = t; else lo = t; if (++r >= uRef) break; }
+    else if (v) { inside = true; lo = t - dt; hi = t; id = i2; }
+    else if (k >= uSteps - 1) break;
+  }
+  if (!inside || id < 0) return;
+  o2.a = 1.;
+  vec3 P = o + dir * hi, n = nrm(P), sig = uB3[id].rgb;
+  float F = fres(dot(uL, n)), Fx;
+  vec3 d = refract(dir, n, 1. / 1.34), q = P - n * .25;
+  bool flr, lost;
+  float len = traverse(id, q, d, flr, lost, Fx);
+  vec3 T = exp(-sig * len) * (1. - F);
+  // 明胶有点浑：穿过去的光有一部分被往前散开，不跟着折射走，差不多还落在影子里原来的地方，影子就铺着一层果冻颜色的光
+  o3 = vec4(T * .3, 0.);
+  if (lost) return;
+  T *= .7;
+  vec2 land = q.xy;
+  if (!flr) {
+    if (d.z > -.05) return;
+    land = q.xy + d.xy * q.z / -d.z;
+    T *= 1. - Fx;
+  }
+  o0 = vec4(land, 1., 0.); o1 = vec4(T, 0.);
+}`;
+    // 2. 光斑：光线网格按落点画成三角形。三个角有一个没穿过果冻，整个三角形不画（挪到裁剪范围外面）
+    const VS_MESH = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D uP0, uP1;
+uniform ivec2 uG;
+uniform vec2 uCN;
+uniform float uPS;
+out vec2 vOld; out vec3 vT;
+void main() {
+  int cell = gl_VertexID / 6, c = gl_VertexID - cell * 6, gx = uG.x - 1;
+  ivec2 base = ivec2(cell % gx, cell / gx);
+  ivec2 a = c < 3 ? ivec2(0, 0) : ivec2(1, 0), b = c < 3 ? ivec2(1, 0) : ivec2(1, 1), e = ivec2(0, 1);
+  ivec2 me = c == 0 || c == 3 ? a : c == 1 || c == 4 ? b : e;
+  float ok = texelFetch(uP0, base + a, 0).z * texelFetch(uP0, base + b, 0).z * texelFetch(uP0, base + e, 0).z;
+  vec4 p = texelFetch(uP0, base + me, 0);
+  vT = texelFetch(uP1, base + me, 0).rgb;
+  vOld = vec2(base + me);
+  gl_Position = ok > .5 ? vec4(p.xy * uPS / uCN * 2. - 1., 0., 1.) : vec4(2., 2., 2., 1.);
+}`;
+    // 原来一个格子的光落到多大的地方：落点挤得越小越亮（封个顶）；被拉成细丝的三角形分到的光本来就少，直接丢掉
+    const FS_MESH = `#version 300 es
+precision highp float;
+in vec2 vOld; in vec3 vT;
+out vec4 o;
+void main() {
+  vec2 dx = dFdx(vOld), dy = dFdy(vOld);
+  float k = abs(dx.x * dy.y - dx.y * dy.x);
+  if (k < .02) discard;
+  o = vec4(vT * min(k, 14.), 0.);
+}`;
+    // 3. 看：输出的是没压过的光（线性），几遍采样加在一起，最后一遍再压高光、转成屏幕的颜色
+    const FS_VIEW = GL_HEAD + `
+uniform sampler2D uArt, uRel, uPH, uSc, uCau;
+uniform vec2 uLPx, uJit;
+uniform float uScale, uTopPx, uRelH;
+uniform vec3 uFloor, uPanel, uCamR, uWC;
+uniform vec4 uTile, uTileK, uGob;
+uniform vec4 uBb[16];
+uniform int uNBb;
+out vec4 o;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1., 0.)), u.x), mix(h12(i + vec2(0., 1.)), h12(i + 1.), u.x), u.y); }
+// 屋里：上亮下暗，白墙被窗光照着。窗在左上方，四格；窗框、窗棂是刷白的木头，背着光，比天暗得多、比墙还暗一点；
+// 窗外上面是天，下面一排树；太阳在窗外
+vec3 env(vec3 d) {
+  vec3 c = mix(vec3(.7, .67, .62), vec3(.98, .96, .93), clamp(d.z * .7 + .3, 0., 1.));
+  vec3 ux = normalize(vec3(-uWC.y, uWC.x, 0.)), uy = cross(uWC, ux);
+  float k = dot(d, uWC);
+  if (k > .3) {
+    vec2 a = vec2(dot(d, ux), dot(d, uy)) / k;
+    float win = smoothstep(.28, .265, abs(a.x)) * smoothstep(.22, .205, abs(a.y));
+    float bars = max(smoothstep(.014, .008, abs(a.x)), smoothstep(.013, .007, abs(a.y - .02)));
+    bars = max(bars, 1. - smoothstep(.255, .248, abs(a.x)) * smoothstep(.198, .191, abs(a.y)));
+    vec3 sky = mix(vec3(1., .98, .95) * 7., vec3(.74, .85, 1.) * 5.5, smoothstep(-.15, .2, a.y));
+    float tree = smoothstep(.0, -.09, a.y + .04 * sin(a.x * 29.) + .03 * sin(a.x * 61. + 1.) + .02 * sin(a.x * 117.));
+    sky = mix(sky, vec3(.5, .58, .4) * 2.4, tree * .8);
+    c = mix(c, mix(sky, vec3(.52, .49, .45), bars), win);
+  }
+  return c + vec3(1., .96, .9) * 120. * pow(max(dot(d, uL), 0.), 2500.);
+}
+float sdRB(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
+// 太阳落到砖面上的那一份：一道竖的窗棂（影子顺着阳光的方向斜着拖下去）、一道横档。离窗远，影子边是软的
+float gobo(vec2 p) {
+  vec2 dv = normalize(-uL.xy), nv = vec2(-dv.y, dv.x);
+  float v = smoothstep(uGob.w + 5., uGob.w - 5., abs(dot(p - uGob.xy, nv)));
+  float h = smoothstep(uGob.w * .8 + 5., uGob.w * .8 - 5., abs(p.y - uGob.z));
+  return 1. - .78 * max(v, h);
+}
+// 釉面不是镜子：大的起伏（釉烧的时候流过、坯子不平）加上一层细细的橘皮，映出来的窗棂是弯的、带一点抖
+vec2 glaze(vec2 p) {
+  vec2 s = vec2(sin(p.x * .031 + 1.7 * sin(p.y * .021)), sin(p.y * .027 + 1.5 * sin(p.x * .019 + 1.))) * .009;
+  return s + (vec2(vn(p * .3), vn(p * .3 + 17.)) - .5) * .004;
+}
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+void main() {
+  vec2 px = (vec2(gl_FragCoord.x, uTopPx - gl_FragCoord.y) + uJit) / uScale;
+  vec3 rd = normalize(vec3(0., -KT, -1.)), acc = vec3(0.), w = vec3(1.);
+  // 反射用的视线：像拍照一样，相机在有限远的地方，每一点看过去的方向不一样，平的釉面上才映得出一整扇窗
+  vec3 vR = normalize(vec3(px - uCamR.xy, -uCamR.z));
+  // 玻璃管：圆柱躺在瓷面上（轴在 y = uTube.z，高 uTube.w），两头是半球。薄壁，只算表面的反射和两层壁吃掉的光
+  if (uTube.w > 0.) {
+    float R = uTube.w, a = 1. + KT * KT, dy0 = px.y - uTube.z, b = 2. * (KT * dy0 - R), disc = b * b - 4. * a * dy0 * dy0;
+    if (disc > 0.) {
+      float z = (-b + sqrt(disc)) / (2. * a);
+      vec3 p = vec3(px.x, px.y + KT * z, z);
+      float ex = clamp(p.x, uTube.x + R, uTube.y - R);
+      vec3 cen = vec3(ex, uTube.z, R), dv = p - cen;
+      if (ex != p.x) {
+        vec3 o2 = vec3(px, 0.) - cen;
+        float bb = dot(o2, -rd), hh = bb * bb - dot(o2, o2) + R * R;
+        dv = hh > 0. ? vec3(px, 0.) - rd * (-bb + sqrt(hh)) - cen : vec3(9e3);
+      }
+      if (length(dv) < R * 1.02) {
+        vec3 n = normalize(dv);
+        float F = min(1., (.04 + .96 * pow(1. - clamp(dot(-rd, n), 0., 1.), 5.)) * 1.3);
+        acc += F * env(reflect(vR, n));
+        w = vec3(.95, .975, .97) * (1. - F) * (1. - F) * (1. - .3 * smoothstep(.7, .98, abs(n.y)));
+      }
+    }
+  }
+  // 往下走找果冻：先等步长往下，碰到了就在同一个循环里对半找边（scene 只内联一份）
+  float dz = uTop / float(uSteps), lo = 0., hi = uTop;
+  int id = -1, r = 0;
+  bool inside = false;
+  for (int k = 0; k < uSteps + uRef; k++) {
+    float z = inside ? .5 * (lo + hi) : uTop - dz * float(k + 1);
+    int i2;
+    bool v = scene(vec3(px.x, px.y + KT * z, z), i2) > 0.;
+    if (inside) { if (v) { lo = z; id = i2; } else hi = z; if (++r >= uRef) break; }
+    else if (v) { inside = true; lo = z; hi = z + dz; id = i2; }
+    else if (z <= 0.) break;
+  }
+  vec2 fp = px;
+  vec3 fw = w;
+  int under = -1;
+  float lenJ = 0.;
+  if (inside && id >= 0) {
+    vec3 P = vec3(px.x, px.y + KT * lo, lo), n = nrm(P), sig = uB3[id].rgb;
+    float F = fres(dot(-rd, n)), Fx;
+    acc += w * F * env(reflect(vR, n));
+    vec3 d = refract(rd, n, 1. / 1.34), q = P - n * .25, q0 = q, d0 = d;
+    bool flr, lost;
+    float len = traverse(id, q, d, flr, lost, Fx);
+    lenJ = len;
+    vec3 T = exp(-sig * len) * (1. - F);
+    // 封在里面的小气泡：空气球。从果冻里看过去，球的边上全反射：朝上的那边映着窗和屋顶是亮的，朝下的映着染了色的瓷，暗
+    float tb = 1e4;
+    vec3 nb = vec3(0., 0., 1.);
+    for (int k = 0; k < uNBb; k++) {
+      vec4 B = uBb[k];
+      vec3 oc = q0 - B.xyz;
+      float b = dot(oc, d0), h = b * b - dot(oc, oc) + B.w * B.w;
+      if (h < 0.) continue;
+      float tt = -b - sqrt(h);
+      if (tt > 0. && tt < tb) { tb = tt; nb = (oc + d0 * tt) / B.w; }
+    }
+    if (tb < len) {
+      float cb = clamp(-dot(d0, nb), 0., 1.), st = sqrt(1. - cb * cb) * 1.34;
+      float Fb = (st >= 1. ? 1. : fres(sqrt(1. - st * st))) * .92;
+      vec3 rb = reflect(d0, nb);
+      acc += w * exp(-sig * tb) * (1. - F) * Fb * (rb.z > 0. ? env(rb) * .55 : uFloor * exp(-sig * 10.) * .45);
+      T *= 1. - Fb;
+    }
+    if (flr) { fp = q.xy; under = id; }
+    else if (lost) { fp = q.xy; T *= .4; }
+    else {
+      T *= 1. - Fx;
+      if (d.z < -.02) fp = q.xy + d.xy * q.z / -d.z;
+      else { acc += w * T * env(d); T = vec3(0.); }
+    }
+    fw = w * T;
+    // 明胶有一点浑：迎着光的那块里面透着一层柔光（往前散射得多），颜色是果冻自己的
+    acc += w * (1. - F) * exp(-sig * len * .8) * (1. - exp(-.05 * len)) * (vec3(1., .97, .92) * .5 * gobo(px) + .12);
+  }
+  // ---------- 落点：瓷砖面、砖边的倒圆，或者砖外面格子的底 ----------
+  vec2 cf = clamp(fp, vec2(.5), uSize - .5), tc = (uTile.xy + uTile.zw) * .5, hb = (uTile.zw - uTile.xy) * .5;
+  float dT = sdRB(cf - tc, hb, uTileK.x), bev = uTileK.y;
+  vec2 lu = cf * uPS / uLPx;
+  vec3 col;
+  if (dT > 0.) {
+    // 砖外面：格子的底色。砖有厚度，右下边上挡出一道影子；贴着砖的那一圈暗一点
+    float sh = smoothstep(-2., 2.5, sdRB(cf - uL.xy / uL.z * uTileK.z - tc, hb, uTileK.x));
+    float ao = 1. - .3 * exp(-dT / 2.) - .1 * exp(-dT / 8.);
+    col = uPanel * ao * mix(.6, 1., sh);
+  } else {
+    // 砖边倒圆：从砖面圆着翻下去，左上那条边朝着窗，映出一道亮边；右下那条背着光
+    vec3 n = vec3(0., 0., 1.);
+    if (dT > -bev) {
+      float e = .5;
+      vec2 g = normalize(vec2(sdRB(cf + vec2(e, 0.) - tc, hb, uTileK.x) - sdRB(cf - vec2(e, 0.) - tc, hb, uTileK.x), sdRB(cf + vec2(0., e) - tc, hb, uTileK.x) - sdRB(cf - vec2(0., e) - tc, hb, uTileK.x)) + 1e-6);
+      float s = (dT + bev) / bev;
+      n = vec3(g * s, sqrt(max(1. - s * s, .0025)));
+    }
+    // 压出来的凹凸：槽壁按坡度受光；槽里的釉积得厚，颜色发青、深一点
+    vec2 uv = cf / uSize, ex = vec2(1.2 / uSize.x, 0.), ey = vec2(0., 1.2 / uSize.y);
+    float rh = (textureLod(uRel, uv, 0.).r - .5) * 2. * uRelH;
+    vec2 sl = vec2(textureLod(uRel, uv + ex, 0.).r - textureLod(uRel, uv - ex, 0.).r, textureLod(uRel, uv + ey, 0.).r - textureLod(uRel, uv - ey, 0.).r) * uRelH / 1.2;
+    n = normalize(n + vec3(-sl, 0.) * n.z);
+    vec3 nG = normalize(n + vec3(glaze(cf), 0.) * n.z);
+    // 钴料：画的是浓淡。透过果冻看到的微微糊（明胶有点浑）；颗粒、结晶的小黑点、往釉里洇开的一圈
+    float lodA = log2(1. + lenJ * .07);
+    vec4 A0 = textureLod(uArt, uv, lodA), A1 = textureLod(uArt, uv, lodA + 2.2);
+    float gr = .62 * vn(cf * 1.15) + .38 * vn(cf * 3.4 + 9.);
+    float m = A0.r * (.62 + .76 * gr);
+    m += A0.r * A0.r * smoothstep(.7, .9, vn(cf * .6 + 3.) * .7 + gr * .3) * 1.3;
+    m = max(m, A1.r * .42);
+    vec3 alb = uFloor * exp(-vec3(3.1, 2.15, .62) * m);
+    alb *= 1. - min(A0.g, 1.) * vec3(.5, .58, .68);
+    alb *= mix(vec3(1.), vec3(.84, .92, .95), smoothstep(-.3, -2.6, rh));
+    // 受光：太阳（窗棂、叶子的影子；被果冻挡掉的直射；穿过果冻聚到这里的光斑）+ 屋里的天光（脚下带颜色的遮蔽）
+    vec4 ph = textureLod(uPH, lu, 0.);
+    vec2 e2 = 1.1 * uPS / uLPx;
+    float blk = (ph.a * 2. + textureLod(uPH, lu + vec2(e2.x, 0.), 0.).a + textureLod(uPH, lu - vec2(e2.x, 0.), 0.).a + textureLod(uPH, lu + vec2(0., e2.y), 0.).a + textureLod(uPH, lu - vec2(0., e2.y), 0.).a) / 6.;
+    // 果冻底下的瓷：明胶有点浑，聚在底下的亮线透过来是软的，按糊一点的那级查
+    vec3 cs = textureLod(uCau, lu, under >= 0 ? 1.6 : 0.).rgb + textureLod(uSc, lu, 0.).rgb;
+    // 落到果冻脚底下的光被白瓷反上来，在果冻里来回走，从脚边漏出去：把光斑图糊开（十来个像素）加在果冻外面的瓷上。
+    // 光多半聚在背光那一侧的脚下，所以影子里贴着果冻脚有一片带颜色的亮光。只加在直射被挡住的地方（影子里）：
+    // 太阳底下那一侧本来就亮，加上去就成了一圈发光的光晕，不是真的样子。一圈取几个点，免得多级缩略的方块露出来
+    if (under < 0) {
+      vec3 gl = textureLod(uCau, lu, 3.).rgb * 2.;
+      for (int k = 0; k < uFour * 2; k++) { float a = float(k) * .785398; gl += textureLod(uCau, lu + vec2(cos(a), sin(a)) * 9. * uPS / uLPx, 3.2).rgb; }
+      cs += gl * .4 * smoothstep(.15, .85, blk);
+    }
+    float gb = gobo(cf);
+    vec3 sun = vec3(1., .97, .92) * gb * ((1. - blk) * max(dot(n, uL), 0.) / uL.z + cs);
+    vec3 amb = ph.rgb * (.82 + .18 * n.z) * vec3(.93, .96, 1.04);
+    // 果冻底下的瓷：天光也得先穿过果冻
+    if (under >= 0) amb *= exp(-uB3[under].rgb * (uB1[under].y + uB3[under].w) * 1.2);
+    // 釉面反光：果冻底下贴着的那块没有（明胶贴着釉，没有一层空气）
+    float Fg = under < 0 ? .04 + .96 * pow(1. - clamp(dot(-vR, nG), 0., 1.), 5.) : 0.;
+    col = alb * (.66 * sun + .34 * amb) * (1. - Fg) + Fg * env(reflect(vR, nG));
+  }
+  acc += fw * col;
+  o = vec4(min(acc, vec3(60.)), 1.);
+}`;
+    // 4. 出图：几遍采样的平均 → 压高光（0.82 以下原样：格子底色、瓷面的颜色不动；往上慢慢压到 1，光斑和高光不会一下子削平）→ 屏幕颜色
+    const FS_TONE = `#version 300 es
+precision highp float;
+uniform sampler2D uAcc;
+uniform float uInv, uSeed;
+out vec4 o;
+void main() {
+  vec3 c = texelFetch(uAcc, ivec2(gl_FragCoord.xy), 0).rgb * uInv;
+  vec3 k = max(c - .82, 0.);
+  c = min(c, .82) + .18 * (1. - exp(-k / .18));
+  float h = fract(sin(dot(gl_FragCoord.xy + uSeed, vec2(12.9898, 78.233))) * 43758.5453);
+  o = vec4(pow(c, vec3(1. / 2.2)) + (h - .5) / 255., 1.);
+}`;
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    let progs = null, ok = false, failed = !gl, PT = null, AC = null;
+    const UP = {}, UM = {}, UV = {}, UT = {};
+    const PAR = gl && gl.getExtension('KHR_parallel_shader_compile');
+    const T = { start: 0, ok: 0 };
+    function compile() {
+      T.start = performance.now();
+      const mk = (vs, fs) => {
+        const p = gl.createProgram(), sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(p, x); return x; };
+        p.vs = sh(gl.VERTEX_SHADER, vs); p.fs = sh(gl.FRAGMENT_SHADER, fs);
+        gl.linkProgram(p);
+        return p;
+      };
+      // 大的那段（看）排在最前面先开编
+      progs = [mk(VS, FS_VIEW), mk(VS, FS_PHOTON), mk(VS_MESH, FS_MESH), mk(VS, FS_TONE)];
+    }
+    // 编好没有：有 KHR_parallel_shader_compile 就只问状态，不等
+    function ready() {
+      if (ok || failed) return ok;
+      if (!progs) return false;
+      if (PAR && progs.some(p => !gl.getProgramParameter(p, PAR.COMPLETION_STATUS_KHR))) return false;
+      for (const p of progs) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error('jelly-lib', gl.getShaderInfoLog(p.fs) || gl.getShaderInfoLog(p.vs) || gl.getProgramInfoLog(p)); failed = true; return false; }
+      if (!gl.getExtension('EXT_color_buffer_float')) { failed = true; return false; }
+      [[progs[0], UV], [progs[1], UP], [progs[2], UM], [progs[3], UT]].forEach(([p, U]) => {
+        const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); U[a.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, a.name); }
+      });
+      gl.bindVertexArray(gl.createVertexArray());
+      shapeTex();
+      T.ok = performance.now();
+      return (ok = true);
+    }
+    // 心、星、小花：半径 1，管 ±1.3，每种 256×256，横着排三格。r 是距离场；g 是中间鼓起来的样子——
+    // 把“在里面”的那块反复糊几遍，中间高、往边上和尖角慢慢低下去，处处光滑
+    let shp = null;
+    function shapeTex() {
+      const N = 256, data = new Float32Array(N * 3 * N * 2);
+      const len = (x, y) => Math.hypot(x, y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const smin = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k, 0, 1); return b + (a - b) * h - k * h * (1 - h); };
+      const heart = (x, y) => {
+        x = Math.abs(x);
+        if (y + x > 1) return len(x - .25, y - .75) - .35355339;
+        const m = Math.max(x + y, 0) * .5;
+        return Math.sqrt(Math.min((x * x) + (y - 1) * (y - 1), (x - m) * (x - m) + (y - m) * (y - m))) * Math.sign(x - y);
+      };
+      const star = (x, y, r, rf) => {
+        const k1 = [.809016994, -.587785252], k2 = [-.809016994, -.587785252];
+        x = Math.abs(x);
+        let d = Math.max(k1[0] * x + k1[1] * y, 0); x -= 2 * d * k1[0]; y -= 2 * d * k1[1];
+        d = Math.max(k2[0] * x + k2[1] * y, 0); x -= 2 * d * k2[0]; y -= 2 * d * k2[1];
+        x = Math.abs(x); y -= r;
+        const ba = [rf * -k1[1], rf * k1[0] - 1], h = clamp((x * ba[0] + y * ba[1]) / (ba[0] * ba[0] + ba[1] * ba[1]), 0, r);
+        return len(x - ba[0] * h, y - ba[1] * h) * Math.sign(y * ba[0] - x * ba[1]);
+      };
+      const flower = (x, y) => {
+        let d = len(x, y) - .42, cx = 0, cy = -.55;
+        for (let k = 0; k < 5; k++) { d = smin(d, len(x - cx, y - cy) - .43, .14); [cx, cy] = [cx * .309017 - cy * .9510565, cx * .9510565 + cy * .309017]; }
+        return d;
+      };
+      const fns = [(x, y) => heart(x / (1 / .6), -y / (1 / .6) + .55) / .6, (x, y) => star(x, -y + .06, .83, .52) - .12, flower];
+      fns.forEach((fn, s) => {
+        const sd = new Float32Array(N * N);
+        let m = new Float32Array(N * N);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+          const d = fn((i + .5) / N * 2.6 - 1.3, (j + .5) / N * 2.6 - 1.3);
+          sd[j * N + i] = d; m[j * N + i] = clamp(-d * N / 2.6 + .5, 0, 1);
+        }
+        // 横竖各糊几遍（盒子糊三遍差不多就是高斯）
+        const R = 14, tmp = new Float32Array(N * N);
+        for (let pass = 0; pass < 3; pass++) {
+          for (let j = 0; j < N; j++) { let acc = 0; for (let i = -R; i <= R; i++) acc += m[j * N + clamp(i, 0, N - 1)]; for (let i = 0; i < N; i++) { tmp[j * N + i] = acc / (2 * R + 1); acc += m[j * N + clamp(i + R + 1, 0, N - 1)] - m[j * N + clamp(i - R, 0, N - 1)]; } }
+          for (let i = 0; i < N; i++) { let acc = 0; for (let j = -R; j <= R; j++) acc += tmp[clamp(j, 0, N - 1) * N + i]; for (let j = 0; j < N; j++) { m[j * N + i] = acc / (2 * R + 1); acc += tmp[clamp(j + R + 1, 0, N - 1) * N + i] - tmp[clamp(j - R, 0, N - 1) * N + i]; } }
+        }
+        let mx = 0;
+        for (let k = 0; k < N * N; k++) mx = Math.max(mx, m[k]);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+          const k = j * N + i, o = (j * N * 3 + s * N + i) * 2;
+          data[o] = sd[k]; data[o + 1] = clamp((m[k] - .45) / (mx - .45), 0, 1);
+        }
+      });
+      shp = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, shp);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, N * 3, N, 0, gl.RG, gl.FLOAT, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    // 有主图的时候，等主图第一帧出来再开编、开画：主图的大着色器先独占编译线程和显卡，开场不被元素库拖慢
+    // （元素库在首屏下面）；单独拷出去用就直接开始
+    let go = !document.getElementById('hero');
+    addEventListener('jelly-hero', () => { go = true; kickLoop(); });
+    setTimeout(() => { go = true; kickLoop(); }, 5000);
+
+    /* ---------- 一块果冻和它的弹簧 ---------- */
+    const SP = { s: [2 * Math.PI * 3.3, REDUCED ? .5 : .085], q: [2 * Math.PI * 4.6, REDUCED ? .6 : .1], k: [2 * Math.PI * 3.6, REDUCED ? .8 : .32] };
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    function body(o) {
+      const b = Object.assign({ type: 0, x: 0, y: 0, hx: 20, hy: 20, r: 12, h: 20, re: 10, dome: 2, sig: flavor('cherry'), kp: 520, zp: .62, inert: .7, nb: 2 }, o);
+      Object.assign(b, { tx: b.x, ty: b.y, vx: 0, vy: 0, sx: 0, sy: 0, vsx: 0, vsy: 0, q: 0, vq: 0, tq: 0, s: 1, vs: 0, ts: 1, dent: 0, tdent: 0, dx: 0, dy: 0, dr: 12 });
+      // 封在里面的几颗小气泡：位置按形状里能放的范围记成比例，大小一两个像素
+      b.bub = Array.from({ length: b.nb }, () => [rnd() * 2 - 1, rnd() * 2 - 1, .3 + .35 * rnd(), 1.1 + 1.4 * rnd() * rnd()]);
+      return b;
+    }
+    function step(b, dt) {
+      const ax = b.kp * (b.tx - b.x) - 2 * b.zp * Math.sqrt(b.kp) * b.vx, ay = b.kp * (b.ty - b.y) - 2 * b.zp * Math.sqrt(b.kp) * b.vy;
+      b.vx += ax * dt; b.x += b.vx * dt; b.vy += ay * dt; b.y += b.vy * dt;
+      // 底面被位置拖着走，顶上那截有惯性：加速时落在后面，停下来甩过头，再来回晃
+      const [ws, zs] = SP.s, [wq, zq] = SP.q, [wk, zk] = SP.k, lim = b.h * .7;
+      b.vsx += (-ws * ws * b.sx - 2 * zs * ws * b.vsx - ax * b.inert) * dt; b.sx = Math.max(-lim, Math.min(lim, b.sx + b.vsx * dt));
+      b.vsy += (-ws * ws * b.sy - 2 * zs * ws * b.vsy - ay * b.inert) * dt; b.sy = Math.max(-lim, Math.min(lim, b.sy + b.vsy * dt));
+      b.vq += (-wq * wq * (b.q - b.tq) - 2 * zq * wq * b.vq) * dt; b.q = Math.max(-.45, Math.min(.5, b.q + b.vq * dt));
+      b.vs += (-wk * wk * (b.s - b.ts) - 2 * zk * wk * b.vs) * dt; b.s = Math.max(0, b.s + b.vs * dt);
+      b.dent += (b.tdent - b.dent) * Math.min(1, dt * 16);
+      return Math.abs(b.tx - b.x) + Math.abs(b.ty - b.y) + Math.abs(b.vx) * .02 + Math.abs(b.vy) * .02 + Math.abs(b.sx) + Math.abs(b.sy) + (Math.abs(b.vsx) + Math.abs(b.vsy)) * .02 +
+        (Math.abs(b.q - b.tq) + Math.abs(b.vq) * .05 + Math.abs(b.s - b.ts) + Math.abs(b.vs) * .05) * 10 + Math.abs(b.tdent - b.dent) > .02;
+    }
+    // 手指：按下去压扁、按的地方凹下去；松手弹回；戳一下：先压一下再往上弹、左右晃
+    const press = (b, lx, ly) => { b.tq = .3; b.tdent = b.h * .3; b.dx = lx; b.dy = ly; b.dr = Math.max(8, Math.min(b.hx, b.hy) * .7); };
+    const release = b => { b.tq = 0; b.tdent = 0; b.vq -= 1.5; };
+    const kick = (b, k = 1) => { const sgn = Math.random() < .5 ? -1 : 1; b.vq += 5.5 * k; b.vsx += sgn * (70 + Math.random() * 40) * k; b.vsy += (40 + Math.random() * 30) * k; };
+
+    /* ---------- 每一格 ---------- */
+    const items = new Set(), vis = new Set();
+    let raf = 0, last = 0;
+    // 有东西要画才排下一帧；整页都静了 rAF 也停
+    const kickLoop = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+    const io = new IntersectionObserver(es => es.forEach(e => { const it = e.target._jl; if (!it) return; if (e.isIntersecting) { vis.add(it); it.dirty = true; kickLoop(); } else vis.delete(it); }), { rootMargin: '60px 0px' });
+    const lin = s => { s = (s || '').trim(); const m = s.match(/^#([0-9a-f]{6})$/i); return m ? [0, 2, 4].map(k => Math.pow(parseInt(m[1].slice(k, k + 2), 16) / 255, 2.2)) : null; };
+    function add(c, spec) {
+      const it = { c, spec, bodies: spec.bodies, dirty: true, relayout: true, w: 0, h: 0, artKey: '', n: 0, si: 0, wake() { it.dirty = true; kickLoop(); } };
+      c._jl = it;
+      items.add(it);
+      io.observe(c);
+      new ResizeObserver(() => { it.relayout = true; it.dirty = true; kickLoop(); }).observe(c);
+      return it;
+    }
+    // 瓷砖在画布里的范围（CSS 像素）
+    const tileOf = it => [TILE.side, TILE.top, it.w - TILE.side, it.h - TILE.side];
+
+    /* ---------- 瓷上的画：钴蓝釉下彩、压出来的凹槽 ----------
+       画在一张 2D 画布上，画的是钴料的浓淡（红通道，叠着画会更浓，像真的一笔压一笔）和釉里的铁点（绿通道）；颜色在着色器里按浓淡算。
+       开不了 WebGL 的时候同一套笔直接画成钴蓝色。笔是有粗细的：落笔重、行笔时粗时细、收笔尖，起笔的地方料积得多一点 */
+    const hasFilter = 'filter' in CanvasRenderingContext2D.prototype;
+    const INK = { gl: true };
+    const ink = a => INK.gl ? `rgba(255,0,0,${a})` : `rgba(27,55,132,${Math.min(1, a)})`;
+    const china = {
+      ink,
+      // 几种形状的点列（笔顺着点走）
+      seg: (...pts) => pts,
+      arc(cx, cy, r, a0 = 0, a1 = Math.PI * 2, n = 0) { n = n || Math.max(12, Math.ceil(r * Math.abs(a1 - a0) / 2.5)); return Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * k / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }); },
+      rr(x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        const p = [], q = (cx, cy, a0) => { for (let k = 0; k <= 6; k++) { const a = a0 + k / 6 * Math.PI / 2; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+        q(x + w - r, y + r, -Math.PI / 2); q(x + w - r, y + h - r, 0); q(x + r, y + h - r, Math.PI / 2); q(x + r, y + r, Math.PI);
+        p.push(p[0]);
+        return p;
+      },
+      bez(p0, p1, p2, p3, n = 16) { return Array.from({ length: n + 1 }, (_, k) => { const t = k / n, u = 1 - t; return [0, 1].map(j => u * u * u * p0[j] + 3 * u * u * t * p1[j] + 3 * u * t * t * p2[j] + t * t * t * p3[j]); }); },
+      // 一笔：按点列算两边的轮廓（粗细一路在变），填出来；起笔处积一团料
+      brush(g, pts, wd = 1.2, a = .85, closed = false) {
+        if (pts.length < 2) return;
+        const n = pts.length, L = [0];
+        for (let k = 1; k < n; k++) L.push(L[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+        const tot = L[n - 1] || 1, ph = pts[0][0] * .37 + pts[0][1] * .21, left = [], right = [];
+        for (let k = 0; k < n; k++) {
+          const p0 = pts[Math.max(0, k - 1)], p1 = pts[Math.min(n - 1, k + 1)];
+          let tx = p1[0] - p0[0], ty = p1[1] - p0[1];
+          const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+          const s = L[k] / tot, len = L[k];
+          const prof = closed ? 1 : Math.min(1, .55 + s * 6) * (1 - .62 * Math.pow(Math.max(0, s - .72) / .28, 1.6));
+          const hw = wd / 2 * prof * (1 + .2 * Math.sin(len * .09 + ph) + .1 * Math.sin(len * .31 + ph * 2.3));
+          left.push([pts[k][0] - ty * hw, pts[k][1] + tx * hw]); right.push([pts[k][0] + ty * hw, pts[k][1] - tx * hw]);
+        }
+        const p = new Path2D();
+        left.forEach(([x, y], k) => k ? p.lineTo(x, y) : p.moveTo(x, y));
+        for (let k = n - 1; k >= 0; k--) p.lineTo(right[k][0], right[k][1]);
+        p.closePath();
+        g.fillStyle = ink(a); g.fill(p);
+        if (!closed) { g.beginPath(); g.arc(pts[0][0], pts[0][1], wd * .62, 0, 7); g.fillStyle = ink(a * .5); g.fill(); }
+      },
+      // 一片淡淡的晕染（分水）：里面淡，边上一道浓一点、洇开
+      wash(g, pts, a = .14) {
+        const p = new Path2D();
+        pts.forEach(([x, y], k) => k ? p.lineTo(x, y) : p.moveTo(x, y));
+        p.closePath();
+        g.save();
+        if (hasFilter) g.filter = 'blur(.7px)';
+        g.fillStyle = ink(a); g.fill(p);
+        g.strokeStyle = ink(a * .8); g.lineWidth = 1.8; g.stroke(p);
+        g.restore();
+      },
+      dot(g, x, y, r, a = .85) { g.fillStyle = ink(a); g.beginPath(); g.ellipse(x, y, r * 1.08, r * .92, (x * 7 + y) % 3, 0, 7); g.fill(); },
+      diamond(g, x, y, s, a = .8) { const p = new Path2D(); p.moveTo(x, y - s); p.lineTo(x + s * .7, y); p.lineTo(x, y + s); p.lineTo(x - s * .7, y); p.closePath(); g.fillStyle = ink(a); g.fill(p); },
+      // 釉里烧出来的几粒铁点、针眼：很少、很淡，瓷才不像一张白纸
+      specks(g, w, h) {
+        let s = Math.round(w * 7 + h * 13) | 1;
+        const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+        const n = Math.round(w * h / 7000) + 4;
+        for (let i = 0; i < n; i++) {
+          const x = r() * w, y = r() * h, rad = .35 + r() * .6, a = .25 + r() * .35;
+          g.fillStyle = INK.gl ? `rgba(0,255,0,${a})` : `rgba(120,92,64,${a * .6})`;
+          g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+        }
+      },
+      // 压进瓷里的槽（凹凸图）：depth 像素深，边上是软的坡
+      groove(g, x, y, w, h, r, depth = 3) {
+        g.save();
+        if (hasFilter) g.filter = `blur(${Math.max(1, depth * .6)}px)`;
+        const v = 128 - depth / RELH * 127 | 0;
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        const p = new Path2D(); p.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+        g.fill(p);
+        g.restore();
+      },
+      // 凸起来的线（凹凸图）：像模子压出来的一道棱
+      ridge(g, pts, wd = 2, height = 1.5) {
+        const v = 128 + height / RELH * 127 | 0, p = new Path2D();
+        pts.forEach(([x, y], k) => k ? p.lineTo(x, y) : p.moveTo(x, y));
+        g.save();
+        if (hasFilter) g.filter = 'blur(.9px)';
+        g.lineCap = g.lineJoin = 'round';
+        g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = wd; g.stroke(p);
+        g.restore();
+      },
+    };
+    const artC = document.createElement('canvas'), artG = artC.getContext('2d'), relC = document.createElement('canvas'), relG = relC.getContext('2d');
+    const texOf = (t, src, mips) => {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+    // 画和凹凸按每个 CSS 像素 2×2 画；画只在瓷砖上（裁到砖面里）
+    const AS = 2;
+    function drawArt(it, g, rg, W, H) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = INK.gl ? '#000' : '#00000000';
+      if (INK.gl) g.fillRect(0, 0, W, H);
+      g.setTransform(AS, 0, 0, AS, 0, 0);
+      if (INK.gl) g.globalCompositeOperation = 'lighter';
+      const [x0, y0, x1, y1] = tileOf(it);
+      g.save();
+      const clip = new Path2D(); clip.roundRect(x0 + 2, y0 + 2, x1 - x0 - 4, y1 - y0 - 4, TILE.r - 2); g.clip(clip);
+      china.specks(g, it.w, it.h);
+      if (it.spec.art) it.spec.art(g, it.w, it.h, china);
+      g.restore();
+      g.globalCompositeOperation = 'source-over';
+      if (rg) {
+        rg.setTransform(1, 0, 0, 1, 0, 0);
+        rg.fillStyle = '#808080'; rg.fillRect(0, 0, W, H);
+        rg.setTransform(AS, 0, 0, AS, 0, 0);
+        if (it.spec.relief) it.spec.relief(rg, it.w, it.h, china);
+      }
+    }
+    function uploadArt(it) {
+      const W = Math.round(it.w * AS), H = Math.round(it.h * AS), key = `${W}x${H}|${it.spec.artKey ? it.spec.artKey() : ''}`;
+      if (key === it.artKey) return;
+      it.artKey = key;
+      artC.width = relC.width = W; artC.height = relC.height = H;
+      INK.gl = true;
+      drawArt(it, artG, relG, W, H);
+      if (!it.artTex) { it.artTex = gl.createTexture(); it.relTex = gl.createTexture(); }
+      texOf(it.artTex, artC, true); texOf(it.relTex, relC, false);
+    }
+    function mkTex(w, h, ifmt, type, filt) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, gl.RGBA, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt === gl.LINEAR_MIPMAP_LINEAR ? gl.LINEAR : filt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    // 光子、光斑那几张贴图：每个 CSS 像素 PS×PS 个点，所有格子共用，不够大就换大的。owner 记着现在里面是哪一格的
+    function targets(w, h) {
+      if (PT && PT.w >= w && PT.h >= h) return;
+      const W = Math.max(w, PT ? PT.w : 0, 64), H = Math.max(h, PT ? PT.h : 0, 64);
+      if (PT) { [PT.p0, PT.p1, PT.p2, PT.p3, PT.cau].forEach(t => gl.deleteTexture(t)); gl.deleteFramebuffer(PT.f1); gl.deleteFramebuffer(PT.f2); }
+      PT = { w: W, h: H, owner: null, p0: mkTex(W, H, gl.RGBA32F, gl.FLOAT, gl.NEAREST), p1: mkTex(W, H, gl.RGBA16F, gl.HALF_FLOAT, gl.NEAREST), p2: mkTex(W, H, gl.RGBA8, gl.UNSIGNED_BYTE, gl.LINEAR), p3: mkTex(W, H, gl.RGBA16F, gl.HALF_FLOAT, gl.LINEAR), cau: mkTex(W, H, gl.RGBA16F, gl.HALF_FLOAT, gl.LINEAR_MIPMAP_LINEAR) };
+      PT.f1 = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, PT.f1);
+      [PT.p0, PT.p1, PT.p2, PT.p3].forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+      PT.f2 = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, PT.f2);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, PT.cau, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    // 几遍采样往这张半精度贴图上加（和共用画布一样大）
+    function accum(w, h) {
+      if (AC && AC.w === w && AC.h === h) return;
+      if (AC) { gl.deleteTexture(AC.t); gl.deleteFramebuffer(AC.f); }
+      AC = { w, h, t: mkTex(w, h, gl.RGBA16F, gl.HALF_FLOAT, gl.NEAREST), f: gl.createFramebuffer() };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, AC.f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, AC.t, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    const A = { B0: new Float32Array(24), B1: new Float32Array(24), B2: new Float32Array(24), B3: new Float32Array(24), B4: new Float32Array(24), BR: new Float32Array(24) }, BB = new Float32Array(64);
+    // 气泡在形状里能放的范围（半宽、半高、往哪边偏），按种类给
+    const room = b => b.type === 0 || b.type === 5 ? [Math.max(2, b.hx - b.re - 6), Math.max(1, b.hy - b.re * .6 - 4), 0] : b.type === 7 ? [Math.max(2, b.hx - b.hy * 1.4), b.hy * .3, 0] : b.type === 2 ? [b.hx * .35, b.hx * .25, -b.hx * .12] : b.type === 1 || b.type === 6 ? [b.hx * .45, b.hx * .45, 0] : [b.hx * .28, b.hx * .28, 0];
+    function pack(it) {
+      const bs = it.bodies.slice(0, 6);
+      let top = 4, nb = 0;
+      bs.forEach((b, i) => {
+        const o = i * 4, sc = b.s, ext = Math.max(b.hx, b.hy) * .45 * Math.abs(b.q);
+        // 边上翻圆的宽度不能大过圆角，不然拐角那里会起棱
+        const re = b.type === 0 || b.type === 5 ? Math.min(b.re, b.r * .92) : b.re;
+        A.B0.set([b.x, b.y, b.hx, b.hy], o);
+        A.B1.set([b.r, b.h, re, b.type], o);
+        A.B2.set([b.sx, b.sy, b.q, sc], o);
+        A.B3.set([b.sig[0], b.sig[1], b.sig[2], b.type === 7 ? 0 : b.dome], o);
+        A.B4.set([b.dx, b.dy, b.dent, b.dr], o);
+        const tail = b.type === 5 ? 16 : 0, ex = (b.hx + ext + 3 + tail) * sc + Math.abs(b.sx) + 2, ey = (b.hy + ext + 3 + tail) * sc + Math.abs(b.sy) + 2 + b.h * .25;
+        A.BR.set([b.x - ex, b.y - ey, b.x + ex, b.y + ey], o);
+        const Ht = (b.h + (b.type === 7 ? 0 : b.dome)) * sc * (1 - b.q);
+        top = Math.max(top, Ht * (1 - Math.min(0, b.q)) + 2);
+        // 气泡跟着同一套变形往前推（和着色器里 rest() 倒推的那套对上）
+        if (sc < .3) return;
+        const [rx, ry, oy] = room(b);
+        for (const [fx, fy, zf, r] of b.bub) {
+          if (nb >= 16) break;
+          const f = zf * zf * (3 - 2 * zf), bul = (1 + b.q * (.25 + 1.4 * zf * (1 - zf))) * sc, z = b.type === 7 ? b.h / 2 + (zf - .47) * b.hy * .8 : zf * Ht;
+          BB.set([b.x + b.sx * f + fx * rx * bul, b.y + b.sy * f + (oy + fy * ry) * bul, z, r * sc], nb * 4);
+          nb++;
+        }
+      });
+      return { bs, top, nb };
+    }
+    const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+    const css = (el, k) => getComputedStyle(el).getPropertyValue(k).trim();
+    // 画一格：fresh 是从头画（动着的时候），否则是在已有的画面上再补 k 个采样、按比例混进去
+    function render(it, k, fresh) {
+      if (gl.isContextLost()) return;
+      const rs = Math.min(2, Math.max(1, devicePixelRatio || 1));
+      const w = it.w, h = it.h, W = Math.round(w * rs), H = Math.round(h * rs), lw = Math.ceil(w * PS), lh = Math.ceil(h * PS);
+      if (it.c.width !== W || it.c.height !== H) { it.c.width = W; it.c.height = H; fresh = true; }
+      if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+      accum(cv.width, cv.height);
+      targets(lw, lh);
+      const { bs, top, nb } = pack(it);
+      const tube = it.spec.tube ? it.spec.tube() : [0, 0, 0, 0];
+      const common = U => {
+        gl.uniform2f(U.uSize, w, h); gl.uniform1f(U.uTop, top); gl.uniform1f(U.uPS, PS);
+        gl.uniform1i(U.uNB, bs.length); gl.uniform1i(U.uSteps, 36); gl.uniform1i(U.uRef, 7); gl.uniform1i(U.uFour, 4);
+        gl.uniform1i(U.uIn, 40);
+        for (const key in A) gl.uniform4fv(U['u' + key], A[key]);
+        gl.uniform4fv(U.uTube, tube);
+        gl.uniform3fv(U.uL, L);
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, shp); gl.uniform1i(U.uShp, 5);
+      };
+      gl.disable(gl.BLEND);
+      gl.disable(gl.SCISSOR_TEST);
+      if (fresh || PT.owner !== it) {
+        // 1. 光子
+        gl.bindFramebuffer(gl.FRAMEBUFFER, PT.f1);
+        gl.viewport(0, 0, lw, lh);
+        gl.useProgram(progs[1]);
+        common(UP);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        // 2. 光斑
+        gl.bindFramebuffer(gl.FRAMEBUFFER, PT.f2);
+        gl.viewport(0, 0, PT.w, PT.h);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(gl.FUNC_ADD);
+        gl.useProgram(progs[2]);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, PT.p0); gl.uniform1i(UM.uP0, 0);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, PT.p1); gl.uniform1i(UM.uP1, 1);
+        gl.uniform2i(UM.uG, lw, lh); gl.uniform2f(UM.uCN, PT.w, PT.h); gl.uniform1f(UM.uPS, PS);
+        gl.drawArrays(gl.TRIANGLES, 0, (lw - 1) * (lh - 1) * 6);
+        gl.disable(gl.BLEND);
+        // 糊开的光斑（多级缩略）就是从果冻脚边漏出来的那圈光
+        gl.bindTexture(gl.TEXTURE_2D, PT.cau); gl.generateMipmap(gl.TEXTURE_2D);
+        PT.owner = it;
+      }
+      // 3. 看：k 个抖过的采样加到累加贴图上
+      const y0 = cv.height - H;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, AC.f);
+      gl.viewport(0, y0, W, H);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y0, W, H);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(progs[0]);
+      common(UV);
+      const tl = tileOf(it), tw = tl[2] - tl[0], th = tl[3] - tl[1];
+      const lt = Object.assign({ mx: .86, my: .5, ty: .93 }, it.spec.light ? it.spec.light(tl) : {});
+      gl.uniform1f(UV.uScale, rs); gl.uniform1f(UV.uTopPx, cv.height); gl.uniform1f(UV.uRelH, RELH);
+      gl.uniform2f(UV.uLPx, PT.w, PT.h);
+      gl.uniform4f(UV.uTile, tl[0], tl[1], tl[2], tl[3]); gl.uniform4f(UV.uTileK, TILE.r, TILE.bev, TILE.th, 0);
+      gl.uniform4f(UV.uGob, tl[0] + lt.mx * tw, tl[1] + lt.my * th, tl[1] + lt.ty * th, 6.5);
+      // 反射的相机：让那扇窗映在砖面左上角那一块（中间放东西的地方不映，果冻平平的顶上就不会映出一道道窗棂）。
+      // 相机越高，映出来的窗越大
+      const Zc = .45 * Math.max(tw, th) + 70, pw = [tl[0] + .08 * tw, tl[1] + .12 * th];
+      gl.uniform3f(UV.uCamR, pw[0] - Zc * WC[0] / WC[2], pw[1] - Zc * WC[1] / WC[2], Zc);
+      gl.uniform3fv(UV.uWC, WC);
+      gl.uniform3fv(UV.uFloor, lin(css(it.c, '--porcelain')) || [.86, .87, .86]);
+      gl.uniform3fv(UV.uPanel, lin(css(it.c, '--under')) || [.79, .75, .69]);
+      gl.uniform4fv(UV.uBb, BB); gl.uniform1i(UV.uNBb, nb);
+      uploadArt(it);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, it.artTex); gl.uniform1i(UV.uArt, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, it.relTex); gl.uniform1i(UV.uRel, 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, PT.p2); gl.uniform1i(UV.uPH, 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, PT.cau); gl.uniform1i(UV.uCau, 3);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, PT.p3); gl.uniform1i(UV.uSc, 4);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(gl.FUNC_ADD);
+      for (let s = 0; s < k; s++) {
+        it.si++;
+        gl.uniform2f(UV.uJit, halton(it.si % 64 + 1, 2) - .5, halton(it.si % 64 + 1, 3) - .5);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.disable(gl.BLEND);
+      // 4. 出图到共用画布，再拷到这一格；补采样的时候按“新的几遍占多少”混进去，就是所有采样的平均
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.useProgram(progs[3]);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, AC.t); gl.uniform1i(UT.uAcc, 0);
+      gl.uniform1f(UT.uInv, 1 / k); gl.uniform1f(UT.uSeed, it.si * 7.31);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.activeTexture(gl.TEXTURE0);
+      // 显卡上下文刚好丢了（显卡重置、页面太多）：这一帧画出来是黑的，不往格子里混
+      if (gl.isContextLost()) return;
+      const g = it.ctx || (it.ctx = it.c.getContext('2d'));
+      it.n = fresh ? k : it.n + k;
+      g.globalAlpha = fresh ? 1 : k / it.n;
+      g.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+      g.globalAlpha = 1;
+    }
+    // 开不了 WebGL2：画个静态的样子（格子底、白瓷砖、钴蓝的画、半透明的果冻颜色块），东西照样能点
+    function paint2d(it) {
+      const rs = Math.min(2, Math.max(1, devicePixelRatio || 1)), W = Math.round(it.w * rs), H = Math.round(it.h * rs);
+      if (it.c.width !== W || it.c.height !== H) { it.c.width = W; it.c.height = H; }
+      const g = it.ctx || (it.ctx = it.c.getContext('2d'));
+      const [x0, y0, x1, y1] = tileOf(it);
+      g.setTransform(rs, 0, 0, rs, 0, 0);
+      g.fillStyle = css(it.c, '--under') || '#e6dfd4'; g.fillRect(0, 0, it.w, it.h);
+      g.save(); g.shadowColor = 'rgba(60,40,20,.25)'; g.shadowBlur = 4; g.shadowOffsetX = 2; g.shadowOffsetY = 3;
+      g.fillStyle = css(it.c, '--porcelain') || '#eef0ee'; g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, TILE.r); g.fill(); g.restore();
+      INK.gl = false;
+      g.save(); g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, TILE.r); g.clip();
+      if (it.spec.art) it.spec.art(g, it.w, it.h, china);
+      g.restore();
+      INK.gl = true;
+      for (const b of it.bodies) {
+        const tr = b.sig.map(v => Math.round(255 * Math.exp(-v * 16)));
+        const rr = b.type === 0 || b.type === 5 ? b.r : Math.min(b.hx, b.hy);
+        g.save(); g.translate(b.x + b.sx * .5, b.y); g.scale(b.s * (1 + b.q * .3), b.s * (1 - b.q * .4));
+        g.fillStyle = `rgba(${tr},.3)`; g.beginPath(); g.roundRect(-b.hx + 4, -b.hy + 7, b.hx * 2, b.hy * 2, rr); g.fill();
+        g.fillStyle = `rgba(${tr},.8)`; g.beginPath(); g.roundRect(-b.hx, -b.hy, b.hx * 2, b.hy * 2, rr); g.fill();
+        g.restore();
+      }
+    }
+    const SAMPLES = 12;
+    function loop(now) {
+      raf = 0;
+      const dt = Math.min(.04, Math.max(0, now - last) / 1000);
+      last = now;
+      if (!go || (gl && gl.isContextLost())) return;
+      if (gl && !progs && !failed) compile();
+      const glOK = gl && !failed && ready();
+      const fit = it => {
+        if (!it.relayout) return true;
+        it.w = it.c.clientWidth; it.h = it.c.clientHeight;
+        if (!it.w || !it.h) return false;
+        it.relayout = false;
+        if (it.spec.layout) it.spec.layout(it.w, it.h);
+        return true;
+      };
+      // 还在编：先用 2D 画一张静态的垫着（瓷砖、花纹、果冻的颜色块），每帧问一声，编好了再换成真的
+      if (gl && !failed && !glOK) {
+        for (const it of vis) if (!it.pre && fit(it)) { if (it.spec.tick) it.spec.tick(0, it); paint2d(it); it.pre = true; }
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      const t0 = performance.now();
+      let again = false;
+      for (const it of vis) {
+        if (!fit(it)) continue;
+        // 物理按 1/240 秒一步走（弹簧硬，步子大了会炸）
+        let moving = false;
+        const n = Math.max(1, Math.ceil(dt * 240));
+        for (const b of it.bodies) for (let k = 0; k < n; k++) moving = step(b, dt / n) || moving;
+        if (it.spec.tick) moving = it.spec.tick(dt, it) || moving;
+        if (moving) again = true;
+        const refine = glOK && !moving && !it.dirty && it.n > 0 && it.n < SAMPLES;
+        if (!moving && !it.dirty && !refine) continue;
+        // 一帧里画不完就留到下一帧（补采样的最先让）
+        const spent = performance.now() - t0;
+        if ((refine && spent > 10) || spent > 30) { again = true; continue; }
+        if (!glOK) { it.dirty = false; paint2d(it); continue; }
+        if (refine) { render(it, 4, false); again = true; continue; }
+        it.dirty = false;
+        render(it, 2, true);
+        again = true;
+      }
+      if (again) raf = requestAnimationFrame(loop);
+    }
+    kickLoop();
+    // 上下文丢了又回来：贴图、着色器都没了，全部重来（格子里留着丢之前的那张，回来以后重画）
+    if (gl) {
+      cv.addEventListener('webglcontextlost', e => { e.preventDefault(); });
+      cv.addEventListener('webglcontextrestored', () => {
+        progs = null; ok = false; PT = null; AC = null; shp = null;
+        gl.getExtension('KHR_parallel_shader_compile');
+        for (const it of items) { it.artTex = it.relTex = null; it.artKey = ''; it.dirty = true; it.n = 0; }
+        kickLoop();
+      });
+    }
+
+    const api = { add, body, flavor, press, release, kick, china, REDUCED, tile: tileOf, get state() { return { ok, failed, go, items: items.size, vis: vis.size, prog: !!progs, raf: !!raf, t: [Math.round(T.start), Math.round(T.ok)] }; } };
+    return api;
+  })();
+</script>
+<script data-part="tabs">
+  // 果冻标签栏：瓷砖上压出一道长槽，选中的那一格底下垫一块葡萄果冻；换格子时它被弹簧拉过去，跑得快就被拉长，停下来顶上那截再晃两下。
+  // 槽外一圈钴蓝双线，槽底一排小圆点、格子之间一颗小菱形：透过果冻看，它们被放大、弯过去
+  (() => {
+    for (const wrap of document.querySelectorAll('.jtab-wrap')) {
+      const c = wrap.querySelector('canvas.fx'), bar = wrap.querySelector('.jtab'), tabs = [...wrap.querySelectorAll('[role="tab"]')];
+      const pill = JellyLib.body({ type: 0, r: 22, h: 20, re: 11, dome: 1.4, sig: JellyLib.flavor('grape'), kp: 380, zp: .5, inert: .9, nb: 3 });
+      let cur = Math.max(0, tabs.findIndex(t => t.getAttribute('aria-selected') === 'true')), base = [20, 18];
+      const where = i => { const cr = c.getBoundingClientRect(), r = tabs[i].getBoundingClientRect(); return [r.left - cr.left + r.width / 2, r.top - cr.top + r.height / 2, r.width / 2 - 2, r.height / 2 + 1]; };
+      const box = () => { const cr = c.getBoundingClientRect(), r = bar.getBoundingClientRect(); return [r.left - cr.left, r.top - cr.top, r.width, r.height]; };
+      const it = JellyLib.add(c, {
+        bodies: [pill],
+        layout() { const [x, y, hx, hy] = where(cur); pill.x = pill.tx = x; pill.y = pill.ty = y; base = [hx, hy]; pill.hx = hx; pill.hy = hy; pill.r = Math.min(22, hy); },
+        // 跑起来按速度拉长、压扁一点（面积大致不变）
+        tick() { const k = Math.min(.35, Math.abs(pill.vx) / 1600); pill.hx = base[0] * (1 + k); pill.hy = base[1] * (1 - k * .45); return false; },
+        art(g, w, h, C) {
+          const [x, y, bw, bh] = box();
+          C.brush(g, C.rr(x - 7, y - 7, bw + 14, bh + 14, (bh + 14) / 2), 1.7, .9, true);
+          C.brush(g, C.rr(x - 12.5, y - 12.5, bw + 25, bh + 25, (bh + 25) / 2), .8, .55, true);
+          for (let px = x + 26; px < x + bw - 24; px += 8.5) C.dot(g, px, y + bh - 9, 1.15, .7);
+          for (let k = 1; k < tabs.length; k++) C.diamond(g, x + 7 + (bw - 14) * k / tabs.length, y + bh / 2, 3.6, .8);
+        },
+        relief(g, w, h, C) { const [x, y, bw, bh] = box(); C.groove(g, x + 1, y + 1, bw - 2, bh - 2, bh / 2, 3); },
+        artKey: () => `${wrap.clientWidth}x${wrap.clientHeight}`,
+      });
+      const select = (i, focus) => {
+        if (i === cur) return;
+        tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
+        cur = i;
+        const [x, y] = where(i);
+        pill.tx = x; pill.ty = y;
+        if (focus) tabs[i].focus();
+        it.wake();
+      };
+      tabs.forEach((t, i) => t.addEventListener('click', () => select(i)));
+      bar.addEventListener('keydown', e => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        select((cur + d + tabs.length) % tabs.length, true);
+      });
+    }
+  })();
+</script>
+
+<script data-part="progress">
+  // 胶囊进度条：玻璃管躺在瓷砖压出的浅槽里，管底下的瓷上印着钴蓝刻度，管里灌着橙子果冻，长度跟着进度。
+  // 进度一跳，果冻的长度被弹簧拉过去、冲过头一点再回来。元素上设 jellyValue（0 到 1）就能改进度；
+  // 这里演示一次上传：一块一块往上涨，满了写“已上传”停一会儿，再换一批从头来（不倒着退）
+  (() => {
+    for (const wrap of document.querySelectorAll('.jpg-wrap')) {
+      const c = wrap.querySelector('canvas.fx'), tube = wrap.querySelector('.jpg-tube'), out = wrap.querySelector('.jpg-v'), title = wrap.querySelector('.jpg-t');
+      const fill = JellyLib.body({ type: 7, h: 36, re: 0, sig: JellyLib.flavor('orange'), kp: 160, zp: .3, inert: 0, nb: 4 });
+      let T = [0, 0, 0, 0], value = Math.max(0, Math.min(1, (+tube.getAttribute('aria-valuenow') || 0) / 100)), shown = value;
+      const geo = () => { const cr = c.getBoundingClientRect(), r = tube.getBoundingClientRect(); const R = r.height / 2; T = [r.left - cr.left, r.right - cr.left, r.top - cr.top + R, R]; };
+      // 果冻是管里的一段：左端贴着管头，右端是进度。x 是这段的中心，hx 是半长；0% 的时候缩成没有
+      const target = () => { const Ri = T[3] - 3.4, len = Math.max(Ri * 2, (T[1] - T[0] - 6.8) * value); return [T[0] + 3.4 + len / 2, len / 2]; };
+      let half = 0, vh = 0;
+      const it = JellyLib.add(c, {
+        bodies: [fill],
+        layout() { geo(); const [, hx] = target(); half = hx; fill.hx = hx; fill.x = fill.tx = T[0] + 3.4 + hx; fill.y = fill.ty = T[2]; fill.hy = T[3] - 3.4; fill.h = T[3] * 2; fill.s = fill.ts = value > 0 ? 1 : 0; },
+        tick(dt) {
+          // 长度的弹簧：欠阻尼，冲过头再回来；前头冲出去的时候顺带鼓一点
+          const [, hx] = target(), k = 170, z = .32;
+          const a = k * (hx - half) - 2 * z * Math.sqrt(k) * vh;
+          vh += a * dt; half += vh * dt;
+          fill.hx = Math.max(fill.hy, half); fill.x = fill.tx = T[0] + 3.4 + fill.hx;
+          fill.hy = (T[3] - 3.4) * (1 + Math.max(-.04, Math.min(.06, -vh / 2600)));
+          let moving = Math.abs(hx - half) > .05 || Math.abs(vh) > .5;
+          // 显示的数字追着进度走；0% 的时候果冻缩没了（大小的弹簧收到 0，收住了就不再算“在动”）
+          if (Math.abs(value - shown) > .002) { shown += (value - shown) * Math.min(1, dt * 10); moving = true; } else shown = value;
+          const pc = Math.round(shown * 100);
+          if (out.textContent !== pc + '%') out.textContent = pc + '%';
+          fill.ts = value > 0 ? 1 : 0;
+          return moving;
+        },
+        // 刻度：每 5% 一短道，每 25% 一长道；管子下面写着数，托着管子的浅槽边上一道细线
+        art(g, w, h, C) {
+          const [x0, x1, cy, R] = T, a = x0 + 7, b = x1 - 7;
+          for (let k = 0; k <= 20; k++) {
+            const x = a + (b - a) * k / 20, big = k % 5 === 0, hl = big ? 9 : 5;
+            C.brush(g, C.seg([x, cy - hl], [x, cy + hl]), big ? 1.5 : 1, big ? .9 : .7);
+          }
+          C.brush(g, C.seg([a, cy], [b, cy]), .8, .5);
+          g.font = '700 10.5px "Baloo 2", "Segoe UI", sans-serif'; g.textAlign = 'center';
+          g.fillStyle = C.ink(.85);
+          for (let k = 0; k <= 4; k++) g.fillText(String(k * 25), a + (b - a) * k / 4, cy + R + 17);
+          C.brush(g, C.rr(x0 - 6, cy - R - 6, x1 - x0 + 12, 2 * R + 12, R + 6), .9, .55, true);
+        },
+        relief(g, w, h, C) { const [x0, x1, cy, R] = T; C.groove(g, x0 - 3, cy - R * .6, x1 - x0 + 6, R * 1.6, R * .8, 1.8); },
+        artKey: () => T.map(Math.round).join(),
+        tube: () => T,
+        light: () => ({ mx: .9, ty: .97 }),
+      });
+      const set = v => { value = Math.max(0, Math.min(1, v)); tube.setAttribute('aria-valuenow', String(Math.round(value * 100))); it.wake(); };
+      Object.defineProperty(wrap, 'jellyValue', { get: () => value, set });
+      if (JellyLib.REDUCED) continue;
+      // 演示：可见的时候才跑。满了以后停一会儿，再从零开始传下一批（数字、果冻都直接回到零，不一格格往回退）
+      let seen = false, batch = 4;
+      new IntersectionObserver(es => es.forEach(e => { seen = e.isIntersecting; })).observe(wrap);
+      const run = () => {
+        if (!seen) { setTimeout(run, 600); return; }
+        if (value >= 1) {
+          batch = batch === 4 ? 6 : 4;
+          value = 0; shown = 0; out.textContent = '0%'; tube.setAttribute('aria-valuenow', '0');
+          fill.s = fill.ts = 0; fill.vs = 0;
+          title.textContent = `正在上传 ${batch} 张照片`;
+          it.relayout = true; it.wake();
+          // 新的一批马上开始动，不在空管子上停着
+          setTimeout(run, 400);
+          return;
+        }
+        set(Math.min(1, value + .08 + Math.random() * .16));
+        if (value >= 1) title.textContent = `${batch} 张照片已上传`;
+        setTimeout(run, value >= 1 ? 2800 : 900 + Math.random() * 900);
+      };
+      setTimeout(run, 1800);
+    }
+  })();
+</script>
+
+<script data-part="button">
+  // 果冻按钮：按下去压扁、按的地方凹一块，松手弹回来；键盘的回车、空格是戳一下。字跟着果冻一起压扁、错动。
+  // 按钮坐在瓷砖上压出的浅窝里，周围一片钴蓝细格的地纹（像青花瓷砖）：透过按钮看，细格被放大、在圆边上弯过去
+  (() => {
+    for (const set of document.querySelectorAll('.jb-set')) {
+      const c = set.querySelector('canvas.fx'), btns = [...set.querySelectorAll('.jb')];
+      const bodies = btns.map(b => JellyLib.body({ type: b.classList.contains('round') ? 1 : 0, r: 22, h: 20, re: 11, dome: 1, sig: JellyLib.flavor(b.dataset.flavor), nb: 3 }));
+      const rects = () => { const cr = c.getBoundingClientRect(); return btns.map(b => { const r = b.getBoundingClientRect(); return [r.left - cr.left, r.top - cr.top, r.width, r.height]; }); };
+      const it = JellyLib.add(c, {
+        bodies,
+        layout() { rects().forEach(([x, y, w, h], i) => { const B = bodies[i]; B.x = B.tx = x + w / 2; B.y = B.ty = y + h / 2; B.hx = w / 2; B.hy = h / 2; B.r = Math.min(22, h / 2); }); },
+        tick() {
+          btns.forEach((b, i) => { const B = bodies[i]; b.firstElementChild.style.transform = `translate(${(B.sx * .55).toFixed(2)}px, ${(B.sy * .55 + B.q * 4).toFixed(2)}px) scale(${(1 + B.q * .22).toFixed(3)}, ${(1 - B.q * .5).toFixed(3)})`; });
+          return false;
+        },
+        art(g, w, h, C) {
+          const [x0, y0, x1, y1] = JellyLib.tile(it);
+          // 斜着两向的细线交成小菱形，铺满整块砖；靠边一圈留白，再一道双线框
+          const s = 10, m = 16, hgt = y1 - y0;
+          g.save();
+          const cl = new Path2D(); cl.roundRect(x0 + m, y0 + m, x1 - x0 - 2 * m, y1 - y0 - 2 * m, 8); g.clip(cl);
+          for (let x = x0 - hgt; x < x1 + hgt; x += s) { C.brush(g, C.seg([x, y0], [x + hgt, y1]), .7, .32, true); C.brush(g, C.seg([x + hgt, y0], [x, y1]), .7, .32, true); }
+          for (let y = y0 + s / 2; y < y1; y += s) for (let x = x0 + (Math.round((y - y0) / s) % 2 ? s / 2 : 0); x < x1; x += s) C.dot(g, x, y, .7, .35);
+          g.restore();
+          C.brush(g, C.rr(x0 + m, y0 + m, x1 - x0 - 2 * m, y1 - y0 - 2 * m, 8), 1.6, .88, true);
+          C.brush(g, C.rr(x0 + m - 5, y0 + m - 5, x1 - x0 - 2 * m + 10, y1 - y0 - 2 * m + 10, 12), .7, .5, true);
+        },
+        relief(g, w, h, C) {
+          // 每颗按钮坐在一个浅浅的窝里
+          rects().forEach(([x, y, w2, h2]) => C.groove(g, x - 4, y - 3, w2 + 8, h2 + 7, Math.min(26, (h2 + 7) / 2), 1.4));
+        },
+        artKey: () => rects().map(r => r.map(Math.round).join()).join('|') + `|${set.clientWidth}x${set.clientHeight}`,
+        light: () => ({ mx: .9, ty: .96 }),
+      });
+      btns.forEach((b, i) => {
+        const B = bodies[i];
+        let down = false;
+        b.addEventListener('pointerdown', e => { const r = b.getBoundingClientRect(); down = true; JellyLib.press(B, e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2); it.wake(); });
+        const up = () => { if (!down) return; down = false; JellyLib.release(B); it.wake(); };
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, up));
+        b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { JellyLib.kick(B, .8); it.wake(); } });
+      });
+    }
+  })();
+</script>
+
+<script data-part="switch">
+  // 弹性开关：瓷砖上压出一道槽，果冻块在槽里被弹簧拉到另一头。底面跟着走、顶上那截甩在后面，到头再晃回来；
+  // 颜色从一块几乎透明的琼脂慢慢变成青柠。开着的槽里积着一层青瓷釉，槽外一圈钴蓝细线
+  (() => {
+    for (const list of document.querySelectorAll('.jsw-list')) {
+      const c = list.querySelector('canvas.fx'), sws = [...list.querySelectorAll('.jsw')];
+      const clear = JellyLib.flavor('clear'), lime = JellyLib.flavor('lime');
+      const knobs = sws.map(() => JellyLib.body({ type: 0, r: 14, h: 18, re: 10, dome: 1.2, kp: 700, zp: .5, inert: 1.1, nb: 2 }));
+      const rectOf = i => { const cr = c.getBoundingClientRect(), r = sws[i].getBoundingClientRect(); return [r.left - cr.left, r.top - cr.top, r.width, r.height]; };
+      const spot = (i, on) => { const [x, y, w, h] = rectOf(i), k = h / 2 - 4; return [on ? x + w - 4 - k : x + 4 + k, y + h / 2, k]; };
+      const isOn = i => sws[i].getAttribute('aria-checked') === 'true';
+      const it = JellyLib.add(c, {
+        bodies: knobs,
+        layout() { knobs.forEach((k, i) => { const [x, y, h] = spot(i, isOn(i)); k.x = k.tx = x; k.y = k.ty = y; k.hx = k.hy = h; k.r = h * .8; }); },
+        // 颜色跟着走到哪儿变
+        tick() {
+          knobs.forEach((k, i) => {
+            const [x0] = spot(i, false), [x1] = spot(i, true), f = Math.max(0, Math.min(1, (k.x - x0) / Math.max(1, x1 - x0)));
+            k.sig = clear.map((v, j) => v + (lime[j] - v) * f);
+          });
+          return false;
+        },
+        art(g, w, h, C) {
+          sws.forEach((s, i) => {
+            const [x, y, sw, sh] = rectOf(i);
+            C.brush(g, C.rr(x - 4, y - 4, sw + 8, sh + 8, sh / 2 + 4), 1.1, .75, true);
+            C.brush(g, C.seg([x + sh / 2, y + sh / 2], [x + sw - sh / 2, y + sh / 2]), .8, .35);
+          });
+        },
+        relief(g, w, h, C) { sws.forEach((s, i) => { const [x, y, sw, sh] = rectOf(i); C.groove(g, x, y, sw, sh, sh / 2, isOn(i) ? 3.4 : 3); }); },
+        artKey: () => sws.map((_, i) => isOn(i)).join() + list.clientWidth + 'x' + list.clientHeight,
+        light: () => ({ mx: .93, ty: .95 }),
+      });
+      sws.forEach((s, i) => {
+        const toggle = () => { const on = !isOn(i); s.setAttribute('aria-checked', String(on)); const [x] = spot(i, on); knobs[i].tx = x; it.wake(); };
+        s.addEventListener('click', toggle);
+        s.parentElement.querySelector('span').addEventListener('click', toggle);
+      });
+    }
+  })();
+</script>
+
+<script data-part="react">
+  // 软糖表情回应：每颗软糖坐在瓷上画的一圈钴蓝花环里，顶是鼓的。点一下软糖被戳得一弹、数字加一，再点取消；点过的那颗大一圈
+  (() => {
+    const TYPE = { heart: 2, star: 3, smile: 6, flower: 4 };
+    for (const wrap of document.querySelectorAll('.jrx')) {
+      const c = wrap.querySelector('canvas.fx'), btns = [...wrap.querySelectorAll('.jrx-b')];
+      const bodies = btns.map(b => JellyLib.body({ type: TYPE[b.dataset.shape] || 1, r: 3, h: 15, re: 10, dome: 7, sig: JellyLib.flavor(b.dataset.flavor), ts: b.getAttribute('aria-pressed') === 'true' ? 1.08 : 1, nb: 2 }));
+      bodies.forEach(b => { b.s = b.ts; });
+      const spots = () => { const cr = c.getBoundingClientRect(); return btns.map(b => { const r = b.querySelector('.jrx-g').getBoundingClientRect(); return [r.left - cr.left + r.width / 2, r.top - cr.top + r.height / 2, r.width / 2]; }); };
+      const it = JellyLib.add(c, {
+        bodies,
+        layout() { spots().forEach(([x, y, r], i) => { const B = bodies[i]; B.x = B.tx = x; B.y = B.ty = y; B.hx = B.hy = r - 4; }); },
+        // 一圈花环：一道细圈，外面一圈小点，十二点钟方向一片小叶
+        art(g, w, h, C) {
+          spots().forEach(([x, y, r]) => {
+            C.brush(g, C.arc(x, y, r + 2), 1.2, .8, true);
+            for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; C.dot(g, x + Math.cos(a) * (r + 7), y + Math.sin(a) * (r + 7), k % 2 ? .7 : 1.15, .65); }
+          });
+        },
+        artKey: () => spots().map(s => s.map(Math.round).join()).join('|'),
+        light: () => ({ mx: .95, ty: .97 }),
+      });
+      btns.forEach((b, i) => b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true', n = b.querySelector('.jrx-n');
+        b.setAttribute('aria-pressed', String(on));
+        n.textContent = String(Math.max(0, +n.textContent + (on ? 1 : -1)));
+        bodies[i].ts = on ? 1.08 : 1;
+        JellyLib.kick(bodies[i], on ? 1 : .6);
+        it.wake();
+      }));
+    }
+  })();
+</script>
+
+<script data-part="badge">
+  // 数字角标：瓷砖上用钴蓝釉下彩画着购物袋和铃铛（线条是模子压出来的一道棱，再上的色，里面淡淡晕一层），
+  // 角上一颗软糖顶着数字，压在图标的边上：透过软糖看得见线条被放大、弯过去。点一下加一：软糖从小鼓起来、冲过头、再晃
+  (() => {
+    const B = (p0, p1, p2, p3) => JellyLib.china.bez(p0, p1, p2, p3, 10);
+    // 图标按 52×52 画：购物袋、铃铛。返回 [外形的点列, 提手 / 铃舌的点列, 肚子正中]
+    const ICON = {
+      bag: () => [[[9, 17], [43, 17], [46, 46], ...B([46, 46], [46.3, 48], [45.5, 49], [44, 49]).slice(1), [8, 49], ...B([8, 49], [6.5, 49], [5.7, 48], [6, 46]).slice(1), [9, 17]],
+        [[18, 23], [18, 13], ...B([18, 13], [18, 3], [34, 3], [34, 13]).slice(1), [34, 23]], [26, 34]],
+      bell: () => [[...B([26, 6], [15, 6], [12, 15], [12, 24]), [12, 33], [7, 40], [45, 40], [40, 33], [40, 24], ...B([40, 24], [40, 15], [37, 6], [26, 6]).slice(1)],
+        B([20, 45], [22, 50], [30, 50], [32, 45]), [26, 24]],
+    };
+    // 图标肚子里画一朵小花：五片花瓣（细圈，里面淡淡晕一层）、花心一点、两片叶，青花的老样子
+    const sprig = (g, C, [x, y]) => {
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2, p = C.arc(x + Math.cos(a) * 4.4, y + Math.sin(a) * 4.4, 2.7); C.wash(g, p, .2); C.brush(g, p, .9, .75, true); }
+      C.dot(g, x, y, 1.6, .9);
+      for (const s of [-1, 1]) { const p = [...C.bez([x + s * 6, y + 6], [x + s * 10, y + 4], [x + s * 13, y + 6], [x + s * 13, y + 10], 8), ...C.bez([x + s * 13, y + 10], [x + s * 9, y + 11], [x + s * 7, y + 9], [x + s * 6, y + 6], 8).slice(1)]; C.wash(g, p, .35); C.brush(g, p, .8, .7, true); }
+    };
+    const tr = (pts, x, y, s) => pts.map(([a, b]) => [x + a * s, y + b * s]);
+    for (const wrap of document.querySelectorAll('.jbg-wrap')) {
+      const c = wrap.querySelector('canvas.fx'), btns = [...wrap.querySelectorAll('.jbg')];
+      const gums = btns.map(b => JellyLib.body({ type: 0, r: 19, h: 15, re: 9, dome: 3, sig: JellyLib.flavor(b.dataset.flavor), nb: 2 }));
+      const rel = el => { const cr = c.getBoundingClientRect(), r = el.getBoundingClientRect(); return [r.left - cr.left, r.top - cr.top, r.width, r.height]; };
+      // 按图标的位置、大小把图标的点列放上去
+      const icons = () => btns.map(b => { const [x, y, w] = rel(b.querySelector('.jbg-icon')), s = w / 52, I = (ICON[b.dataset.icon] || ICON.bag)(); return [tr(I[0], x, y, s), tr(I[1], x, y, s), [x + I[2][0] * s, y + I[2][1] * s], s]; });
+      const it = JellyLib.add(c, {
+        bodies: gums,
+        layout() { btns.forEach((b, i) => { const [x, y, w, h] = rel(b.querySelector('.jbg-dot')), g = gums[i]; g.x = g.tx = x + w / 2; g.y = g.ty = y + h / 2; g.hx = w / 2; g.hy = h / 2; g.r = h / 2; }); },
+        tick() {
+          btns.forEach((b, i) => { const g = gums[i]; b.querySelector('.jbg-n').style.transform = `translate(${(g.sx * .5).toFixed(2)}px, ${(g.sy * .5).toFixed(2)}px) scale(${(g.s * (1 + g.q * .2)).toFixed(3)}, ${(g.s * (1 - g.q * .45)).toFixed(3)})`; });
+          return false;
+        },
+        art(g, w, h, C) { icons().forEach(([p, hd, ctr, s]) => { C.wash(g, p, .1); sprig(g, C, ctr); C.brush(g, p, 3 * s * 1.15, .9, true); C.brush(g, hd, 3 * s * 1.15, .9); }); },
+        relief(g, w, h, C) { icons().forEach(([p, hd, , s]) => { C.ridge(g, p, 4.4 * s, 1.4); C.ridge(g, hd, 4.4 * s, 1.4); }); },
+        artKey: () => `${wrap.clientWidth}x${wrap.clientHeight}`,
+        light: () => ({ mx: .93, ty: .97 }),
+      });
+      btns.forEach((b, i) => {
+        const num = b.querySelector('.jbg-n'), g = gums[i];
+        b.addEventListener('click', () => {
+          const n = +num.textContent >= 99 ? 1 : +num.textContent + 1;
+          num.textContent = String(n);
+          b.setAttribute('aria-label', b.dataset.label.replace('{n}', n));
+          it.relayout = true;   // 两位数时角标变宽
+          g.s = .55; g.vs = 0; g.ts = 1;
+          JellyLib.kick(g, .8);
+          it.wake();
+        });
+      });
+    }
+  })();
+</script>
+
+<script data-part="flavor">
+  // 口味选择：五块果冻当单选，坐在瓷上画的一道钴蓝花带上（两道细线夹一排小点，透过果冻看得见被放大、弯过去）。
+  // 选中的那块往上长高、晃一晃；原来那块缩回去。名字跟着换
+  (() => {
+    for (const wrap of document.querySelectorAll('.jfl-wrap')) {
+      const c = wrap.querySelector('canvas.fx'), row = wrap.querySelector('.jfl'), btns = [...wrap.querySelectorAll('[role="radio"]')], name = wrap.querySelector('.jfl-name b');
+      const COL = { cherry: '#c0182c', orange: '#c4580a', lime: '#5f8f12', grape: '#6b2f8c', lemon: '#a88a00' };
+      const bodies = btns.map(b => JellyLib.body({ type: 0, r: 18, h: 24, re: 13, dome: .6, sig: JellyLib.flavor(b.dataset.flavor), nb: 2 }));
+      const sel = () => btns.findIndex(b => b.getAttribute('aria-checked') === 'true');
+      // 选中的那块：大一圈、高一点
+      bodies.forEach((b, i) => { const on = i === sel(); b.tq = b.q = on ? -.2 : 0; b.ts = b.s = on ? 1.1 : 1; });
+      const rel = el => { const cr = c.getBoundingClientRect(), r = el.getBoundingClientRect(); return [r.left - cr.left, r.top - cr.top, r.width, r.height]; };
+      const it = JellyLib.add(c, {
+        bodies,
+        layout() { btns.forEach((b, i) => { const [x, y, w, h] = rel(b), B = bodies[i]; B.x = B.tx = x + w / 2; B.y = B.ty = y + h / 2; B.hx = w / 2; B.hy = h / 2; B.r = Math.min(18, w * .3); B.re = Math.min(13, B.r * .9); }); },
+        art(g, w, h, C) {
+          const [x, y, rw, rh] = rel(row), a = x - 22, b = x + rw + 22, m = y + rh / 2;
+          C.brush(g, C.seg([a, m - 10], [b, m - 10]), 1.1, .85);
+          C.brush(g, C.seg([a, m + 10], [b, m + 10]), 1.1, .85);
+          for (let px = a + 4; px <= b - 3; px += 7) C.dot(g, px, m, 1.05, .7);
+          C.brush(g, C.seg([a, y + rh + 14], [b, y + rh + 14]), 1.6, .88);
+          C.brush(g, C.seg([a + 6, y + rh + 19], [b - 6, y + rh + 19]), .7, .55);
+        },
+        relief(g, w, h, C) { btns.forEach(b => { const [x, y, bw, bh] = rel(b); C.groove(g, x - 2, y - 2, bw + 4, bh + 4, 19, 1); }); },
+        artKey: () => `${wrap.clientWidth}x${wrap.clientHeight}`,
+        light: () => ({ mx: .95, ty: .97 }),
+      });
+      const pickI = (i, focus) => {
+        const was = sel();
+        if (i === was) { JellyLib.kick(bodies[i], .5); it.wake(); return; }
+        btns.forEach((b, k) => { b.setAttribute('aria-checked', String(k === i)); b.tabIndex = k === i ? 0 : -1; });
+        if (was >= 0) { bodies[was].tq = 0; bodies[was].ts = 1; }
+        bodies[i].tq = -.2; bodies[i].ts = 1.1;
+        JellyLib.kick(bodies[i], .7);
+        name.textContent = btns[i].getAttribute('aria-label');
+        wrap.style.setProperty('--fl', COL[btns[i].dataset.flavor] || '#4b433c');
+        if (focus) btns[i].focus();
+        it.wake();
+      };
+      wrap.style.setProperty('--fl', COL[btns[sel()].dataset.flavor]);
+      btns.forEach((b, i) => b.addEventListener('click', () => pickI(i)));
+      row.addEventListener('keydown', e => {
+        const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        pickI((sel() + d + btns.length) % btns.length, true);
+      });
+    }
+  })();
+</script>
+
+<script data-part="toast">
+  // 弹出提示：底下是一块青花山水的瓷板（要保存的“这张照片”），点“保存”，蓝莓果冻做的气泡从小鼓起来、
+  // 冲过头再缩回一点，停两秒半缩回去。透过气泡看得见山和水纹被放大、弯过去。气泡里的字跟着一起长
+  (() => {
+    for (const wrap of document.querySelectorAll('.jts')) {
+      const c = wrap.querySelector('canvas.fx'), msg = wrap.querySelector('.jts-msg'), go = wrap.querySelector('.jts-go');
+      const bub = JellyLib.body({ type: 5, r: 24, h: 18, re: 11, dome: 1.5, sig: JellyLib.flavor('berry'), ts: 0, nb: 3 });
+      bub.s = 0;
+      const it = JellyLib.add(c, {
+        bodies: [bub],
+        // 字那一层会跟着缩放，量它没变形时的位置（offset 系列不受 transform 影响）
+        layout() { bub.x = bub.tx = msg.offsetLeft + msg.offsetWidth / 2; bub.y = bub.ty = msg.offsetTop + msg.offsetHeight / 2; bub.hx = msg.offsetWidth / 2; bub.hy = msg.offsetHeight / 2; bub.r = Math.min(24, msg.offsetHeight / 2); },
+        tick() {
+          const s = Math.max(0, bub.s);
+          msg.style.opacity = Math.min(1, Math.max(0, (s - .55) * 3)).toFixed(3);
+          msg.style.transform = `translate(${(bub.sx * .5).toFixed(2)}px, ${(bub.sy * .5).toFixed(2)}px) scale(${(s * (1 + bub.q * .2)).toFixed(3)}, ${(s * (1 - bub.q * .45)).toFixed(3)})`;
+          return false;
+        },
+        // 瓷板上的青花山水：远山一层淡、近山一层浓（山脊一道笔），山脚下几道水纹，右上一轮月、两只鸟
+        art(g, w, h, C) {
+          const [tx0, ty0, tx1] = JellyLib.tile(it), x0 = tx0 + 12, x1 = tx1 - 12, y0 = ty0 + 12, y1 = go.offsetTop - 12, pw = x1 - x0, ph = y1 - y0;
+          if (pw < 40 || ph < 40) return;
+          g.save();
+          const cl = new Path2D(); cl.roundRect(x0, y0, pw, ph, 10); g.clip(cl);
+          const ridge = (base, amp, f1, f2, p2) => { const p = []; for (let x = x0 - 2; x <= x1 + 2; x += 3) p.push([x, base - amp * (.55 * Math.sin((x - x0) / pw * Math.PI * f1 + p2) + .3 * Math.sin((x - x0) / pw * Math.PI * f2 + p2 * 2.3) + .15 * Math.sin((x - x0) * .21))]); return p; };
+          const far = ridge(y0 + ph * .5, ph * .2, 2.2, 5.1, .7), near = ridge(y0 + ph * .7, ph * .17, 3.1, 7.3, 2.1);
+          C.wash(g, [...far, [x1 + 2, y1 + 2], [x0 - 2, y1 + 2]], .14);
+          C.brush(g, far, .9, .45);
+          C.wash(g, [...near, [x1 + 2, y1 + 2], [x0 - 2, y1 + 2]], .26);
+          C.brush(g, near, 1.4, .8);
+          // 近山上几笔皴：短短的斜线
+          for (let k = 0; k < 14; k++) { const i = Math.floor((k * 37 % 97) / 97 * near.length), [nx, ny] = near[i]; C.brush(g, C.seg([nx, ny + 4], [nx + 5, ny + 11]), .8, .45); }
+          C.brush(g, C.arc(x1 - pw * .16, y0 + ph * .24, Math.min(ph, pw) * .09), 1, .7, true);
+          for (let k = 0; k < 5; k++) { const yy = y0 + ph * (.84 + k * .04), xs = x0 + pw * (.08 + (k * .37) % .5); const p = []; for (let x = xs; x < xs + pw * (.2 + .05 * (k % 3)); x += 3) p.push([x, yy + Math.sin(x * .3) * 1.1]); C.brush(g, p, .9, .6 - k * .06); }
+          for (const [bx, by, s] of [[.22, .24, 1], [.29, .3, .8]]) { const x = x0 + pw * bx, y = y0 + ph * by; C.brush(g, [...C.bez([x - 6 * s, y - 2 * s], [x - 3 * s, y - 4 * s], [x - 1 * s, y - 2 * s], [x, y], 6), ...C.bez([x, y], [x + 1 * s, y - 2 * s], [x + 3 * s, y - 4 * s], [x + 6 * s, y - 2 * s], 6).slice(1)], 1, .75); }
+          g.restore();
+          C.brush(g, C.rr(x0, y0, pw, ph, 10), 1.5, .88, true);
+          C.brush(g, C.rr(x0 + 4.5, y0 + 4.5, pw - 9, ph - 9, 7), .7, .5, true);
+        },
+        relief(g, w, h, C) { const [tx0, ty0, tx1] = JellyLib.tile(it), y1 = go.offsetTop - 12; C.ridge(g, C.rr(tx0 + 12, ty0 + 12, tx1 - tx0 - 24, y1 - ty0 - 12, 10), 3, 1.2); },
+        artKey: () => `${wrap.clientWidth}x${wrap.clientHeight}x${go.offsetTop}`,
+        light: () => ({ mx: .95, ty: .975 }),
+      });
+      let tm = 0, seen = false;
+      const pop = () => {
+        clearTimeout(tm);
+        if (bub.s < .3) { bub.s = .05; bub.vs = 0; }
+        bub.ts = 1; bub.vq += 3;
+        JellyLib.kick(bub, .5);
+        it.wake();
+        tm = setTimeout(() => { bub.ts = 0; it.wake(); }, 2600);
+      };
+      go.addEventListener('click', pop);
+      if (JellyLib.REDUCED) { bub.s = bub.ts = 1; }
+      else {
+        // 在视口里的时候隔一会儿自己冒一次（点“保存”随时冒）
+        new IntersectionObserver(es => es.forEach(e => { seen = e.isIntersecting; })).observe(wrap);
+        const auto = () => { setTimeout(auto, 3800); if (seen && bub.ts === 0 && bub.s < .05) pop(); };
+        setTimeout(auto, 700);
+      }
+    }
+  })();
+</script>
+
+</body>
+</html>

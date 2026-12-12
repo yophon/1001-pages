@@ -1,0 +1,2586 @@
+<!doctype html>
+<html lang="zh-CN" class="wait">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>银行卡 · 一千零一页</title>
+<meta name="description" content="台灯下一张拉丝不锈钢银行卡：卡号、有效期和姓名是从背面压出来的凸字，字顶烫金；芯片嵌在铣出的槽里，镀金触点各片亮度不一；拉丝的高光是各向异性的，卡一斜就顺着滑。指针就是手，按一下留指纹，点一下翻到背面看磁条、签名条和安全码。下面拆出卡面、卡号与安全码、钱包卡组、输卡号、刻名、冻结、贴卡，能复制代码。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：先下着，下完再生效；卡面上的字等它最多两秒 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif&family=Noto+Serif+SC:wght@600&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e0d;
+    --panel: #121615;
+    --line: #212826;
+    --text: #ece8e0;
+    --muted: #a09f98;
+    --faint: #6a6e69;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Instrument Serif", "Noto Serif SC", "Songti SC", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，深浅底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：台灯下的一张钢卡 ---------- */
+  /* 页名压在主图上：舞台从页面最上沿开始，首屏整块都是台灯下的那张卡 */
+  .hero-head { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 22px clamp(16px, 4vw, 48px) 0; pointer-events: none; text-shadow: 0 1px 8px rgb(0 0 0 / .5); }
+  .hero-head h1 { margin: 0; font: 600 19px/1 "Noto Serif SC", "Songti SC", serif; letter-spacing: .1em; }
+  /* 高度在 CSS 里定死：等字体、编着色器的时候页面不跳。底色照着色器画出来的台垫取的色：左上台灯的光池最亮，往右下暗下去。
+     脚本一跑起来就按台垫的算法另算一张小图换掉它（连右边那溜胡桃木桌面），着色器画好第一帧以前露的就是那张图 */
+  .stage {
+    position: relative; overflow: hidden;
+    height: clamp(380px, 56vw, 880px); height: clamp(380px, min(56vw, 100svh), 880px);
+    background: radial-gradient(95% 120% at 8% 6%, #66715a, #4e5f47 35%, #2b402f 65%, #132519 92%);
+    touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none;
+  }
+  @media (max-width: 599px) {
+    .stage { height: clamp(480px, 160vw, 760px); height: clamp(480px, min(160vw, calc(100svh - 64px)), 760px); }
+  }
+  .stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .7s ease-out; }
+  .stage canvas.on { opacity: 1; }
+  .stage.hand { cursor: grab; }
+  .stage.hand.down { cursor: grabbing; }
+  .stage:focus-visible { box-shadow: inset 0 0 0 2px #c9a86a; }
+  /* 卡面上的字：着色器照着这些 DOM 文字生成凸字和刻字的高度图；屏幕阅读器读得到，眼睛看到的是渲染出来的那张卡 */
+  .hero-src { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* 开不了 WebGL2 时的退路：一张静态的卡 */
+  .stage .still { display: none; }
+  .stage.nogl .still {
+    display: grid; position: absolute; left: 50%; top: 50%; width: min(56%, 560px); aspect-ratio: 85.6 / 53.98; transform: translate(-50%, -50%) rotate(-3deg);
+    border-radius: 3.7% / 5.9%; padding: 6% 7%; grid-template-rows: auto 1fr auto auto; color: #3a3a38;
+    background: linear-gradient(100deg, #8d8c88, #c9c8c3 38%, #f1f0ea 47%, #b4b3ae 56%, #85847f);
+    box-shadow: 0 30px 40px -12px rgb(0 0 0 / .7), inset 0 0 0 1px rgb(255 255 255 / .35);
+  }
+  .stage.nogl .still b { font: 400 clamp(20px, 3.4vw, 40px)/1 var(--serif); }
+  .stage.nogl .still i { width: 14%; aspect-ratio: 1.2; margin-top: 8%; border-radius: 12%; background: linear-gradient(135deg, #e9c56c, #a9822f); }
+  .stage.nogl .still span { font: 600 clamp(12px, 2.2vw, 26px)/1.4 var(--mono); letter-spacing: .08em; color: #6b5420; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 30px; }
+  .lib-head h2 { margin: 0; font: 600 clamp(28px, 3.2vw, 42px)/1 "Noto Serif SC", "Songti SC", serif; letter-spacing: .06em; }
+  .grid { display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .spec { display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #6b5a36; }
+  /* 标题一行：中文名 + 英文小字，行高定死；两个复制按钮钉在右上角 */
+  .spec header { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 12px 72px 0 14px; container-type: inline-size; }
+  .spec h3 { flex: none; margin: 0; font: 600 13.5px/18px var(--sans); white-space: nowrap; }
+  .spec header > span:not(.acts) { white-space: nowrap; font: 10px/18px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+  @container (max-width: 200px) { .spec header > .long { flex-basis: 100%; } }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 18px 16px; }
+  /* 开场：主图画好第一帧以前，元素库的格子先不露面（高度已经占好）；脚本出了岔子 3 秒后也会自己出来 */
+  html.wait .demo { opacity: 0; animation: lib-in .6s 3s forwards; }
+  @keyframes lib-in { to { opacity: 1; } }
+  .spec header .acts { position: absolute; top: 6px; right: 8px; display: flex; gap: 2px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #1d2321; }
+  .cp:focus-visible { outline: 2px solid #c9a86a; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #d9b878; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 48px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none !important; }
+    .spec { grid-area: auto !important; }
+    .demo { min-height: 0; }
+  }
+</style>
+<style>
+  /* 格子按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。钱包卡组能跟着格子拉高（卡之间的间距变大），放在要补高度的地方 */
+  .grid {
+    grid-template-areas:
+      "face face details details stack stack"
+      "tap tap engrave engrave stack stack"
+      "entry entry entry entry freeze freeze";
+  }
+  .spec[data-part="face"] { grid-area: face; }
+  .spec[data-part="details"] { grid-area: details; }
+  .spec[data-part="stack"] { grid-area: stack; }
+  .spec[data-part="tap"] { grid-area: tap; }
+  .spec[data-part="engrave"] { grid-area: engrave; }
+  .spec[data-part="entry"] { grid-area: entry; }
+  .spec[data-part="freeze"] { grid-area: freeze; }
+  .spec[data-part="stack"] .demo { align-items: stretch; }
+  @media (max-width: 1499px) {
+    .grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-areas: "face face details details" "stack stack tap tap" "stack stack engrave engrave" "entry entry freeze freeze";
+    }
+  }
+  @media (max-width: 1079px) {
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas: "face details freeze" "stack stack tap" "stack stack engrave" "entry entry entry";
+    }
+  }
+  @media (max-width: 819px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas: "face details" "stack stack" "tap engrave" "entry entry" "freeze freeze";
+    }
+  }
+  @media (max-width: 559px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<style data-part="card-ui">
+  /* 卡：.bcard 在 DOM 里按 ID-1 的长宽比（85.60 × 53.98）占好位置，WebGL 画在下面那块 canvas.fx 上（比卡大一圈，装得下倾斜和影子）。
+     卡上的字是透明的真文字，按毫米摆在卡上该在的地方：能选中、读屏读得到；渲染器照着这些字生成凸字和刻字。翻到背面时只露背面那层字 */
+  .cbox { position: relative; perspective-origin: 50% 50%; }
+  .cbox > canvas.fx { position: absolute; left: -16%; top: -22%; width: 132%; height: 146%; pointer-events: none; }
+  .bcard {
+    position: relative; display: block; width: 100%; aspect-ratio: 85.6 / 53.98; margin: 0; padding: 0; border: 0;
+    --tint: #c9c8c4; --foil: #ffde95;   /* 卡基的颜色、烫箔的颜色（压了字的卡才用得上）。渲染器读这两个变量，改了就重画 */
+    border-radius: 3.72% / 5.89%; container-type: inline-size; background: none; color: transparent; text-align: left;
+    font: 500 12px/1 "IBM Plex Mono", ui-monospace, Consolas, monospace; transform-origin: 50% 50%; outline: none; -webkit-tap-highlight-color: transparent;
+  }
+  .bcard:focus-visible { box-shadow: 0 0 0 2px #d9b878; }
+  .bcard .fr, .bcard .bk { position: absolute; inset: 0; }
+  .bcard .bk { transform: scaleX(-1); }
+  .bcard.flipped .fr, .bcard:not(.flipped) .bk { visibility: hidden; }
+  .bcard [data-k] { position: absolute; white-space: nowrap; line-height: 1; font-size: calc(100cqw / 85.6 * var(--s, 3)); }
+  .bcard ::selection { background: rgb(217 184 120 / .4); color: transparent; }
+  .bcard [data-k="issuer"] { left: 8.6%; top: 11.3%; --s: 7.4; font-family: "Instrument Serif", "Noto Serif SC", serif; }
+  .bcard [data-k="label"] { right: 8.4%; top: 14.6%; --s: 2.5; }
+  .bcard [data-k="last4"] { right: 8.4%; bottom: 9.4%; --s: 3.3; }
+  .bcard [data-k="number"] { left: 8.9%; top: 62.6%; --s: 3.7; letter-spacing: .07em; }
+  /* 凸字的字距照压字机：卡号每格 3.63 毫米，有效期和姓名每格 2.54 毫米（等宽字一个字 0.6 个字号宽，剩下的补成字距） */
+  .bcard[data-emboss] [data-k="number"] { left: 9.6%; top: 61.3%; --s: 4.6; letter-spacing: .19em; }
+  .bcard [data-k="expiry"] { left: 44.9%; top: 75.2%; --s: 3.2; letter-spacing: .19em; }
+  .bcard [data-k="name"] { left: 9.6%; top: 86.5%; --s: 3.1; letter-spacing: .22em; }
+  .bcard [data-k="engrave"] { left: 8.9%; top: 82.6%; --s: 3.3; letter-spacing: .14em; }
+  .bcard [data-k="cvv"] { left: 70.4%; top: 44.5%; --s: 2.9; font-style: italic; }
+  .bcard [data-k="sign"] { left: 10.5%; top: 42%; --s: 6; font-family: Caveat, cursive; }
+  /* 着色器编好、画出第一帧以前（或者开不了 WebGL2）：先露一张 CSS 画的平卡，字是看得见的 */
+  .cbox:not(.gl) .bcard { color: var(--fg, #3c3c3a); background: var(--bg-fb, linear-gradient(100deg, #8d8c88, #d3d2cd 45%, #a09f9a)); box-shadow: 0 12px 26px -10px rgb(0 0 0 / .7); }
+  .cbox:not(.gl) .bcard[data-fin="1"] { --fg: #b9b9b6; --bg-fb: var(--tint); }
+  .cbox:not(.gl) .bcard[data-fin="2"] { --fg: #e8eef0; --bg-fb: rgb(200 215 222 / .22); }
+  .cbox:not(.gl) .bcard[data-fin="3"] { --fg: #e6ebee; --bg-fb: var(--tint); }
+  /* 平卡上遮住的卡号照样遮着 */
+  .cbox:not(.gl) .bcard [data-mask] { font-size: 0; }
+  .cbox:not(.gl) .bcard [data-mask]::after { content: attr(data-mask); font-size: calc(100cqw / 85.6 * var(--s, 3)); }
+  /* 卡旁边的小按钮：深底、细边，选中的像一小块烫金 */
+  .pill {
+    position: relative; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 1px solid #2c3532; border-radius: 16px;
+    background: #171c1a; color: #cfd2cc; font: 500 12.5px/1 var(--sans, system-ui); cursor: pointer; transition: background-color .2s, color .2s, border-color .2s;
+  }
+  .pill:hover { background: #1e2522; color: #f1efe8; }
+  .pill:focus-visible { outline: 2px solid #d9b878; outline-offset: 2px; }
+  .pill[aria-pressed="true"] { border-color: #8a7444; color: #f3dfb2; background: #241f15; }
+  .pill svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .field { display: grid; gap: 5px; min-width: 0; font: 500 11px/1 var(--mono, monospace); letter-spacing: .08em; color: #8f958f; }
+  .field input {
+    width: 100%; min-width: 0; height: 36px; padding: 0 11px; border: 1px solid #2c3532; border-radius: 8px; background: #0f1312; color: #eeece6;
+    font: 500 14px/1 "IBM Plex Mono", ui-monospace, Consolas, monospace; letter-spacing: .06em; outline: none; transition: border-color .2s;
+  }
+  .field input:focus { border-color: #8a7444; }
+</style>
+
+<style data-part="face">
+  /* 卡面：一张卡，下面四个小卡是换卡基的单选（拉丝钢、磨砂黑、透明、印刷光油） */
+  .cface { display: grid; justify-items: center; gap: 22px; width: 100%; container-type: inline-size; }
+  .cface .cbox { width: min(78%, 330px); margin-top: 8px; }
+  .cface .fins { display: flex; justify-content: center; gap: 2px; }
+  .cface .fins button {
+    display: grid; justify-items: center; gap: 7px; padding: 6px 5px 7px; border: 1px solid transparent; border-radius: 10px; background: none; white-space: nowrap;
+    color: #8f958f; font: 500 11.5px/1 var(--sans, system-ui); cursor: pointer; transition: color .2s, border-color .2s, background-color .2s;
+  }
+  .cface .fins button:hover { color: #e6e4dd; }
+  .cface .fins button:focus-visible { outline: 2px solid #d9b878; outline-offset: 1px; }
+  .cface .fins button[aria-checked="true"] { color: #f1dfb6; border-color: #3a3326; background: #1a1813; }
+  /* 小卡按格子宽度缩（格子窄到 240 像素时四个也排得下） */
+  .cface .fins .cbox { width: clamp(34px, 14cqi, 52px); margin: 0; }
+</style>
+
+<style data-part="details">
+  /* 卡号与安全码：点眼睛显示完整卡号，点“安全码”翻到背面；二十秒后自己翻回来（按钮底下一道细线在缩） */
+  .cdet { display: grid; justify-items: center; gap: 22px; width: 100%; }
+  .cdet .cbox { width: min(78%, 330px); margin-top: 8px; }
+  .cdet .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .cdet .pill::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 5px; height: 1px; background: #d9b878; transform-origin: left; transform: scaleX(0); }
+  .cdet .pill.count::after { animation: cdet-count var(--t, 20s) linear forwards; }
+  @keyframes cdet-count { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+</style>
+
+<style data-part="stack">
+  /* 钱包卡组：几张卡斜着叠在一起，每张露出上沿；点一张抽出来，再点放回去 */
+  .cstack { width: 100%; display: flex; justify-content: center; }
+  /* 盒子跟着格子拉高，卡之间的间距跟着变大，四张卡上下铺满盒子。卡往后仰着，看上去只有 0.81 张高（上下各缩进约 6cqw），
+     所以第一张的盒子比盒顶还高一点、最后一张的看着正好贴到盒底；间距最多 40cqw，再高就上下居中 */
+  .cstack .cbox { width: min(86%, 400px); height: 100%; aspect-ratio: 400 / 470; container-type: size; }
+  .cstack .cbox { --sp: min((100cqh - 59cqw) / 3, 40cqw); }
+  .cstack .bcard { position: absolute; left: 0; top: calc((100cqh - 59cqw - 3 * var(--sp)) / 2 - 2cqw + var(--i) * var(--sp)); cursor: pointer; }
+</style>
+
+<style data-part="entry">
+  /* 输卡号：输入框和卡面联动。卡号四位一组自动分开，每敲一个字，那一格的凸字从卡背面压出来 */
+  .centry { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 34px; width: 100%; }
+  .centry .cbox { flex: 0 1 330px; min-width: 220px; margin: 10px 0; }
+  .centry form { flex: 1 1 220px; max-width: 320px; display: grid; grid-template-columns: 1fr 96px; gap: 12px 10px; }
+  .centry .field.wide { grid-column: 1 / -1; }
+</style>
+
+<style data-part="engrave">
+  /* 刻名：金属卡上用激光刻持卡人的名字，一行行扫下去；刻好的地方退火发黑，边上一圈极薄的氧化膜泛出草黄到蓝紫 */
+  .cengr { display: grid; justify-items: center; gap: 20px; width: 100%; }
+  .cengr .cbox { width: min(78%, 330px); margin-top: 8px; }
+  .cengr form { display: flex; gap: 8px; width: min(100%, 330px); }
+  .cengr .field { flex: 1; }
+  .cengr .pill { align-self: end; height: 36px; border-radius: 8px; }
+</style>
+
+<style data-part="freeze">
+  /* 冻结：点一下，冰晶从卡边往里长成一片霜花，盖住原来的光泽；再点一下，霜从里往外化掉 */
+  .spec[data-part="freeze"] .demo, .demo:has(> .cfrz) { container-type: inline-size; }
+  .cfrz { display: grid; justify-items: center; gap: 20px; width: 100%; }
+  .cfrz .cbox { width: min(78%, 330px); margin-top: 8px; }
+  /* 格子宽的时候（两列、四列版面里横跨一整行或两列）：按钮放到卡的右边，不在卡两边空出一大片 */
+  @container (min-width: 560px) {
+    .cfrz { grid-template-columns: min(330px, 62%) auto; justify-content: center; align-items: center; column-gap: 32px; }
+    .cfrz .cbox { width: 100%; margin: 6px 0; }
+  }
+</style>
+
+<style data-part="tap">
+  /* 贴卡：读卡器的面板（深灰细砂纹塑料，嵌下去的一块屏，中间四颗状态灯），卡悬在上面；点一下，卡斜着贴下去，四颗灯一颗颗亮，屏上出结果。
+     面板、灯和卡都画在整格那块 canvas.fx 上；DOM 里的 .reader 只管位置和屏上的字（渲染器量它的位置来画面板）。开不了 WebGL 时退回 CSS 画的面板 */
+  .ctap { position: relative; display: grid; justify-items: center; width: 100%; padding: 8px 0 18px; }
+  .ctap > canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .ctap .reader { position: relative; z-index: 1; width: min(84%, 330px); aspect-ratio: 1.22; margin-top: calc(min(84%, 330px) * -.3); border-radius: 24px 24px 30px 30px; }
+  .ctap .leds { position: absolute; top: 52%; left: 50%; display: flex; gap: 14px; transform: translateX(-50%); }
+  .ctap .leds i { width: 9px; height: 9px; border-radius: 50%; }
+  .ctap .screen {
+    position: absolute; left: 10%; right: 10%; bottom: 10%; height: 27%; display: grid; align-content: center; gap: 4px; padding: 0 8%; border-radius: 8px;
+    color: #c9ccc8; font: 500 clamp(10px, 3.2cqw, 13px)/1.25 var(--mono, monospace); letter-spacing: .04em; container-type: inline-size;
+  }
+  .ctap .screen b { font: 600 15px/1.2 var(--sans, system-ui); letter-spacing: .06em; color: #f1f0ec; }
+  /* 屏右边的非接触波纹：读卡器提示往这儿贴 */
+  .ctap .screen > svg { position: absolute; right: 8%; top: 50%; width: 15%; max-width: 34px; transform: translateY(-50%); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; color: #8e9693; }
+  .ctap .cbox { position: relative; z-index: 1; width: min(62%, 250px); }
+  .ctap .bcard { cursor: pointer; }
+  .ctap.gl .leds { visibility: hidden; }
+  .ctap:not(.gl) .reader { background: linear-gradient(172deg, rgb(255 255 255 / .09), rgb(255 255 255 / 0) 22%), radial-gradient(110% 70% at 28% 6%, #30363a, #1a1e21 52%, #101315); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 22px 34px -16px rgb(0 0 0 / .9); }
+  .ctap:not(.gl) .leds i { background: #262a29; }
+  .ctap:not(.gl) .leds i.on { background: #7fd19f; }
+  .ctap:not(.gl) .screen { background: #0d0f10; box-shadow: inset 0 0 0 1px #000; }
+</style>
+</head>
+<body>
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 046</a>
+
+<header class="hero-head"><h1>银行卡</h1></header>
+<div class="stage" id="stage" tabindex="0" role="img" aria-label="台灯下一张拉丝不锈钢银行卡：左上角激光刻着发卡方的字标，左边嵌着镀金芯片，卡号、有效期和姓名是烫金的凸字。指针就是手，卡跟着倾斜，点一下翻到背面">
+  <canvas id="hero-gl"></canvas>
+  <div class="hero-src">
+    <b class="bn" data-k="issuer">Lumen</b>
+    <span data-k="number">1234 5678 9012 3456</span>
+    <span data-k="expiry">09/31</span>
+    <span data-k="name">ZHOU YIFAN</span>
+    <span data-k="sign">Zhou Yifan</span>
+    <span data-k="cvv">123</span>
+  </div>
+  <div class="still" aria-hidden="true"><b class="bn">Lumen</b><i></i><span>1234 5678 9012 3456</span><span>ZHOU YIFAN</span></div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="face" data-part="face">
+      <header><h3>卡面</h3><span>Card face</span></header>
+      <div class="demo">
+        <div class="cface">
+          <div class="cbox">
+            <canvas class="fx"></canvas>
+            <div class="bcard" style="--tint: #c9c8c4" data-fin="0" role="img" aria-label="银行卡卡面">
+              <div class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">DEBIT</span><span data-k="last4">•••• 3456</span></div>
+            </div>
+          </div>
+          <div class="fins" role="radiogroup" aria-label="卡基">
+            <button type="button" role="radio" aria-checked="true" data-fin="0" data-tint="#c9c8c4"><span class="cbox"><canvas class="fx"></canvas><span class="bcard" style="--tint: #c9c8c4" data-fin="0"></span></span>拉丝钢</button>
+            <button type="button" role="radio" aria-checked="false" data-fin="1" data-tint="#1b1b1e"><span class="cbox"><canvas class="fx"></canvas><span class="bcard" style="--tint: #1b1b1e" data-fin="1"></span></span>磨砂黑</button>
+            <button type="button" role="radio" aria-checked="false" data-fin="2" data-tint="#9fb4c0"><span class="cbox"><canvas class="fx"></canvas><span class="bcard" style="--tint: #9fb4c0" data-fin="2"></span></span>透明</button>
+            <button type="button" role="radio" aria-checked="false" data-fin="3" data-tint="#1f4b5a"><span class="cbox"><canvas class="fx"></canvas><span class="bcard" style="--tint: #1f4b5a" data-fin="3"></span></span>深海蓝</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="details" data-part="details">
+      <header><h3>卡号与安全码</h3><span class="long">Number &amp; CVV</span></header>
+      <div class="demo">
+        <div class="cdet">
+          <div class="cbox">
+            <canvas class="fx"></canvas>
+            <button class="bcard" style="--tint: #18191d" type="button" data-fin="1" aria-label="点一下翻到背面看安全码">
+              <span class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">VIRTUAL</span><span data-k="number" data-mask="••••  ••••  ••••  3456">1234 5678 9012 3456</span></span>
+              <span class="bk"><span data-k="cvv">123</span></span>
+            </button>
+          </div>
+          <div class="row">
+            <button class="pill" type="button" aria-pressed="false" data-act="num"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>显示卡号</button>
+            <button class="pill" type="button" aria-pressed="false" data-act="cvv">安全码</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="stack" data-part="stack">
+      <header><h3>钱包卡组</h3><span>Wallet stack</span></header>
+      <div class="demo">
+        <div class="cstack">
+          <div class="cbox" role="radiogroup" aria-label="选一张卡">
+            <canvas class="fx"></canvas>
+            <button class="bcard" style="--i: 0; --tint: #c9c8c4" type="button" role="radio" aria-checked="false" data-fin="0"><span class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">储蓄卡</span><span data-k="last4">•••• 3456</span></span></button>
+            <button class="bcard" style="--i: 1; --tint: #5b1f2a" type="button" role="radio" aria-checked="false" data-fin="3"><span class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">信用卡</span><span data-k="last4">•••• 8812</span></span></button>
+            <button class="bcard" style="--i: 2; --tint: #22345a" type="button" role="radio" aria-checked="false" data-fin="3"><span class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">旅行卡</span><span data-k="last4">•••• 0427</span></span></button>
+            <button class="bcard" style="--i: 3; --tint: #1b1b1e" type="button" role="radio" aria-checked="false" data-fin="1"><span class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">公务卡</span><span data-k="last4">•••• 7730</span></span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="entry" data-part="entry">
+      <header><h3>输卡号</h3><span class="long">Card entry</span></header>
+      <div class="demo">
+        <div class="centry">
+          <div class="cbox">
+            <canvas class="fx"></canvas>
+            <div class="bcard" style="--tint: #24365a; --foil: #f8f8f5" data-fin="3" data-emboss role="img" aria-label="卡面预览">
+              <div class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="number">1234 5678 9012 3456</span><span data-k="expiry">09/31</span><span data-k="name">ZHOU YIFAN</span></div>
+            </div>
+          </div>
+          <form autocomplete="off">
+            <label class="field wide">卡号<input name="number" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="19" value="1234 5678 9012 3456"></label>
+            <label class="field">持卡人<input name="name" autocomplete="off" spellcheck="false" maxlength="24" value="ZHOU YIFAN"></label>
+            <label class="field">有效期<input name="expiry" inputmode="numeric" autocomplete="off" maxlength="5" value="09/31"></label>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="engrave" data-part="engrave">
+      <header><h3>刻名</h3><span>Engraving</span></header>
+      <div class="demo">
+        <div class="cengr">
+          <div class="cbox">
+            <canvas class="fx"></canvas>
+            <div class="bcard" style="--tint: #b2aea6" data-fin="0" role="img" aria-label="刻着持卡人姓名的金属卡">
+              <div class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="engrave">ZHOU YIFAN</span></div>
+            </div>
+          </div>
+          <form>
+            <label class="field">刻在卡上的名字<input name="engrave" autocomplete="off" spellcheck="false" maxlength="22" value="ZHOU YIFAN"></label>
+            <button class="pill" type="submit">刻上去</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="freeze" data-part="freeze">
+      <header><h3>冻结</h3><span>Freeze</span></header>
+      <div class="demo">
+        <div class="cfrz">
+          <div class="cbox">
+            <canvas class="fx"></canvas>
+            <div class="bcard" style="--tint: #1d5a58" data-fin="3" role="img" aria-label="银行卡">
+              <div class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="label">CREDIT</span><span data-k="last4">•••• 8812</span></div>
+            </div>
+          </div>
+          <button class="pill" type="button" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6.2 2.4 8 4l1.8-1.6M6.2 13.6 8 12l1.8 1.6"/></svg><span>冻结卡片</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="tap" data-part="tap">
+      <header><h3>贴卡</h3><span class="long">Tap to pay</span></header>
+      <div class="demo">
+        <div class="ctap">
+          <canvas class="fx"></canvas>
+          <div class="cbox">
+            <button class="bcard" style="--tint: #c9c8c4" type="button" data-fin="0" aria-label="把卡贴到读卡器上"><span class="fr"><b class="bn" data-k="issuer">Lumen</b><span data-k="last4">•••• 3456</span></span></button>
+          </div>
+          <div class="reader" aria-live="polite">
+            <div class="leds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="screen"><b>请贴卡</b><span>¥ 36.00</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M9 7.5a6.5 6.5 0 0 1 0 9M12.6 4.6a10.6 10.6 0 0 1 0 14.8M16.3 1.8a14.6 14.6 0 0 1 0 20.4"/></svg></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>046 · 银行卡</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、CSS 和脚本，连同卡的渲染器，粘进一张空页面就能跑）。
+  // HTML 取页面刚加载时的原样，不带脚本后来写进去的品牌名和姿态
+  (() => {
+    const ACTS = '<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span>';
+    document.querySelectorAll('.spec > header').forEach(h => h.insertAdjacentHTML('beforeend', ACTS));
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const fonts = document.getElementById('font-css').href;
+    // 单独拿出去的时候：深色的底，零件居中（和页面里一格的摆法一样）
+    const page = ':root { color-scheme: dark; --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; }\nbody { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #121615; color: #ece8e0; font: 15px/1.6 var(--sans); }\n.demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; width: min(100vw, 760px); min-height: 360px; padding: 48px 24px; box-sizing: border-box; }';
+    // 每一格复制出去只带它用得到的：几种卡基、着色器里的哪几个开关、哪几段可选的脚本（凸字、冰晶、读卡器）
+    const USE = {
+      face: { fin: [0, 1, 2, 3] }, details: { fin: [1], defs: ['REVEAL'] }, stack: { fin: [0, 1, 3] },
+      entry: { fin: [3], js: ['card-emboss'] }, engrave: { fin: [0], defs: ['ENGRAVE'] },
+      freeze: { fin: [3], defs: ['FROST'], js: ['card-frost'] }, tap: { fin: [0], js: ['card-reader'] },
+    };
+    // 着色器里用不到的分支删掉：#ifdef 开关 … #endif 整段；#if FIN == 0 / #elif … / #else（透明卡，FIN 2）… #endif 只留用得到的卡基
+    const trim = (src, use) => {
+      const L = src.split('\n'), out = [];
+      for (let i = 0; i < L.length; i++) {
+        const t = L[i].trim(), m = t.match(/^#ifdef (ENGRAVE|REVEAL|FROST)$/);
+        if (m && !(use.defs || []).includes(m[1])) { for (let d = 1; d;) { const v = L[++i].trim(); d += /^#if/.test(v) ? 1 : v === '#endif' ? -1 : 0; } continue; }
+        if (t !== '#if FIN == 0') { out.push(L[i]); continue; }
+        const br = [[0, []]];
+        for (let d = 1; ;) {
+          const v = L[++i].trim();
+          if (/^#if/.test(v)) d++;
+          else if (v === '#endif' && !--d) break;
+          if (d === 1 && /^#(elif FIN == \d|else)$/.test(v)) { br.push([v === '#else' ? 2 : +v.slice(-1), []]); continue; }
+          br[br.length - 1][1].push(L[i]);
+        }
+        br.filter(b => use.fin.includes(b[0])).forEach((b, k) => out.push(`#${k ? 'elif' : 'if'} FIN == ${b[0]}`, ...b[1]));
+        out.push('#endif');
+      }
+      return out.join('\n');
+    };
+    const code = (part, raw) => {
+      const use = USE[part] || { fin: [0, 1, 2, 3] }, opt = use.js || [];
+      const css = pick('style', ['card-ui', part]);
+      const js = trim(pick('script', ['core', 'card-face', ...opt.filter(p => p !== 'card-reader'), 'card-glsl', ...opt.filter(p => p === 'card-reader'), 'card-gl', part]), use);
+      return `<link rel="stylesheet" href="${fonts}">\n\n<!-- HTML -->\n<div class="demo">\n${dedent(raw).replace(/^/gm, '  ')}\n</div>\n\n<style>\n${page}\n\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._code = () => code(part, raw);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：字体到了以后格子高度会微调，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="core">
+  // 品牌名默认 Lumen，网址加 ?name=星河 这样的参数可以换；class="bn" 的地方都换成它
+  const BRAND = (new URLSearchParams(location.search).get('name') || '').trim().slice(0, 16) || 'Lumen';
+  document.querySelectorAll('.bn').forEach(b => { b.textContent = BRAND; });
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+</script>
+
+<script data-part="card-face">
+  /* 卡面贴图：照 DOM 里的字画出三张图，交给着色器逐像素算材质（高度图在下面 card-emboss 那段，只有压了字的卡用）。
+     · 高度图（浮点）：卡号、有效期、姓名的凸字。R 是高度（字顶 1，字脚四周略往下塌一点），G 是这一格是第几个字（输卡号时一个个压出来用），
+       B 字脚四周的大范围模糊，A 笔画的圆鼓（字顶不是平的，烫箔靠它的弧度照出一道道反光）
+     · 正面遮罩：R 字标和非接触波纹，B 小字（卡种、尾号、有效期旁的小字），G 刻上去的名字或显示出来的完整卡号
+     · 背面遮罩：R 签名条底纹的小字，G 墨水（签名、安全码），B 小字和字标
+     尺寸单位都是毫米，卡是 ID-1 标准：85.60 × 53.98，圆角 3.18 */
+  const CardFace = (() => {
+    const CW = 85.6, CH = 53.98;
+    const SERIF = '"Instrument Serif", "Noto Serif SC", "Songti SC", Georgia, serif';
+    const MONO = '"IBM Plex Mono", ui-monospace, Consolas, monospace';
+    const SIGN = 'Caveat, "Segoe Print", cursive';
+    const SANS = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+    const cjk = s => /[⺀-鿿가-힯豈-﫿＀-￯]/.test(s);
+    const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+    // 卡面上一行字的字号：按字形实际外框量，限在 maxW × capH 里
+    function fitText(g, text, font, capH, maxW) {
+      g.font = `${font.w} 100px ${font.f}`;
+      const mt = g.measureText(text);
+      const hh = (cjk(text) ? (mt.actualBoundingBoxAscent + mt.actualBoundingBoxDescent) * .92 : mt.actualBoundingBoxAscent) || 70;
+      const ww = (mt.actualBoundingBoxLeft + mt.actualBoundingBoxRight) || 1;
+      return Math.min(100 * capH / hh, 100 * maxW / ww);
+    }
+
+    /* 正面遮罩，三个通道各管一类：
+       R 字标和非接触波纹（金属卡上激光刻，磨砂卡上局部上光，印刷卡上白墨）；
+       B 小字：卡种、尾号、VALID THRU、遮住的卡号（f.masked）（金属卡上激光刻，磨砂卡上银墨，印刷卡上白墨）；
+       G 刻上去的姓名（f.engrave），或者完整卡号（f.full，显示卡号时从 B 扫成 G；卡种和尾号两边都画，扫过去不变）。
+       layout 'emboss' 是压了字的卡（有效期旁边印 VALID THRU） */
+    function front(f, W) {
+      const H = Math.round(W * CH / CW), k = W / CW;
+      const c = mk(W, H), g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = g.strokeStyle = '#f00';
+      // 发卡方字标：左上角，字高约 5.6 毫米，长名字按宽度缩
+      const issuer = f.issuer || 'Lumen';
+      const fs = fitText(g, issuer, { w: 400, f: SERIF }, 5.6, 40) * k;
+      g.font = `400 ${fs}px ${SERIF}`;
+      g.textBaseline = 'alphabetic';
+      const mt = g.measureText(issuer);
+      g.fillText(issuer, 7.4 * k + mt.actualBoundingBoxLeft, 6.1 * k + mt.actualBoundingBoxAscent);
+      // 非接触的波纹：自己画的三道弧加一个点，芯片右边
+      const wx = 25.6 * k, wy = 23.2 * k;
+      g.lineCap = 'round';
+      g.lineWidth = .5 * k;
+      [1.55, 2.75, 3.95].forEach(r => { g.beginPath(); g.arc(wx - 1.2 * k, wy, r * k, -.74, .74); g.stroke(); });
+      g.beginPath(); g.arc(wx - 1.2 * k, wy, .42 * k, 0, 7); g.fill();
+      // 小字：画进 B，显示完整卡号时 G 里也画一份
+      const small = col => {
+        g.fillStyle = col;
+        if (f.layout === 'emboss' && W >= 1500) {
+          // 有效期左边两行小字
+          g.font = `600 ${1.3 * k}px ${MONO}`;
+          g.textAlign = 'right';
+          g.fillText('VALID', 37.6 * k, 41.9 * k);
+          g.fillText('THRU', 37.6 * k, 43.55 * k);
+        }
+        if (f.last4 && f.layout !== 'emboss') {
+          g.font = `600 ${3.3 * k}px ${MONO}`;
+          g.textAlign = 'right';
+          g.fillText(f.last4, 78.4 * k, 48.6 * k);
+        }
+        if (f.label) {
+          // 卡种：中文用黑体加粗（小字号的宋体在 1 倍屏上糊），西文用等宽
+          g.font = cjk(f.label) ? `700 ${2.6 * k}px ${SANS}` : `600 ${2.5 * k}px ${MONO}`;
+          g.textAlign = 'right';
+          g.fillText(f.label, 78.4 * k, 10.4 * k);
+        }
+        g.textAlign = 'left';
+      };
+      small('#00f');
+      if (f.full) small('#0f0');
+      // 刻名：等宽大写，字距拉开一点，左下角
+      if (f.engrave) {
+        g.fillStyle = '#0f0';
+        g.font = `500 ${3.3 * k}px ${MONO}`;
+        if ('letterSpacing' in g) g.letterSpacing = `${.5 * k}px`;
+        const t = f.engrave.toUpperCase(), w = g.measureText(t).width;
+        g.save();
+        g.translate(7.6 * k, 47.6 * k);
+        if (w > 66 * k) g.scale(66 * k / w, 1);
+        g.fillText(t, 0, 0);
+        g.restore();
+        if ('letterSpacing' in g) g.letterSpacing = '0px';
+      }
+      // 平印的卡号（虚拟卡）：B 是遮住的，G 是完整的
+      const flat = (t, col) => { g.fillStyle = col; g.font = `500 ${3.7 * k}px ${MONO}`; if ('letterSpacing' in g) g.letterSpacing = `${.28 * k}px`; g.fillText(t, 7.6 * k, 38.4 * k); if ('letterSpacing' in g) g.letterSpacing = '0px'; };
+      if (f.masked) flat(f.masked, '#00f');
+      if (f.full) flat(f.full, '#0f0');
+      return c;
+    }
+
+    /* 背面遮罩：磁条、签名条、安全码框的位置是着色器里定死的，这里只画印上去的东西。
+       背面的凸字是凹痕（姓名的凹痕在右下、卡号在中间），小字和字标让开它们：字标放在磁条下面靠右，条款放在左下 */
+    function back(f, W) {
+      const H = Math.round(W * CH / CW), k = W / CW;
+      const c = mk(W, H), g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter';
+      const issuer = f.issuer || 'Lumen';
+      // 签名条底纹：发卡方名字斜着一行行印满，很淡
+      g.save();
+      g.beginPath(); g.rect(6.4 * k, 21.6 * k, 50.4 * k, 8.6 * k); g.clip();
+      g.fillStyle = '#f00';
+      g.font = `600 ${1.25 * k}px ${cjk(issuer) ? SERIF : MONO}`;
+      g.translate(6.4 * k, 21.6 * k);
+      g.rotate(-.12);
+      const unit = g.measureText(issuer + '  ').width;
+      for (let row = -2; row < 9; row++) {
+        let s = '';
+        while (g.measureText(s).width < 60 * k + unit * 2) s += issuer + '  ';
+        g.fillText(s, -unit * (row % 3) * .37 - 2 * k, row * 1.45 * k);
+      }
+      g.restore();
+      // 墨水：签名（蓝色圆珠笔，着色器按位置上色）和安全码
+      g.fillStyle = '#0f0';
+      if (f.sign) {
+        g.save();
+        g.font = `600 ${6.2 * k}px ${SIGN}`;
+        g.translate(9 * k, 28.4 * k);
+        g.rotate(-.05);
+        g.fillText(f.sign, 0, 0);
+        g.restore();
+      }
+      if (f.cvv) {
+        g.font = `italic 500 ${2.9 * k}px ${MONO}`;
+        g.textAlign = 'center';
+        g.fillText(f.cvv, 65.4 * k, 26.9 * k);
+        if (f.last4) { g.font = `italic 500 ${2.2 * k}px ${MONO}`; g.textAlign = 'right'; g.fillText(f.last4, 55.6 * k, 26.6 * k); }
+        g.textAlign = 'left';
+      }
+      // 小字（B）：签名条上面一行“授权签名”，左下三行条款，磁条下面靠右的字标
+      g.fillStyle = '#00f';
+      g.font = `500 ${1.05 * k}px ${MONO}`;
+      if (f.small && f.small.length) g.fillText('AUTHORIZED SIGNATURE', 6.6 * k, 20.9 * k);
+      g.font = `400 ${1.2 * k}px ${MONO}`;
+      (f.small || []).forEach((t, i) => g.fillText(t, 6.4 * k, (45.6 + i * 1.9) * k));
+      const bs = fitText(g, issuer, { w: 400, f: SERIF }, 2.1, 20) * k;
+      g.font = `400 ${bs}px ${SERIF}`;
+      g.textAlign = 'right';
+      g.fillText(issuer, 79.4 * k, 20.9 * k);
+      return c;
+    }
+    return { CW, CH, MONO, mk, front, back, cjk };
+  })();
+</script>
+
+<script data-part="card-emboss">
+  // 凸字的高度图（压了字的卡才用：主图和输卡号那一格）。挂在 CardFace 上：CardFace.height(字, 贴图宽)
+  CardFace.height = (() => {
+    const { CW, CH, MONO, mk } = CardFace;
+    // 凸印卡号的字形：照 Farrington 7B 那种卡片凸印数字画中线，10 × 14 的格子，再按笔画宽描出来。
+    // 只有数字和斜杠：卡号、有效期用它；姓名用等宽字体
+    const rr = (x, y, w, h, r) => `M${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h - r}A${r},${r} 0 0 1 ${x + w - r},${y + h}H${x + r}A${r},${r} 0 0 1 ${x},${y + h - r}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}Z`;
+    const DIG = {
+      0: rr(1.6, 1, 6.8, 12, 3.2),
+      1: 'M2.5,3.9L5.6,1V13M2.6,13H8.6',
+      2: 'M1.7,4C1.7,2 3.2,1 5,1C6.9,1 8.3,2.2 8.3,4C8.3,5.6 7.3,6.6 5.8,7.7L1.7,10.8V13H8.5',
+      3: 'M1.8,1H8.2L4.4,5.7H5C7.1,5.7 8.4,7.2 8.4,9.3C8.4,11.6 6.8,13 4.9,13C3.3,13 2.1,12.4 1.4,11.2',
+      4: 'M6.7,13V1L1.4,9.6H8.8',
+      5: 'M8.2,1H2.1L1.8,6.4C2.7,5.7 3.8,5.3 5,5.3C7.1,5.3 8.4,6.9 8.4,9.1C8.4,11.5 6.8,13 4.9,13C3.3,13 2.1,12.4 1.4,11.2',
+      6: 'M7.6,1.2C4.6,2.2 1.6,5 1.6,9.4' + rr(1.6, 6, 6.8, 7, 3.2),
+      7: 'M1.6,3.2V1H8.4L4.2,13',
+      8: rr(2.1, 1, 5.8, 5.9, 2.8) + rr(1.6, 6.9, 6.8, 6.1, 3),
+      9: rr(1.6, 1, 6.8, 7, 3.2) + 'M8.4,4.6C8.4,9 5.6,12.4 2.4,12.8',
+      '/': 'M7.8,1L2.2,13',
+    };
+    const PATHS = {};
+    const path = ch => PATHS[ch] || (PATHS[ch] = DIG[ch] ? new Path2D(DIG[ch]) : null);
+    // 凸字的排法（毫米，左上角起）：卡号一行 19 格，每格 3.63（一英寸七个字）；有效期和姓名小一号，每格 2.54
+    const LAYOUT = {
+      num: { x: 8.2, base: 37.4, h: 4.3, pitch: 3.63, slot: 0 },
+      exp: { x: 38.4, base: 43.6, h: 3.0, pitch: 2.54, slot: 20 },
+      name: { x: 8.2, base: 49.6, h: 2.9, pitch: 2.54, slot: 28 },
+    };
+    // 一行凸字的笔画画进遮罩（白字黑底）：数字用自己画的字形，字母用等宽字体加粗
+    function strokeLine(g, k, text, L, onSlot) {
+      const u = L.h / 14;
+      [...text].forEach((ch, i) => {
+        const x = (L.x + i * L.pitch) * k, top = (L.base - L.h) * k;
+        if (onSlot) onSlot(L.slot + i, x, (L.x + (i + 1) * L.pitch) * k);
+        if (ch === ' ') return;
+        const p = path(ch);
+        g.save();
+        if (p) {
+          g.translate(x, top);
+          g.scale(u * k * (L.pitch * .84 / (10 * u)), u * k);
+          g.lineWidth = L.h > 3.5 ? 2.05 : 2.3;
+          g.lineJoin = 'round'; g.lineCap = 'butt';
+          g.stroke(p);
+        } else {
+          // 姓名：等宽字体的大写字母，字高按 L.h 量
+          g.font = `500 ${L.h * 1.43 * k}px ${MONO}`;
+          g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+          g.fillText(ch.toUpperCase(), x + L.pitch * .5 * k, L.base * k);
+        }
+        g.restore();
+      });
+    }
+
+    // 盒式模糊三遍 ≈ 高斯模糊；只模糊 [y0, y1) 这几行（凸字只在卡的下半截）
+    function blur(a, w, h, y0, y1, r) {
+      const tmp = new Float32Array(Math.max(w, h));
+      for (let pass = 0; pass < 3; pass++) {
+        for (let y = y0; y < y1; y++) {
+          const o = y * w;
+          let s = 0;
+          for (let x = -r; x <= r; x++) s += a[o + Math.min(w - 1, Math.max(0, x))];
+          for (let x = 0; x < w; x++) {
+            tmp[x] = s / (2 * r + 1);
+            s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
+          }
+          a.set(tmp.subarray(0, w), o);
+        }
+        for (let x = 0; x < w; x++) {
+          let s = 0;
+          for (let y = y0 - r; y <= y0 + r; y++) s += a[Math.min(y1 - 1, Math.max(y0, y)) * w + x];
+          for (let y = y0; y < y1; y++) {
+            tmp[y] = s / (2 * r + 1);
+            s += a[Math.min(y1 - 1, y + r + 1) * w + x] - a[Math.max(y0, y - r) * w + x];
+          }
+          for (let y = y0; y < y1; y++) a[y * w + x] = tmp[y];
+        }
+      }
+    }
+    const boxR = (sigmaPx) => Math.max(1, Math.round((Math.sqrt(4 * sigmaPx * sigmaPx + 1) - 1) / 2));
+
+    /* 凸字高度图。f = { number, expiry, name }，W 是贴图宽（像素）。
+       字形遮罩模糊一点做出冲压的斜壁，再过一条曲线让字顶平（烫箔只落在平的字顶上）；
+       字脚四周减掉一层大范围的模糊：材料被拉进字里，四周略塌一点，拉丝的反光在字边上会弯 */
+    function height(f, W) {
+      const H = Math.round(W * CH / CW), k = W / CW;
+      const c = mk(W, H), g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.fillStyle = g.strokeStyle = '#fff';
+      const slots = [];
+      const onSlot = (i, x0, x1) => slots.push([i, x0, x1]);
+      const lines = [];
+      if (f.number) { strokeLine(g, k, f.number, LAYOUT.num, onSlot); lines.push(LAYOUT.num); }
+      if (f.expiry) { strokeLine(g, k, f.expiry, LAYOUT.exp, onSlot); lines.push(LAYOUT.exp); }
+      if (f.name) { strokeLine(g, k, f.name.slice(0, 26), LAYOUT.name, onSlot); lines.push(LAYOUT.name); }
+      const out = new Float32Array(W * H * 4);
+      if (!lines.length) return { w: W, h: H, a: out };
+      const y0 = Math.max(0, Math.floor((Math.min(...lines.map(L => L.base - L.h)) - 2.2) * k));
+      const y1 = Math.min(H, Math.ceil((Math.max(...lines.map(L => L.base)) + 2.2) * k));
+      const px = g.getImageData(0, y0, W, y1 - y0).data;
+      const m = new Float32Array(W * H);
+      for (let i = 0, n = W * (y1 - y0); i < n; i++) m[y0 * W + i] = px[i * 4] / 255;
+      const wide = m.slice(), mid = m.slice();
+      blur(m, W, H, y0, y1, boxR(.1 * k / Math.sqrt(3)));
+      blur(mid, W, H, y0, y1, boxR(.2 * k / Math.sqrt(3)));
+      blur(wide, W, H, y0, y1, boxR(.7 * k / Math.sqrt(3)));
+      // 每个像素属于哪一格（按横坐标量，凸字之间的空隙高度本来就是 0）
+      const slotOf = new Float32Array(W * H);
+      for (const L of lines) {
+        const r0 = Math.max(0, Math.floor((L.base - L.h - 1.6) * k)), r1 = Math.min(H, Math.ceil((L.base + 1.6) * k));
+        for (const [i, x0, x1] of slots) {
+          if (i < L.slot || i >= L.slot + 30 || (L === LAYOUT.num && i >= 20) || (L === LAYOUT.exp && (i < 20 || i >= 28)) || (L === LAYOUT.name && i < 28)) continue;
+          for (let y = r0; y < r1; y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, Math.ceil(x1)); x++) slotOf[y * W + x] = (i + .5) / 64;
+        }
+      }
+      for (let i = y0 * W; i < y1 * W; i++) {
+        const b = m[i], t = Math.min(1, Math.max(0, (b - .1) / .66));
+        // 字顶不是绝对平的：笔画中间略鼓，烫箔上的反光才会有明有暗
+        const top = t * t * (3 - 2 * t) * (.84 + .16 * Math.min(1, mid[i] / .8));
+        out[i * 4] = top - .04 * wide[i];
+        out[i * 4 + 1] = slotOf[i];
+        out[i * 4 + 2] = wide[i];
+        out[i * 4 + 3] = mid[i];
+      }
+      return { w: W, h: H, a: out };
+    }
+    return height;
+  })();
+</script>
+
+<script data-part="card-frost">
+  // 冻结那一格用的冰晶图：CardFace.frost(贴图宽)
+  CardFace.frost = (() => {
+    const { CW, CH, mk } = CardFace;
+    /* 冻结时的冰晶：从卡边往里长的枝，像窗上的霜花。主枝两边每隔一小段按 60° 分出侧枝，侧枝上再分一层细枝（冰是六方晶系，分叉都是 60°）。
+       画进一张图：R 枝的覆盖率，G 长到这儿的时刻 × 覆盖率（时刻 = 从卡边顺着枝走过来多远，按 26 毫米归一）。按时刻从晚到早画，重叠的地方留下最早的 */
+    function frost(W) {
+      const H = Math.round(W * CH / CW), k = W / CW;
+      let sd = 20251207;
+      const rnd = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
+      const segs = [];
+      const grow = (x, y, a, len, w, t, depth) => {
+        const st = .3, n = Math.max(2, Math.round(len / st)), bend = (rnd() - .5) * .05;
+        for (let i = 0; i < n; i++) {
+          a += bend + (rnd() - .5) * .06;
+          const x1 = x + Math.cos(a) * st, y1 = y + Math.sin(a) * st, f = 1 - i / n;
+          segs.push([x, y, x1, y1, w * (.5 + .5 * f), t]);
+          t += st; x = x1; y = y1;
+          if (depth < 2 && f > .15 && i % (depth ? 2 : 3) === (depth ? 1 : 2))
+            for (const s of [1, -1]) if (rnd() < (depth ? .6 : .9)) grow(x, y, a + s * 1.047 + (rnd() - .5) * .12, len * (depth ? .4 : .32) * f * (.7 + .6 * rnd()), w * .62, t, depth + 1);
+        }
+      };
+      // 起点：沿卡边一圈（让开圆角），每隔 1.4–3.4 毫米一个，朝里长，方向在法线左右各偏三十来度；大多短，少数长
+      const edge = (x0, y0, dx, dy, L, nx, ny) => {
+        for (let s = 3 + rnd() * 2; s < L - 3; s += 1.4 + rnd() * 2) {
+          const a = Math.atan2(ny, nx) + (rnd() - .5) * 1.2;
+          grow(x0 + dx * s + nx * .3, y0 + dy * s + ny * .3, a, 2.5 + 22 * rnd() ** 1.8, .2, rnd() * 1.5, 0);
+        }
+      };
+      edge(0, 0, 1, 0, CW, 0, 1); edge(0, CH, 1, 0, CW, 0, -1); edge(0, 0, 0, 1, CH, 1, 0); edge(CW, 0, 0, 1, CH, -1, 0);
+      const c = mk(W, H), g = c.getContext('2d');
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.lineCap = 'round';
+      // 按（时刻，粗细）分批画，时刻晚的先画
+      const bins = new Map();
+      for (const s of segs) {
+        const tq = Math.min(255, Math.round(s[5] / 26 * 255)), wq = Math.round(s[4] * 40), key = tq * 64 + wq;
+        if (!bins.has(key)) bins.set(key, []);
+        bins.get(key).push(s);
+      }
+      [...bins.keys()].sort((p, q) => q - p).forEach(key => {
+        g.strokeStyle = `rgb(255,${key >> 6},0)`;
+        g.lineWidth = Math.max(.5, (key & 63) / 40 * k);
+        g.beginPath();
+        for (const s of bins.get(key)) { g.moveTo(s[0] * k, s[1] * k); g.lineTo(s[2] * k, s[3] * k); }
+        g.stroke();
+      });
+      return c;
+    }
+    return frost;
+  })();
+</script>
+
+<script data-part="card-glsl">
+  /* 卡的材质，主图和元素库共用这一段 GLSL。
+     坐标：卡的本地坐标以卡心为原点，单位毫米，x 朝右（长边）、y 朝上、z 朝正面外；观察坐标里相机在原点、朝 -z 看，+z 是头顶那边。
+     卡上的反光全是屋里东西的倒影：左上一盏台灯（灯泡小而亮，灯罩里一圈亮），台灯照亮的一大片墙和天花板（很柔的暖光），
+     右边一扇带窗棂的窗（冷），正前方一条细灯箱；往下是灯下的绿皮台垫，平视是暖灰的墙。
+     每个像素先定材质参数（法线、纹路方向、反射率、粗糙度），最后只照一次环境：着色器小，编得快 */
+  const CARD_GLSL = `
+const float HW = 42.8, HH = 26.99, RAD = 3.18, TH = .80, EMB = .46, BEV = .45;
+const vec2 CHIP_C = vec2(-42.8 + 8.7 + 5.7, 26.99 - 18.4 - 4.6), CHIP_H = vec2(5.7, 4.6);
+uniform mat3 uR;          // 卡的本地坐标 → 观察坐标
+uniform vec3 uC;          // 卡心（观察坐标，毫米）
+uniform sampler2D uHgt;   // 凸字：R 高度，G 第几个字，B 字脚四周的大范围模糊
+uniform sampler2D uMark;  // 正面：R 字标和波纹，G 刻上去的名字（或显示出来的完整卡号），B 小字（卡种、尾号、遮住的卡号）
+uniform sampler2D uBack;  // 背面：R 签名条底纹，G 墨水（签名、安全码），B 小字
+uniform int uFin;         // 卡基：0 拉丝金属，1 磨砂，2 透明，3 印刷加光油（正面的着色器按卡基分开编，用的是宏 FIN；背面和侧面用这个）
+uniform vec3 uTint;       // 金属的反射色 / 磨砂和印刷的底色 / 透明卡的染色
+uniform vec3 uTip;        // 烫箔的反射色
+uniform vec4 uFp[4];      // 指纹：xy 位置（本地毫米），z 浓度（负数在背面），w 转角
+uniform vec4 uPop[16];    // 每个凸字压出来多少（0–1）
+uniform vec4 uFx;         // x 结霜，y 刻字进度，zw 刻字的范围
+uniform float uEmbossed;  // 这张卡有没有压字
+// 下面两个是循环的次数。从 uniform 传进来，D3D 的编译器就不会把循环摊开，着色器编得快一些（主图开场等的就是编译）；没有指纹的卡也省掉一圈
+uniform int uNFp;         // 有几枚指纹（0–4）
+uniform int uOct;         // 拉丝分几层（6）
+uniform float uStudio;    // 元素库的格子里是 1：卡底下不是绿台垫，是深灰的格子；多两盏棚灯（格子里卡的影子是左上那盏投的）
+uniform int uBoxN;        // 棚灯拆成几格算高光（元素库 4，主图 0：主图里没有棚灯，循环一圈也不走）
+
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+float sdRR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float sdCard(vec2 p) { return sdRR(p, vec2(HW, HH), RAD); }
+vec2 gCard(vec2 p) { vec2 q = abs(p) - vec2(HW, HH) + RAD; vec2 g = q.x > 0. && q.y > 0. ? normalize(q) : q.x > q.y ? vec2(1., 0.) : vec2(0., 1.); return g * sign(p + 1e-6); }
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+vec3 L2V(vec3 v) { return uR * v; }
+vec3 V2L(vec3 v) { return v * uR; }
+vec3 fres(vec3 f0, float c) { return f0 + (1. - f0) * pow(1. - clamp(c, 0., 1.), 5.); }
+
+// ---- 屋里：卡照出来的东西 ----
+const vec3 LAMP = vec3(-.36, .42, .833);
+const vec3 WIN = vec3(.44, .16, .884);
+const vec3 STRIP = vec3(.06, -.34, .938);
+const vec3 BOUNCE = vec3(-.30, .36, .88);
+float rectL(vec3 d, vec3 n, vec2 hs, float s) {
+  float k = dot(d, n);
+  if (k < .05) return 0.;
+  vec3 v = normalize(vec3(0., 1., 0.) - n * n.y), u = cross(v, n);
+  vec2 q = vec2(dot(d, u), dot(d, v)) / k;
+  vec2 e = hs - abs(q);
+  float ss = s * .8 + .006;
+  return smoothstep(-ss, ss, e.x) * smoothstep(-ss, ss, e.y);
+}
+// 屋里不发光的部分。往下（卡背后）是灯下的绿皮台垫，台灯那一侧亮；平视是暖灰的墙；往上是暗暗的天花板。
+// 凸字的侧壁、切边这些斜着的面照出来的就是这些：所以侧壁是带点绿的暗钢色，不是一圈黑
+vec3 envRoom(vec3 d) {
+  vec3 desk = mix(vec3(.02, .045, .03) * (.6 + 1.1 * smoothstep(.5, -.6, d.x - d.y)), vec3(.014, .015, .015), uStudio);
+  vec3 wall = vec3(.05, .047, .044);
+  vec3 c = d.z < 0. ? mix(wall, desk, smoothstep(0., -.45, d.z)) : mix(wall, vec3(.02, .021, .024), smoothstep(.05, .65, d.z));
+  // 台灯照亮的左半边墙和天花板：一大片很柔的暖光，右沿是一道虚的竖边（窗那边是暗的）。
+  // 钢面大片的明暗、金面和箔的颜色都来自它；卡一斜，这道边就在钢面上扫过去
+  // 墙上离灯越近越亮：卡整片照着这面墙的时候，钢面上也有一道从左上往右下的明暗，不是一块匀的板
+  float lit = smoothstep(.06, -.18, d.x - d.y * .15) * smoothstep(-.15, .45, d.z) * (.5 + .75 * smoothstep(.6, .97, dot(d, normalize(LAMP))));
+  return c + vec3(1., .9, .78) * (.3 * lit + .06 * exp((dot(d, normalize(BOUNCE)) - 1.) * 4.));
+}
+// 元素库里的两盏棚灯（主图里没有）：相机左上边一块柔光箱，头顶一根长条灯。光油、局部上光、抛光的边照出来是边有点虚的一块方形亮，
+// 卡一斜就在卡面上滑过去：朝着人的卡照出柔光箱，往后仰着叠起来的卡照出头顶那根长条。粗的面（拉丝、磨砂）在 lights() 里按块算，亮斑摊开、变暗
+const vec3 BOX = vec3(-.04, .21, .975), TOP = vec3(0., .92, .39);
+const vec2 BOX_H = vec2(.15, .11), TOP_H = vec2(.7, .05);
+const vec3 BOX_L = vec3(2.2, 2.14, 2.02), TOP_L = vec3(2.2, 2.16, 2.08);
+vec3 envAmb(vec3 d) { return envRoom(d); }
+vec3 env(vec3 d, float s) {
+  vec3 c = envRoom(d);
+  if (uStudio > 0.) c += BOX_L * rectL(d, normalize(BOX), BOX_H, s + .02) + TOP_L * rectL(d, normalize(TOP), TOP_H, s + .01);
+  // 台灯：灯罩口里一颗很亮的灯泡（暖），灯罩里面被照亮的一圈
+  float ca = dot(d, normalize(LAMP));
+  float lr = .018 + s * .7;
+  c += vec3(1., .80, .56) * 60. * smoothstep(cos(lr + .004), cos(max(lr - s - .006, .0)), ca) * (.018 * .018) / (lr * lr);
+  c += vec3(1., .80, .56) * .3 * exp((ca - 1.) * 60.);
+  // 窗：冷白，一根竖窗棂一根横档
+  vec3 wn = normalize(WIN);
+  float wv = rectL(d, wn, vec2(.07, .26), s);
+  if (wv > 0.) {
+    vec3 v = normalize(vec3(0., 1., 0.) - wn * wn.y), u = cross(v, wn);
+    vec2 q = vec2(dot(d, u), dot(d, v)) / dot(d, wn);
+    float bar = max(1. - smoothstep(.006, .006 + s + .004, abs(q.x)), 1. - smoothstep(.006, .006 + s + .004, abs(q.y - .07)));
+    c += vec3(.74, .85, 1.) * 2.4 * wv * (1. - bar * .9) * (.85 + .15 * q.y / .26);
+  }
+  // 正前方一条细灯箱
+  c += vec3(1., .98, .95) * 2.2 * rectL(d, normalize(STRIP), vec2(.012, .3), s);
+  return c;
+}
+// 漫反射的照度（法线 n，观察坐标）
+vec3 irr(vec3 n) {
+  vec3 c = mix(vec3(.012, .02, .015), vec3(.036, .035, .034), n.z * .5 + .5);
+  c += vec3(1., .78, .52) * 1.1 * max(dot(n, normalize(LAMP)), 0.);
+  c += vec3(.74, .85, 1.) * .28 * max(dot(n, normalize(WIN)), 0.);
+  c += BOX_L * (4. * BOX_H.x * BOX_H.y) * uStudio * max(dot(n, normalize(BOX)), 0.) * .3;
+  return c + vec3(1., .9, .78) * .12 * (dot(n, normalize(BOUNCE)) * .5 + .5);
+}
+
+// ---- 材质参数 ----
+struct Mat {
+  vec3 N;     // 法线（本地）
+  vec3 T;     // 拉丝纹路的方向（本地）
+  vec3 F0;    // 正对着看的反射色
+  float sig;  // 横过纹路，微小的面歪多少（弧度）：拉丝 0.2，抛光 0.02
+  float soft; // 顺着纹路的粗糙度
+  vec3 dif;   // 漫反射率
+  float occ;  // 遮挡（凸字的影子、字脚的暗）
+  vec3 add;   // 直接加上的（划痕的闪光、油膜的雾）
+};
+Mat mixM(Mat a, Mat b, float t) {
+  return Mat(normalize(mix(a.N, b.N, t)), normalize(mix(a.T, b.T, t) + 1e-5), mix(a.F0, b.F0, t), mix(a.sig, b.sig, t), mix(a.soft, b.soft, t), mix(a.dif, b.dif, t), mix(a.occ, b.occ, t), mix(a.add, b.add, t));
+}
+// 灯直接照出来的高光：各向异性的 Ward 模型。ax 顺着纹路方向的粗糙度，ay 横过纹路的（拉丝时 ay 大，高光被拉成和纹路垂直的长条）。
+// 台灯当一个小圆，窗和灯箱拆成一格格的小块（窗棂那一列空着），一块块加起来；这样没有取样噪点
+vec3 ward(vec3 N, vec3 T, vec3 B, vec3 V, vec3 L, float ax, float ay, vec3 F0) {
+  float nl = dot(N, L), nv = dot(N, V);
+  if (nl <= 0. || nv <= 0.) return vec3(0.);
+  vec3 h = normalize(L + V);
+  float hn = max(dot(h, N), 1e-3);
+  float e = (pow(dot(h, T) / ax, 2.) + pow(dot(h, B) / ay, 2.)) / (hn * hn);
+  return fres(F0, dot(V, h)) * exp(-e) * sqrt(nl / nv) / (12.566 * ax * ay);
+}
+vec3 lights(vec3 N, vec3 T, vec3 V, float ax, float ay, vec3 F0) {
+  vec3 B = normalize(cross(N, T));
+  // 台灯：亮度 × 立体角。灯泡一个窄的核，灯罩里那一圈一个宽的晕
+  vec3 Ll = V2L(normalize(LAMP));
+  vec3 c = vec3(1., .80, .56) * 60. * 3.1416 * .018 * .018 * (ward(N, T, B, V, Ll, sqrt(ax * ax + .00006), sqrt(ay * ay + .00006), F0) * .78
+    + ward(N, T, B, V, Ll, sqrt(ax * ax * 9. + .0012), sqrt(ay * ay + .0012), F0) * .22);
+  vec3 wn = normalize(WIN), wv = normalize(vec3(0., 1., 0.) - wn * wn.y), wu = cross(wv, wn);
+  float wx = sqrt(ax * ax + .0002), wy = sqrt(ay * ay + .004);
+  vec3 cw = vec3(0.);
+  for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+    float qx = (float(i) - 1.5) * .037 + sign(float(i) - 1.5) * .012, qy = (float(j) - 1.5) * .13;
+    cw += ward(N, T, B, V, V2L(normalize(wn + wu * qx + wv * qy)), wx, wy, F0) * (.85 + .15 * qy / .26);
+  }
+  c += vec3(.74, .85, 1.) * 2.4 * (.14 * .52 / 16.) * cw;
+  vec3 sn = normalize(STRIP), sv = normalize(vec3(0., 1., 0.) - sn * sn.y);
+  vec3 cs = vec3(0.);
+  for (int j = 0; j < 4; j++) cs += ward(N, T, B, V, V2L(normalize(sn + sv * (float(j) - 1.5) * .15)), sqrt(ax * ax + .00015), sqrt(ay * ay + .005), F0);
+  c += vec3(1., .98, .95) * 2.2 * (.024 * .6 / 4.) * cs;
+  // 棚灯：柔光箱拆成 n × n 格，长条灯拆成 n 段
+  if (uBoxN > 0) {
+    float n = float(uBoxN);
+    vec3 bn = normalize(BOX), bv = normalize(vec3(0., 1., 0.) - bn * bn.y), bu = cross(bv, bn);
+    vec3 tn = normalize(TOP), tv = normalize(vec3(0., 1., 0.) - tn * tn.y), tu = cross(tv, tn);
+    vec3 cb = vec3(0.), ct = vec3(0.);
+    for (int i = 0; i < uBoxN; i++) {
+      float oi = (float(i) + .5) / n * 2. - 1.;
+      for (int j = 0; j < uBoxN; j++) {
+        float oj = (float(j) + .5) / n * 2. - 1.;
+        cb += ward(N, T, B, V, V2L(normalize(bn + bu * oi * BOX_H.x + bv * oj * BOX_H.y)), sqrt(ax * ax + .003), sqrt(ay * ay + .003), F0);
+      }
+      ct += ward(N, T, B, V, V2L(normalize(tn + tu * oi * TOP_H.x)), sqrt(ax * ax + .01), sqrt(ay * ay + .01), F0);
+    }
+    c += BOX_L * (4. * BOX_H.x * BOX_H.y * bn.z / (n * n)) * cb + TOP_L * (4. * TOP_H.x * TOP_H.y / n) * ct;
+  }
+  return c;
+}
+// 凸字的侧壁、背面凹痕的坡：反射方向朝卡面里扎下去时，照到的是紧挨着的那片卡面，再从卡面反射一次出去（所以侧壁露的是钢色，
+// 不是台垫的绿、也不是一圈黑）。gFace 是这一面朝外的方向（正面 1、背面 -1），切边和侧面不这么算（它们外头就是台垫）
+float gFace = 0.;
+vec3 bounce2(inout vec3 r, vec3 F0) {
+  if (gFace == 0. || r.z * gFace >= 0.) return vec3(1.);
+  r.z = -r.z;
+  return F0;
+}
+// 一个像素最后的颜色：粗的、拉丝的面用上面的解析高光 + 屋里的暗光；抛光、烫箔、光油这种很利的面直接照环境（灯和窗的形状清清楚楚）
+vec3 shade(Mat m, vec3 V) {
+  float ax = max(m.soft, .012), ay = max(m.sig, ax);
+  float sharp = smoothstep(.1, .045, ay);
+  vec3 r = reflect(-V, m.N);
+  vec3 k2 = bounce2(r, m.F0);
+  vec3 spec = vec3(0.);
+  if (sharp < 1.) spec += (1. - sharp) * (lights(m.N, m.T, V, ax, ay, m.F0) + fres(m.F0, dot(m.N, V)) * k2 * envAmb(L2V(r)));
+  if (sharp > 0.) spec += sharp * fres(m.F0, dot(m.N, V)) * k2 * env(L2V(r), m.soft);
+  return (spec + m.dif * irr(L2V(m.N))) * m.occ + m.add;
+}
+
+// 拉丝：一道道沿 x 的发丝纹。每一行（宽 w 毫米）取一个随机深浅，沿 x 再用长波噪声让它时断时续；
+// 从 0.3 毫米到 0.015 毫米分六层，越细的层振幅越大（真拉丝看上去就是一片又细又密的线）。
+// 比一个像素还细的层收掉；行和行之间按一个像素的脚印过渡，卡斜着、动着都不闪、不起摩尔纹。
+// 返回 x：亮暗起伏（大约 -1..1）；y：这一行的面朝 x 歪多少（高光长条的两边因此像梳过一样参差）
+vec2 brushRow(float row, float fi, float x) {
+  float r1 = h12(vec2(row, fi * 13.7 + 1.)), r2 = h12(vec2(row + 71.3, fi * 5.1 + 2.));
+  float along = vn(vec2(x / (2.5 + 20. * r2) + r1 * 40., row * .618 + fi * 9.));
+  return vec2((r1 - .5) * 2. * (.3 + .7 * along), r2 - .5);
+}
+vec2 brush(vec2 q, float px) {
+  vec2 acc = vec2(0.);
+  float w = .3, amp = .26;
+  for (int i = 0; i < uOct; i++) {
+    float k = smoothstep(.35, 1.1, w / px);
+    if (k > 0.) {
+      float fy = q.y / w, row = floor(fy), e = min(px / w, 1.);
+      acc += amp * k * mix(brushRow(row, float(i), q.x), brushRow(row + 1., float(i), q.x), smoothstep(1. - e, 1., fract(fy)));
+    }
+    w *= .55; amp *= 1.24;
+  }
+  return acc;
+}
+
+// 指纹：手指按过留下的一层油。纹路是箕形纹：上半截绕着纹心一圈圈，往下慢慢放平成横的，纹路上有断点；
+// 整枚印子边缘不齐、一边淡（手指是斜着按的）。比像素还细时只剩一层匀的油
+float fprint(vec2 q, float side, float px) {
+  float acc = 0.;
+  for (int i = 0; i < uNFp; i++) {
+    vec4 f = uFp[i];
+    if (f.z * side <= 0.) continue;
+    vec2 d = q - f.xy;
+    float c = cos(f.w), s = sin(f.w);
+    d = vec2(c * d.x + s * d.y, -s * d.x + c * d.y) / vec2(7., 9.);
+    float r = length(d);
+    if (r > 1.1) continue;
+    vec2 w = d + (vec2(vn(d * 2.4 + f.xy), vn(d * 2.4 + f.xy + 7.)) - .5) * .16;
+    vec2 cw = w - vec2(.04, .18);
+    float loop = length(cw * vec2(1., .8));
+    float lev = (w.y + 1.1) * .55 + .14 * w.x * w.x;
+    float ph = mix(loop, lev, smoothstep(-.1, -.55, cw.y + abs(cw.x) * .35)) * 22.;
+    float ridge = smoothstep(.2, .8, .5 + .5 * sin(ph * 6.2832));
+    ridge *= 1. - smoothstep(.6, .72, vn(d * 26. + f.xy * 3.)) * .85;
+    float vis = smoothstep(.42, .22, px * 2.);
+    float e = smoothstep(1.05, .55, r) * (.6 + .4 * vn(d * 4. + 3.)) * smoothstep(.25, .6, vn(d * 2.2 + 11.) + .3 + d.y * .3);
+    acc += abs(f.z) * e * mix(.5, ridge, vis);
+  }
+  return clamp(acc, 0., 1.);
+}
+float popAt(float g) {
+  int i = clamp(int(g * 64.), 0, 63);
+  vec4 v = uPop[i / 4];
+  int j = i - (i / 4) * 4;
+  return j == 0 ? v.x : j == 1 ? v.y : j == 2 ? v.z : v.w;
+}
+// 凸字：高度、法线。取样步长不小于一个像素的脚印，远看时不起锯齿。dome 是笔画圆鼓的坡度（烫箔的法线用它：比侧壁缓得多）
+vec3 embN(vec2 uv, float px, float k, out float h, out float wide, out vec2 dome) {
+  vec2 ts = vec2(textureSize(uHgt, 0));
+  float stp = max(1. / ts.x, px / (2. * HW) * .75);
+  vec2 dx = vec2(stp, 0.), dy = vec2(0., stp * ts.x / ts.y);
+  vec4 h0 = textureLod(uHgt, uv, 0.);
+  float pop = popAt(h0.g);
+  vec4 L = textureLod(uHgt, uv - dx, 0.), R = textureLod(uHgt, uv + dx, 0.), U = textureLod(uHgt, uv - dy, 0.), D = textureLod(uHgt, uv + dy, 0.);
+  vec2 sc = vec2(1. / (2. * dx.x * 2. * HW), 1. / (2. * dy.y * 2. * HH)) * EMB * pop * k;
+  vec2 g = vec2(R.r - L.r, U.r - D.r) * sc;
+  dome = vec2(R.a - L.a, U.a - D.a) * sc;
+  h = h0.r * pop;
+  wide = h0.b * pop;
+  return normalize(vec3(-g, 1.));
+}
+// 外圈切边：BEV 毫米倒成圆角并抛光，法线从朝上一路转到朝外（约 75°）。哪一段正好把台灯、窗、灯箱照进眼里，哪一段就是一道亮线。
+// 一个像素里法线转过的角度算进粗糙度（像素大时反光糊开，不闪）。返回法线（p 是朝着人的那一面上的坐标），bs 是粗糙度
+vec3 bevelN(vec2 p, float px, out float bv, out float bs) {
+  float bt = clamp((sdCard(p) + BEV) / BEV, 0., 1.);
+  float th = asin(min(bt, .999)) * .83;
+  bv = smoothstep(0., .1, bt);
+  float dth = .83 * px / (BEV * sqrt(max(1. - bt * bt, .03)));
+  bs = clamp(sqrt(.0004 + dth * dth * .25), .02, .45);
+  return normalize(vec3(gCard(p) * sin(th), cos(th)));
+}
+
+// ---- 一条视线打到卡上：k 0 没打中、1 正面、2 背面、3 侧面；cov 是抗锯齿的覆盖率 ----
+struct CH { int k; vec3 p; float cov; float t; };
+CH traceCard(vec3 rd, float mmpx) {
+  vec3 o = V2L(-uC), d = V2L(rd);
+  CH h; h.k = 0; h.cov = 0.; h.t = 1e9; h.p = vec3(0.);
+  float dz = abs(d.z) < 1e-6 ? 1e-6 : d.z;
+  float ta = (TH * .5 - o.z) / dz, tb = (-TH * .5 - o.z) / dz;
+  float t0 = max(min(ta, tb), 0.), t1 = max(ta, tb);
+  if (t1 <= t0) return h;
+  float px = mmpx * t0;
+  vec3 p0 = o + d * t0;
+  float s0 = sdCard(p0.xy);
+  int face = ta < tb ? 1 : 2;
+  if (s0 <= 0.) { h.k = face; h.p = p0; h.cov = 1.; h.t = t0; return h; }
+  float ms = s0, mt = t0, tp = t0;
+  for (int i = 1; i <= 8; i++) {
+    float t = mix(t0, t1, float(i) / 8.);
+    float s = sdCard((o + d * t).xy);
+    if (s < ms) { ms = s; mt = t; }
+    if (s <= 0.) {
+      float a = tp, b = t;
+      for (int j = 0; j < 6; j++) { float m = .5 * (a + b); if (sdCard((o + d * m).xy) > 0.) a = m; else b = m; }
+      h.k = 3; h.t = b; h.p = o + d * b; h.cov = 1.;
+      return h;
+    }
+    tp = t;
+  }
+  h.cov = clamp(.5 - ms / px, 0., 1.);
+  if (h.cov > 0.) { h.k = abs(d.z) > .3 ? face : 3; h.p = o + d * mt; h.t = mt; }
+  return h;
+}
+// 色调：扩展的 Reinhard，暗部是直的（不像 ACES 那样把暗部压死，影子里、暗的钢面上还看得见东西）。
+// 中间调按亮度压（金、箔的颜色不被冲淡），很亮的地方按通道压（灯的倒影收成白）
+vec3 tmap(vec3 x) {
+  float l = dot(x, vec3(.2126, .7152, .0722));
+  vec3 a = x * (1. + x / 36.) / (1. + x), b = x * (1. + l / 36.) / (1. + l);
+  return clamp(mix(b, a, smoothstep(.5, 2.5, l)), 0., 1.);
+}
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+`;
+  // 正面（拉丝、刻字、凸字和烫箔、芯片）
+  const CARD_FRONT = `
+// 划痕：零星几道直的细痕（cs 一格多大、dens 多密、spread 方向散多开、wid 多宽，毫米）。
+// 划痕的槽底很毛，台灯的半程向量正好横过它的时候亮成一道细线，别的时候只是淡淡一道（base 多淡）
+float scratches(vec2 q, vec3 H, float px, float cs, float dens, float spread, float wid, float base) {
+  float acc = 0.;
+  vec2 cell = floor(q / cs - .5);
+  for (int k = 0; k < 4; k++) {
+    vec2 c = cell + vec2(k & 1, k >> 1);
+    float r0 = h12(c + 17.3);
+    if (r0 > dens) continue;
+    vec2 a = (c + h22(c)) * cs;
+    float ang = r0 < dens * .3 ? h12(c + 3.) * 3.1416 : (h12(c + 5.) - .5) * spread;
+    vec2 dir = vec2(cos(ang), sin(ang));
+    float len = cs * (.2 + .7 * h12(c + 9.));
+    vec2 d = q - a;
+    float t = clamp(dot(d, dir), -len * .5, len * .5);
+    float dist = length(d - dir * t);
+    float w = wid * (.5 + h12(c + 2.));
+    float cov = clamp((w + px * .5 - dist) / px, 0., 1.) * min(w * 2. / px, 1.);
+    float fade = smoothstep(len * .5, len * .15, abs(dot(d, dir)));
+    float g = exp(-pow(dot(H, vec3(dir, 0.)) / .05, 2.));
+    acc += cov * fade * (base + g) * (.4 + .6 * h12(c + 7.));
+  }
+  return acc;
+}
+// 灰尘：零星几粒落在卡上，灯下发亮（比像素小的按面积淡下去）
+float dust(vec2 q, float px) {
+  vec2 c = floor(q / 2.4);
+  if (h12(c + 41.) > .08) return 0.;
+  vec2 p = (c + .2 + .6 * h22(c + 3.)) * 2.4;
+  float rad = .015 + .05 * h12(c + 8.) * h12(c + 9.);
+  float d = length(q - p);
+  return clamp((rad + px * .5 - d) / px, 0., 1.) * min(rad * 2. / px, 1.);
+}
+// 凸字的自阴影：顺着台灯的方向在高度图上走几步，被前面的字挡住就暗
+float embShadow(vec2 uv, float h, vec3 Ll) {
+  float lxy = length(Ll.xy);
+  if (lxy < .02) return 1.;
+  vec2 dir = Ll.xy / lxy;
+  float slope = Ll.z / lxy;
+  float sh = 1.;
+  for (int i = 1; i <= 8; i++) {
+    float dmm = float(i) * .09;
+    vec4 t = textureLod(uHgt, uv + vec2(dir.x / (2. * HW), -dir.y / (2. * HH)) * dmm, 0.);
+    float hh = t.r * EMB * popAt(t.g);
+    sh = min(sh, clamp(1. - (hh - h * EMB - dmm * slope) / .06, 0., 1.));
+  }
+  return sh;
+}
+// 激光刻痕四周的热影响区：一层极薄的氧化膜，薄膜干涉出颜色。离刻痕近的发蓝紫，远一点草黄，再远就没了。
+// 刻痕糊开一圈（取贴图的粗一级）就知道离刻痕多近；比像素还窄时不画
+vec3 heatTint(vec2 uv, float px, float mk, float gw) {
+  float lod = log2(max(px * float(textureSize(uMark, 0).x) / (2. * HW), 1.)) + 2.2;
+  vec4 hb = textureLod(uMark, uv, lod);
+  float halo = max(max(hb.r, hb.b), hb.g * gw);
+  float ring = smoothstep(.02, .14, halo) * (1. - smoothstep(.05, .5, mk)) * smoothstep(.16, .07, px);
+  vec3 col = mix(vec3(1.06, .86, .55), vec3(.62, .55, .92), smoothstep(.15, .45, halo));
+  return mix(vec3(1.), col, ring * .85);
+}
+// ---- 芯片：镀金触点按 ISO 7816 的八个位置排两列，中间一块岛；隔开它们的是蚀刻的细槽 ----
+vec2 chipGroove(vec2 c) {
+  float d = abs(sdRR(c - vec2(5.7, 4.6), vec2(2.05, 3.05), 1.05));
+  d = min(d, sdSeg(c, vec2(5.7, -.5), vec2(5.7, 1.55)));
+  d = min(d, sdSeg(c, vec2(5.7, 7.65), vec2(5.7, 9.7)));
+  for (int i = 1; i < 4; i++) {
+    float y = float(i) * 2.3;
+    d = min(d, sdSeg(c, vec2(-.5, y), vec2(3.65, y)));
+    d = min(d, sdSeg(c, vec2(7.75, y), vec2(11.9, y)));
+  }
+  float id = c.x < 3.65 ? floor(c.y / 2.3) : c.x > 7.75 ? 4. + floor(c.y / 2.3) : 8.;
+  return vec2(d, id);
+}
+// 镀金面：镍底上电镀的硬金，缎面。微观上一层细密的起伏把灯、窗的倒影摊成一大片柔的亮，金色整片匀着变，不会一粒粒地闪；
+// 比像素还细的起伏不画成法线（画了就是一片椒盐似的亮点），只算进粗糙度。
+// 各片压合时不是绝对平的，朝向差一点，亮度就不一样。读卡器的触针落在每片中间，插拔时顺着卡的长边蹭一小段：
+// 蹭过的那条带子横过纹路的方向更毛（各向异性），只在斜着看时显出一道，不是一团污渍。另有零星几道细划痕，灯的半程向量横过时才亮
+Mat chipMat(vec2 q, float px, vec3 H, float sc, vec2 gs) {
+  vec2 c = vec2(q.x - (CHIP_C.x - CHIP_H.x), (CHIP_C.y + CHIP_H.y) - q.y);
+  vec2 gr = chipGroove(c);
+  float gw = .06;
+  float groove = 1. - smoothstep(gw - px * .5, gw + px * .5, gr.x);
+  vec2 e = vec2(.02, 0.);
+  vec2 gg = vec2(chipGroove(c + e).x - gr.x, -(chipGroove(c + e.yx).x - gr.x));
+  // 槽边蚀刻得略圆：贴着槽 0.08 毫米以内法线往槽里倒；比像素还窄时按覆盖率淡下去
+  float rim = smoothstep(gw + .08, gw, gr.x) * (1. - groove) * min(1., .08 / px);
+  float pid = gr.y;
+  // 电镀的橘皮：一格不到 0.1 毫米，一格大过三个像素才画成法线
+  float pv = smoothstep(.03, .012, px);
+  vec2 peel = (vec2(vn(c * 12.), vn(c * 12. + 5.)) - .5) * .05 * pv;
+  // 铜箔压在基板上不是绝对平的：每片上有两三毫米一个的缓坡，倒影在片上拉出明暗渐变
+  vec2 wav = (vec2(vn(c * .55 + pid * 7.), vn(c * .55 + pid * 7. + 3.)) - .5) * .05;
+  vec2 n2 = -normalize(gg + 1e-5) * rim * .3 + gs * smoothstep(-.25, -.06, sc) * .18 + (h22(vec2(pid, 7.)) - .5) * .07 + wav + peel;
+  // 触针蹭过的带子：每片中间一条 1.6 × 0.4 毫米，顺着长边。只有接了针的五片才有（C1 电源、C2 复位、C3 时钟、C5 地、C7 数据；C4、C6、C8 读卡器一般不接）
+  vec2 pc = vec2(pid < 4. ? 1.9 : 9.5, (mod(pid, 4.) + .5) * 2.3);
+  float used = pid == 3. || pid == 5. || pid > 6.5 ? 0. : 1.;
+  float wipe = used * (1. - smoothstep(0., .25, sdRR(c - pc, vec2(.8, .18), .18))) * (.5 + .5 * vn(c * vec2(1.5, 9.) + pid));
+  Mat m;
+  m.N = normalize(vec3(n2, 1.)); m.T = vec3(1., 0., 0.); m.occ = 1.;
+  // 金的反射色偏一点橘：缎面上光在微观起伏之间多弹几次，每弹一次再染一遍金色，暗处就是褐金，不发橄榄绿
+  // 镀层厚薄不匀：0.15 毫米一格的细颗粒，反射率差几个百分点（只动反射率不动法线，所以不会闪）；格子比像素还小就不画
+  float grain = (vn(c * 7.) - .5) * smoothstep(.1, .05, px) + (vn(c * 2.3 + 9.) - .5) * .35;
+  m.F0 = vec3(1., .63, .19) * (.94 + .06 * h12(vec2(pid, 3.))) * (1. + .07 * grain - .05 * wipe);
+  m.soft = .11 + .03 * (1. - pv);
+  m.sig = m.soft + .04 * wipe;
+  m.dif = vec3(.02, .014, .004);
+  m.add = m.F0 * scratches(vec2(c.x, -c.y) + pid * 3.1, H, px, 1.1, .45, .3, .012, .03) * 1.3;
+  // 槽：蚀刻掉金和铜，露出深色的环氧基板
+  Mat g = m; g.N = vec3(0., 0., 1.); g.F0 = vec3(.04); g.dif = vec3(.02, .018, .012); g.sig = .3; g.soft = .3; g.occ = .7; g.add = vec3(0.);
+  return mixM(m, g, groove);
+}
+
+#ifdef FROST
+uniform sampler2D uFrost; // 冰晶图：R 枝的覆盖率，G 长到这儿的时刻 × 覆盖率
+#endif
+// ---- 正面 ----
+Mat frontMat(vec3 p, vec3 V, float px, out float alpha) {
+  alpha = 1.;
+  vec2 q = p.xy;
+  vec2 uv = vec2((q.x + HW) / (2. * HW), (HH - q.y) / (2. * HH));
+  vec3 N = vec3(0., 0., 1.);
+  float h = 0., wide = 0.;
+  vec2 dome = vec2(0.);
+  if (uEmbossed > .5) N = embN(uv, px, 1., h, wide, dome);
+  float bv, bs;
+  vec3 Nb = bevelN(q, px, bv, bs);
+  gFace = bv > .5 ? 0. : 1.;
+  vec3 Ll = V2L(normalize(LAMP)), Hk = normalize(Ll + V);
+  // 小字很小：取贴图时往细里偏一点，1 倍屏上也清楚
+  vec4 mm4 = texture(uMark, uv, -.6);
+  float mk = mm4.r, sp = mm4.b, gw = 0.;
+#ifdef ENGRAVE
+  // 激光刻名：一行行往下扫（uFx.y 是进度 0–1，扫的范围是 uFx.zw 毫米，离上沿多少）。刚刻过去的那一点还是红热的
+  float yT = HH - q.y, band = (yT - uFx.z) / max(uFx.w - uFx.z, .1);
+  float lineP = uFx.y * 40.;
+  float row = floor(band * 40.);
+  float done = band < 0. ? 1. : row < floor(lineP) ? 1. : row > floor(lineP) ? 0. : step(uv.x, fract(lineP));
+  float eg = mm4.g * (uFx.y >= .999 ? 1. : done);
+  vec2 spot = vec2(fract(lineP) * 2. * HW - HW, HH - (uFx.z + (floor(lineP) + .5) / 40. * (uFx.w - uFx.z)));
+  float hot = uFx.y > 0. && uFx.y < .999 ? exp(-dot(q - spot, q - spot) / .02) : 0.;
+  gw = step(.999, uFx.y);
+  mk = max(mk, eg);
+#endif
+#ifdef REVEAL
+  // 卡号显示和隐藏：从左往右一扫，点点（B）换成号码（G；卡种这些小字两边都有，扫过去不变）。uFx.z 是扫到哪了，0–1
+  sp = mix(mm4.b, mm4.g, smoothstep(uFx.z * 1.1 - .05, uFx.z * 1.1 - .1, uv.x));
+#endif
+  float oil = fprint(q, 1., px);
+  float tipM = smoothstep(.44, .6, h + (vn(q * 9.) - .5) * .05);
+  tipM *= 1. - smoothstep(.72, .86, vn(q * 3.1 + 4.)) * smoothstep(.6, .85, vn(q * 13.)) * .7;
+  float occ = 1. - clamp(wide * .8 - h * 1.5, 0., .35);
+  if (uEmbossed > .5 && wide > .01) occ *= mix(1., embShadow(uv, h, Ll), .6);
+  Mat m;
+  m.N = N; m.T = normalize(vec3(1., 0., 0.) - N * N.x); m.add = vec3(0.); m.occ = occ;
+  float mkAll = max(mk, sp);
+#if FIN == 0
+  {
+    // 拉丝不锈钢：纹路沿 x。每一行亮暗不同、面略歪，高光长条的边像梳过；大片上再有一点抛光不匀
+    vec2 br = brush(q, px);
+    float patchy = vn(q * .08 + 3.) - .5;
+    m.N = normalize(m.N + vec3(br.y * .03, 0., 0.));
+    m.T = normalize(vec3(1., 0., 0.) - m.N * m.N.x);
+    m.F0 = uTint * (1. + .28 * br.x + .1 * patchy) * heatTint(uv, px, mkAll, gw);
+    m.sig = .22 * (1. + .25 * patchy + .15 * br.x) * mix(1., .55, oil);
+    m.soft = .012 + oil * .12;
+    m.dif = vec3(0.);
+    m.add = uTint * scratches(q, Hk, px, 7., .55, .4, .012, .12) * .9 * (1. - mkAll) + vec3(oil * .006);
+    // 激光刻的地方（字标、小字）：退火发黑，反射率掉到一成。粗糙度不变，只换反射率，字边上才不会出一圈怪光
+    Mat e = m;
+    e.F0 = uTint * vec3(.085, .08, .095); e.dif = vec3(.003); e.add = vec3(0.);
+    m = mixM(m, e, mkAll);
+    // 凸字的侧壁：钢被冲头拉长、拉毛，没有拉丝了，粗糙；照出的是一大片屋里，朝灯的一侧亮、背灯的一侧暗，露着钢色
+    Mat wl = m; wl.F0 = uTint * .92; wl.sig = .38; wl.soft = .3; wl.T = m.T;
+    m = mixM(m, wl, smoothstep(.12, .5, length(N.xy)));
+    Mat b = m;
+    b.N = Nb; b.T = normalize(vec3(1., 0., 0.) - Nb * Nb.x); b.F0 = min(uTint * 1.2, vec3(.95)); b.sig = bs; b.soft = bs; b.dif = vec3(0.); b.add = vec3(0.); b.occ = 1.;
+    m = mixM(m, b, bv);
+  }
+#elif FIN == 1
+  {
+    // 磨砂黑（软触感涂层）：喷砂一样的细颗粒让法线一粒粒歪开，光泽又粗又柔；颗粒按卡在屏上多大分三层，比像素细的不画。
+    // 字标是局部上光（亮面压在哑面上，斜着才显），小字是银色油墨
+    float v1 = smoothstep(.45, .15, px), v2 = smoothstep(.2, .07, px), v3 = smoothstep(.08, .03, px);
+    vec2 gq = (vec2(vn(q * 3.7), vn(q * 3.7 + 17.)) - .5) * .1 * v1 + (vec2(vn(q * 9.), vn(q * 9. + 5.)) - .5) * .16 * v2 + (vec2(vn(q * 24.), vn(q * 24. + 3.)) - .5) * .2 * v3;
+    m.N = normalize(N + vec3(gq, 0.));
+    m.F0 = vec3(.05); m.sig = .3; m.soft = .3; m.dif = uTint * 1.15;
+    Mat g = m; g.N = N; g.F0 = vec3(.06); g.sig = .025; g.soft = .025; g.dif = uTint * .12;
+    m = mixM(m, g, max(mk, oil * .6));
+    Mat s = m; s.N = N; s.F0 = vec3(.5, .51, .53); s.sig = .14; s.soft = .14; s.dif = vec3(.04);
+    m = mixM(m, s, sp);
+    Mat b = m; b.N = Nb; b.sig = max(bs, .2); b.soft = b.sig; m = mixM(m, b, bv);
+  }
+#elif FIN == 3
+  {
+    // 印刷卡：底色上印一层细的扭索纹，再罩一层光油（镜面很亮、很利）；字是白色油墨
+    vec2 cq = q - vec2(30., -40.);
+    float gl = abs(sin(length(cq) * 5.2 + sin(atan(cq.y, cq.x) * 18.) * .6));
+    float pat = smoothstep(.9, 1., gl) * smoothstep(.2, .1, px);
+    vec3 base = uTint * .62 * (1. + .16 * pat) * (.9 + .2 * smoothstep(-HW, HW, q.x + q.y * .6));
+    m.dif = mix(base, vec3(.86, .86, .84), mkAll);
+    m.F0 = vec3(.045); m.sig = .03; m.soft = .025 + oil * .2;
+    Mat b = m; b.N = Nb; b.sig = max(bs, .03); b.soft = b.sig; m = mixM(m, b, bv);
+  }
+#else
+  {
+    // 透明卡：外面一层光面，透过去看得见夹层里的线圈、芯片的封装和背面的磁条
+    // 不透光的程度 alpha 由下面合成用；漫反射先乘上它（预乘），镜面反光不乘：透明的东西上照样有亮的倒影
+    float sd = sdCard(q);
+    float coil = 0.;
+    for (int k = 0; k < 3; k++) coil = max(coil, (1. - smoothstep(.04, .04 + px, abs(sd + 3.1 + float(k) * .42))) * min(1., .08 / px));
+    coil *= .45;
+    float blob = 1. - smoothstep(-.1, .1, sdRR(q - CHIP_C, vec2(3.2, 2.6), 1.2));
+    float rim = smoothstep(-1.4, 0., sd);
+    float yT = HH - q.y, aa = px * .6;
+    float stripe = smoothstep(4.6 - aa, 4.6 + aa, yT) * (1. - smoothstep(17.1 - aa, 17.1 + aa, yT));
+    alpha = clamp(.16 + .4 * rim + coil * .5 + blob * .95 + mkAll * .9 + tipM + stripe * .9, 0., 1.);
+    m.F0 = vec3(.045); m.sig = .03; m.soft = .03;
+    m.dif = (vec3(.3, .15, .07) * coil + vec3(.012) * blob + vec3(.85) * mkAll + vec3(.012, .011, .011) * stripe + uTint * (.1 + .3 * rim) * (1. - stripe)) * alpha;
+    Mat b = m; b.N = Nb; m = mixM(m, b, bv);
+  }
+#endif
+  // 灰尘：漫反射的灰白小颗粒
+  float du = dust(q, px);
+  if (du > 0.) { Mat ds = m; ds.F0 = vec3(.04); ds.dif = vec3(.34, .33, .31); ds.add = vec3(0.); m = mixM(m, ds, du); }
+  // 烫箔：字顶和字肩上一层金（或银）箔，像镜子一样照出屋里（灯、窗、那片暖墙），箔面有细细的皱；
+  // 侧壁没有箔，露着下面的钢（照出台垫和墙，是暗的钢色）
+  if (tipM > 0.) {
+    Mat f = m;
+    // 箔面的皱很缓、很浅：皱深了，字顶那道高光会被切成一串断续的亮点（像虚线）；真的烫箔是一根顺着笔画的连续亮线，偶尔磨掉一小段
+    vec2 cr = (vec2(vn(q * 2.2), vn(q * 2.2 + 9.)) - .5) * .035 + (vec2(vn(q * 6.), vn(q * 6. + 4.)) - .5) * .01 * smoothstep(.12, .05, px);
+    // 字顶：压字机的字模面是平的，所以字顶中间一片较平（照出来和卡面一样的灯和柔光箱），往两边的字肩才圆下去
+    f.N = normalize(vec3(-dome * .4 + N.xy * .4 + cr, 1.));
+    f.T = normalize(vec3(1., 0., 0.) - f.N * f.N.x);
+    f.F0 = uTip * (.9 + .1 * vn(q * 7.)); f.sig = .06; f.soft = .05; f.dif = uTip * .006; f.add = vec3(0.); f.occ = mix(1., occ, .3);
+    m = mixM(m, f, tipM);
+  }
+#ifdef ENGRAVE
+  // 刻好的名字：和字标一样退火发黑（只换反射率）；正在刻的那一点红热
+  Mat fz = m; fz.F0 = uTint * vec3(.085, .08, .095); fz.dif = vec3(.003); fz.add = vec3(0.);
+  m = mixM(m, fz, eg * (1. - bv));
+  m.add += vec3(1., .62, .3) * hot * 6.;
+#endif
+  // 芯片：铣出的槽里嵌一片镀金触点。金片和槽壁之间一圈极细的缝（0.06 毫米，底下是深色的胶）；
+  // 槽口的钢边铣过以后倒了一点角（0.12 毫米），朝灯那边暗、背灯那边亮。两样都按像素覆盖率算：1 倍屏上只是一根淡淡的细线，不是一圈描边
+  float sc = sdRR(q - CHIP_C, CHIP_H, 1.25);
+  if (sc < .4) {
+    float aa = px * .5;
+    vec2 e2 = vec2(.02, 0.);
+    vec2 gs = normalize(vec2(sdRR(q + e2 - CHIP_C, CHIP_H, 1.25) - sdRR(q - e2 - CHIP_C, CHIP_H, 1.25), sdRR(q + e2.yx - CHIP_C, CHIP_H, 1.25) - sdRR(q - e2.yx - CHIP_C, CHIP_H, 1.25)) + 1e-5);
+    float plate = 1. - smoothstep(-.06 - aa, -.06 + aa, sc);
+    float seam = (1. - plate) * (1. - smoothstep(-aa, aa, sc));
+    float lip = (1. - smoothstep(.12 - aa, .12 + aa, sc)) * smoothstep(-aa, aa, sc);
+    Mat l = m; l.N = normalize(m.N - vec3(gs, 0.) * .35); l.T = normalize(vec3(1., 0., 0.) - l.N * l.N.x); l.sig = .08; l.soft = .05; l.add = vec3(0.);
+    m = mixM(m, l, lip);
+    m = mixM(m, chipMat(q, px, Hk, sc, gs), plate);
+    Mat s = m; s.F0 = vec3(.03); s.dif = vec3(.008, .007, .006); s.occ = .7; s.sig = .3; s.soft = .3; s.add = vec3(0.);
+    m = mixM(m, s, seam);
+    // 金片比钢面低一点点：朝灯那一侧的边上一线极窄的影子
+    m.occ *= 1. - .25 * plate * smoothstep(-.18, -.06, sc) * clamp(dot(gs, normalize(Ll.xy)) * 1.4, 0., 1.);
+  }
+#ifdef FROST
+  // 冻结：冰从卡边往里长（uFx.x 0–1，退的时候反过来，最里头的先化）。冰晶的枝是脚本画好的一张图 uFrost
+  //（R 枝的覆盖率，G 长到这儿的时刻 × 覆盖率），枝顺着图里的时刻一截截往里伸；卡边上先结一圈雾状的白霜。
+  // 冰是透光的白：枝是带点蓝的白（冰里散射出来的光偏蓝），枝四周罩着一层薄霜，把卡面的颜色和光泽压淡；
+  // 冰晶的小平面偶尔正对着灯，闪一下
+  {
+    float ins = -sdCard(q), g = uFx.x * 1.08;
+    vec4 fz = texture(uFrost, uv);
+    float cry = fz.r * smoothstep(0., .02, g - fz.g / max(fz.r, .004));
+    // 枝四周的薄霜：把冰晶图取粗几级（糊开），枝密的地方霜厚
+    float lod = log2(max(px * float(textureSize(uFrost, 0).x) / (2. * HW), 1.));
+    vec4 fb = textureLod(uFrost, uv, lod + 3.2);
+    float haze = clamp(fb.r * 2.2, 0., 1.) * smoothstep(.04, .2, g - fb.g / max(fb.r, .004));
+    // 卡边那一圈：最先结、最厚，往里的边缘一团团的
+    float fe = vn(q * 1.3) * .6 + vn(q * 4.1) * .4;
+    float rim = smoothstep(g * 3.5 + .6, g * 3.5 - 1., ins + fe * 2.6 - fb.r * 3.) * smoothstep(0., .05, uFx.x);
+    Mat fm = m;
+    fm.N = normalize(N + vec3((vec2(vn(q * 5.), vn(q * 5. + 3.)) - .5) * .3, 0.));
+    fm.F0 = vec3(.025); fm.sig = .4; fm.soft = .4; fm.add = vec3(0.);
+    fm.dif = vec3(.4, .56, .74) * (.85 + .2 * fe);
+    m = mixM(m, fm, clamp(max(haze * .62, rim * .9), 0., 1.));
+    // 冰晶的枝：更白、更实。小平面闪光一格 0.15 毫米，一成的格子朝向刚好把灯反过来；格子比像素小就不画（不然满片椒盐点）
+    Mat ci = fm;
+    ci.dif = vec3(.62, .8, 1.); ci.F0 = vec3(.03); ci.sig = .25; ci.soft = .25;
+    vec2 cc = floor(q * 6.5);
+    ci.add = vec3(.85, .92, 1.) * step(.88, h12(cc + 5.)) * pow(max(dot(normalize(vec3((h22(cc) - .5) * 1.2, 1.)), Hk), 0.), 200.) * 2.5 * smoothstep(.12, .06, px);
+    m = mixM(m, ci, clamp(cry * 1.5, 0., 1.));
+  }
+#endif
+  return m;
+}
+`;
+  // 背面和侧面
+  const CARD_BACK = `
+// ---- 背面。金属卡（uFin 0）背面也是拉丝钢；别的卡是 PVC。磁条、签名条、安全码框按标准位置定死；凸字在背面是反过来的凹痕 ----
+Mat backMat(vec3 p, vec3 V, float px) {
+  vec2 qb = vec2(-p.x, p.y);   // 背面朝着人时的坐标（左右翻过来）
+  vec2 uvb = vec2((qb.x + HW) / (2. * HW), (HH - qb.y) / (2. * HH));
+  float yT = HH - qb.y, xL = qb.x + HW;
+  vec3 Nb = vec3(0., 0., 1.);
+  float dent = 0., wide = 0.;
+  vec2 dome;
+  if (uEmbossed > .5) {
+    vec3 n = embN(vec2(1. - uvb.x, uvb.y), px * 1.4, .8, dent, wide, dome);
+    Nb = normalize(vec3(n.x, -n.y, n.z));   // 镜像（x 翻过来）再取反（凸变凹）：x 分量翻两次不变，y 取反
+  }
+  float bv, bs;
+  vec3 Ne = bevelN(qb, px, bv, bs);
+  gFace = bv > .5 ? 0. : -1.;
+  vec4 bm = texture(uBack, uvb, -.5);
+  float oil = fprint(p.xy, -1., px);
+  float aa = px * .6;
+  bool steel = uFin == 0;
+  Mat m;
+  m.T = vec3(1., 0., 0.); m.add = vec3(0.);
+  m.occ = 1. - clamp(wide * .6, 0., .3);
+  if (steel) {
+    // 拉丝钢：凹痕一边亮一边暗，拉丝的反光在凹痕里弯过去
+    vec2 br = brush(qb, px);
+    Nb = normalize(Nb + vec3(br.y * .03, 0., 0.));
+    m.F0 = uTint * (1. + .28 * br.x + .1 * (vn(qb * .08 + 7.) - .5)); m.sig = .22 * mix(1., .55, oil); m.soft = .012 + oil * .12; m.dif = vec3(0.);
+  } else {
+    m.F0 = vec3(.04); m.sig = .26 - oil * .15; m.soft = .3 - oil * .2;
+    m.dif = uFin == 3 ? uTint * .35 : uFin == 2 ? uTint * .2 : vec3(.012, .012, .014);
+  }
+  m.N = vec3(-Nb.x, Nb.y, -Nb.z);
+  // 磁条：氧化铁涂层，近黑的深褐，又平又滑（灯和窗在上面映出一道）；刷卡刷出横向细痕
+  float ms = smoothstep(4.6 - aa, 4.6 + aa, yT) * (1. - smoothstep(17.1 - aa, 17.1 + aa, yT));
+  float swipe = vn(vec2(xL * .05, yT * 9.)) * .6 + vn(vec2(xL * .02, yT * 31.)) * .4;
+  Mat g = m; g.F0 = vec3(.055, .05, .046); g.dif = vec3(.008, .006, .005); g.sig = .06 + swipe * .08; g.soft = .035 + swipe * .04; g.occ = 1.;
+  m = mixM(m, g, ms);
+  // 签名条：哑光的白，底纹是淡淡一层发卡方的名字；签名是蓝色圆珠笔
+  float sp = 1. - smoothstep(0., aa * 2., sdRR(vec2(xL, yT) - vec2(31.6, 25.9), vec2(25.2, 4.3), .4));
+  vec3 paper = mix(vec3(.80, .79, .74), vec3(.46, .52, .62), bm.r * .7);
+  paper = mix(paper, vec3(.04, .07, .34), bm.g * .9);
+  paper *= 1. - .06 * smoothstep(.3, .9, vn(vec2(xL, yT) * 1.3));
+  Mat s = m; s.dif = paper * .9; s.F0 = vec3(.03); s.sig = .3; s.soft = .5;
+  m = mixM(m, s, sp);
+  // 安全码框：白底，斜体黑字（凹印）
+  float cb = 1. - smoothstep(0., aa * 2., sdRR(vec2(xL, yT) - vec2(65.4, 25.9), vec2(6.2, 4.3), .4));
+  Mat b = m; b.dif = mix(vec3(.86, .85, .82), vec3(.02), bm.g * .95) * .9; b.F0 = vec3(.03); b.sig = .3; b.soft = .45;
+  m = mixM(m, b, cb);
+  // 小字和字标：PVC 上是白色丝印，钢上是激光刻的深色
+  Mat w = m;
+  if (steel) { w.F0 = uTint * vec3(.085, .08, .095); w.dif = vec3(.003); } else w.dif = vec3(.5, .5, .48);
+  m = mixM(m, w, bm.b * (1. - sp) * (1. - cb) * (1. - ms));
+  // 切边：和正面一样倒圆、抛光（PVC 的就是磨圆的一圈）
+  Mat e = m; e.N = vec3(-Ne.x, Ne.y, -Ne.z); e.occ = 1.;
+  if (steel) { e.F0 = min(uTint * 1.2, vec3(.95)); e.sig = bs; e.soft = bs; e.dif = vec3(0.); } else { e.sig = max(bs, .2); e.soft = e.sig; }
+  return mixM(m, e, bv);
+}
+
+// ---- 侧面：金属卡一整条都是钢（顺着边铣出的细纹），PVC 卡是塑料 ----
+Mat sideMat(vec3 p) {
+  Mat m;
+  vec2 g = gCard(p.xy);
+  m.N = normalize(vec3(g, 0.)); m.T = normalize(vec3(-g.y, g.x, 0.)); m.add = vec3(0.); m.occ = 1.;
+  if (uFin == 0) { m.F0 = uTint * 1.1; m.sig = .14; m.soft = .03; m.dif = vec3(0.); }
+  else { m.F0 = vec3(.04); m.sig = .2; m.soft = .3; m.dif = uFin == 2 ? uTint * .1 : uFin == 3 ? uTint * .4 : vec3(.02); }
+  return m;
+}
+`;
+  /* 画一张卡的片元着色器：want 1 只画正面，2 画背面和侧面。卡的颜色调好色、乘上覆盖率输出（预乘），叠在下面那层上。
+     正反面分成两段程序：D3D 上编译器对长着色器慢得不成比例，拆开以后两段可以并行编 */
+  const cardFS = (want, fin = 0, defs = '') => `#version 300 es
+precision highp float;
+#define FIN ${fin}
+${defs}
+out vec4 o;
+uniform vec2 uCen;
+uniform float uF, uExp;
+${CARD_GLSL}
+${want === 1 ? CARD_FRONT : CARD_BACK}
+uniform vec4 uClip;   // 观察坐标里的一个平面：这一侧以外的卡不画（插卡时伸进卡槽的那截）
+void main() {
+  vec3 rd = normalize(vec3((gl_FragCoord.xy - uCen) / uF, -1.));
+  CH h = traceCard(rd, 1. / uF);
+  if (h.k == 0 || ${want === 1 ? 'h.k != 1' : 'h.k == 1'}) discard;
+  if (dot(vec4(uC + uR * h.p, 1.), uClip) < 0.) discard;
+  vec3 V = -V2L(rd);
+  float px = h.t / uF, alpha = 1.;
+  ${want === 1 ? 'Mat m = frontMat(h.p, V, px, alpha);' : 'Mat m; if (h.k == 2) m = backMat(h.p, V, px); else m = sideMat(h.p);'}
+  vec3 c = shade(m, V);
+  o = vec4((toSRGB(tmap(c * uExp)) + (h12(gl_FragCoord.xy) - .5) / 255.) * h.cov, h.cov * alpha);
+}`;
+</script>
+
+<script>
+  /* 主图：台灯下的一张钢卡。整块舞台一个 WebGL2 画布，每帧三遍：先画皮革台垫（台灯的光池、卡投下的影子），再叠卡的正面、背面和侧面。
+     台垫上的荔枝纹只在尺寸变了的时候烘一次进贴图。指针就是手：卡跟着指针倾斜，按下去手指在钢面上留一枚指纹，点一下翻到背面 */
+  (() => {
+    const stage = document.getElementById('stage'), cv = document.getElementById('hero-gl');
+    // 开场的底色：照下面台垫着色器的算法（台灯的光池、窗的补光、皮子上那层蜡的反光、镜头暗角、右边那溜木头）在 CPU 上算一张小图，
+    // 垫在画布底下（皮子的纹路取平均）。着色器画好第一帧以前露的就是它，画布淡进来时明暗不跳
+    (() => {
+      const r = stage.getBoundingClientRect(), w = r.width, h = r.height;
+      const L = w / h < .82 ? Math.min(h * .74, w * .82 * 85.6 / 53.98) : Math.min(w * .56, h * .6 * 85.6 / 53.98);
+      const F = L / 85.6 * 300, Z = 320, nx = 96, ny = Math.max(12, Math.round(nx * h / w));
+      const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+      const sd = nrm([.27, -.33, -1]), lamp = [1, .74, .48], win = [.6, .74, 1];
+      const srgb = x => x <= .0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - .055;
+      const cnv = document.createElement('canvas');
+      cnv.width = nx; cnv.height = ny;
+      const g = cnv.getContext('2d'), img = g.createImageData(nx, ny);
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const dx = ((i + .5) / nx - .5) * w / F, dy = -((j + .5) / ny - .5) * h / F, P = [dx * Z, dy * Z, -Z];
+        const Ld = [-170 - P[0], 200 - P[1], 100 - P[2]], dl = Math.hypot(...Ld), l = Ld.map(x => x / dl);
+        const spot = ss(.962, .996, -(l[0] * sd[0] + l[1] * sd[1] + l[2] * sd[2]));
+        const E = 4.6 * 420 * 420 / (dl * dl) * Math.max(l[2], 0) * (.035 + .965 * spot * spot);
+        const Ew = .36 * Math.max(nrm([700 - P[0], 150 - P[1], 330 - P[2]])[2], 0);
+        const de = P[0] - (66 + P[1] * .05), wood = ss(-.5, .5, de), pad = 1 - wood + wood * (.4 + .6 * ss(0, 6, de));
+        const V = nrm(P.map(x => -x)), Hz = nrm([l[0] + V[0], l[1] + V[1], l[2] + V[2]])[2];
+        const gloss = Math.max(Hz, 0) ** (24 + 46 * wood) * ((1 - wood) * .05 * .6 + wood * .12) * E * pad;
+        const vig = 1 - .6 * ss(.12, 1.1, Math.hypot(dx * .8, dy));
+        const alb = [.0074, .0276, .0156].map((a, k) => a + ([.0162, .0081, .004][k] - a) * wood);
+        const c = alb.map((a, k) => (a * pad * (lamp[k] * E * .82 + win[k] * Ew + .072) + lamp[k] * gloss) * vig * 1.25);
+        const lu = .2126 * c[0] + .7152 * c[1] + .0722 * c[2], m = ss(.5, 2.5, lu);
+        c.forEach((x, k) => { const t = x * (1 + lu / 36) / (1 + lu) * (1 - m) + x * (1 + x / 36) / (1 + x) * m; img.data[(j * nx + i) * 4 + k] = Math.round(255 * srgb(Math.min(1, t))); });
+        img.data[(j * nx + i) * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      stage.style.background = `#1d2c22 url(${cnv.toDataURL()}) 0 0 / 100% 100%`;
+    })();
+    const gl = !/[?&]nogl\b/.test(location.search) && cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+    const release = () => document.documentElement.classList.remove('wait');
+    if (!gl) { stage.classList.add('nogl'); release(); return; }
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    // 台垫的公用部分：观察坐标里台垫是一张平行于画面的平面（俯拍），屏幕上一个像素正好对着台垫上一点
+    const DESK_HEAD = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uCen, uRes;
+uniform float uF, uDeskZ, uExp;
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+vec3 deskP(vec2 fc) { vec3 rd = vec3((fc - uCen) / uF, -1.); return rd * uDeskZ / rd.z; }
+`;
+    // 一次性：皮革的荔枝纹（Voronoi 的 F2 - F1：格子中间鼓成圆包、格子边上是折痕），法线和起伏烘进贴图
+    const LEATHER_FS = DESK_HEAD + `
+vec3 grain(vec2 x) {
+  vec2 n = floor(x), f = fract(x);
+  float f1 = 8., f2 = 8.;
+  vec2 r1 = vec2(0.), r2 = vec2(0.);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(i, j), oo = .5 + .45 * sin(6.2831 * h22(n + g));
+    vec2 r = g + oo - f;
+    float d = dot(r, r);
+    if (d < f1) { f2 = f1; r2 = r1; f1 = d; r1 = r; } else if (d < f2) { f2 = d; r2 = r; }
+  }
+  float d1 = sqrt(f1), d2 = sqrt(f2), e = d2 - d1;
+  // e 的梯度：r 从这一点指向特征点，|r| 对位置的导数是 -r/|r|；圆包的高度 1 - exp(-6e)
+  vec2 ge = -r2 / max(d2, 1e-4) + r1 / max(d1, 1e-4);
+  return vec3(1. - exp(-e * 6.), ge * 6. * exp(-e * 6.));
+}
+void main() {
+  vec3 P = deskP(gl_FragCoord.xy);
+  vec2 q = P.xy;
+  float px = -uDeskZ / uF;
+  // 镜头对焦在卡上，台垫在后面两厘米，已经出了景深：在一个弥散圆里取 9 个样平均（只烘一次，不怕多算），纹路看得出但是虚的
+  vec3 g1 = vec3(0.);
+  for (int i = 0; i < 9; i++) {
+    float a = float(i) * 2.39996, r = .42 * sqrt((float(i) + .5) / 9.);
+    vec2 qq = q + r * vec2(cos(a), sin(a));
+    g1 += grain(qq / .9 + .6 * vec2(vn(qq * .25), vn(qq * .25 + 5.))) / 9.;
+  }
+  float vis = smoothstep(.55, .25, px / .9);
+  vec2 gb = vec2(vn(q * .12 + vec2(.2, 0.)) - vn(q * .12 - vec2(.2, 0.)), vn(q * .12 + vec2(0., .2)) - vn(q * .12 - vec2(0., .2)));
+  vec2 grad = g1.yz / .9 * .03 * vis + gb * .06;
+  float tone = vn(q * .015) * .6 + vn(q * .05) * .4;
+  o = vec4(clamp(grad * 4. + .5, 0., 1.), mix(1., g1.x, vis), tone);
+}`;
+    // 每帧：台灯照台垫，卡挡出影子
+    const DESK_FS = DESK_HEAD + `
+uniform vec3 uLampP, uC;
+uniform mat3 uR;
+uniform sampler2D uLeather;
+const float HW = 42.8, HH = 26.99, RAD = 3.18;
+float sdCard(vec2 p) { vec2 q = abs(p) - vec2(HW, HH) + RAD; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - RAD; }
+vec3 V2L(vec3 v) { return v * uR; }
+// 色调：扩展的 Reinhard，暗部是直的（不像 ACES 那样把暗部压死，影子里、暗的钢面上还看得见东西）。
+// 中间调按亮度压（金、箔的颜色不被冲淡），很亮的地方按通道压（灯的倒影收成白）
+vec3 tmap(vec3 x) {
+  float l = dot(x, vec3(.2126, .7152, .0722));
+  vec3 a = x * (1. + x / 36.) / (1. + x), b = x * (1. + l / 36.) / (1. + l);
+  return clamp(mix(b, a, smoothstep(.5, 2.5, l)), 0., 1.);
+}
+vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+// 从台垫上这一点往台灯看，被卡挡住多少：灯罩口有大小，离卡越远影子边越虚
+float cardShadow(vec3 P, vec3 Lp, float rad) {
+  vec3 o = V2L(P - uC), d = V2L(normalize(Lp - P));
+  if (abs(d.z) < 1e-4) return 1.;
+  float t = -o.z / d.z;
+  if (t <= 0.) return 1.;
+  float pen = rad * t / max(length(Lp - P) - t, 1.) + .3;
+  return smoothstep(-pen, pen, sdCard((o + d * t).xy));
+}
+void main() {
+  vec2 fc = gl_FragCoord.xy;
+  vec3 P = deskP(fc);
+  vec4 L = texture(uLeather, fc / uRes);
+  vec3 N = normalize(vec3(-(L.xy - .5) / 4., 1.));
+  // 台垫的右边（横屏才看得到）：皮子在边上包下去，离边六毫米压一道明线；再往外是上了清漆的胡桃木桌面。
+  // 镜头对焦在卡上，这些都在景深外面，边都是虚的
+  float de = P.x - (66. + P.y * .05);
+  float wood = smoothstep(-.5, .5, de);
+  float roll = smoothstep(-3., 0., de) * (1. - wood);
+  float sc = fract(P.y / 3.6) - .5;
+  float thread = smoothstep(.5, .15, length(vec2(max(abs(sc) * 3.6 - 1.1, 0.), de + 5.8)));
+  float crease = exp(-pow((de + 5.8) / .8, 2.)) * (1. - thread);
+  vec2 wg = vec2(P.x * 1.4 + 4. * vn(P.xy * .03), P.y * .045);
+  float grain = vn(wg) * .7 + vn(wg * vec2(4., 3.)) * .3;
+  N = normalize(mix(N, vec3(0., 0., 1.), wood) + vec3(roll * roll * 1.6 + (grain - .5) * .04 * wood, 0., 0.));
+  vec3 V = normalize(-P);
+  vec3 Ld = uLampP - P;
+  float dl = length(Ld);
+  Ld /= dl;
+  // 台灯的光池：灯罩把光收成一个圈，圈心在卡的左上方。圈边虚开好几厘米，往右下慢慢暗下去，圈外只剩灯罩漏出来的一点光
+  float spot = smoothstep(.962, .996, dot(-Ld, normalize(vec3(.27, -.33, -1.))));
+  float E = 4.6 * pow(uLampP.z - uDeskZ, 2.) / (dl * dl) * max(dot(N, Ld), 0.) * mix(.035, 1., spot * spot);
+  // 灯罩口有十来厘米宽，卡离台垫两厘米：影子边虚开五六毫米
+  float sh = cardShadow(P, uLampP, 115.);
+  // 窗那边来的冷光：很大、很柔，把影子里也照亮一些（影子不是一块黑板）；它自己的影子很虚、偏左
+  vec3 Wp = vec3(700., 150., uDeskZ + 650.);
+  float shW = cardShadow(P, Wp, 900.);
+  float Ew = .36 * max(dot(N, normalize(Wp - P)), 0.);
+  // 头顶那片柔光被卡挡掉的一块：卡正下方一团很虚的暗
+  vec3 o2 = V2L(P - uC), d2 = V2L(vec3(0., 0., 1.));
+  float ao = smoothstep(-10., 30., sdCard((o2 + d2 * (-o2.z / d2.z)).xy));
+  vec3 alb = vec3(.008, .03, .017) * (.94 + .12 * L.a) * (.8 + .2 * L.b);
+  // 明线：压下去的一道折痕，线是比皮子浅一点的绿
+  alb = mix(alb * (1. - .4 * crease), vec3(.02, .042, .028), thread);
+  alb = mix(alb, vec3(.017, .0085, .0042) * (.55 + .8 * grain), wood);
+  // 台垫有三毫米厚：贴着它的那一溜木头暗一点
+  float pad = mix(1., .4 + .6 * smoothstep(0., 6., de), wood);
+  // 台灯是暖的（钨丝灯），窗那边来的是冷的夜光：光池里偏暖，往右下的暗处偏冷
+  vec3 c = alb * pad * (vec3(1., .74, .48) * E * .82 * sh + vec3(.6, .74, 1.) * Ew * mix(.45, 1., shW) + vec3(.07, .075, .072) * mix(.4, 1., ao));
+  // 皮面上一层蜡的光泽：包顶亮，折痕里没有；木头上是清漆，光泽更利一点
+  float gloss = pow(max(dot(N, normalize(Ld + V)), 0.), mix(24., 70., wood));
+  c += vec3(1., .74, .48) * mix(.05 * L.b * (1. - thread), .12, wood) * gloss * E * sh * pad;
+  // 镜头的暗角
+  vec2 sv = (fc - uCen) / uF;
+  c *= 1. - .6 * smoothstep(.12, 1.1, length(sv * vec2(.8, 1.)));
+  o = vec4(toSRGB(tmap(c * uExp)) + (h12(fc) - .5) / 255., 1.);
+}`;
+    const build = fs => {
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      const f = sh(gl.FRAGMENT_SHADER, fs);
+      sh(gl.VERTEX_SHADER, VS);
+      gl.linkProgram(p);
+      return { p, f, U: {} };
+    };
+    const P = { leather: build(LEATHER_FS), desk: build(DESK_FS), front: build(cardFS(1)), back: build(cardFS(2)) };
+    gl.bindVertexArray(gl.createVertexArray());
+    // 取 uniform 的位置，第一次用到时才查
+    const u = (pr, n) => (n in pr.U ? pr.U[n] : (pr.U[n] = gl.getUniformLocation(pr.p, n)));
+    const tex = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
+    const params = (mip, wrap = gl.CLAMP_TO_EDGE) => {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    };
+    const T = { hgt: gl.createTexture(), mark: gl.createTexture(), back: gl.createTexture(), leather: gl.createTexture() };
+    const fbo = gl.createFramebuffer();
+
+    // 卡面上的字取自 DOM
+    const src = k => (stage.querySelector(`[data-k="${k}"]`) || {}).textContent || '';
+    const face = () => ({
+      issuer: src('issuer').trim() || 'Lumen', number: src('number').trim(), expiry: src('expiry').trim(), name: src('name').trim(),
+      sign: src('sign').trim(), cvv: src('cvv').trim(), last4: src('number').replace(/\D/g, '').slice(-4), layout: 'emboss',
+      small: ['本卡仅限持卡人本人使用，请勿折叠、刮擦磁条。', '如拾获本卡，请交回任一营业网点。', 'Use of this card is subject to the cardholder agreement.'],
+    });
+    let texW = 0;
+    function upload() {
+      const f = face(), hg = CardFace.height(f, texW);
+      tex(0, T.hgt);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, hg.w, hg.h, 0, gl.RGBA, gl.FLOAT, hg.a);
+      params(false);
+      [[T.mark, CardFace.front(f, texW)], [T.back, CardFace.back(f, texW)]].forEach(([t, c], i) => {
+        tex(1 + i, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        params(true);
+      });
+      dirty = true;
+    }
+
+    // ---- 摆放：卡在舞台正中，横屏横放，竖屏竖着放（转 90°，卡更大） ----
+    let W = 1, H = 1, dpr = 1, f = 1, D = 300, portrait = false, leatherOK = false;
+    const DESK = 20;   // 卡离台垫两厘米
+    function resize() {
+      const r = stage.getBoundingClientRect();
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      if (r.width * r.height * dpr * dpr > 5.2e6) dpr = Math.sqrt(5.2e6 / (r.width * r.height));
+      W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
+      cv.width = W; cv.height = H;
+      portrait = r.width / r.height < .82;
+      // 卡心那一层上卡有多少像素宽：横屏不超过舞台宽的 0.56、高的 0.62；竖屏转过来，长边不超过高的 0.78
+      const L = portrait ? Math.min(H * .74, W * .82 * 85.6 / 53.98) : Math.min(W * .56, H * .6 * 85.6 / 53.98);
+      f = L / 85.6 * D;
+      const want = Math.min(2048, Math.max(1024, Math.round(L * 1.5 / 256) * 256));
+      if (want !== texW) { texW = want; if (built) upload(); }
+      leatherOK = false;
+      dirty = true;
+    }
+    function bakeLeather() {
+      tex(3, T.leather);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      params(false);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, T.leather, 0);
+      gl.viewport(0, 0, W, H);
+      const p = P.leather;
+      gl.useProgram(p.p);
+      gl.uniform2f(u(p, 'uCen'), W / 2, H / 2);
+      gl.uniform1f(u(p, 'uF'), f);
+      gl.uniform1f(u(p, 'uDeskZ'), -D - DESK);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      leatherOK = true;
+    }
+
+    // ---- 姿态：弹簧跟着目标走 ----
+    const M = {
+      rx: a => [1, 0, 0, 0, Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a)],
+      ry: a => [Math.cos(a), 0, -Math.sin(a), 0, 1, 0, Math.sin(a), 0, Math.cos(a)],
+      rz: a => [Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 1],
+      mul: (A, B) => { const C = new Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) C[c * 3 + r] = A[r] * B[c * 3] + A[3 + r] * B[c * 3 + 1] + A[6 + r] * B[c * 3 + 2]; return C; },
+      ap: (A, v) => [A[0] * v[0] + A[3] * v[1] + A[6] * v[2], A[1] * v[0] + A[4] * v[1] + A[7] * v[2], A[2] * v[0] + A[5] * v[1] + A[8] * v[2]],
+      tap: (A, v) => [A[0] * v[0] + A[1] * v[1] + A[2] * v[2], A[3] * v[0] + A[4] * v[1] + A[5] * v[2], A[6] * v[0] + A[7] * v[1] + A[8] * v[2]],
+    };
+    const spring = (st, target, k, z, dt) => { const a = -k * (st.x - target) - 2 * z * Math.sqrt(k) * st.v; st.v += a * dt; st.x += st.v * dt; };
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 }, fl = { x: 0, v: 0 }, dip = { x: 0, v: 0 };
+    let aimX = 0, aimY = 0, flipTo = 0, pressed = false, lastMove = -1e9, dirty = true, built = false;
+    const fps = [];   // 指纹：{x, y, side, ang, t}
+    function pose() {
+      const rz0 = portrait ? -Math.PI / 2 + .05 : -.045;
+      const R = M.mul(M.rx(-.10 + tx.x), M.mul(M.ry(-.06 + ty.x), M.mul(M.rz(rz0), M.ry(fl.x))));
+      // 翻面时把卡往上提一点，免得边角擦到台垫；按下去时往下沉一点
+      const lift = Math.sin(Math.min(Math.PI, Math.abs(fl.x))) * 16 - dip.x * 2.5;
+      return { R, C: [0, 0, -D + lift] };
+    }
+    // 屏幕上一点打到卡上哪里（本地毫米），是正面还是背面朝着人
+    function pick(cx, cy) {
+      const r = stage.getBoundingClientRect();
+      const x = (cx - r.left) * dpr - W / 2, y = -((cy - r.top) * dpr - H / 2);
+      const { R, C } = pose();
+      const o = M.tap(R, [-C[0], -C[1], -C[2]]), d = M.tap(R, [x / f, y / f, -1]);
+      const t = -o[2] / d[2], px = o[0] + d[0] * t, py = o[1] + d[1] * t;
+      const qx = Math.abs(px) - 42.8 + 3.18, qy = Math.abs(py) - 26.99 + 3.18;
+      const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 3.18;
+      return { x: px, y: py, on: sd < 0, side: M.ap(R, [0, 0, 1])[2] > 0 ? 1 : -1 };
+    }
+    const aimAt = (cx, cy) => {
+      const r = stage.getBoundingClientRect();
+      aimX = Math.max(-1, Math.min(1, ((cx - r.left) / r.width - .5) * 2));
+      aimY = Math.max(-1, Math.min(1, ((cy - r.top) / r.height - .5) * 2));
+      lastMove = performance.now();
+    };
+    let downAt = null;
+    stage.addEventListener('pointermove', e => { aimAt(e.clientX, e.clientY); stage.classList.toggle('hand', pick(e.clientX, e.clientY).on); });
+    stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') lastMove = performance.now() - 1500; stage.classList.remove('hand'); });
+    stage.addEventListener('pointerdown', e => {
+      aimAt(e.clientX, e.clientY);
+      const h = pick(e.clientX, e.clientY);
+      downAt = { x: e.clientX, y: e.clientY, t: performance.now(), on: h.on };
+      if (!h.on) return;
+      pressed = true;
+      stage.classList.add('down');
+      // 手指按在卡上：留一枚指纹（最多四枚，旧的先淡掉）
+      fps.push({ x: h.x, y: h.y, side: h.side, ang: (Math.random() - .5) * 1.2 + (portrait ? 1.57 : 0), t: performance.now() });
+      if (fps.length > 4) fps.shift();
+      dirty = true;
+    });
+    const up = e => {
+      pressed = false;
+      stage.classList.remove('down');
+      if (downAt && downAt.on && e.type === 'pointerup' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 8 && performance.now() - downAt.t < 500) flip();
+      downAt = null;
+    };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    stage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    const flip = () => { flipTo = flipTo ? 0 : Math.PI; dirty = true; };
+    // 自测用：把指针定在舞台上某一点（-1..1），不再自己晃
+    stage._aim = (nx, ny) => { aimX = nx; aimY = ny; lastMove = performance.now() + 1e9; };
+    stage._state = () => ({ tx: +tx.x.toFixed(4), ty: +ty.x.toFixed(4), fl: +fl.x.toFixed(4), dip: +dip.x.toFixed(4), fps: fps.length });
+
+    // ---- 每帧 ----
+    let visible = true, last = performance.now(), ready = false;
+    const t0 = performance.now();
+    new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; })).observe(stage);
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const dt = Math.min(.05, (now - last) / 1000);
+      last = now;
+      if (!ready || !visible) return;
+      // 没人碰的时候，卡在灯下慢慢晃（减少动态时不晃）
+      let gx = aimX, gy = aimY;
+      const idle = now - lastMove > 2500;
+      if (idle) { const t = (now - t0) / 1000; gx = REDUCED ? .3 : .55 * Math.sin(t * .31) + .15 * Math.sin(t * .83); gy = REDUCED ? -.2 : .35 * Math.sin(t * .23 + 1.1); }
+      const before = tx.x + ty.x * 3 + fl.x * 7 + dip.x * 11;
+      spring(ty, gx * .34, idle ? 12 : 60, idle ? 1 : .62, dt);
+      spring(tx, gy * .26, idle ? 12 : 60, idle ? 1 : .62, dt);
+      spring(fl, flipTo, 38, .78, dt);
+      spring(dip, pressed ? 1 : 0, 160, .7, dt);
+      const moving = Math.abs(tx.x + ty.x * 3 + fl.x * 7 + dip.x * 11 - before) > 1e-6;
+      const fpAlive = fps.some(p => now - p.t < 24000);
+      if (!moving && !dirty && !fpAlive) return;
+      dirty = false;
+      render(now);
+    }
+    function cardU(p, R, C, now) {
+      gl.useProgram(p.p);
+      gl.uniformMatrix3fv(u(p, 'uR'), false, R);
+      gl.uniform3f(u(p, 'uC'), C[0], C[1], C[2]);
+      gl.uniform2f(u(p, 'uCen'), W / 2, H / 2);
+      gl.uniform1f(u(p, 'uF'), f);
+      gl.uniform1f(u(p, 'uExp'), 1.25);
+      gl.uniform1i(u(p, 'uFin'), 0);
+      gl.uniform3f(u(p, 'uTint'), .57, .57, .565);
+      gl.uniform3f(u(p, 'uTip'), 1., .73, .3);
+      gl.uniform1f(u(p, 'uEmbossed'), 1);
+      gl.uniform1i(u(p, 'uHgt'), 0); gl.uniform1i(u(p, 'uMark'), 1); gl.uniform1i(u(p, 'uBack'), 2);
+      gl.uniform4fv(u(p, 'uPop'), POP);
+      gl.uniform4f(u(p, 'uFx'), 0, 0, 0, 0);
+      const fp = new Float32Array(16);
+      fps.forEach((q, i) => {
+        // 指纹按下去那一下最浓，过八秒开始慢慢淡，二十四秒后没了
+        const age = (now - q.t) / 1000, a = Math.max(0, 1 - Math.max(0, age - 8) / 16) * Math.min(1, age * 6 + .3);
+        fp.set([q.x, q.y, a * .9 * q.side, q.ang], i * 4);
+      });
+      gl.uniform4fv(u(p, 'uFp'), fp);
+      gl.uniform1i(u(p, 'uNFp'), fps.length);
+      gl.uniform1i(u(p, 'uOct'), 6);
+    }
+    const POP = new Float32Array(64).fill(1);
+    function render(now) {
+      if (!leatherOK) bakeLeather();
+      const { R, C } = pose();
+      gl.viewport(0, 0, W, H);
+      const d = P.desk;
+      gl.useProgram(d.p);
+      gl.uniformMatrix3fv(u(d, 'uR'), false, R);
+      gl.uniform3f(u(d, 'uC'), C[0], C[1], C[2]);
+      gl.uniform2f(u(d, 'uCen'), W / 2, H / 2);
+      gl.uniform2f(u(d, 'uRes'), W, H);
+      gl.uniform1f(u(d, 'uF'), f);
+      gl.uniform1f(u(d, 'uDeskZ'), -D - DESK);
+      gl.uniform1f(u(d, 'uExp'), 1.25);
+      gl.uniform3f(u(d, 'uLampP'), -170, 200, -D - DESK + 420);
+      gl.uniform1i(u(d, 'uLeather'), 3);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      for (const p of [P.front, P.back]) { cardU(p, R, C, now); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      gl.disable(gl.BLEND);
+    }
+
+    function finish() {
+      for (const k in P) if (!gl.getProgramParameter(P[k].p, gl.LINK_STATUS)) { console.error(k, gl.getShaderInfoLog(P[k].f) || gl.getProgramInfoLog(P[k].p)); stage.classList.add('nogl'); release(); return; }
+      tex(0, T.hgt); tex(1, T.mark); tex(2, T.back); tex(3, T.leather);
+      ready = true;
+      stage.dataset.ready = Math.round(performance.now());
+      render(performance.now());
+      // 画好第一帧再淡进来；元素库跟着放行
+      requestAnimationFrame(() => { cv.classList.add('on'); setTimeout(release, 200); });
+    }
+    // 着色器在后台编；字体最多等 2 秒（字体表下完、样式生效以后再要那几族字）
+    const fontsP = new Promise(res => {
+      const link = document.getElementById('font-css');
+      const want = () => Promise.all([
+        document.fonts.load('400 40px "Instrument Serif"', BRAND), document.fonts.load('600 40px "IBM Plex Mono"', '0A'),
+        document.fonts.load('600 40px Caveat', 'Zy'), ...(CardFace.cjk(BRAND) ? [document.fonts.load('600 40px "Noto Serif SC"', BRAND)] : []),
+      ]).then(res, res);
+      const go = () => requestAnimationFrame(() => { void document.documentElement.offsetWidth; want(); });
+      if (!link || link.media === 'all') go(); else { link.addEventListener('load', go, { once: true }); link.addEventListener('error', res, { once: true }); }
+    });
+    let fontsIn = false;
+    fontsP.then(() => { fontsIn = true; });
+    const compiled = () => new Promise(res => {
+      const t = performance.now();
+      const poll = () => (!PAR || performance.now() - t > 8000 || Object.values(P).every(p => gl.getProgramParameter(p.p, PAR.COMPLETION_STATUS_KHR))) ? res() : setTimeout(poll, 16);
+      poll();
+    });
+    resize();
+    Promise.race([fontsP, new Promise(r => setTimeout(r, 2000))]).then(() => {
+      upload();
+      built = true;
+      return compiled();
+    }).then(() => {
+      finish();
+      requestAnimationFrame(frame);
+      // 字体晚到：重画卡面
+      if (!fontsIn) fontsP.then(upload);
+      let tm;
+      new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(resize, 120); }).observe(stage);
+    });
+  })();
+</script>
+<script data-part="card-reader">
+  // 贴卡那一格的读卡器（只有那一格用）。SHADOW 是元素库渲染器里算卡影子的那段
+  /* 读卡器（贴卡那一格）：一块深灰的细砂纹塑料面板，外圈倒圆；屏是嵌下去的一块深色玻璃（屏上的字和非接触的波纹是 DOM），
+     中间四颗绿色状态灯（灭着是暗的透镜，亮了自己发光）。和卡用同一套光，卡的影子落在面板上。
+     面板、屏、灯的位置都量 DOM（.reader、.screen、.leds i），画出来和 DOM 对得上 */
+  const READER_FS = SHADOW => `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uCen;
+uniform float uF, uGZ, uExp;
+uniform vec4 uRd, uScr, uLed;   // 面板、屏：xy 中心 zw 半宽半高（毫米）；四颗灯亮多少
+uniform vec3 uLedP;             // 灯那一排：xy 中心 z 间距
+${CARD_GLSL}
+${SHADOW}
+vec2 gRR(vec2 p, vec2 b, float r) { vec2 e = vec2(.05, 0.); return normalize(vec2(sdRR(p + e, b, r) - sdRR(p - e, b, r), sdRR(p + e.yx, b, r) - sdRR(p - e.yx, b, r)) + 1e-6); }
+void main() {
+  vec3 rd = normalize(vec3((gl_FragCoord.xy - uCen) / uF, -1.));
+  vec3 P = rd * (uGZ / rd.z);
+  float px = length(P) / uF;
+  vec2 q = P.xy - uRd.xy;
+  float R0 = min(uRd.z, uRd.w) * .2;
+  float sd = sdRR(q, uRd.zw, R0);
+  // 面板比格子的底高出一截：外头一圈很虚的影子，偏下
+  float drop = (1. - smoothstep(-3., 16., sdRR(q + vec2(0., 4.), uRd.zw, R0))) * .6;
+  float cov = clamp(.5 - sd / px, 0., 1.);
+  if (cov <= 0.) { o = vec4(0., 0., 0., drop); return; }
+  vec3 V = -rd;
+  // 面板：外圈 5 毫米倒圆；面上是模具咬出来的细砂纹（缎面），灯的倒影摊成一大片柔的亮，没有一块块的斑。
+  // 砂纹比像素细，不画成法线，只算进粗糙度；颗粒的深浅只动一点漫反射，格子比像素小就不画
+  float bt = clamp((sd + 5.) / 5., 0., 1.);
+  float th = asin(min(bt, .999)) * .95;
+  float dth = .95 * px / (5. * sqrt(max(1. - bt * bt, .03)));
+  vec3 N = normalize(vec3(gRR(q, uRd.zw, R0) * sin(th), cos(th)));
+  Mat m;
+  m.N = N; m.T = vec3(1., 0., 0.); m.F0 = vec3(.05); m.soft = clamp(sqrt(.06 + dth * dth * .25), .24, .45); m.sig = m.soft;
+  m.dif = vec3(.0075, .008, .0088) * (1. + .25 * (vn(q * 9.) - .5) * smoothstep(.2, .1, px)); m.occ = 1.; m.add = vec3(0.);
+  // 屏：嵌下去的深色玻璃，四周一圈往里倒的边
+  vec2 sq = P.xy - uScr.xy;
+  float ss = sdRR(sq, uScr.zw, 1.8);
+  float scr = 1. - smoothstep(-px * .5, px * .5, ss);
+  float bz = (1. - scr) * smoothstep(1.2, 0., ss);
+  m.N = normalize(m.N - vec3(gRR(sq, uScr.zw, 1.8) * bz * .7, 0.));
+  Mat gs = m; gs.N = vec3(0., 0., 1.); gs.F0 = vec3(.03); gs.sig = .09; gs.soft = .09; gs.dif = vec3(.002, .003, .004);
+  m = mixM(m, gs, scr);
+  // 四颗状态灯：小圆透镜，亮了是透镜底下一颗灯珠在发光（中间最亮）
+  for (int i = 0; i < 4; i++) {
+  vec2 d = P.xy - uLedP.xy - vec2((float(i) - 1.5) * uLedP.z, 0.);
+  float r = length(d), lr = 1.2;
+  float lens = 1. - smoothstep(lr - px * .5, lr + px * .5, r);
+  if (lens <= 0.) continue;
+  Mat L = m; L.N = normalize(vec3(d / lr * .8, 1.)); L.F0 = vec3(.04); L.sig = .02; L.soft = .02;
+  L.dif = mix(vec3(.008, .016, .012), vec3(.02, .06, .035), uLed[i]);
+  L.add = vec3(.42, .9, .55) * uLed[i] * (.5 + 2.2 * exp(-r * r / .2));
+  m = mixM(m, L, lens);
+  }
+  m.occ *= 1. - cardsShadow(P) * .75;
+  vec3 c = shade(m, V);
+  o = vec4(toSRGB(tmap(c * uExp)) * cov, cov + (1. - cov) * drop);
+}`;
+</script>
+<script data-part="card-gl">
+  /* 元素库共用的渲染器。整页只开一个不显示的 WebGL2 画布（浏览器同时能开的 WebGL 画布有上限），每一格的卡在这里画好，再拷进那一格自己的画布。
+     一格里的东西：一个 box（相机的轴线穿过它的中心），里面一张或几张 .bcard（卡在 DOM 里占好的位置），一块 canvas.fx（画在这上面）。
+     卡上的字是 .bcard 里的真文字（透明的，能选中），渲染器按这些字生成凸字、刻字的贴图；颜色取 .bcard 上的 CSS 变量 --tint（卡基）和 --foil（烫箔）。
+     卡怎么转，同样的 3D 变换也套在 .bcard 上，选中的高亮和卡对得上。
+     用法：CardGL.draw(画布, { box, cards: [{ el, rx, ry, rz, flip, off: [x, y, z]（毫米）, fx: [4 个数], pop }], ground: 卡后面多远是地面（毫米）, reader }），还没编好就返回 false。
+     CardGL.loop(元素, fn)：元素在视口附近时每帧调 fn(dt, now, force)；元素里的字、--tint、--foil 改了，force 为真（该重画了） */
+  const CardGL = (() => {
+    if (/[?&]nogl\b/.test(location.search)) return null;
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
+    if (!gl) return null;
+    document.documentElement.classList.add('cardgl');
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    const D = 300;   // 相机离卡 30 厘米：和主图一样的透视
+    const VS = `#version 300 es
+void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    // 卡在下面一块平面上投的影子：左上方一大片柔光照过来，卡离得越远影子越虚
+    const SHADOW = `
+uniform mat3 uRs[4];
+uniform vec3 uCs[4];
+uniform vec4 uSh;
+float cardsShadow(vec3 P) {
+  vec3 L = normalize(vec3(-.3, .36, .88));
+  float a = 0.;
+  for (int i = 0; i < 4; i++) {
+    if (uSh[i] <= 0.) continue;
+    vec3 o2 = (P - uCs[i]) * uRs[i], d = L * uRs[i];
+    if (abs(d.z) < 1e-3) continue;
+    float t = -o2.z / d.z;
+    if (t <= 0.) continue;
+    float pen = 1. + t * .22;
+    float s = smoothstep(pen, -pen, sdRR((o2 + d * t).xy, vec2(42.8, 26.99), 3.18)) * (1. - smoothstep(10., 60., t) * .5);
+    a = 1. - (1. - a) * (1. - s * uSh[i]);
+  }
+  return a;
+}`;
+    // 地面：看不见的一块平面，只有卡的影子
+    const GROUND_FS = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uCen;
+uniform float uF, uGZ;
+float sdRR(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+${SHADOW}
+void main() {
+  vec3 rd = normalize(vec3((gl_FragCoord.xy - uCen) / uF, -1.));
+  o = vec4(0., 0., 0., cardsShadow(rd * (uGZ / rd.z)));
+}`;
+    const progs = {};
+    const build = src => {
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      const f = sh(gl.FRAGMENT_SHADER, src);
+      sh(gl.VERTEX_SHADER, VS);
+      gl.linkProgram(p);
+      return { p, f, U: {}, ok: false, bad: false };
+    };
+    // 取一段编好的程序；还没编就开编（编译在后台跑），没编好返回 null。key：'g' 地面，'r' 读卡器，'b' 背面和侧面，'f0' 'f1:ENGRAVE' 这种是正面（卡基、加的功能）
+    const prog = key => {
+      let P = progs[key];
+      if (!P) {
+        const [k, defs = ''] = key.split(':');
+        P = progs[key] = build(k === 'g' ? GROUND_FS : k === 'r' ? READER_FS(SHADOW) : k === 'b' ? cardFS(2) : cardFS(1, +k.slice(1), defs.split(',').filter(Boolean).map(d => `#define ${d}`).join('\n')));
+      }
+      if (P.ok) return P;
+      if (P.bad || (PAR && !gl.getProgramParameter(P.p, PAR.COMPLETION_STATUS_KHR))) return null;
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { console.error(key, gl.getShaderInfoLog(P.f) || gl.getProgramInfoLog(P.p)); P.bad = true; return null; }
+      P.ok = true;
+      return P;
+    };
+    const u = (P, n) => (n in P.U ? P.U[n] : (P.U[n] = gl.getUniformLocation(P.p, n)));
+    gl.bindVertexArray(gl.createVertexArray());
+    const params = mip => {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+    // 没压字的卡共用一张 1×1 的空高度图
+    const flatH = gl.createTexture();
+    let frostT = null;   // 冰晶图，第一次画结霜的卡时才画
+    gl.bindTexture(gl.TEXTURE_2D, flatH);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+    params(false);
+
+    // ---- 卡面上的字：从 .bcard 里读，按内容和贴图大小缓存三张贴图 ----
+    const txt = (el, k) => { const n = el.querySelector(`[data-k="${k}"]`); return n ? n.textContent.trim() : ''; };
+    const read = el => ({
+      issuer: txt(el, 'issuer') || BRAND, number: el.hasAttribute('data-emboss') ? txt(el, 'number') : '', name: el.hasAttribute('data-emboss') ? txt(el, 'name') : '',
+      expiry: el.hasAttribute('data-emboss') ? txt(el, 'expiry') : '', last4: txt(el, 'last4'), label: txt(el, 'label'), engrave: txt(el, 'engrave'),
+      masked: el.querySelector('[data-k="number"][data-mask]') ? el.querySelector('[data-k="number"]').dataset.mask : '',
+      full: el.querySelector('[data-k="number"][data-mask]') ? txt(el, 'number') : '',
+      cvv: txt(el, 'cvv'), sign: txt(el, 'sign'), layout: el.hasAttribute('data-emboss') ? 'emboss' : 'flat',
+      small: el.dataset.small ? el.dataset.small.split('|') : [],
+    });
+    const faces = new Map();
+    let fontsSeen = 0;
+    document.fonts.addEventListener('loadingdone', () => { fontsSeen++; });
+    function face(f, W) {
+      const key = JSON.stringify(f) + W + '|' + fontsSeen;
+      let F = faces.get(key);
+      if (F) { faces.delete(key); faces.set(key, F); return F; }
+      F = { hgt: flatH, mark: gl.createTexture(), back: gl.createTexture(), emb: !!(f.number || f.name || f.expiry) };
+      if (F.emb) {
+        F.hgt = gl.createTexture();
+        const hg = CardFace.height(f, W);
+        gl.bindTexture(gl.TEXTURE_2D, F.hgt);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, hg.w, hg.h, 0, gl.RGBA, gl.FLOAT, hg.a);
+        params(false);
+      }
+      [[F.mark, CardFace.front(f, W)], [F.back, CardFace.back(f, W)]].forEach(([t, c]) => {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        params(true);
+      });
+      faces.set(key, F);
+      // 最多留 24 套，最久没用的先删
+      if (faces.size > 24) {
+        const [k0, F0] = faces.entries().next().value;
+        faces.delete(k0);
+        [F0.mark, F0.back].forEach(t => gl.deleteTexture(t));
+        if (F0.hgt !== flatH) gl.deleteTexture(F0.hgt);
+      }
+      return F;
+    }
+
+    // ---- 颜色：.bcard 上的 CSS 变量，任何 CSS 颜色写法都行（借 2D 画布把它规整成 #rrggbb 或 rgba()），换成线性的 ----
+    const norm = (() => { const g = document.createElement('canvas').getContext('2d'); return (str, fb) => { g.fillStyle = fb; g.fillStyle = str || fb; return g.fillStyle; }; })();
+    const lin = str => {
+      const v = str[0] === '#' ? [1, 3, 5].map(i => parseInt(str.slice(i, i + 2), 16)) : str.match(/[\d.]+/g).slice(0, 3).map(Number);
+      return v.map(c => { c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+    };
+    const cssVar = (el, n) => getComputedStyle(el).getPropertyValue(n).trim();
+    const colors = el => [lin(norm(cssVar(el, '--tint'), '#c9c8c4')), lin(norm(cssVar(el, '--foil'), '#ffde95'))];
+
+    // ---- 姿态 ----
+    const rx = a => [1, 0, 0, 0, Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a)];
+    const ry = a => [Math.cos(a), 0, -Math.sin(a), 0, 1, 0, Math.sin(a), 0, Math.cos(a)];
+    const rz = a => [Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 1];
+    const mul = (A, B) => { const C = new Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) C[c * 3 + r] = A[r] * B[c * 3] + A[3 + r] * B[c * 3 + 1] + A[6 + r] * B[c * 3 + 2]; return C; };
+    const rot = c => mul(rx(c.rx || 0), mul(ry(c.ry || 0), mul(rz(c.rz || 0), ry(c.flip || 0))));
+    const POP1 = new Float32Array(64).fill(1), Z16 = new Float32Array(16), I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    // 元素在 box 里的位置（CSS 像素，不算 transform）：顺着 offsetParent 往上加到 box
+    const rel = (el, box) => { let x = 0, y = 0; for (let n = el; n && n !== box; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return [x, y]; };
+
+    function draw(target, scene) {
+      const cards = scene.cards, R = scene.reader;
+      const keys = [R ? 'r' : 'g', 'b', ...cards.map(c => 'f' + (c.fin ?? +(c.el.dataset.fin || 0)) + (c.defs ? ':' + c.defs : ''))];
+      const P = {};
+      for (const k of keys) { P[k] = prog(k); if (!P[k]) return false; }
+      const box = scene.box, dpr = Math.min(devicePixelRatio || 1, 2);
+      const cw = target.clientWidth, ch = target.clientHeight;
+      if (!cw || !ch) return false;
+      const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+      if (target.width !== W || target.height !== H) { target.width = W; target.height = H; }
+      if (cv.width < W || cv.height < H) { cv.width = Math.max(cv.width, W); cv.height = Math.max(cv.height, H); }
+      // 相机：轴线穿过 box 的中心；1 毫米在卡那一层上是 s 个 CSS 像素
+      const el0 = cards[0].el, s = el0.offsetWidth / 85.6, f = s * dpr * D;
+      const bw = box.clientWidth, bh = box.clientHeight, bb = box.getBoundingClientRect(), tb = target.getBoundingClientRect();
+      const cx = (bw / 2 - (tb.left - bb.left)) * dpr, cy = (bh / 2 - (tb.top - bb.top)) * dpr;
+      const top = cv.height - H;
+      const cen = [cx, top + H - cy];
+      gl.viewport(0, top, W, H);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, top, W, H);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      // 每张卡的姿态和位置（毫米）；顺手把同样的变换套到 .bcard 上（透视设在它的父元素上，原点对准相机）
+      const list = cards.map(c => {
+        const R3 = rot(c), off = c.off || [0, 0, 0], [ex, ey] = rel(c.el, box), pe = c.el.parentElement, [px0, py0] = rel(pe, box);
+        const C = [(ex + c.el.offsetWidth / 2 - bw / 2) / s + off[0], -(ey + c.el.offsetHeight / 2 - bh / 2) / s + off[1], -D + off[2]];
+        pe.style.perspective = `${(s * D).toFixed(2)}px`;
+        pe.style.perspectiveOrigin = `${(bw / 2 - px0).toFixed(1)}px ${(bh / 2 - py0).toFixed(1)}px`;
+        c.el.style.transform = `matrix3d(${R3[0]},${-R3[1]},${R3[2]},0,${-R3[3]},${R3[4]},${-R3[5]},0,${R3[6]},${-R3[7]},${R3[8]},0,${(off[0] * s).toFixed(2)},${(-off[1] * s).toFixed(2)},${(off[2] * s).toFixed(2)},1)`;
+        return { c, R: R3, C };
+      });
+      const shadows = p => {
+        const Rs = new Float32Array(36), Cs = new Float32Array(12), Sh = new Float32Array(4);
+        list.slice(0, 4).forEach((L, i) => { Rs.set(L.R, i * 9); Cs.set(L.C, i * 3); Sh[i] = (L.c.shadow ?? .55); });
+        gl.uniformMatrix3fv(u(p, 'uRs'), false, Rs);
+        gl.uniform3fv(u(p, 'uCs'), Cs);
+        gl.uniform4fv(u(p, 'uSh'), Sh);
+      };
+      if (R) {
+        // 读卡器：量 DOM，换算成读卡面那一层上的毫米（那一层离相机远 z 毫米，同样的屏幕尺寸对应的毫米大一点）
+        const p = P.r, k = (D + R.z) / D;
+        const mm = el => { const r = el.getBoundingClientRect(); return [((r.left + r.width / 2 - bb.left) - bw / 2) / s * k, -((r.top + r.height / 2 - bb.top) - bh / 2) / s * k, r.width / 2 / s * k, r.height / 2 / s * k]; };
+        gl.useProgram(p.p);
+        gl.uniform2f(u(p, 'uCen'), cen[0], cen[1]);
+        gl.uniform1f(u(p, 'uF'), f);
+        gl.uniform1f(u(p, 'uGZ'), -D - R.z);
+        gl.uniform1f(u(p, 'uExp'), 1.25);
+        gl.uniformMatrix3fv(u(p, 'uR'), false, I3);
+        gl.uniform1f(u(p, 'uStudio'), 1);
+        gl.uniform1i(u(p, 'uBoxN'), 4);
+        shadows(p);
+        gl.uniform4fv(u(p, 'uRd'), mm(R.el));
+        gl.uniform4fv(u(p, 'uScr'), mm(R.scr));
+        gl.uniform4fv(u(p, 'uLed'), R.leds);
+        const a = mm(R.ledEls[0]), b = mm(R.ledEls[R.ledEls.length - 1]);
+        gl.uniform3f(u(p, 'uLedP'), (a[0] + b[0]) / 2, a[1], (b[0] - a[0]) / (R.ledEls.length - 1));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else if (scene.ground != null) {
+        const g = P.g;
+        gl.useProgram(g.p);
+        gl.uniform2f(u(g, 'uCen'), cen[0], cen[1]);
+        gl.uniform1f(u(g, 'uF'), f);
+        gl.uniform1f(u(g, 'uGZ'), -D - scene.ground);
+        shadows(g);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      // 远的先画
+      list.sort((a, b) => a.C[2] - b.C[2]);
+      const tw = Math.min(1408, Math.max(512, Math.round(el0.offsetWidth * dpr * 1.35 / 128) * 128));
+      for (const { c, R: R3, C } of list) {
+        const fin = c.fin ?? +(c.el.dataset.fin || 0);
+        const F = face(c.face || read(c.el), tw);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.hgt);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, F.mark);
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, F.back);
+        const [tint, tip] = colors(c.el);
+        if (c.defs && c.defs.includes('FROST')) {
+          if (!frostT) { frostT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, frostT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, CardFace.frost(1024)); gl.generateMipmap(gl.TEXTURE_2D); params(true); }
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, frostT);
+        }
+        for (const k of ['f' + fin + (c.defs ? ':' + c.defs : ''), 'b']) {
+          const p = P[k];
+          gl.useProgram(p.p);
+          gl.uniformMatrix3fv(u(p, 'uR'), false, R3);
+          gl.uniform3f(u(p, 'uC'), C[0], C[1], C[2]);
+          gl.uniform2f(u(p, 'uCen'), cen[0], cen[1]);
+          gl.uniform1f(u(p, 'uF'), f);
+          gl.uniform1f(u(p, 'uExp'), 1.25);
+          gl.uniform1i(u(p, 'uFin'), fin);
+          gl.uniform3fv(u(p, 'uTint'), tint);
+          gl.uniform3fv(u(p, 'uTip'), tip);
+          gl.uniform1f(u(p, 'uEmbossed'), F.emb ? 1 : 0);
+          gl.uniform1i(u(p, 'uHgt'), 0); gl.uniform1i(u(p, 'uMark'), 1); gl.uniform1i(u(p, 'uBack'), 2); gl.uniform1i(u(p, 'uFrost'), 3);
+          gl.uniform4fv(u(p, 'uPop'), c.pop || POP1);
+          gl.uniform4fv(u(p, 'uFp'), c.fp || Z16);
+          gl.uniform1i(u(p, 'uNFp'), c.fp ? 4 : 0);
+          gl.uniform1i(u(p, 'uOct'), 6);
+          gl.uniform4fv(u(p, 'uFx'), c.fx || [0, 0, 0, 0]);
+          gl.uniform4fv(u(p, 'uClip'), c.clip || [0, 0, 0, 1]);
+          gl.uniform1f(u(p, 'uStudio'), 1);
+          gl.uniform1i(u(p, 'uBoxN'), 4);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+      gl.disable(gl.BLEND);
+      const ctx = target._ctx || (target._ctx = target.getContext('2d'));
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+      // 第一帧画好了：收起 CSS 画的那张平卡（和读卡器）
+      if (!box.classList.contains('gl')) { box.classList.add('gl'); cards.forEach(c => c.el.parentElement.classList.add('gl')); }
+      return true;
+    }
+
+    // 每格一个循环：看得见（离视口不到一屏）才跑。元素里的字改了（输入、开发者工具里改）、格子大小变了，马上重画；
+    // --tint、--foil 这些 CSS 变量改了没有事件，看得见的格子每 0.4 秒对一下
+    const loops = [];
+    const io = new IntersectionObserver(es => es.forEach(e => { e.target._vis = e.isIntersecting; }), { rootMargin: '100px' });
+    const ro = new ResizeObserver(es => es.forEach(e => { e.target._force = true; }));
+    const sig = el => [...el.querySelectorAll('.bcard')].map(c => cssVar(c, '--tint') + cssVar(c, '--foil')).join();
+    function loop(el, fn) {
+      el._vis = false; el._force = false;
+      io.observe(el);
+      ro.observe(el);
+      new MutationObserver(() => { el._force = true; }).observe(el, { subtree: true, characterData: true, childList: true, attributeFilter: ['data-fin', 'data-emboss', 'data-mask'] });
+      loops.push([el, fn]);
+    }
+    let last = performance.now(), lastSig = 0;
+    const tick = now => {
+      requestAnimationFrame(tick);
+      const dt = Math.min(.05, (now - last) / 1000);
+      last = now;
+      if (document.documentElement.classList.contains('wait')) return;   // 主图还没画好第一帧：先别和它抢显卡
+      const check = now - lastSig > 400;
+      if (check) lastSig = now;
+      for (const [el, fn] of loops) {
+        if (!el._vis) continue;
+        if (check) { const s = sig(el); if (s !== el._sig) { if (el._sig !== undefined) el._force = true; el._sig = s; } }
+        const force = el._force;
+        el._force = false;
+        fn(dt, now, force);
+      }
+    };
+    requestAnimationFrame(tick);
+    // 主图开灯以后，把要用的几段着色器在后台先编上
+    const warm = keys => { const go = () => keys.forEach(prog); document.documentElement.classList.contains('wait') ? setTimeout(() => warm(keys), 300) : go(); };
+    return { draw, loop, warm, read, rot, D, REDUCED };
+  })();
+  // 弹簧：st = {x, v}，朝 target 走；k 是劲度，z 是阻尼比
+  const spring = (st, target, k, z, dt) => { const a = -k * (st.x - target) - 2 * z * Math.sqrt(k) * st.v; st.v += a * dt; st.x += st.v * dt; return Math.abs(st.v) > 1e-4 || Math.abs(st.x - target) > 1e-4; };
+</script>
+
+<script data-part="face">
+  // 卡面：发卡方、卡种、尾号写在 .bcard 里，卡基是属性 data-fin，颜色是 CSS 变量 --tint。指针是手：卡跟着倾斜。下面四个小卡是换卡基的单选
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['g', 'b', 'f0', 'f1', 'f2', 'f3']);
+  document.querySelectorAll('.cface').forEach(root => {
+    const box = root.querySelector(':scope > .cbox'), cnv = box.querySelector('canvas.fx'), card = box.querySelector('.bcard');
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 };
+    let ax = 0, ay = 0, dirty = true;
+    box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); ax = (e.clientX - r.left) / r.width - .5; ay = (e.clientY - r.top) / r.height - .5; });
+    box.addEventListener('pointerleave', () => { ax = ay = 0; });
+    const sw = [...root.querySelectorAll('.fins button')];
+    sw.forEach(b => b.addEventListener('click', () => {
+      sw.forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      card.dataset.fin = b.dataset.fin;
+      card.style.setProperty('--tint', b.dataset.tint);
+      dirty = true;
+    }));
+    if (!CardGL) return;
+    CardGL.loop(box, (dt, now, force) => {
+      const m = spring(ty, ax * .55, 70, .65, dt) | spring(tx, ay * .45, 70, .65, dt);
+      if (!m && !dirty && !force) return;
+      dirty = !CardGL.draw(cnv, { box, cards: [{ el: card, rx: -.1 + tx.x, ry: .1 + ty.x }], ground: 16 });
+    });
+    // 四个小卡只画一次（卡面上不印字）
+    sw.forEach(b => {
+      const sb = b.querySelector('.cbox'), c = sb.querySelector('canvas.fx'), mini = sb.querySelector('.bcard');
+      let done = false;
+      CardGL.loop(sb, (dt, now, force) => { if (!done || force) done = CardGL.draw(c, { box: sb, cards: [{ el: mini, rx: -.2, ry: .32, face: { issuer: ' ', layout: 'flat' }, shadow: .4 }], ground: 5 }); });
+    });
+  });
+</script>
+
+<script data-part="details">
+  // 卡号与安全码：眼睛按钮从左往右一扫，点点换成完整卡号；“安全码”把卡翻到背面，二十秒后自己翻回来（看过就收起，别一直亮着）
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['g', 'b', 'f1:REVEAL']);
+  document.querySelectorAll('.cdet').forEach(root => {
+    const box = root.querySelector('.cbox'), cnv = box.querySelector('canvas.fx'), card = box.querySelector('.bcard');
+    const bNum = root.querySelector('[data-act="num"]'), bCvv = root.querySelector('[data-act="cvv"]');
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 }, fl = { x: 0, v: 0 };
+    let ax = 0, ay = 0, flipTo = 0, show = 0, wipe = 0, timer = 0, dirty = true;
+    const HOLD = 20000;
+    box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); ax = (e.clientX - r.left) / r.width - .5; ay = (e.clientY - r.top) / r.height - .5; });
+    box.addEventListener('pointerleave', () => { ax = ay = 0; });
+    bNum.addEventListener('click', () => { show = show ? 0 : 1; bNum.setAttribute('aria-pressed', String(!!show)); bNum.lastChild.textContent = show ? '隐藏卡号' : '显示卡号'; });
+    const flip = () => {
+      flipTo = flipTo ? 0 : Math.PI;
+      bCvv.setAttribute('aria-pressed', String(!!flipTo));
+      clearTimeout(timer);
+      bCvv.classList.remove('count');
+      if (flipTo) {
+        void bCvv.offsetWidth;
+        bCvv.style.setProperty('--t', HOLD / 1000 + 's');
+        bCvv.classList.add('count');
+        timer = setTimeout(flip, HOLD);
+      }
+    };
+    bCvv.addEventListener('click', flip);
+    card.addEventListener('click', flip);
+    if (!CardGL) return;
+    CardGL.loop(box, (dt, now, force) => {
+      let m = spring(ty, ax * .5, 70, .65, dt) | spring(tx, ay * .4, 70, .65, dt) | spring(fl, flipTo, 36, .8, dt);
+      const w0 = wipe;
+      wipe = Math.max(0, Math.min(1, wipe + Math.sign(show - wipe) * dt / (CardGL.REDUCED ? .05 : .45)));
+      if (wipe !== w0) m = true;
+      card.classList.toggle('flipped', Math.cos(fl.x) < 0);
+      if (!m && !dirty && !force) return;
+      dirty = !CardGL.draw(cnv, { box, cards: [{ el: card, rx: -.08 + tx.x, ry: .06 + ty.x, flip: fl.x, off: [0, 0, Math.sin(Math.min(Math.PI, Math.abs(fl.x))) * 14], defs: 'REVEAL', fx: [0, 0, wipe, 0] }], ground: 16 });
+    });
+  });
+</script>
+
+<script data-part="stack">
+  // 钱包卡组：几张卡往后仰着叠起来，每张露出上沿一截；点一张，它从卡组里抽出来、立起来朝着人；再点一下放回去。
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['g', 'b', 'f0', 'f3', 'f1']);
+  // 指针停在哪张上，哪张就往上冒一点
+  document.querySelectorAll('.cstack').forEach(root => {
+    const box = root.querySelector('.cbox'), cnv = box.querySelector('canvas.fx'), cards = [...box.querySelectorAll('.bcard')];
+    const st = cards.map(() => ({ out: { x: 0, v: 0 }, hov: { x: 0, v: 0 }, py: { x: 0, v: 0 } }));
+    let pick = -1, hover = -1, dirty = true;
+    cards.forEach((c, i) => {
+      c.addEventListener('click', () => {
+        pick = pick === i ? -1 : i;
+        cards.forEach((x, j) => x.setAttribute('aria-checked', String(j === pick)));
+      });
+      c.addEventListener('pointerenter', () => { hover = i; });
+      c.addEventListener('pointerleave', () => { if (hover === i) hover = -1; });
+    });
+    if (!CardGL) return;
+    CardGL.loop(box, (dt, now, force) => {
+      const s = cards[0].offsetWidth / 85.6, cq = box.clientWidth / 100, bh = box.clientHeight;
+      // 抽出一张时，别的卡按原来的先后收到下面叠成一小摞，最下面那张贴着盒底：上面那张立起来的卡有地方，盒子下面也不空着
+      const rest = cards.map((_, i) => i).filter(i => i !== pick), sp = Math.max(6 * cq, Math.min(30 * cq, (bh - 130 * cq) / 2));
+      let m = false;
+      st.forEach((S, i) => {
+        m = spring(S.out, i === pick ? 1 : 0, 40, .78, dt) | m;
+        m = spring(S.hov, i === hover && i !== pick ? 1 : 0, 90, .7, dt) | m;
+        const r = rest.indexOf(i), goal = pick >= 0 && r >= 0 ? (cards[i].offsetTop - (bh - 61 * cq - (rest.length - 1 - r) * sp)) / s : 0;
+        m = spring(S.py, goal, 40, .85, dt) | m;
+      });
+      if (!m && !dirty && !force) return;
+      dirty = !CardGL.draw(cnv, {
+        box, ground: 10,
+        cards: cards.map((el, i) => {
+          const o = st[i].out.x, h = st[i].hov.x;
+          // 叠着时往后仰 36°；抽出来时立起来、往前凑 26 毫米，停在盒子最上面（立起来、凑近以后看着大一圈，上沿留 5cqw）
+          const rise = (el.offsetTop - 5 * cq) / s;
+          return { el, rx: -.62 + o * .54, ry: o * .05, off: [0, h * 3 + o * rise + st[i].py.x, i * 1.4 + o * 26 + h * 1.2], shadow: el.dataset.fin === '2' ? .25 : .5 };
+        }),
+      });
+    });
+  });
+</script>
+
+<script data-part="entry">
+  // 输卡号：卡号四位一组自动分开，持卡人转大写，有效期补斜杠；卡面上同一格的凸字跟着换。
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['g', 'b', 'f3']);
+  // 新敲进去的那一格从平的开始压出来：高度一冲一回（像压字机砸一下），那一格的字顶再烫上箔
+  document.querySelectorAll('.centry').forEach(root => {
+    const box = root.querySelector('.cbox'), cnv = box.querySelector('canvas.fx'), card = box.querySelector('.bcard'), form = root.querySelector('form');
+    const span = k => card.querySelector(`[data-k="${k}"]`);
+    // 凸字一共 64 格：卡号 0–18，有效期 20–24，姓名 28 起（和 CardFace 的排法一致）
+    const SLOT = { number: 0, expiry: 20, name: 28 };
+    const pop = new Float32Array(64).fill(1), vel = new Float32Array(64);
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 };
+    let ax = 0, ay = 0, dirty = true;
+    box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); ax = (e.clientX - r.left) / r.width - .5; ay = (e.clientY - r.top) / r.height - .5; });
+    box.addEventListener('pointerleave', () => { ax = ay = 0; });
+    const fmt = {
+      number: v => v.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 '),
+      name: v => v.toUpperCase().replace(/[^A-Z .'-]/g, '').slice(0, 24),
+      expiry: v => { const d = v.replace(/\D/g, '').slice(0, 4); return d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; },
+    };
+    form.addEventListener('input', e => {
+      const inp = e.target, k = inp.name, old = span(k).textContent, val = fmt[k](inp.value);
+      if (inp.value !== val) { const end = inp.selectionEnd === inp.value.length; inp.value = val; if (end) inp.setSelectionRange(val.length, val.length); }
+      span(k).textContent = val;
+      // 和原来比，哪几格变了，就从平的重新压
+      for (let i = 0; i < Math.max(old.length, val.length); i++) if (old[i] !== val[i] && val[i] && val[i] !== ' ') { pop[SLOT[k] + i] = CardGL && CardGL.REDUCED ? 1 : 0; vel[SLOT[k] + i] = 0; }
+      dirty = true;
+    });
+    form.addEventListener('submit', e => e.preventDefault());
+    if (!CardGL) return;
+    CardGL.loop(box, (dt, now, force) => {
+      let m = spring(ty, ax * .5, 70, .65, dt) | spring(tx, ay * .4, 70, .65, dt);
+      for (let i = 0; i < 64; i++) {
+        if (pop[i] === 1 && vel[i] === 0) continue;
+        // 压字机：先猛地压过头一点，再弹回到 1
+        vel[i] += (-260 * (pop[i] - 1) - 2 * .45 * Math.sqrt(260) * vel[i]) * dt;
+        pop[i] += vel[i] * dt;
+        if (Math.abs(pop[i] - 1) < 2e-3 && Math.abs(vel[i]) < 2e-2) { pop[i] = 1; vel[i] = 0; }
+        m = true;
+      }
+      if (!m && !dirty && !force) return;
+      dirty = !CardGL.draw(cnv, { box, cards: [{ el: card, rx: -.1 + tx.x, ry: .08 + ty.x, pop }], ground: 16 });
+    });
+  });
+</script>
+
+<script data-part="engrave">
+  // 刻名：激光一行行往下扫（大约两秒半），扫过的地方退火发黑；正在刻的那一点是红热的。刻完的字边上一圈薄薄的氧化色
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['g', 'b', 'f0:ENGRAVE']);
+  document.querySelectorAll('.cengr').forEach(root => {
+    const box = root.querySelector('.cbox'), cnv = box.querySelector('canvas.fx'), card = box.querySelector('.bcard'), form = root.querySelector('form');
+    const inp = form.querySelector('input'), name = card.querySelector('[data-k="engrave"]');
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 };
+    let ax = 0, ay = 0, prog = 1, dirty = true;
+    box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); ax = (e.clientX - r.left) / r.width - .5; ay = (e.clientY - r.top) / r.height - .5; });
+    box.addEventListener('pointerleave', () => { ax = ay = 0; });
+    inp.addEventListener('input', () => { const v = inp.value.toUpperCase(); if (v !== inp.value) inp.value = v; });
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      name.textContent = inp.value.trim().toUpperCase() || ' ';
+      prog = CardGL && !CardGL.REDUCED ? 0 : 1;
+      dirty = true;
+    });
+    if (!CardGL) return;
+    CardGL.loop(box, (dt, now, force) => {
+      let m = spring(ty, ax * .5, 70, .65, dt) | spring(tx, ay * .4, 70, .65, dt);
+      if (prog < 1) { prog = Math.min(1, prog + dt / 2.6); m = true; }
+      if (!m && !dirty && !force) return;
+      // 扫描的范围：名字那一行，离上沿 43.6–48.4 毫米
+      dirty = !CardGL.draw(cnv, { box, cards: [{ el: card, rx: -.1 + tx.x, ry: .12 + ty.x, defs: 'ENGRAVE', fx: [0, prog, 43.6, 48.4] }], ground: 16 });
+    });
+  });
+</script>
+
+<script data-part="freeze">
+  // 冻结：点一下，冰晶从卡边往里长（两秒）；再点一下，从最里头往外化。冻着的时候按钮写“解除冻结”
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['g', 'b', 'f3:FROST']);
+  document.querySelectorAll('.cfrz').forEach(root => {
+    const box = root.querySelector('.cbox'), cnv = box.querySelector('canvas.fx'), card = box.querySelector('.bcard'), btn = root.querySelector('.pill');
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 };
+    let ax = 0, ay = 0, on = 0, ice = 0, dirty = true;
+    box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); ax = (e.clientX - r.left) / r.width - .5; ay = (e.clientY - r.top) / r.height - .5; });
+    box.addEventListener('pointerleave', () => { ax = ay = 0; });
+    btn.addEventListener('click', () => { on = on ? 0 : 1; btn.setAttribute('aria-pressed', String(!!on)); btn.querySelector('span').textContent = on ? '解除冻结' : '冻结卡片'; });
+    if (!CardGL) return;
+    CardGL.loop(box, (dt, now, force) => {
+      let m = spring(ty, ax * .5, 70, .65, dt) | spring(tx, ay * .4, 70, .65, dt);
+      const i0 = ice;
+      ice = Math.max(0, Math.min(1, ice + (on ? dt / 2.2 : -dt / 1.2) * (CardGL.REDUCED ? 20 : 1)));
+      if (ice !== i0) m = true;
+      if (!m && !dirty && !force) return;
+      const e = ice * ice * (3 - 2 * ice);
+      dirty = !CardGL.draw(cnv, { box, cards: [{ el: card, rx: -.1 + tx.x, ry: .08 + ty.x, defs: 'FROST', fx: [e, 0, 0, 0] }], ground: 16 });
+    });
+  });
+</script>
+
+<script data-part="tap">
+  // 贴卡：点卡（或者读卡器），卡斜着贴到读卡面上，读卡的时候四颗状态灯一颗颗亮，亮满了屏上出“已支付”，卡再抬起来。
+  // 主图画好以后，这一格用到的着色器在后台先编上，滚到的时候多半已经好了
+  if (CardGL) CardGL.warm(['r', 'b', 'f0']);
+  // 卡悬在读卡器上方时，影子落在面板上；越贴近，影子越小越实
+  document.querySelectorAll('.ctap').forEach(root => {
+    const cnv = root.querySelector(':scope > canvas.fx'), box = root.querySelector('.cbox'), card = box.querySelector('.bcard'), reader = root.querySelector('.reader');
+    const ledEls = [...root.querySelectorAll('.leds i')], title = root.querySelector('.screen b'), sub = root.querySelector('.screen span');
+    const tx = { x: 0, v: 0 }, ty = { x: 0, v: 0 }, near = { x: 0, v: 0 }, leds = [0, 0, 0, 0];
+    let ax = 0, ay = 0, t = -1, lit = 0, dirty = true;
+    box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); ax = (e.clientX - r.left) / r.width - .5; ay = (e.clientY - r.top) / r.height - .5; });
+    box.addEventListener('pointerleave', () => { ax = ay = 0; });
+    const go = () => { if (t < 0) t = 0; };
+    card.addEventListener('click', go);
+    reader.addEventListener('click', go);
+    // 一次贴卡的时间线（秒）：0–0.5 贴下去，0.5–1.3 四颗灯一颗颗亮，1.5 出结果，2.4 抬起来，4.4 回到“请贴卡”
+    const show = (n, a, b) => {
+      lit = n;
+      ledEls.forEach((l, i) => l.classList.toggle('on', i < n));
+      if (title.textContent !== a) title.textContent = a;
+      if (sub.textContent !== b) sub.textContent = b;
+    };
+    if (!CardGL) return;
+    const R = { el: reader, scr: root.querySelector('.screen'), ledEls, leds, z: 34 };
+    CardGL.loop(root, (dt, now, force) => {
+      if (t >= 0) {
+        t += dt;
+        if (t < .5) show(0, '请贴卡', '¥ 36.00');
+        else if (t < 1.5) show(Math.min(4, 1 + Math.floor((t - .5) / .2)), '读卡中', '请勿移开');
+        else if (t < 4.4) show(4, '已支付', '¥ 36.00 · 尾号 3456');
+        else { show(0, '请贴卡', '¥ 36.00'); t = -1; }
+      }
+      const down = t >= 0 && t < 2.4 ? 1 : 0;
+      let m = spring(ty, ax * .4, 70, .65, dt) | spring(tx, ay * .3, 70, .65, dt) | spring(near, down, 55, .85, dt);
+      // 灯：亮得快，灭得稍慢（灯珠有一点余辉）
+      for (let i = 0; i < 4; i++) {
+        const to = i < lit ? 1 : 0, v = leds[i] + (to - leds[i]) * Math.min(1, dt * (to ? 30 : 12));
+        if (Math.abs(v - leds[i]) > 1e-3) m = true;
+        leds[i] = Math.abs(v - to) < 1e-3 ? to : v;
+      }
+      if (!m && !dirty && !force) return;
+      const n = near.x;
+      dirty = !CardGL.draw(cnv, { box: root, reader: R, cards: [{ el: card, rx: -.5 + n * .38 + tx.x * (1 - n), ry: .14 * (1 - n) + ty.x * (1 - n), rz: .06, off: [0, -n * 8, -n * 30] }] });
+    });
+  });
+</script>
+</body>
+</html>

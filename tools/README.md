@@ -1,28 +1,44 @@
 # tools
 
-做页用的几个脚本。Node 18 以上，不用装依赖。看的人用不着这些：网站本身不用构建，克隆下来直接打开 `index.html` 就行。
+做页、维护目录用的脚本。Node 18 以上，不用装依赖。看网站用不着这些：克隆下来双击 `index.html` 就行。
 
-| 脚本 | 做什么 |
-| --- | --- |
-| `build.mjs` | 按 `pages.json` 重写目录页的卡片和页数、README 的目录表，以及各页右上角和页尾的页码，再检查每页的标题、回目录链接和封面。`--check` 只检查不写 |
-| `look.mjs` | 用无头浏览器按正常路径看一页：开场几个时刻各截一张，再把元素库一屏屏往下滚着截。报页面高度（开场时不能跳）和控制台报错 |
-| `cover.mjs` | 拍目录用的两张封面 `cover.webp`、`cover-alt.webp`，784×353 |
-| `scan.mjs` | 提交前查本机路径、本地地址、密钥样的字符串和白名单以外的外链 |
-| `cdp.mjs` | 上面几个共用的无头浏览器小驱动 |
+- `build.mjs`：按 `catalog/pages.json` 生成根目录的 `index.html` 和 `catalog/search-data.js`，改对各页右上角和页尾的页码，再检查每页的标题、回目录链接、封面和速写链接。`--check` 只检查不写。
+- `verify.mjs`：查目录结构和站内链接：作品都在 `pages/<slug>/`，根目录没有旧位置残留；站内相对链接都指到真实文件和 `#id`，每页能回目录；`404.html` 的旧网址跳转在模拟环境里挨页试一遍。只重读改过的文件，后面跟 slug 只看这几页。
+- `look.mjs`：用无头浏览器按正常路径看一页：开场几个时刻各截一张，再把元素库一屏屏往下滚着截。报页面高度（开场时不能跳）和控制台报错。
+- `cover.mjs`：拍目录用的两张封面 `cover.webp`、`cover-alt.webp`，784×353。
+- `scan.mjs`：提交前查本机路径、本地地址、密钥样的字符串和白名单以外的外链。
+- `cdp.mjs`：上面几个共用的无头浏览器小驱动。
 
 ## 加一页
 
-1. 新建 `<slug>/index.html`。页面是单个文件，不依赖别的文件，还要满足这几条：
+1. 新建 `pages/<slug>/index.html`。页面是单个文件，不依赖别的文件，还要满足这几条：
    - `<title>` 写成 `名字 · 一千零一页`；
-   - 右上角放一个 `<a class="folio" href="../index.html">一千零一页 · 000</a>`，页码先随便写，第 4 步的脚本会改对；
-   - 有页尾的话写成 `000 · 名字`，回目录同样链 `../index.html`；
-   - 元素库的每一格写成 `<section class="spec" id="英文短名">`，开头紧跟 `<header><h3>中文名</h3><span>English</span>`。目录页的卡片按这个列出元素、链到这一格，也拿来搜索。
-2. 在 `pages.json` 里放到想要的位置，填上 `slug`、`name`、`intro`、`acts`、`cover`、`coverAlt`、`summary`。各字段的意思见 `build.mjs` 开头的注释。
+   - 右上角放一个 `<a class="folio" href="../../index.html">一千零一页 · 000</a>`，页码先随便写，第 4 步的脚本会改对；
+   - 有页尾的话写成 `000 · 名字`，回目录同样链 `../../index.html`；
+   - 元素库的每一格写成 `<section class="spec" id="英文短名">`，开头紧跟 `<header><h3>中文名</h3><span>English</span>`。目录卡片按这个列出元素、链到这一格，中英文名都能搜。
+2. 在 `catalog/pages.json` 里放到想要的位置，填上 `slug`、`name`、`summary`、`intro`、`acts`、`cover`、`coverAlt`，从速写本来的再填 `sketch`。各字段的意思见 `build.mjs` 开头的注释。`summary` 里“；下面”之前的那句会印在卡片上，尽量短。
 3. `node tools/look.mjs <slug>`，再加上 `390 844`、`760 900` 这些窄屏宽度，挨个看截图。再设 `DPR=2` 按高清屏截一遍，放大看有没有锯齿、方块、色带。
 4. `node tools/cover.mjs <slug>`，然后 `node tools/build.mjs`。
-5. `node tools/scan.mjs`，最后自己再看一眼 diff。
+5. `node tools/verify.mjs`、`node tools/scan.mjs`，最后自己再看一眼 diff。
 
-调顺序：只在 `pages.json` 里挪位置，再跑一次 `node tools/build.mjs`。网址里没有页码，所以挪了也不会变。
+调顺序：只在 `catalog/pages.json` 里挪位置，再跑一次 `node tools/build.mjs`。网址里没有页码，所以挪了也不会变。
+
+## 目录页
+
+- `index.html` 和 `catalog/search-data.js` 是生成的，别手改。要改样子就改 `catalog/` 里的 `template.html`、`catalog.css`、`catalog.js`，再跑 `build.mjs`。
+- 卡片、目次和进度线的 HTML 只在 `catalog.js` 上半截写一次：`build.mjs` 生成静态部分时也调用它，所以不开脚本看到的和脚本画出来的是同一个样子。
+- 首屏是静态写好的最新 24 页，其余按需画，一组 24 页（`catalog.js` 里的 `PER`）。封面懒加载，副封面等鼠标第一次移上来才拿。
+- 搜索：页名、页码、一句话、封面说明、玩法、元素的中英文名先能搜；完整介绍这些只用来搜索的字在 `search-data.js`，第一次碰搜索框才加载。
+- 网址记着状态：`?q=` 搜索词，`?sort=old` 从头排，`?p=2` 第几组，`#index` 打开目次。
+- 键盘：`/` 搜索，`Esc` 清空、再按一次离开，回车打开第一个结果，`↓` 跳进结果，`←` `→` 翻组。
+- 想在别处预览、不动仓库：`build.mjs` 的路径都能换，比如 `node tools/build.mjs --out ../preview/index.html --pages check`。生成物（目录页和它旁边的 `catalog/search-data.js`）都写到 `--out` 那里，页面里的相对链接也按它的位置算；`--pages check` 只查各页页码不改。
+
+## 网址
+
+- 每页在 `pages/<slug>/index.html`，线上是 `https://yophon.github.io/1001-pages/pages/<slug>/`。站内链接一律写相对路径、写到具体文件（`../../index.html`、`../<slug>/index.html`），双击打开和线上才都能用。
+- 2026-12 以前的旧网址 `<slug>/`、`<slug>/index.html`、`<slug>.html` 靠根目录的 `404.html` 跳：先确认 `pages/<slug>/index.html` 真有才跳，网址参数和 `#` 定位原样带上，前缀从网址里截。加页不用改它，也不在根目录给每页留旧路径。
+- slug 别用 `pages`、`catalog`、`sketchbook`、`tools`、`index`、`404`。
+- 限制：旧网址在 GitHub Pages 上先回 404 状态再由脚本跳，搜索引擎、链接预览、`curl` 不会跟着跳；关了脚本只看到“回目录”；旧的图片地址（`<slug>/cover.webp`）和 `pages.json` 不跳。CDN 会把 404 缓存约十分钟，刚上线那会儿新网址可能短暂还是 404，`404.html` 会改走 `pages/<slug>/index.html` 绕开。
 
 ## 无头浏览器
 

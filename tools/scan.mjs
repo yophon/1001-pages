@@ -2,7 +2,7 @@
 //   node tools/scan.mjs          查所有已跟踪和新加的文件（.gitignore 里的不查）
 // 有问题就列出“文件:行 内容”并以 1 退出。个人信息（名字、邮箱、公司）这类没法写成通用规则，提交前还要自己再看一眼 diff。
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,7 +13,8 @@ const SKIP = [
 ];
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
   .split('\n')
-  .filter(f => /\.(html|md|json|mjs|js|css|txt)$/.test(f) && !SKIP.includes(f) && !f.startsWith('sketchbook/lib/'));   // 速写本带的第三方库不查
+  .filter(f => /\.(html|md|json|mjs|js|css|txt)$/.test(f) && !SKIP.includes(f) && !f.startsWith('sketchbook/lib/'))   // 速写本带的第三方库不查
+  .filter(f => existsSync(join(root, f)));   // 已跟踪但工作区里删了或搬走了、还没暂存的，不查
 const RULES = [
   // /home/visitor 是终端页演示用的
   ['本机路径', /\b[A-Za-z]:[\/](?:Users|Documents and Settings|Windows|Program Files)[\/]|\/(?:Users|home)\/(?!visitor\/)[a-z][\w.-]+\//],

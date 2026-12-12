@@ -1,0 +1,2253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>糖果 · 一千零一页</title>
+<meta name="description" content="窗边案板上一根熬好拉细的组合糖棒，一头已经切成一片片，每片截面上都是同一朵樱花：各色糖坯拼成图案，整根拉细，边缘被拉出一点变形和拖尾。硬糖像玻璃，透光处颜色饱和，有气泡、拉糖条纹、糖粉、刀痕和小崩口；旁边几颗糖包在玻璃纸里，一根棒棒糖斜放着。窗光穿过糖片，在案板上投出带颜色的光斑。指针是一把刀，点一下再切下一片。下面是一套用硬糖和糖纸做的界面元素。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体表不挡渲染：主图不用网络字体，元素库里的字先用系统字体，到了再换 -->
+<link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f2ece3;
+    --panel: #faf6f0;
+    --line: #e4dbcd;
+    --text: #2b231e;
+    --muted: #75685d;
+    --faint: #a5978a;
+    --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录；用反色混合，压在亮的案板和浅色的页底上都看得见 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .14em;
+    color: #fff; mix-blend-mode: difference; opacity: .55; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：窗边案板上的组合糖 ---------- */
+  /* 页名压在主图左上角：首屏整块都是案板 */
+  .hero-head { position: absolute; top: 0; left: 0; z-index: 5; display: flex; align-items: baseline; padding: 22px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 900 19px/1 var(--serif); letter-spacing: .06em; color: #3a2a1e; text-shadow: 0 0 10px rgb(240 226 190 / .8); }
+  /* 着色器编好、画出第一帧之前先露着这层底：颜色照着第一帧的案板和台面取，换过去不会先黑一块 */
+  .stage {
+    position: relative; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    background:
+      radial-gradient(62% 62% at 50% 55%, #ead8a6 0%, rgb(234 216 166 / 0) 100%),
+      linear-gradient(90deg, rgb(150 130 90 / .18), rgb(150 130 90 / 0) 14%, rgb(150 130 90 / 0) 86%, rgb(150 130 90 / .18)),
+      linear-gradient(#cbba8e 0%, #d6c596 20%, #ddcb9b 50%, #d2c095 85%, #c5b48d 100%);
+    overflow: hidden;
+  }
+  /* 高度在这里定好，不等脚本算：桌面上占满首屏，手机上是竖一点的一块 */
+  .stage canvas { display: block; width: 100%; height: clamp(420px, min(52vw, 100svh), 860px); outline: none; }
+  .stage #gl { opacity: 0; transition: opacity .5s; }
+  .stage #gl[data-on] { opacity: 1; }
+  /* 指针就是刀：鼠标在画面上时把箭头藏起来，画面里那把刀跟着走 */
+  @media (hover: hover) and (pointer: fine) { .stage #gl[data-on] { cursor: none; } }
+  .stage #gl:focus-visible { box-shadow: inset 0 0 0 2px #9a5b3c; }
+  /* WebGL2 开不了时的退路：一张静态的画，几片糖和一根糖棒，用渐变画在案板色上 */
+  .stage .still { display: none; position: absolute; inset: 0; }
+  .stage[data-still] .still { display: block; }
+  .still i { position: absolute; border-radius: 50%; width: 9%; aspect-ratio: 1; box-shadow: 0 0 0 .6vw #c8233c inset, 0 0 0 .9vw #f4eee6 inset, 12px 16px 18px rgb(120 40 50 / .25); background: radial-gradient(circle, #f4c430 12%, #f3a6b8 13% 46%, #f8e7cf 47%); }
+  .still b { position: absolute; left: 8%; top: 30%; width: 46%; height: 13%; border-radius: 4vw; transform: rotate(20deg); background: linear-gradient(#e86078, #b5152f 60%, #8e0f25); box-shadow: 14px 24px 30px rgb(100 30 30 / .25); }
+  @media (prefers-reduced-motion: reduce) { .stage #gl { transition: none; } }
+  @media (max-width: 679px) {
+    .stage canvas { height: clamp(440px, 128vw, 640px); }
+  }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 64px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 900 clamp(30px, 3.4vw, 44px)/1 var(--serif); letter-spacing: .04em; }
+  /* 六格按窗口宽度排成 6 / 4 / 3 / 2 / 1 列，每种列数各排一张不留空的版面。
+     糖纸和糖罐要地方，各占两行；拉糖进度条是横长的 */
+  .grid {
+    display: grid; gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(200px, auto);
+    grid-template-areas:
+      "wr wr jr jr fc fc"
+      "wr wr jr jr pp pp"
+      "pl pl pl pl bt bt";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .spec[data-part="wrap"] { grid-area: wr; }
+  .spec[data-part="jar"] { grid-area: jr; }
+  .spec[data-part="face"] { grid-area: fc; }
+  .spec[data-part="pop"] { grid-area: pp; }
+  .spec[data-part="pull"] { grid-area: pl; }
+  .spec[data-part="btn"] { grid-area: bt; }
+  @media (max-width: 1499px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "wr wr jr jr" "wr wr jr jr" "fc fc pp pp" "pl pl bt bt"; }
+  }
+  @media (max-width: 1079px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "wr wr pp" "wr wr bt" "jr jr fc" "jr jr fc" "pl pl pl"; }
+  }
+  @media (max-width: 819px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "wr wr" "jr jr" "pp bt" "fc fc" "pl pl"; }
+  }
+  .spec header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 600 13.5px/1.3 var(--sans); white-space: nowrap; }
+  .spec header span { font: 10px/1 var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .spec header .acts { flex: none; overflow: visible; }
+  .spec { container: spec / inline-size; }
+  @container spec (max-width: 270px) {
+    .spec header > span:not(.acts) { font-size: 9px; letter-spacing: .04em; }
+  }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 150px; padding: 16px 14px; }
+  .spec { scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #c9a98c; }
+  .spec header .acts { margin-left: auto; display: flex; gap: 2px; margin-top: -6px; margin-right: -6px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--text); background: #efe7dc; }
+  .cp:focus-visible { outline: 2px solid #9a5b3c; outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #3f8a5c; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  @media (max-width: 559px) {
+    .lib { padding-top: 60px; }
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+  }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 var(--mono); letter-spacing: .12em; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--text); }
+  .end .gh { display: inline-flex; align-items: center; gap: 7px; }
+  .end .gh svg { width: 14px; height: 14px; }
+  @media (max-width: 559px) { .end { flex-wrap: wrap; } }
+</style>
+
+<style data-part="candy-gl">
+  /* 硬糖零件的打底：零件自己是一个定位容器，里面垫一块画布，用 WebGL 逐像素画；--candy-bg 是零件底下那块面的颜色 */
+  :root { --candy-bg: #faf6f0; --candy-ink: #2b231e; --candy-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  .cgl { position: relative; display: block; isolation: isolate; }
+  .cgl > canvas.fx { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; display: block; pointer-events: none; }
+  /* 开不了 WebGL2 时的退路：不画糖，按钮和进度条换成平的糖色，别的零件留个糖的底色 */
+  .no-cgl .cgl > canvas.fx { display: none; }
+  .no-cgl .cbt { background: linear-gradient(#e46479, #b0213a); }
+  .no-cgl .cbt[data-tone="honey"] { background: linear-gradient(#f6d48a, #d89a3c); }
+  .no-cgl .pul-t { background: linear-gradient(90deg, #d8334e var(--v, 64%), #eee6dc 0); }
+  .no-cgl .pop, .no-cgl .fce-a { background: radial-gradient(circle at 50% 42%, #f6b9c3 0 38%, #d8334e 39% 44%, transparent 45%); }
+  .no-cgl .wrp-c, .no-cgl .jar-g { background: radial-gradient(ellipse at 50% 50%, #d8334e 0 22%, #f2e4da 23% 40%, var(--candy-bg) 41%); }
+</style>
+
+<style data-part="wrap">
+  /* 一颗包着玻璃纸的糖：点一下两头的拧结松开、糖纸摊平，里面压着的奖励露出来 */
+  .wrp { display: grid; justify-items: center; gap: 6px; width: min(100%, 440px); font-family: var(--candy-sans); color: var(--candy-ink); }
+  .wrp-c { width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 14px; background: var(--candy-bg); cursor: pointer; }
+  .wrp-c:focus-visible { outline: 2px solid #b8475a; outline-offset: 3px; }
+  .wrp-r { margin: 0; min-height: 44px; display: grid; justify-items: center; opacity: 0; transform: translateY(6px); transition: opacity .45s .35s, transform .45s .35s; }
+  .wrp[data-open] .wrp-r { opacity: 1; transform: none; }
+  .wrp-v { font: 800 22px/1.2 var(--candy-sans); letter-spacing: .02em; color: #a3233a; }
+  .wrp-n { font-size: 12px; color: #8a7b6f; }
+  .wrp-h { position: relative; margin-top: -44px; font-size: 12.5px; color: #8a7b6f; letter-spacing: .08em; transition: opacity .25s; pointer-events: none; }
+  .wrp[data-open] .wrp-h { opacity: 0; }
+</style>
+
+<style data-part="jar">
+  /* 一只玻璃糖罐：已经集到的糖在罐子里堆着，投一颗就从罐口掉进去 */
+  .jar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 22px; width: 100%; font-family: var(--candy-sans); color: var(--candy-ink); }
+  .jar-g { width: min(250px, 62vw); aspect-ratio: 3 / 4; border-radius: 12px; background: var(--candy-bg); }
+  .jar-t { display: grid; gap: 8px; max-width: 220px; }
+  .jar-k { margin: 0; display: flex; align-items: baseline; gap: 6px; }
+  .jar-n { font: 800 44px/1 var(--candy-sans); font-variant-numeric: tabular-nums; color: #a3233a; }
+  .jar-k span { font-size: 14px; color: #8a7b6f; }
+  .jar-k i { font-style: normal; }
+  .jar-s { margin: 0; font-size: 13px; line-height: 1.6; color: #75685d; }
+  .jar-b { justify-self: start; height: 34px; padding: 0 16px; border: 1px solid #e0cfc0; border-radius: 999px; background: #fff; color: #7a2232; font: 600 13px/1 var(--candy-sans); cursor: pointer; transition: background-color .2s, border-color .2s; }
+  .jar-b:hover { background: #fbeff0; border-color: #d9a9b1; }
+  .jar-b:focus-visible { outline: 2px solid #b8475a; outline-offset: 2px; }
+  .jar-b:disabled { color: #a5978a; cursor: default; background: #f6f1ea; }
+</style>
+
+<style data-part="face">
+  /* 组合糖切出来的一片，截面上是一张小脸：头发、脸、眼睛、腮红按种子拼，边缘有拉糖拖出来的变形 */
+  .fce { margin: 0; display: grid; justify-items: center; gap: 6px; font-family: var(--candy-sans); color: var(--candy-ink); }
+  .fce-a { width: 92px; aspect-ratio: 1; border-radius: 50%; background: var(--candy-bg); }
+  .fce figcaption { display: grid; justify-items: center; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+  .fce small { font-size: 11.5px; font-weight: 400; color: #8a7b6f; }
+</style>
+
+<style data-part="pop">
+  /* 正对着看的一支螺旋棒棒糖，糖盘在转；大的单独用，小的跟在一行字前面 */
+  .pop { width: 92px; aspect-ratio: 3 / 4; background: var(--candy-bg); border-radius: 10px; }
+  .pop-s { width: 26px; display: inline-block; vertical-align: middle; margin-right: 8px; border-radius: 4px; }
+  .pop-l { display: inline-flex; align-items: center; font: 13.5px/1 var(--candy-sans); color: #75685d; }
+</style>
+
+<style data-part="pull">
+  /* 进度是一根被拉长的糖条：越往前拉越细，螺纹也被拉开；最前面是拉出来的细尖 */
+  .pul { width: min(100%, 640px); display: grid; gap: 8px; font-family: var(--candy-sans); color: var(--candy-ink); }
+  .pul-h, .pul-f { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13.5px; }
+  .pul-v { font: 800 18px/1 var(--candy-sans); font-variant-numeric: tabular-nums; color: #a3233a; }
+  .pul-t { height: 34px; border-radius: 17px; background: var(--candy-bg); }
+  .pul-f { font-size: 12px; color: #8a7b6f; }
+  .pul-b { padding: 0; border: 0; background: none; color: #a3233a; font: 600 12px/1 var(--candy-sans); cursor: pointer; }
+  .pul-b:focus-visible { outline: 2px solid #b8475a; outline-offset: 3px; }
+</style>
+
+<style data-part="btn">
+  /* 一块熬透的硬糖做的按钮：按下去高光跟着往下滑，糖的颜色更深一点 */
+  .cbt { --tone: 0; min-width: 132px; height: 50px; padding: 0 26px; border: 0; border-radius: 25px; background: var(--candy-bg); cursor: pointer; font: 700 15px/1 var(--candy-sans); letter-spacing: .06em; }
+  .cbt span { position: relative; color: #fff; text-shadow: 0 1px 1px rgb(90 10 20 / .45); transition: transform .12s; display: inline-block; }
+  .cbt[data-tone="honey"] span { color: #4a2a0c; text-shadow: 0 1px 0 rgb(255 240 200 / .5); }
+  .cbt:active span, .cbt.down span { transform: translateY(1px); }
+  .cbt:focus-visible { outline: 2px solid #b8475a; outline-offset: 3px; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 064</a>
+
+<header class="hero-head">
+  <h1>糖果</h1>
+</header>
+<div class="stage" id="stage">
+  <canvas id="gl" tabindex="0" role="img" aria-label="窗光下的木案板，一根粗粗的樱花组合糖棒，一头已经切成一片片，每一片截面上都是同一朵樱花；旁边几颗包在玻璃纸里的糖和一根螺旋条纹的棒棒糖。指针是一把刀，点一下或按回车再切下一片"></canvas>
+  <div class="still" aria-hidden="true"><b></b><i style="left:52%;top:52%"></i><i style="left:63%;top:40%"></i><i style="left:58%;top:70%"></i></div>
+</div>
+
+<script id="candy-common" type="x-shader/x-fragment">
+/* 主图的场景：光线和解析几何求交（糖棒、糖片、棒棒糖是圆柱，包着的糖是椭球，糖纸两头是扁锥），
+   不步进距离场，边缘准、也省。每帧只打一条主光线，子像素抖动、太阳方向在日面里抖动，逐帧累加收敛：
+   静下来以后几十帧就停画，GPU 不白转。 */
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform vec2 uRes, uJit;
+uniform float uSeed, uBlend;
+uniform vec3 uCam, uCX, uCY, uCZ, uSun;
+uniform float uFoc;
+uniform sampler2D uPat, uPrev;
+// 循环上限都走 uniform：Windows 上 ANGLE 把 GLSL 转成 HLSL，常量上限的循环会被整段展开，编译要好几秒
+uniform int uNS, uK, uB, uI1, uI2, uI3;
+uniform sampler2D uLMap;
+uniform vec4 uLM;
+uniform vec3 uCamJ;
+uniform vec4 uLens;                       // 光圈：_, 对焦距离, 这一帧机位的偏移                         // 光照图铺在案板上的范围：x0, z0, 宽, 深
+uniform vec4 uSC[16], uSU[16], uSA[16];   // 糖片：中心；截面的 x 轴 + 种子；轴向 + 半厚
+uniform vec4 uLC, uLA, uLU;               // 糖棒：中心 + 半长；轴向 + 半径；截面的 x 轴
+out vec4 o;
+
+#define PI 3.14159265
+const float RR = 2.4;            // 糖棒半径（厘米）
+const vec3 SUNC = vec3(4.3, 3.75, 3.);
+const vec3 SKYC = vec3(.34, .39, .48);
+// 棒棒糖：糖盘平躺在案板上，纸棍从边上伸出去
+const vec3 POPC = vec3(-12.8, .56, 8.2);
+const float POPR = 3.6, POPH = .56;
+const vec3 STD = vec3(-.86, -.03, .51);   // 纸棍方向，略往下斜，末端挨着案板
+const float STL = 11.5, STR = .24;
+// 三颗包着玻璃纸的糖：位置、朝向（绕竖轴的角）、糖的吸收系数（琥珀、红宝石、蓝莓）
+const vec3 WRAD = vec3(1.75, .98, 1.3);
+const float WRAP_GROW = 1.09;
+
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .103, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s; }
+vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+
+// 三颗糖的位置和朝向从 uniform 数组取：用常量加三目运算按下标挑，D3D 上编出来会算错
+uniform vec4 uWC[3];   // 糖心 xyz，w 是朝向角
+uniform vec4 uWS[3];   // 糖的吸收系数
+mat3 wrapFrame(int k, out vec3 c) {
+  c = uWC[k].xyz;
+  vec3 ex = vec3(cos(uWC[k].w), 0, sin(uWC[k].w));
+  return mat3(ex, vec3(0, 1, 0), cross(ex, vec3(0, 1, 0)));
+}
+
+/* ---------- 求交 ---------- */
+void sliceGeo(int i, out vec3 c, out vec3 a, out float hl) { c = uSC[i].xyz; a = uSA[i].xyz; hl = uSA[i].w; }
+
+// 有盖圆柱：返回进、出两个 t 和两处的外法线
+bool iCyl(vec3 ro, vec3 rd, vec3 c, vec3 a, float r, float hl, out vec2 t, out vec3 n0, out vec3 n1) {
+  vec3 oc = ro - c;
+  float oa = dot(oc, a), da = dot(rd, a);
+  vec3 op = oc - a * oa, dp = rd - a * da;
+  float A = dot(dp, dp), B = dot(op, dp), C = dot(op, op) - r * r;
+  float c0 = -1e9, c1 = 1e9;
+  if (A > 1e-9) { float D = B * B - A * C; if (D < 0.) return false; D = sqrt(D); c0 = (-B - D) / A; c1 = (-B + D) / A; }
+  else if (C > 0.) return false;
+  float s0 = -1e9, s1 = 1e9;
+  if (abs(da) > 1e-9) { float u0 = (-hl - oa) / da, u1 = (hl - oa) / da; s0 = min(u0, u1); s1 = max(u0, u1); }
+  else if (abs(oa) > hl) return false;
+  float tn = max(c0, s0), tf = min(c1, s1);
+  if (tn > tf || tf < 0.) return false;
+  t = vec2(tn, tf);
+  n0 = c0 > s0 ? (op + dp * tn) / r : -a * sign(da);
+  n1 = c1 < s1 ? (op + dp * tf) / r : a * sign(da);
+  return true;
+}
+// 椭球（局部坐标系 F，半径 rr）
+bool iEll(vec3 ro, vec3 rd, vec3 c, mat3 F, vec3 rr, out vec2 t, out vec3 n0, out vec3 n1) {
+  vec3 o2 = (transpose(F) * (ro - c)) / rr, d2 = (transpose(F) * rd) / rr;
+  float A = dot(d2, d2), B = dot(o2, d2), C = dot(o2, o2) - 1.;
+  float D = B * B - A * C;
+  if (D < 0.) return false;
+  D = sqrt(D);
+  t = vec2(-B - D, -B + D) / A;
+  if (t.y < 0.) return false;
+  n0 = normalize(F * ((o2 + d2 * t.x) / rr));
+  n1 = normalize(F * ((o2 + d2 * t.y) / rr));
+  return true;
+}
+// 糖纸拧出来的那一撮：顶点在糖的两头、往外张开的扁锥面，开口的边是碎的。薄膜，只要一个交点。
+// 两个根挨个试，不用数组和循环里的 return（D3D 上这么写会算错）
+const float FKY = .36, FKZ = .95, FL = 1.75;
+float fanOk(vec3 P, float sd) {
+  float th = atan(P.y / FKY, P.z / FKZ);
+  // 开口的边：褶子一道一道参差不齐
+  float edge = FL * (.82 + .1 * sin(th * 7. + sd * 2.) + .08 * vn(vec2(th * 5., sd * 9.)));
+  return P.x >= 0. && P.x <= edge ? 1. : 0.;
+}
+float iFan(vec3 ro, vec3 rd, vec3 apex, mat3 F, float sd, out vec3 n, out vec3 lp) {
+  // 只有一个出口：D3D 上内联到循环里的函数提前 return 会被编错
+  n = vec3(0, 1, 0); lp = vec3(0);
+  vec3 O = transpose(F) * (ro - apex), D = transpose(F) * rd;
+  O.x *= sd; D.x *= sd;
+  vec3 k2 = vec3(-1., 1. / (FKY * FKY), 1. / (FKZ * FKZ));
+  float A = dot(D * D, k2), B = dot(O * D, k2), C = dot(O * O, k2);
+  float disc = B * B - A * C;
+  float t = -1.;
+  if (disc >= 0. && abs(A) > 1e-7) {
+    float sq = sqrt(disc), r0 = (-B - sq) / A, r1 = (-B + sq) / A;
+    float t0 = min(r0, r1), t1 = max(r0, r1);
+    if (t0 > 2e-3 && fanOk(O + D * t0, sd) > .5) t = t0;
+    else if (t1 > 2e-3 && fanOk(O + D * t1, sd) > .5) t = t1;
+    if (t > 0.) {
+      vec3 P = O + D * t;
+      lp = vec3(P.x / FL, atan(P.y / FKY, P.z / FKZ), sd);
+      n = normalize(F * vec3(-P.x * sd, P.y / (FKY * FKY), P.z / (FKZ * FKZ)));
+    }
+  }
+  return t;
+}
+bool iBox(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax, out float t, out vec3 n) {
+  vec3 inv = 1. / rd, t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv;
+  vec3 mn = min(t0, t1), mx = max(t0, t1);
+  float tn = max(max(mn.x, mn.y), mn.z), tf = min(min(mx.x, mx.y), mx.z);
+  if (tn > tf || tn < 0.) return false;
+  t = tn;
+  n = -sign(rd) * step(mn.yzx, mn.xyz) * step(mn.zxy, mn.xyz);
+  return true;
+}
+
+
+/* ---------- 环境：窗在左后上方，屋里是暖灰的墙 ---------- */
+const vec3 WD = vec3(-.5, .52, -.69);
+vec3 env(vec3 d, float rough) {
+  vec3 c = mix(vec3(.26, .23, .2), vec3(.66, .63, .6), smoothstep(-.3, .7, d.y));
+  vec3 W = normalize(WD), X = normalize(cross(vec3(0, 1, 0), W)), Y = cross(W, X);
+  float k = dot(d, W);
+  if (k > .05) {
+    vec2 q = vec2(dot(d, X), dot(d, Y)) / k;
+    float sw = .03 + rough * 1.2;
+    float pane = smoothstep(1.05 + sw, 1.05 - sw, abs(q.x)) * smoothstep(.8 + sw, .8 - sw, abs(q.y - .1));
+    float mull = smoothstep(.03 + sw * .5, .015, abs(q.x)) + smoothstep(.03 + sw * .5, .015, abs(q.y - .18));
+    pane *= 1. - .85 * clamp(mull, 0., 1.);
+    vec3 sky = mix(vec3(5.2, 5.5, 6.), vec3(7., 6.8, 6.4), smoothstep(.4, -.6, q.y));
+    c = mix(c, sky, pane);
+  }
+  return c;
+}
+float ggx(vec3 n, vec3 v, vec3 l, float r) {
+  vec3 hv = normalize(v + l);
+  float a = r * r, nh = max(dot(n, hv), 0.), d = nh * nh * (a * a - 1.) + 1.;
+  return a * a / (PI * d * d) * max(dot(n, l), 0.) / (4. * max(dot(n, v), .05) * max(dot(n, l), .05) + 1e-3) * max(dot(n, l), 0.);
+}
+float fres(float c, float f0) { return f0 + (1. - f0) * pow(1. - clamp(c, 0., 1.), 5.); }
+
+/* ---------- 糖的截面：图案贴图 + 一圈白、一圈红的外皮，拉糖留下的细丝 ---------- */
+// sig 吸收（每厘米）、sca 散射（乳白的程度）、alb 散射出来的颜色
+void flowerMat(vec2 q, float seed, out vec3 sig, out float sca, out vec3 alb) {
+  // 每片都有一点不一样：拉的时候不匀，图案在整根上慢慢走样
+  q += (vec2(vn(q * 2.7 + seed), vn(q * 2.7 + seed + 9.1)) - .5) * .035;
+  float r = length(q);
+  vec4 m = textureLod(uPat, q * .5 + .5, 0.);
+  float a = atan(q.y, q.x);
+  sig = vec3(.07, .34, 1.05); sca = .015; alb = vec3(1., .88, .66);          // 透明的糖底，熬到一点点琥珀色
+  // 拉糖的丝：一圈圈细细的、绕着走的乳白纹
+  float fl = sin(r * 90. + 6. * vn(q * 3. + seed) + a * 2.);
+  sca += smoothstep(.93, 1., fl) * .12 * (1. - m.a);
+  sig = mix(sig, vec3(1.9, .42, 1.45), m.g); alb = mix(alb, vec3(.6, 1., .65), m.g); sca = mix(sca, .5, m.g);
+  sig = mix(sig, vec3(.06, .07, .1), m.a); sca = mix(sca, 11., m.a); alb = mix(alb, vec3(1., .975, .94), m.a);
+  vec3 pk = mix(vec3(.18, 1.9, .95), vec3(.32, 3.4, 1.7), smoothstep(.55, .15, r));
+  sig = mix(sig, pk, m.r); sca = mix(sca, .7, m.r); alb = mix(alb, vec3(1., .72, .8), m.r);
+  sig = mix(sig, vec3(.05, .35, 3.), m.b); sca = mix(sca, 6., m.b); alb = mix(alb, vec3(1., .8, .22), m.b);
+  float wob = .008 * sin(a * 9. + seed) + .01 * (vn(vec2(a * 3., seed)) - .5);
+  float rw = r + wob;
+  float wr = smoothstep(.8, .81, rw) * (1. - smoothstep(.835, .845, rw));
+  float cs = smoothstep(.835, .845, rw);
+  sig = mix(sig, vec3(.06, .07, .1), wr); sca = mix(sca, 7., wr); alb = mix(alb, vec3(1., .97, .93), wr);
+  sig = mix(sig, vec3(.22, 4.2, 3.3), cs); sca = mix(sca, .12, cs); alb = mix(alb, vec3(1., .45, .45), cs);
+}
+// 棒棒糖：两股螺旋，樱桃红和乳白，中间夹一道橙
+void popMat(vec2 q, out vec3 sig, out float sca, out vec3 alb) {
+  float r = length(q), a = atan(q.y, q.x);
+  float s = fract(a / (2. * PI) * 2. - r * 1.35 + .04 * vn(q * 5.));
+  sig = vec3(.04, .1, .28); sca = .03; alb = vec3(1., .9, .8);
+  float red = smoothstep(.0, .02, s) * smoothstep(.36, .34, s);
+  float wht = smoothstep(.37, .39, s) * smoothstep(.55, .53, s);
+  float org = smoothstep(.56, .58, s) * smoothstep(.8, .78, s);
+  sig = mix(sig, vec3(.22, 2.8, 2.3), red); sca = mix(sca, .3, red); alb = mix(alb, vec3(1., .5, .5), red);
+  sig = mix(sig, vec3(.06, .07, .1), wht); sca = mix(sca, 9., wht); alb = mix(alb, vec3(1., .97, .93), wht);
+  sig = mix(sig, vec3(.04, .7, 2.6), org); sca = mix(sca, .6, org); alb = mix(alb, vec3(1., .75, .4), org);
+  float rim = smoothstep(.93, .97, r);
+  sig = mix(sig, vec3(.04, .1, .28), rim); sca = mix(sca, .02, rim);
+}
+vec3 coreSig(int k) { return uWS[k].xyz; }
+
+// 糖的一个截面坐标系：中心、轴、截面 x 轴；kind 0 花，1 棒棒糖，2 包着的糖（实心一色）
+void candyFrame(int id, int k, out vec3 c, out vec3 a, out vec3 u, out float r, out float hl, out float seed, out int kind) {
+  kind = 0; seed = 0.; r = RR; u = vec3(1, 0, 0);
+  if (id == 3) { c = uLC.xyz; a = uLA.xyz; u = uLU.xyz; hl = uLC.w; }
+  else if (id == 4) { c = uSC[k].xyz; a = uSA[k].xyz; u = uSU[k].xyz; hl = uSA[k].w; seed = uSU[k].w; }
+  else if (id == 5) { c = POPC; a = vec3(0, 1, 0); hl = POPH; r = POPR; kind = 1; }
+  else { mat3 F = wrapFrame(k, c); a = F[0]; u = F[2]; hl = 0.; r = 1.; kind = 2; }
+}
+void matAt(int kind, int k, vec3 x, vec3 c, vec3 a, vec3 u, float r, float seed, out vec3 sig, out float sca, out vec3 alb) {
+  vec3 d = x - c;
+  vec2 q = vec2(dot(d, u), dot(d, cross(a, u))) / r;
+  if (kind == 0) flowerMat(q, seed + dot(d, a) * .05, sig, sca, alb);
+  else if (kind == 1) popMat(q, sig, sca, alb);
+  else { sig = coreSig(k); sca = .04; alb = vec3(1); }
+}
+
+/* ---------- 阳光穿过糖：带颜色的影子，凸的糖把光聚成一道亮线（焦散） ---------- */
+// 窗框：阳光从窗户进来，窗棂在案板上落一道斜的影子，窗外的那片是阴影
+float windowLight(vec3 p) {
+  vec3 W = normalize(uSun), X = normalize(cross(vec3(0, 1, 0), W)), Y = cross(W, X);
+  vec2 q = vec2(dot(p, X), dot(p, Y));
+  float s = 1. - .9 * smoothstep(2.2, 1.1, abs(q.x - 24. + q.y * .05));
+  s *= smoothstep(-48., -40., q.x);
+  return s;
+}
+</script>
+
+<script id="light-fs" type="x-shader/x-fragment">
+vec3 sunTrans(vec3 p, vec3 L) {
+  vec3 T = vec3(1);
+  vec2 tt; vec3 n0, n1;
+  // 糖棒：横着穿过一根圆柱，最厚的那一线光被聚起来
+  if (iCyl(p, L, uLC.xyz, uLA.xyz, RR, uLC.w, tt, n0, n1)) {
+    float len = tt.y - max(tt.x, 0.);
+    vec3 sg = vec3(0); float sc = 0.;
+    for (int i = 0; i < uI3; i++) {
+      vec3 sig; float sca; vec3 alb;
+      matAt(0, 0, p + L * mix(max(tt.x, 0.), tt.y, (float(i) + .5) / 3.), uLC.xyz, uLA.xyz, uLU.xyz, RR, 0., sig, sca, alb);
+      sg += sig; sc += sca;
+    }
+    float la = dot(L, uLA.xyz), mx = 2. * RR / sqrt(max(1. - la * la, .05));
+    float f = clamp(len / mx, 0., 1.);
+    T *= exp(-(sg + sc * .25) / 3. * len) * (.6 + 4.5 * pow(f, 10.));
+  }
+  for (int i = 0; i < uNS; i++) {
+    vec3 c, a; float hl; sliceGeo(i, c, a, hl);
+    if (iCyl(p, L, c, a, RR, hl, tt, n0, n1)) {
+      float len = tt.y - max(tt.x, 0.);
+      vec3 x = p + L * (max(tt.x, 0.) + tt.y) * .5;
+      vec3 sig; float sca; vec3 alb;
+      matAt(0, 0, x, c, a, uSU[i].xyz, RR, uSU[i].w, sig, sca, alb);
+      // 透过糖片的光带着截面的图案落在案板上；圆周那一圈被侧面折进来的光照亮
+      vec3 d = x - c; float rr = length(d - a * dot(d, a)) / RR;
+      float ring = smoothstep(.84, .95, rr) * (1. - smoothstep(.95, 1., rr));
+      T *= exp(-(sig + sca * .45) * len) * (.78 + 1.3 * ring + .25 * (1. - rr));
+    }
+  }
+  if (iCyl(p, L, POPC, vec3(0, 1, 0), POPR, POPH, tt, n0, n1)) {
+    float len = tt.y - max(tt.x, 0.);
+    vec3 x = p + L * (max(tt.x, 0.) + tt.y) * .5;
+    vec3 sig; float sca; vec3 alb; popMat((x.xz - POPC.xz) / POPR, sig, sca, alb);
+    float rr = length(x.xz - POPC.xz) / POPR;
+    T *= exp(-(sig + sca * .45) * len) * (.75 + 1.6 * smoothstep(.8, .95, rr) * (1. - smoothstep(.95, 1., rr)) + .35 * (1. - rr));
+  }
+  if (iCyl(p, L, POPC + STD * (POPR - .6 + STL * .5), STD, STR, STL * .5, tt, n0, n1)) T *= .12;
+  for (int k = 0; k < uI3; k++) {
+    vec3 c; mat3 F = wrapFrame(k, c);
+    vec3 oc = p - c; float b = dot(oc, L), q = dot(oc, oc) - 16.;
+    if (q > 0. && (b > 0. || b * b < q)) continue;
+    if (iEll(p, L, c, F, WRAD, tt, n0, n1)) {
+      float len = tt.y - max(tt.x, 0.);
+      T *= exp(-coreSig(k) * len) * (.6 + 3.2 * pow(clamp(len / 2.3, 0., 1.), 8.));
+    }
+    vec3 rw = WRAD * WRAP_GROW + .06;
+    if (iEll(p, L, c, F, rw, tt, n0, n1)) {
+      // 玻璃纸的褶子把光打碎成一道道亮纹
+      vec3 lp = transpose(F) * (p + L * max(tt.x, 0.) - c);
+      float cr = abs(sin(lp.z * 7. + 3. * vn(lp.xz * 2.)) );
+      T *= .8 + .5 * smoothstep(.85, 1., cr);
+    }
+    for (int s = 0; s < uI2; s++) {
+      float sd = s == 0 ? 1. : -1.; vec3 n, lp;
+      if (iFan(p, L, c + F[0] * sd * rw.x * .985, F, sd, n, lp) > 0.) T *= .72 + .7 * smoothstep(.7, 1., abs(sin(lp.y * 11.)));
+    }
+  }
+  return T;
+}
+// 糖压在案板上的那一圈暗：按到各个物体的距离估一个遮蔽
+float aoAt(vec3 p) {
+  float ao = 1.;
+  vec3 a = uLA.xyz, d = p - uLC.xyz;
+  float s = clamp(dot(d, a), -uLC.w, uLC.w);
+  float dl = length(d - a * s);
+  ao *= 1. - .55 * clamp(RR * RR / (dl * dl), 0., 1.) * smoothstep(-.5, .3, uLC.w - abs(dot(d, a)) + 1.);
+  for (int i = 0; i < uNS; i++) {
+    vec3 c = uSC[i].xyz; float flt = abs(uSA[i].xyz.y);
+    float e = length(p.xz - c.xz) - RR;
+    ao *= 1. - mix(.3 * clamp(RR * RR / dot(p - c, p - c), 0., 1.), .5 * exp(-max(e, 0.) * 3.2) * step(0., e), flt);
+  }
+  float ep = length(p.xz - POPC.xz) - POPR;
+  ao *= 1. - .5 * exp(-max(ep, 0.) * 2.4) * step(0., ep);
+  for (int k = 0; k < uI3; k++) { vec3 c; mat3 F = wrapFrame(k, c); vec3 q = transpose(F) * (p - c) / (WRAD * 1.15); ao *= 1. - .55 / (1. + 1.6 * dot(q, q) * dot(q, q)); }
+  return ao;
+}
+
+/* 光照图：案板顶面每一点朝太阳看，算出透过来的光（带颜色、带焦散、带窗棂影）和遮蔽。
+   单独一个程序，场景着色器就小了，编得快；只有糖片动的时候才要重算 */
+void main() {
+  vec2 uv = (gl_FragCoord.xy + uJit) / uRes;
+  vec3 p = vec3(uLM.x + uv.x * uLM.z, 0., uLM.y + uv.y * uLM.w);
+  vec3 T = sunTrans(p + vec3(0, .02, 0), uSun) * windowLight(p);
+  vec4 prev = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
+  o = mix(prev, vec4(T, aoAt(p)), uBlend);
+}
+
+</script>
+
+<script id="scene-fs" type="x-shader/x-fragment">
+/* ---------- 场景 ---------- */
+// id：1 案板，2 台面，3 糖棒，4 糖片(k)，5 棒棒糖，6 纸棍，7 包着的糖(k)，8 糖纸壳(k)，9 糖纸两头(k*2+边)
+struct H { float t; vec3 n; int id; int k; vec3 lp; };
+const vec3 BMIN = vec3(-40., -3., -24.), BMAX = vec3(40., 0., 21.);
+
+H trace(vec3 ro, vec3 rd) {
+  H h; h.t = 1e5; h.id = 0; h.k = 0; h.n = vec3(0, 1, 0); h.lp = vec3(0);
+  float t; vec3 n, n1; vec2 tt;
+  if (iBox(ro, rd, BMIN, BMAX, t, n) && t > 2e-3) { h.t = t; h.n = n; h.id = 1; }
+  if (rd.y < 0.) { t = (-3. - ro.y) / rd.y; if (t > 2e-3 && t < h.t) { h.t = t; h.n = vec3(0, 1, 0); h.id = 2; } }
+  if (iCyl(ro, rd, uLC.xyz, uLA.xyz, RR, uLC.w, tt, n, n1) && tt.x > 2e-3 && tt.x < h.t) { h.t = tt.x; h.n = n; h.id = 3; }
+  for (int i = 0; i < uNS; i++) {
+    vec3 c, a; float hl; sliceGeo(i, c, a, hl);
+    if (iCyl(ro, rd, c, a, RR, hl, tt, n, n1) && tt.x > 2e-3 && tt.x < h.t) { h.t = tt.x; h.n = n; h.id = 4; h.k = i; }
+  }
+  if (iCyl(ro, rd, POPC, vec3(0, 1, 0), POPR, POPH, tt, n, n1) && tt.x > 2e-3 && tt.x < h.t) { h.t = tt.x; h.n = n; h.id = 5; }
+  if (iCyl(ro, rd, POPC + STD * (POPR - .6 + STL * .5), STD, STR, STL * .5, tt, n, n1) && tt.x > 2e-3 && tt.x < h.t) { h.t = tt.x; h.n = n; h.id = 6; }
+  return h;
+}
+
+
+/* ---------- 案板（山毛榉，用旧了：刀痕、糖粉）和台面（浅色大理石） ---------- */
+float knifeScores(vec2 p, out vec2 g) {
+  // 刀在案板上留下的细痕：一格格里随机几道短直线
+  float m = 0.; g = vec2(0);
+  vec2 cell = floor(p / 7.);
+  for (int j = -uI1; j <= uI1; j++) for (int i = -uI1; i <= uI1; i++) {
+    vec2 cc = cell + vec2(i, j);
+    for (int s = 0; s < uI3; s++) {
+      vec2 hh = h22(cc * 7.1 + float(s) * 3.3);
+      vec2 o2 = (cc + hh) * 7.;
+      float an = h12(cc + float(s) * 1.7) * 3.1416;
+      vec2 dir = vec2(cos(an), sin(an));
+      vec2 rel = p - o2;
+      float along = dot(rel, dir), across = dot(rel, vec2(-dir.y, dir.x));
+      float len = 1. + 2.6 * h12(cc.yx + float(s));
+      float w = .02 + .025 * h12(cc + float(s) * 5.);
+      float on = smoothstep(len, len * .7, abs(along)) * smoothstep(w, 0., abs(across));
+      on *= step(.45, h12(cc * 3.7 + float(s) * 2.9));
+      if (on > m) { m = on; g = vec2(-dir.y, dir.x) * sign(across); }
+    }
+  }
+  return m * .5;
+}
+vec3 shadeOpaque(int id, vec3 p, vec3 rd, vec3 n) {
+  vec3 alb; float rough = .5, spec = .03; vec3 nn = n;
+  float dust = 0.;
+  if (id == 1 && n.y > .5) {
+    // 木纹顺着 x 走：年轮的细线，加上山毛榉特有的小斑点（木射线）
+    float w = p.z + 1.6 * fbm(vec2(p.x * .03, p.z * .12)) + .25 * fbm(vec2(p.x * .2, p.z * .9));
+    float lines = smoothstep(.82, .98, sin(w * 3.6)) * .55 + smoothstep(.9, 1., sin(w * 9.3 + 1.)) * .25;
+    float fleck = smoothstep(.72, .9, vn(vec2(p.x * 1.3, p.z * 9.))) * .5;
+    alb = srgb(vec3(.82, .62, .42)) * (.86 + .22 * fbm(vec2(p.x * .05, w * 1.3))) * (1. - .2 * lines) * (1. - .12 * fleck);
+    vec2 g; float sc = knifeScores(p.xz, g);
+    alb *= 1. - .35 * sc;
+    nn = normalize(n + vec3(g.x, 0, g.y) * sc * .6);
+    // 糖粉：切糖的地方多，别处零星；一粒粒的，不是一层雾
+    float near = exp(-length(p.xz - vec2(5., 4.)) * .16) * 1.1 + .2 * smoothstep(.62, .8, fbm(p.xz * .12 + 3.));
+    float grain = smoothstep(.62, .9, h12(floor(p.xz * 22.)) * (.6 + .5 * vn(p.xz * 1.5)));
+    dust = clamp(near * grain * .9 + near * .06 * fbm(p.xz * 1.8), 0., 1.);
+    alb = mix(alb, vec3(.92, .9, .87), dust);
+    rough = .45; spec = .025;
+  } else if (id == 1) {
+    // 案板的侧面：端面的木头颜色深一点
+    alb = srgb(vec3(.74, .55, .37)) * (.85 + .2 * fbm(p.xy * vec2(.3, 2.) + p.z * .1));
+  } else {
+    float v = fbm(p.xz * .05 + vec2(fbm(p.xz * .08) * 2.));
+    float vein = smoothstep(.04, .0, abs(v - .52)) * .5 + smoothstep(.015, .0, abs(fbm(p.xz * .11 + 4.) - .5)) * .3;
+    alb = srgb(vec3(.88, .86, .83)) * (1. - .25 * vein);
+    rough = .2; spec = .04;
+  }
+  vec3 L = uSun;
+  float ndl = max(dot(nn, L), 0.);
+  // 案板顶面的阳光（带颜色的影子、焦散、窗棂影）和遮蔽从光照图里取；侧面和台面只算窗
+  vec4 lm = id == 1 && n.y > .5 ? textureLod(uLMap, (p.xz - uLM.xy) / uLM.zw, 0.) : vec4(windowLight(p), windowLight(p), windowLight(p), 1.);
+  vec3 tr = lm.rgb; float win = 1.;
+  vec3 direct = SUNC * ndl * tr;
+  float ao = lm.a;
+  vec3 amb = SKYC * ao * (.55 + .45 * nn.y);
+  vec3 c = alb * (direct + amb);
+  c += spec * SUNC * tr * win * ggx(nn, -rd, L, rough) * (1. - dust);
+  return c;
+}
+
+// 玻璃纸的皱：一道道尖的折痕（取绝对值做出棱）加上揉出来的碎褶
+float crin(vec2 q) {
+  return abs(sin(q.x)) * .8 + .7 * abs(vn(q * 1.9 + 5.) - .5) + .45 * abs(vn(q * 4.6 + 1.) - .5) + .25 * abs(vn(q * 9.5) - .5);
+}
+/* ---------- 糖的表面：刀切面有刀痕和小崩口，侧面有拉丝的棱，顶上落了糖粉，里面有小气泡 ---------- */
+float bubbles(vec2 q, out float spec) {
+  vec2 c = floor(q), f = fract(q);
+  float ring = 0.; spec = 0.;
+  for (int j = -uI1; j <= uI1; j++) for (int i = -uI1; i <= uI1; i++) {
+    vec2 g = vec2(i, j), hh = h22(c + g);
+    if (h12(c + g + 17.) > .35) continue;
+    float rad = .07 + .16 * hh.x * hh.x;
+    float d = length(g + hh - f) / rad;
+    ring = max(ring, smoothstep(.55, .95, d) * smoothstep(1.05, .95, d));
+    spec = max(spec, smoothstep(.35, .1, length(g + hh - f + vec2(.25, -.25) * rad) / rad));
+  }
+  return ring;
+}
+
+void main() {
+  vec2 fc = gl_FragCoord.xy + uJit;
+  vec2 sc = (2. * fc - uRes) / uRes.y;
+  vec3 rd = normalize(uCX * sc.x + uCY * sc.y + uCZ * uFoc);
+  vec3 ro = uCam;
+  // 景深：机位在光圈里抖，光线都穿过对焦面上同一点；逐帧累加出虚化
+  // 机位直接从 uniform 取（在着色器里加偏移，D3D 上包着的糖会被算错）
+  vec3 fp = ro + rd * (uLens.y / dot(rd, uCZ));
+  ro = uCamJ;
+  rd = normalize(fp - ro);
+  vec3 col = vec3(0), thr = vec3(1);
+  float t0 = 1e4;
+  float rnd = h12(gl_FragCoord.xy + uSeed * 91.7);
+  for (int b = 0; b < uB; b++) {
+    H h = trace(ro, rd);
+    if (b == 0) t0 = min(h.t, 1e4);
+    if (h.id == 0) { col += thr * env(rd, 0.); break; }
+    vec3 p = ro + rd * h.t;
+    if (h.id <= 2) { col += thr * shadeOpaque(h.id, p, rd, h.n); break; }
+    if (h.id == 6) {
+      // 纸棍：白卡纸卷的，哑光，有一道卷合的缝
+      vec3 n = h.n;
+      vec3 tr = textureLod(uLMap, (p.xz - uLM.xy) / uLM.zw, 0.).rgb;
+      float seam = smoothstep(.06, .0, abs(fract(atan(n.y, dot(n, normalize(cross(STD, vec3(0, 1, 0))))) / 6.2832 + .3) - .5));
+      vec3 alb = vec3(.86, .85, .82) * (1. - .2 * seam);
+      col += thr * alb * (SUNC * max(dot(n, uSun), 0.) * tr + SKYC * (.6 + .4 * n.y));
+      break;
+    }
+    vec3 v = -rd;
+    // ---- 硬糖：反射 + 折进去 + 在糖里按路程吸收、散射 + 折出来接着走 ----
+    vec3 c, a, u; float r, hl, seed; int kind;
+    candyFrame(h.id, h.k, c, a, u, r, hl, seed, kind);
+    vec3 n = h.n;
+    vec3 dd = p - c;
+    float ax = dot(dd, a);
+    bool cap = kind != 2 && abs(abs(ax) - hl) < 1e-3 * max(1., hl) + 2e-3 && abs(dot(n, a)) > .9;
+    vec3 vax = cross(a, u);
+    vec2 fq = vec2(dot(dd, u), dot(dd, vax));          // 截面坐标（厘米）
+    float rr = length(fq) / r;
+    float rough = .02, frost = 0., dust = 0.;
+    if (cap && kind == 0) {
+      // 刀切面：顺着下刀方向的细刀痕，面是半磨砂的
+      float e = .004;
+      float s0 = .6 * vn(vec2(fq.y * 26., fq.x * .7 + seed)) + .4 * vn(vec2(fq.y * 75., fq.x * 2.));
+      float s1 = .6 * vn(vec2((fq.y + e) * 26., fq.x * .7 + seed)) + .4 * vn(vec2((fq.y + e) * 75., fq.x * 2.));
+      n = normalize(n + vax * (s1 - s0) / e * .02);
+      rough = .09; frost = .03;
+      // 边上的小崩口：沿着圆周一块块的，崩下去的面朝外歪，边上发白
+      float an = atan(fq.y, fq.x) / 6.2832 + .5;
+      float cell = floor(an * 34.), fcell = fract(an * 34.);
+      float hh = h12(vec2(cell, seed * 13. + sign(dot(n, a))));
+      float depth = hh < .42 ? (.035 + .07 * h12(vec2(cell, 3.1 + seed))) * sin(fcell * PI) : 0.;
+      float chip = smoothstep(1. - depth, 1. - depth + .006, rr);
+      vec3 radial = normalize(dd - a * ax);
+      n = normalize(mix(n, normalize(n * .5 + radial + vax * (h12(vec2(cell, 9.)) - .5)), chip));
+      rough = mix(rough, .25, chip); frost += chip * .2;
+      frost += smoothstep(.012, .0, abs(rr - (1. - depth))) * step(.001, depth) * .25;
+    } else if (kind == 0) {
+      // 侧面：拉出来的一道道细棱，顺着轴走
+      float an = atan(fq.y, fq.x);
+      float e = .01;
+      float g0 = vn(vec2(an * 14., ax * .15)), g1 = vn(vec2((an + e) * 14., ax * .15));
+      n = normalize(n + cross(a, n) * (g1 - g0) / e * .0025);
+    } else if (kind == 1 && !cap) {
+      // 棒棒糖的侧边是圆的：法线往上下两面掰过去
+      float y = dot(dd, a) / hl;
+      n = normalize(n + a * y * 1.6);
+    }
+    if (kind == 1 && cap) {
+      vec2 g = fq * 1.3;
+      n = normalize(n + vec3(vn(g * 3.) - .5, 0, vn(g * 3. + 4.) - .5) * .05);
+    }
+    // 糖粉：朝上的面零零星星落着一点
+    if (n.y > .4) {
+      float grain = smoothstep(.7, .95, h12(floor(fq * 26. + seed * 31.)) * (.5 + .7 * vn(fq * 1.1 + seed)));
+      dust = grain * smoothstep(.4, .9, n.y) * (kind == 1 ? .18 : .5);
+    }
+    float bs; float bub = kind == 2 ? 0. : bubbles((cap ? fq : vec2(atan(fq.y, fq.x) * r, ax)) * 3.2 + seed * 7., bs);
+    float cv = max(dot(n, v), 0.);
+    float F = fres(cv, .045);
+    vec3 R = reflect(rd, n);
+    vec3 refl = env(R, rough) * F + SUNC * ggx(n, v, uSun, max(rough, .035)) * (1. - dust);
+    col += thr * (refl * (1. - dust) + bs * .6 * thr);
+    vec3 dustC = vec3(.93, .92, .9) * (SUNC * max(dot(n, uSun), 0.) * .6 + SKYC);
+    col += thr * dust * dustC;
+    col += thr * frost * (SKYC + SUNC * .3);
+    thr *= (1. - F) * (1. - dust) * (1. - frost);
+    vec3 r1 = refract(rd, n, 1. / 1.5);
+    // 糖棒的侧面：光要先穿过一层樱桃红的外皮。皮薄，沿路取几个点常常跳过去，这里按斜穿过去的厚度直接算
+    const vec3 CAS = vec3(.22, 4.2, 3.3);
+    float casT = kind == 0 && !cap ? .16 * RR / max(abs(dot(r1, h.n)), .25) : 0.;
+    thr *= exp(-CAS * casT);
+    // 糖里面：同一个物体的出口
+    vec2 tt; vec3 n0, n1; bool ok;
+    ok = iCyl(p, r1, c, a, r, hl, tt, n0, n1);
+    if (!ok) { ro = p + rd * .01; continue; }
+    float L = max(tt.y, .0);
+    vec3 pe = p + r1 * L;
+    // 沿路取几个点，按每一点的糖（截面图案）累计吸收和乳白的散射；起点逐帧抖动，几帧下来就平滑了
+    vec3 tau = vec3(0), S = vec3(0);
+    float ds = L / float(uK);
+    const vec3 LIN = vec3(1.35, 1.28, 1.18);
+    for (int i = 0; i < uK; i++) {
+      vec3 x = p + r1 * ds * (float(i) + fract(rnd + float(i) * .618));
+      vec3 sig; float sca; vec3 alb;
+      matAt(kind, h.k, x, c, a, u, r, seed, sig, sca, alb);
+      S += exp(-tau) * alb * sca * ds * LIN * exp(-sig * .25);
+      tau += (sig + sca) * ds;
+    }
+    S *= (1. - bub * .5);
+    col += thr * S;
+    thr *= exp(-tau) * (1. - bub * .4);
+    // 出口：折出去；全反射就当它被糖里反射掉，取一下环境
+    // 从侧面出来也要再穿一次外皮
+    bool capOut = abs(dot(n1, a)) > .9;
+    if (kind == 0 && !capOut) thr *= exp(-CAS * .16 * RR / max(abs(dot(r1, n1)), .25));
+    vec3 r2 = refract(r1, -n1, 1.5);
+    if (dot(r2, r2) < .01) { col += thr * env(reflect(r1, -n1), .1) * .5; break; }
+    thr *= 1. - fres(max(dot(r2, n1), 0.), .045);
+    ro = pe + r2 * .012; rd = r2;
+  }
+  vec4 prev = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
+  o = mix(prev, vec4(col, t0), uBlend);
+}
+</script>
+
+<script id="comp-fs" type="x-shader/x-fragment">#version 300 es
+/* 合成：把累加好的场景拿来，画上跟着指针走的刀和它的影子，再调色。刀每帧都可能动，场景不用跟着重算 */
+precision highp float;
+uniform sampler2D uAcc, uAccL;
+uniform vec2 uRes;
+uniform vec3 uCam, uCX, uCY, uCZ, uSun, uKO, uKX, uKY, uKZ;
+uniform float uFoc, uKOn;
+uniform vec4 uWC[3], uWS[3];   // 三颗包着的糖：糖心 + 朝向角；糖的吸收系数
+uniform int uI2, uI3;
+out vec4 o;
+#define PI 3.14159265
+const vec3 SUNC = vec3(4.3, 3.75, 3.);
+const vec3 SKYC = vec3(.34, .39, .48);
+const vec3 WD = vec3(-.5, .52, -.69);
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+vec3 env(vec3 d, float rough) {
+  vec3 c = mix(vec3(.26, .23, .2), vec3(.66, .63, .6), smoothstep(-.3, .7, d.y));
+  vec3 W = normalize(WD), X = normalize(cross(vec3(0, 1, 0), W)), Y = cross(W, X);
+  float k = dot(d, W);
+  if (k > .05) {
+    vec2 q = vec2(dot(d, X), dot(d, Y)) / k;
+    float sw = .03 + rough * 1.2;
+    float pane = smoothstep(1.05 + sw, 1.05 - sw, abs(q.x)) * smoothstep(.8 + sw, .8 - sw, abs(q.y - .1));
+    float mull = smoothstep(.03 + sw * .5, .015, abs(q.x)) + smoothstep(.03 + sw * .5, .015, abs(q.y - .18));
+    pane *= 1. - .85 * clamp(mull, 0., 1.);
+    c = mix(c, mix(vec3(5.2, 5.5, 6.), vec3(7., 6.8, 6.4), smoothstep(.4, -.6, q.y)), pane);
+  }
+  return c;
+}
+const float KS = .66;   // 刀的尺寸：下面的数是按一把 30 厘米的刀写的，缩到合适的大小
+// 刀身的侧影（刀的局部坐标：x 从刀尖到刀根，y 从刃口往上到刀背），负的在里面
+float blade(vec2 p) {
+  float xs = p.x + 4., xe = p.x + 3.;
+  float ys = p.x > -4. ? 4.3 : 4.3 - xs * xs * .058;
+  float ye = p.x > -3. ? 0. : xe * xe * .04;
+  return max(max(ye - p.y, p.y - ys), max(-10.3 - p.x, p.x - 8.7));
+}
+// 一条光线打在刀上：0 没打中，1 刀身，2 刀柄；t 是距离，lp 局部坐标，n 法线
+int knife(vec3 ro, vec3 rd, out float t, out vec3 lp, out vec3 n) {
+  mat3 B = mat3(uKX, uKY, uKZ);
+  vec3 O = transpose(B) * (ro - uKO), D = transpose(B) * rd;
+  int hit = 0; t = 1e5;
+  // 刀身：一片薄钢，当成平面
+  if (abs(D.z) > 1e-5) {
+    float tb = -O.z / D.z;
+    vec3 P = O + D * tb;
+    if (tb > 0. && blade(P.xy / KS) < 0.) { t = tb; lp = P / KS; hit = 1; n = uKZ * -sign(D.z); }
+  }
+  // 刀根的护手和刀柄：圆角的盒子，求交用盒子，法线按圆角掰
+  vec3 bmin = vec3(8.7, .7, -.75) * KS, bmax = vec3(21., 3.95, .75) * KS;
+  vec3 inv = 1. / D, t0 = (bmin - O) * inv, t1 = (bmax - O) * inv;
+  vec3 mn = min(t0, t1), mx = max(t0, t1);
+  float tn = max(max(mn.x, mn.y), mn.z), tf = min(min(mx.x, mx.y), mx.z);
+  if (tn < tf && tn > 0. && tn < t) {
+    t = tn; lp = (O + D * tn) / KS; hit = 2;
+    vec3 c = clamp(lp, vec3(9.2, 1.3, -.3), vec3(20.5, 3.35, .3));
+    n = normalize(B * (lp - c + 1e-4));
+  }
+  return hit;
+}
+vec3 shadeKnife(int hit, vec3 lp, vec3 n, vec3 rd) {
+  vec3 v = -rd;
+  if (hit == 1) {
+    // 钢：顺着刀身的拉丝，刃口磨出来的一道斜面更亮
+    float edge = lp.y - (lp.x > -3. ? 0. : (lp.x + 3.) * (lp.x + 3.) * .04);
+    vec3 nn = n;
+    float bev = smoothstep(.55, .45, edge);
+    nn = normalize(nn - uKY * .32 * bev);
+    float brush = .85 + .15 * vn(vec2(lp.x * .6, lp.y * 60.));
+    vec3 R = reflect(rd, nn);
+    float rough = mix(.22, .06, bev);
+    vec3 f0 = vec3(.62, .62, .6) * brush;
+    float c = max(dot(nn, v), 0.);
+    vec3 F = f0 + (1. - f0) * pow(1. - c, 5.);
+    vec3 col = env(R, rough) * F * (.62 + .5 * smoothstep(4.2, .3, lp.y)) * (1. + .5 * smoothstep(.9, 0., abs(lp.x * .32 + lp.y - 2.6)));
+    vec3 hv = normalize(v + uSun);
+    col += SUNC * F * pow(max(dot(nn, hv), 0.), mix(60., 600., bev)) * (bev * 2. + .4);
+    // 刀背那条边亮一线
+    col += smoothstep(.12, .0, abs(lp.y - (lp.x > -4. ? 4.3 : 4.3 - (lp.x + 4.) * (lp.x + 4.) * .058))) * .6;
+    return col;
+  }
+  // 刀柄：深色的木头，三颗铆钉；护手是钢
+  if (lp.x < 9.3) {
+    vec3 R = reflect(rd, n);
+    return env(R, .25) * vec3(.6) + SUNC * pow(max(dot(n, normalize(v + uSun)), 0.), 80.) * .5;
+  }
+  float g = sin(lp.x * 1.4 + 6. * vn(vec2(lp.x * .2, lp.y * 3.)) ) * .5 + .5;
+  vec3 alb = mix(vec3(.05, .028, .02), vec3(.11, .06, .035), g);
+  float rv = 1.;
+  for (int i = 0; i < 3; i++) {
+    float d = length(lp.xy - vec2(11.6 + float(i) * 3.5, 2.33));
+    if (d < .33 && abs(n.z) > .5) { rv = 0.; }
+  }
+  if (rv < .5) {
+    vec3 R = reflect(rd, n);
+    return env(R, .15) * vec3(.7) + SUNC * pow(max(dot(n, normalize(v + uSun)), 0.), 120.);
+  }
+  vec3 col = alb * (SUNC * max(dot(n, uSun), 0.) + SKYC * (.5 + .5 * n.y));
+  col += SUNC * .06 * pow(max(dot(n, normalize(v + uSun)), 0.), 40.) + env(reflect(rd, n), .3) * .03;
+  return col;
+}
+// 刀的影子：从场景上的点朝太阳看，有没有被刀挡住；离刀越远影子边越软
+float knifeShadow(vec3 P) {
+  mat3 B = mat3(uKX, uKY, uKZ);
+  vec3 O = transpose(B) * (P - uKO), D = transpose(B) * uSun;
+  float s = 0.;
+  if (abs(D.z) > 1e-4) {
+    float t = -O.z / D.z;
+    if (t > 0.) { vec3 Q = O + D * t; s = smoothstep(.05 + t * .02, -.05 - t * .02, blade(Q.xy / KS) * KS); }
+  }
+  vec3 bmin = vec3(8.7, .7, -.75) * KS, bmax = vec3(21., 3.95, .75) * KS;
+  vec3 inv = 1. / D, t0 = (bmin - O) * inv, t1 = (bmax - O) * inv;
+  vec3 mn = min(t0, t1), mx = max(t0, t1);
+  float tn = max(max(mn.x, mn.y), mn.z), tf = min(min(mx.x, mx.y), mx.z);
+  if (tn < tf && tf > 0.) s = max(s, smoothstep(0., .15, tf - max(tn, 0.)));
+  return s;
+}
+/* ---------- 包着玻璃纸的糖：在合成这一步画，背后的案板直接从累加好的场景里取（屏幕空间折射）。
+   场景着色器里不放它们：着色器小、编得快，也躲开 D3D 编译大着色器时把它们算错的毛病 ---------- */
+const vec3 WRAD = vec3(1.75, .98, 1.3);
+const float WRAP_GROW = 1.09, FKY = .36, FKZ = .95, FL = 1.75;
+float crin(vec2 q) {
+  return abs(sin(q.x)) * .8 + .7 * abs(vn(q * 1.9 + 5.) - .5) + .45 * abs(vn(q * 4.6 + 1.) - .5) + .25 * abs(vn(q * 9.5) - .5);
+}
+// 局部坐标里的椭球：返回进、出两个 t；没打中返回 (-1, -1)
+vec2 ell(vec3 O, vec3 D, vec3 rr) {
+  vec3 o2 = O / rr, d2 = D / rr;
+  float A = dot(d2, d2), B = dot(o2, d2), C = dot(o2, o2) - 1., disc = B * B - A * C;
+  vec2 t = vec2(-1);
+  if (disc > 0.) { float sq = sqrt(disc); t = vec2(-B - sq, -B + sq) / A; }
+  return t;
+}
+// 拧出来的那撮：扁锥面，开口的边参差不齐；局部坐标，sd 是哪一头
+float fan(vec3 O, vec3 D, float sd, out vec3 lp) {
+  lp = vec3(0);
+  O.x = sd * O.x - (WRAD.x * WRAP_GROW + .06) * .985; D.x *= sd;
+  vec3 k2 = vec3(-1., 1. / (FKY * FKY), 1. / (FKZ * FKZ));
+  float A = dot(D * D, k2), B = dot(O * D, k2), C = dot(O * O, k2), disc = B * B - A * C;
+  float t = -1.;
+  if (disc >= 0. && abs(A) > 1e-7) {
+    float sq = sqrt(disc), r0 = (-B - sq) / A, r1 = (-B + sq) / A;
+    for (int i = 0; i < 2; i++) {
+      float tc = i == 0 ? min(r0, r1) : max(r0, r1);
+      vec3 P = O + D * tc;
+      float th = atan(P.y / FKY, P.z / FKZ);
+      float edge = FL * (.82 + .1 * sin(th * 7. + sd * 2.) + .08 * vn(vec2(th * 5., sd * 9.)));
+      if (t < 0. && tc > 1e-3 && P.x >= 0. && P.x <= edge) { t = tc; lp = vec3(P.x / FL, th, sd); }
+    }
+  }
+  return t;
+}
+vec2 toScreen(vec3 X) {
+  vec3 v = X - uCam;
+  vec2 sc = vec2(dot(v, uCX), dot(v, uCY)) / dot(v, uCZ) * uFoc;
+  return (sc * uRes.y + uRes) * .5;
+}
+vec3 bgAt(vec2 fc) { return texture(uAccL, clamp(fc / uRes, vec2(0), vec2(1))).rgb; }
+// 玻璃纸一处的高光：褶子把窗反成一道道又细又亮的线
+vec3 filmRefl(vec3 n, vec3 rd, vec2 cq, float amp, float haze, out float F) {
+  float e = .02, h0 = crin(cq), hx = crin(cq + vec2(e, 0)), hy = crin(cq + vec2(0, e));
+  vec3 tA = normalize(cross(n, vec3(0, 1, .01))), tB = cross(n, tA);
+  vec3 nn = normalize(n + (tA * (hx - h0) + tB * (hy - h0)) / e * .16 * amp);
+  if (dot(nn, rd) > 0.) nn = -nn;
+  float c = clamp(dot(nn, -rd), 0., 1.);
+  F = .05 + .95 * pow(1. - c, 5.);
+  vec3 hv = normalize(uSun - rd);
+  float sp = pow(max(dot(nn, hv), 0.), 900.) * 60.;
+  return env(reflect(rd, nn), .02) * F + SUNC * sp * F + haze * h0 * (SKYC + SUNC * .2);
+}
+// 一条光线打在三颗糖上：rgb 是颜色，a 是打中的距离（没打中是 -1）
+vec4 wraps(vec3 ro, vec3 rd, float tScene) {
+  vec4 res = vec4(0, 0, 0, -1.);
+  float best = tScene;
+  // 常量上限，让编译器展开：D3D 上这段写成动态循环会被优化错（三颗糖只剩一条缝）
+  for (int k = 0; k < 3; k++) {
+    vec3 c = uWC[k].xyz, ex = vec3(cos(uWC[k].w), 0, sin(uWC[k].w));
+    mat3 F = mat3(ex, vec3(0, 1, 0), cross(ex, vec3(0, 1, 0)));
+    vec3 O = transpose(F) * (ro - c), D = transpose(F) * rd;
+    // 包围球挡掉大多数
+    float bq = dot(O, D), cq = dot(O, O) - 18.;
+    if (cq < 0. || (bq < 0. && bq * bq > cq)) {
+      vec3 rw = WRAD * WRAP_GROW + .06;
+      vec2 ts = ell(O, D, rw), tc = ell(O, D, WRAD);
+      vec3 lp0, lp1;
+      float f0 = fan(O, D, 1., lp0), f1 = fan(O, D, -1., lp1);
+      float tf = f0 > 0. && (f1 < 0. || f0 < f1) ? f0 : f1;
+      vec3 lpf = f0 > 0. && (f1 < 0. || f0 < f1) ? lp0 : lp1;
+      float tS = ts.x > 0. ? ts.x : 1e5, tF = tf > 0. ? tf : 1e5;
+      float tHit = min(tS, tF);
+      if (tHit < best) {
+        best = tHit;
+        vec3 col;
+        if (tF < tS) {
+          // 拧出来的那撮：一层皱巴巴的薄膜，透过去看见案板
+          vec3 P = O + D * tF;
+          vec3 g = vec3(-P.x, P.y / (FKY * FKY), P.z / (FKZ * FKZ));
+          vec3 n = normalize(F * g);
+          float Ff;
+          vec3 r = filmRefl(n, rd, vec2(lpf.y * 7. + lpf.x * 2.5 + 1.3 * vn(lpf.xy * 4.), lpf.x * 4.5 + lpf.z * 3.), 2.4, .1, Ff);
+          col = r + bgAt(toScreen(ro + rd * (tF + .6)) + (n.xz * 3.)) * (1. - Ff) * vec3(.86, .855, .84);
+        } else {
+          // 壳 → 糖芯 → 壳：前面一层膜的反光，中间是糖，按穿过的厚度吸收，背后的案板被糖折歪
+          vec3 Ps = O + D * tS;
+          vec3 ns = normalize(F * (Ps / (rw * rw)));
+          float gx = abs(Ps.x) / rw.x;
+          float Fs;
+          vec3 r = filmRefl(ns, rd, vec2(atan(Ps.y, Ps.z) * 3.2 + 2.2 * vn(Ps.xz * 1.1 + float(k)), Ps.x * 1.6 + float(k) * 3.), .9 + 1.6 * gx * gx, .03, Fs);
+          vec3 inner;
+          if (tc.x > 0.) {
+            vec3 Pc = O + D * tc.x;
+            vec3 nl = Pc / (WRAD * WRAD), nc = normalize(F * nl);
+            float cv = clamp(dot(nc, -rd), 0., 1.), Fc = .045 + .955 * pow(1. - cv, 5.);
+            vec3 r1 = refract(rd, nc, 1. / 1.5);
+            vec2 te = ell(transpose(F) * (ro + rd * tc.x - c), transpose(F) * r1, WRAD);
+            float L = max(te.y, 0.);
+            vec3 Pe = ro + rd * tc.x + r1 * L;
+            vec3 ne = normalize(F * ((transpose(F) * (Pe - c)) / (WRAD * WRAD)));
+            vec3 r2 = refract(r1, -ne, 1.5);
+            if (dot(r2, r2) < .01) r2 = reflect(r1, -ne);
+            vec3 T = exp(-uWS[k].xyz * L);
+            // 糖里聚起来的光：朝太阳那一侧的糖心发亮
+            vec3 glow = (1. - T) * T * 2.2 * max(dot(-nc, uSun), 0.) * vec3(1., .9, .8);
+            vec3 back = bgAt(toScreen(Pe + r2 * 2.5));
+            vec3 hv = normalize(uSun - rd);
+            inner = env(reflect(rd, nc), .01) * Fc + SUNC * pow(max(dot(nc, hv), 0.), 1500.) * 90. * Fc + (1. - Fc) * (T * back + glow);
+          } else {
+            inner = bgAt(toScreen(ro + rd * (ts.y + .4))) * .96;
+          }
+          col = r + (1. - Fs) * inner * vec3(.97, .965, .955);
+        }
+        res = vec4(any(isnan(col)) ? vec3(0) : col, best);
+      }
+    }
+  }
+  return res;
+}
+
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+void main() {
+  vec4 a = texelFetch(uAcc, ivec2(gl_FragCoord.xy), 0);
+  vec3 col = a.rgb;
+  if (uKOn > .5) {
+    vec2 sc = (2. * gl_FragCoord.xy - uRes) / uRes.y;
+    vec3 rd = normalize(uCX * sc.x + uCY * sc.y + uCZ * uFoc);
+    vec3 P = uCam + rd * a.a;
+    col *= 1. - .6 * knifeShadow(P + uSun * .05);
+    // 刀本身：四个子像素，边上不起锯齿
+  }
+  // 包着的糖和刀：四个子像素，边上不起锯齿
+  vec3 sum = vec3(0);
+  for (int i = 0; i < 4; i++) {
+    vec2 off = vec2(i == 0 || i == 3 ? .25 : -.25, i < 2 ? .25 : -.25) + vec2(.125 * float(i % 2 * 2 - 1), 0.);
+    vec2 s2 = (2. * (gl_FragCoord.xy + off) - uRes) / uRes.y;
+    vec3 r2 = normalize(uCX * s2.x + uCY * s2.y + uCZ * uFoc);
+    vec3 c2 = col;
+    vec4 w = wraps(uCam, r2, a.a);
+    float tw = a.a;
+    if (w.a > 0.) { c2 = w.rgb; tw = w.a; }
+    if (uKOn > .5) {
+      float t; vec3 lp, n;
+      int hit = knife(uCam, r2, t, lp, n);
+      if (hit > 0 && t < tw + .05) c2 = shadeKnife(hit, lp, n, r2);
+    }
+    sum += c2;
+  }
+  col = sum * .25;
+  col = aces(col * .74);
+  col = pow(col, vec3(1. / 2.2));
+  // 边角压暗一点点，像镜头
+  vec2 uv = gl_FragCoord.xy / uRes - .5;
+  col *= 1. - .38 * dot(uv * vec2(.9, 1.2), uv * vec2(.9, 1.2));
+  col += (h12(gl_FragCoord.xy) - .5) / 255.;
+  o = vec4(col, 1.);
+}
+</script>
+
+<script>
+/* 主图：着色器在后台编，编好画一帧再把画布淡进来；没有 WebGL2 就露出底下那张静态的画 */
+(() => {
+  const stage = document.getElementById('stage'), cv = document.getElementById('gl');
+  const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) { stage.dataset.still = ''; cv.removeAttribute('tabindex'); return; }
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pcx = gl.getExtension('KHR_parallel_shader_compile');
+  const VS = '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0., 1.); }';
+  const mk = fs => {
+    const p = gl.createProgram();
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+    sh(gl.VERTEX_SHADER, VS); p.fs = sh(gl.FRAGMENT_SHADER, fs);
+    gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    return p;
+  };
+  const src = id => document.getElementById(id).textContent.replace(/^\s+/, '');
+  // 公共段（求交、糖的材质）+ 各自的主函数：光照图、场景各一个程序，合成一个小程序
+  const common = '#version 300 es\n' + src('candy-common');
+  const P = { light: mk(common + src('light-fs')), scene: mk(common + src('scene-fs')), comp: mk(src('comp-fs')) };
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  /* ---- 截面图案：一朵五瓣樱花，两片叶子，白边勾线；照组合糖的做法“拉细”：
+     整体拧一点、各处鼓一点，边缘顺着拧的方向拖出尾巴，阈值随拉丝的细纹起伏，边就不是印上去那样齐 ---- */
+  const rnd = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const N = 512;
+  const pattern = (() => {
+    const R = rnd(29);
+    const layer = draw => {
+      const c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d');
+      g.setTransform(N / 2, 0, 0, N / 2, N / 2, N / 2);
+      g.fillStyle = g.strokeStyle = '#fff'; g.lineJoin = g.lineCap = 'round';
+      draw(g);
+      const d = g.getImageData(0, 0, N, N).data, out = new Float32Array(N * N);
+      for (let i = 0; i < N * N; i++) out[i] = d[i * 4] / 255;
+      return out;
+    };
+    // 花瓣朝 +x 画，再转到各自的角度；瓣尖有樱花的小缺口
+    const petalPath = (g, ang, s) => {
+      g.save(); g.rotate(ang); g.scale(s, s * (1 + (R() - .5) * .1));
+      g.beginPath();
+      g.moveTo(.08, 0);
+      g.bezierCurveTo(.19, .16, .5, .3, .68, .115);
+      g.quadraticCurveTo(.725, .05, .625, .0);
+      g.quadraticCurveTo(.725, -.05, .68, -.115);
+      g.bezierCurveTo(.5, -.3, .19, -.16, .08, 0);
+      g.closePath(); g.restore();
+    };
+    const angs = [0, 1, 2, 3, 4].map(i => -Math.PI / 2 + i * Math.PI * 2 / 5 + (R() - .5) * .08);
+    const sc = angs.map(() => .97 + R() * .07);
+    const leafPath = (g, ang) => {
+      g.save(); g.rotate(ang);
+      g.beginPath(); g.moveTo(.42, 0);
+      g.quadraticCurveTo(.6, .15, .78, 0); g.quadraticCurveTo(.6, -.15, .42, 0);
+      g.closePath(); g.restore();
+    };
+    const leafA = [Math.PI * .1 + .02, Math.PI * .9 - .02];
+    const pet = layer(g => angs.forEach((a, i) => { petalPath(g, a, sc[i]); g.fill(); }));
+    const leaf = layer(g => leafA.forEach(a => { leafPath(g, a); g.fill(); }));
+    const ctr = layer(g => {
+      g.beginPath();
+      for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = .125 + .014 * Math.sin(a * 5 + Math.PI / 2); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.fill();
+    });
+    const wht = layer(g => {
+      g.lineWidth = .042;
+      angs.forEach((a, i) => { petalPath(g, a, sc[i]); g.stroke(); });
+      g.lineWidth = .035; g.beginPath(); g.arc(0, 0, .13, 0, 7); g.stroke();
+      g.lineWidth = .03; leafA.forEach(a => { leafPath(g, a); g.stroke(); });
+      // 花瓣里的花蕊线：从花心放出去的五根白丝
+      g.lineWidth = .016;
+      angs.forEach(a => { g.beginPath(); g.moveTo(Math.cos(a) * .13, Math.sin(a) * .13); g.lineTo(Math.cos(a) * .3, Math.sin(a) * .3); g.stroke(); g.beginPath(); g.arc(Math.cos(a) * .31, Math.sin(a) * .31, .022, 0, 7); g.fill(); });
+      // 叶脉
+      g.lineWidth = .012; leafA.forEach(a => { g.beginPath(); g.moveTo(Math.cos(a) * .46, Math.sin(a) * .46); g.lineTo(Math.cos(a) * .74, Math.sin(a) * .74); g.stroke(); });
+    });
+    // 叠的先后：花心 > 白线 > 花瓣 > 叶子
+    const H = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy); const a = H(xi, yi), b = H(xi + 1, yi), c = H(xi, yi + 1), d = H(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    const samp = (arr, x, y) => {
+      const fx = (x + 1) * N / 2 - .5, fy = (y + 1) * N / 2 - .5;
+      const xi = Math.floor(fx), yi = Math.floor(fy);
+      if (xi < 0 || yi < 0 || xi >= N - 1 || yi >= N - 1) return 0;
+      const u = fx - xi, v = fy - yi, i = yi * N + xi;
+      return arr[i] * (1 - u) * (1 - v) + arr[i + 1] * u * (1 - v) + arr[i + N] * (1 - u) * v + arr[i + N + 1] * u * v;
+    };
+    const out = new Uint8Array(N * N * 4);
+    const W = [1, .72, .5, .32, .18], WS = W.reduce((s, w) => s + w, 0);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = (i + .5) / N * 2 - 1, y = (j + .5) / N * 2 - 1;
+      const r = Math.hypot(x, y);
+      if (r > .9) continue;
+      const th = Math.atan2(y, x);
+      const th2 = th + .2 * r * r + .07 * (vnoise(x * 2.3 + 3, y * 2.3) - .5);
+      const r2 = r * (1 + .06 * (vnoise(x * 2.1 + 11, y * 2.1 + 5) - .5));
+      const m = [0, 0, 0, 0];
+      for (let k = 0; k < 5; k++) {
+        const a = th2 + k * .03, sx = Math.cos(a) * r2 * 1.025, sy = Math.sin(a) * r2 * .975;
+        m[0] += W[k] * samp(pet, sx, sy); m[1] += W[k] * samp(leaf, sx, sy); m[2] += W[k] * samp(ctr, sx, sy); m[3] += W[k] * samp(wht, sx, sy);
+      }
+      // 拉丝的细纹让阈值一圈圈起伏：拖出来的尾巴是一缕一缕的
+      const st = vnoise(r * 44, th * 3) - .5;
+      const t = .5 + .34 * st;
+      const ss = v => { v /= WS; const e = Math.min(1, Math.max(0, (v - (t - .13)) / .26)); return e * e * (3 - 2 * e); };
+      const b = ss(m[2]), w = ss(m[3]) * (1 - b), p = ss(m[0]) * (1 - b) * (1 - w), l = ss(m[1]) * (1 - b) * (1 - w) * (1 - p);
+      const o2 = (j * N + i) * 4;
+      out[o2] = p * 255; out[o2 + 1] = l * 255; out[o2 + 2] = b * 255; out[o2 + 3] = w * 255;
+    }
+    return out;
+  })();
+  const patTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, patTex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, pattern);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  /* ---- 场景状态（单位厘米）：糖棒斜放，切口朝右前方；糖片平躺在切口前面 ---- */
+  const RR = 2.4, TH = .7, D = [Math.SQRT1_2, 0, Math.SQRT1_2], K = [Math.SQRT1_2, 0, -Math.SQRT1_2];
+  const LOG_END0 = [2, RR, 2], LOG_LEN0 = 22, MAXS = 14;
+  const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+  // 绕轴 k 转 φ（罗德里格斯公式）
+  const rot = (v, k, f) => { const c = Math.cos(f), s = Math.sin(f), kv = cross(k, v), kd = dot(k, v); return [0, 1, 2].map(i => v[i] * c + kv[i] * s + k[i] * kd * (1 - c)); };
+  const INIT = [[8.8, .2, .6], [6.4, 7.4, 2.1], [13.6, 4.6, 4.4], [.6, 9.4, 5.3]];
+  let logLen, slices;
+  const reset = () => {
+    logLen = LOG_LEN0;
+    slices = INIT.map(([x, z, s], i) => ({ x, z, vx: 0, vz: 0, ang: s, w: 0, state: 'rest', seed: i * 1.37 + .4 }));
+  };
+  reset();
+  const logEnd = () => LOG_END0;   // 切口一直在原处：切下去的是糖棒往前推出来的那一截（像推着糖棒切）
+  // 障碍：棒棒糖、三颗糖、糖棒（胶囊），糖片滑的时候绕着它们
+  // 三颗包着玻璃纸的糖：糖心（半高 0.98）、朝向角；糖的吸收系数：琥珀、红宝石、蓝莓
+  const WC = new Float32Array([15.5, .98, -9.5, .38, 22, .98, -2.5, 1.3, -21, .98, -4, -.55]);
+  const WS = new Float32Array([.1, .45, 1.6, 0, .2, 2.3, 1.7, 0, 1.9, 1.2, .2, 0]);
+  const OBST = [[-12.8, 8.2, 3.6], [15.5, -9.5, 2.3], [22, -2.5, 2.3], [-21, -4, 2.3]];
+
+  /* ---- 刀：平时悬在切口上方；鼠标在画面上时跟着指针走；点一下就去切 ---- */
+  const HOVER = 4.3;
+  const restKnife = () => add(add(logEnd(), D, .06), [0, 1, 0], RR + HOVER - RR);
+  const knife = { p: restKnife(), tgt: restKnife(), on: true };
+  let cut = null, fade = 0;
+  const cutPlane = () => add(logEnd(), D, .04);
+  const startCut = () => {
+    if (cut) return;
+    if (slices.length >= MAXS) { reset(); fade = 28; dirty = true; kick(); return; }
+    cut = { t: 0, from: knife.p.slice(), done: false };
+    kick();
+  };
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+  const stepCut = dt => {
+    cut.t += dt;
+    const t = cut.t, top = add(cutPlane(), [0, 1, 0], RR * 2 + .9 - RR), bot = add(cutPlane(), [0, 1, 0], -RR);
+    if (t < .16) { const e = ease(t / .16); knife.p = cut.from.map((v, i) => v + (top[i] - v) * e); }
+    else if (t < .25) { const e = Math.pow((t - .16) / .09, 2); knife.p = top.map((v, i) => v + (bot[i] - v) * e); }
+    else if (t < .33) knife.p = bot;
+    else if (t < .62) { const e = ease((t - .33) / .29); knife.p = bot.map((v, i) => v + (knife.tgt[i] - v) * e); }
+    else { cut = null; return; }
+    if (t >= .25 && !cut.done) {
+      cut.done = true;
+      // 切下一片：立着，靠刀那面朝着糖棒；被刀身一挤，往前倒
+      slices.push({ state: 'fall', phi: .2, w: 1.4, seed: Math.random() * 40, ang: 0, x: 0, z: 0, vx: 0, vz: 0 });
+    }
+  };
+  // 倒下：绕着糖片前面的底边转；重心在支点后面 φc 的地方，过了这个角就自己往前倒
+  const PHC = Math.atan2(TH / 2, RR);
+  const stepSlices = dt => {
+    let moving = false;
+    const E = logEnd(), pivot = add(add(E, D, TH + .04), [0, -RR, 0]);
+    for (const s of slices) {
+      if (s.state === 'fall') {
+        moving = true;
+        s.w += 327 * Math.sin(s.phi - PHC) * dt;
+        s.phi += s.w * dt;
+        if (s.phi >= Math.PI / 2) {
+          s.phi = Math.PI / 2; s.state = 'slide'; s.tb = 0;
+          // 落平：中心在支点前面 RR；顺着糖棒的方向滑出去，带一点偏
+          const c = add(pivot, D, RR);
+          s.x = c[0]; s.z = c[2];
+          const a = (Math.random() - .5) * .9, sp = 15 + Math.random() * 9;
+          const dir = rot(D, [0, 1, 0], a);
+          s.vx = dir[0] * sp; s.vz = dir[2] * sp; s.w = (Math.random() - .5) * 3;
+        }
+      }
+    }
+    // 平躺的糖片在案板上滑：摩擦减速，互相碰了推开，碰到糖棒、别的糖就弹回来
+    const flat = slices.filter(s => s.state !== 'fall');
+    for (const s of flat) {
+      const v = Math.hypot(s.vx, s.vz);
+      if (v > 0) { const nv = Math.max(0, v - 52 * dt); s.vx *= nv / v; s.vz *= nv / v; }
+      s.w *= Math.max(0, 1 - 4 * dt);
+      s.x += s.vx * dt; s.z += s.vz * dt; s.ang += s.w * dt;
+      if (s.state === 'slide') { s.tb += dt; if (nvOf(s) < .05 && s.tb > .15) { s.state = 'rest'; s.vx = s.vz = 0; } else moving = true; }
+    }
+    for (let i = 0; i < flat.length; i++) for (let j = i + 1; j < flat.length; j++) {
+      const a = flat[i], b = flat[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = 2 * RR + .05;
+      if (d < m && d > 1e-4) {
+        const nx = dx / d, nz = dz / d, push = (m - d) / 2;
+        a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+        const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+        if (rv < 0) { const j2 = -.6 * rv; a.vx -= nx * j2; a.vz -= nz * j2; b.vx += nx * j2; b.vz += nz * j2; }
+        for (const s of [a, b]) if (s.state === 'rest' && Math.hypot(s.vx, s.vz) > .5) { s.state = 'slide'; s.tb = 0; moving = true; }
+      }
+    }
+    const S0 = add(E, D, -logLen);
+    for (const s of flat) {
+      // 糖棒：胶囊，按到中轴线段（投在案板上）的距离推开
+      const rx = s.x - S0[0], rz = s.z - S0[2];
+      const tt = Math.max(0, Math.min(logLen, rx * D[0] + rz * D[2]));
+      const cx = S0[0] + D[0] * tt, cz = S0[2] + D[2] * tt;
+      let dx = s.x - cx, dz = s.z - cz, d = Math.hypot(dx, dz);
+      if (d < RR * 2 && d > 1e-4) { s.x = cx + dx / d * RR * 2; s.z = cz + dz / d * RR * 2; const vn = s.vx * dx / d + s.vz * dz / d; if (vn < 0) { s.vx -= 1.4 * vn * dx / d; s.vz -= 1.4 * vn * dz / d; } }
+      for (const [ox, oz, orr] of OBST) {
+        dx = s.x - ox; dz = s.z - oz; d = Math.hypot(dx, dz);
+        if (d < orr + RR && d > 1e-4) { s.x = ox + dx / d * (orr + RR); s.z = oz + dz / d * (orr + RR); const vn = s.vx * dx / d + s.vz * dz / d; if (vn < 0) { s.vx -= 1.4 * vn * dx / d; s.vz -= 1.4 * vn * dz / d; } }
+      }
+      s.x = Math.max(-36, Math.min(36, s.x)); s.z = Math.max(-20, Math.min(18, s.z));
+    }
+    return moving;
+  };
+  const nvOf = s => Math.hypot(s.vx, s.vz);
+
+  // 每片糖传给着色器：中心、截面 x 轴、轴向
+  const SC = new Float32Array(64), SU = new Float32Array(64), SA = new Float32Array(64);
+  const packSlices = () => {
+    const E = logEnd(), pivot = add(add(E, D, TH + .04), [0, -RR, 0]);
+    slices.forEach((s, i) => {
+      let c, a, u;
+      if (s.state === 'fall') {
+        const r0 = add([0, RR, 0], D, -TH / 2);
+        c = add(pivot, rot(r0, K, s.phi));
+        a = rot(D, K, s.phi); u = K;
+      } else {
+        c = [s.x, TH / 2, s.z]; a = [0, -1, 0];
+        u = rot(K, [0, 1, 0], s.ang);
+      }
+      SC.set([...c, 0], i * 4); SU.set([...u, s.seed], i * 4); SA.set([...a, TH / 2], i * 4);
+    });
+  };
+
+  /* ---- 相机：按画布的宽高比取景，宽屏看全景，竖屏凑近切口 ---- */
+  let cam = null;
+  const setCam = (w, h) => {
+    const asp = w / h;
+    const half = Math.max(11, Math.min(23.5, 12.6 * asp));
+    const T = asp > 1 ? [3.2, 0, .8] : [6.2, 0, 3.4];
+    const el = (asp > 1 ? 47 : 55) * Math.PI / 180, fovH = Math.tan(15 * Math.PI / 180);
+    const dist = half / (fovH * asp);
+    const Z = norm([0, -Math.sin(el), -Math.cos(el)]);
+    const pos = add(T, Z, -dist);
+    const X = norm(cross(Z, [0, 1, 0])), Y = cross(X, Z);
+    cam = { pos, X, Y, Z, foc: 1 / fovH };
+  };
+  const rayTo = (px, py) => {
+    const r = cv.getBoundingClientRect();
+    const sx = (2 * (px - r.left) - r.width) / r.height, sy = -(2 * (py - r.top) - r.height) / r.height;
+    return norm([0, 1, 2].map(i => cam.X[i] * sx + cam.Y[i] * sy + cam.Z[i] * cam.foc));
+  };
+
+  /* ---- 累加缓冲：两张半精度浮点图来回倒，alpha 里存主光线打到的距离，合成时拿来放刀的影子 ---- */
+  let W = 0, Hh = 0, tex = [], fbo = [], cur = 0, n = 0, dirty = true;
+  const pair = (w, h, filt, old) => {
+    if (old) { old.tex.forEach(t => gl.deleteTexture(t)); old.fbo.forEach(f => gl.deleteFramebuffer(f)); }
+    const o2 = { tex: [], fbo: [] };
+    for (let i = 0; i < 2; i++) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      o2.tex.push(t); o2.fbo.push(f);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return o2;
+  };
+  let acc = null;
+  const mkTarget = () => { acc = pair(W, Hh, gl.LINEAR, acc); tex = acc.tex; fbo = acc.fbo; };
+  // 光照图：铺满案板顶面，每厘米 20 个点，糖片在案板上的彩色光斑够细
+  const LM = [-40, -24, 80, 45], LMW = 1600, LMH = 900;
+  const lm = pair(LMW, LMH, gl.LINEAR, null);
+  let lcur = 0;
+  const resize = () => {
+    const r = cv.getBoundingClientRect();
+    let dpr = Math.min(devicePixelRatio || 1, 1.5);
+    if (r.width * r.height * dpr * dpr > 2.4e6) dpr = Math.sqrt(2.4e6 / (r.width * r.height));
+    const w = Math.max(2, Math.round(r.width * dpr)), h = Math.max(2, Math.round(r.height * dpr));
+    if (w === W && h === Hh) return;
+    W = cv.width = w; Hh = cv.height = h;
+    setCam(w, h); mkTarget(); n = 0; dirty = true;
+    if (!knife.follow) knife.p = knife.tgt = restKnife();
+  };
+
+  const U = {};
+  const loc = (p, name) => (U[p] = U[p] || {})[name] ?? (U[p][name] = gl.getUniformLocation(P[p], name));
+  // 太阳：从左后上方的窗户进来；每帧在日面里抖一下，几十帧累下来影子边是软的
+  const SUN = norm([-.52, .66, -.54]);
+  const sunJit = k => {
+    const a = k * 2.399, r = Math.sqrt((k % 32 + .5) / 32) * .022;
+    const X = norm(cross(SUN, [0, 1, 0])), Y = cross(X, SUN);
+    return norm(add(add(SUN, X, Math.cos(a) * r), Y, Math.sin(a) * r));
+  };
+  const setCamU = p => {
+    gl.uniform2f(loc(p, 'uRes'), W, Hh);
+    gl.uniform3fv(loc(p, 'uCam'), cam.pos); gl.uniform3fv(loc(p, 'uCX'), cam.X); gl.uniform3fv(loc(p, 'uCY'), cam.Y); gl.uniform3fv(loc(p, 'uCZ'), cam.Z);
+    gl.uniform1f(loc(p, 'uFoc'), cam.foc);
+  };
+  const setGeo = p => {
+    gl.uniform1i(loc(p, 'uNS'), slices.length); gl.uniform1i(loc(p, 'uK'), 7); gl.uniform1i(loc(p, 'uB'), 6);
+    gl.uniform1i(loc(p, 'uI1'), 1); gl.uniform1i(loc(p, 'uI2'), 2); gl.uniform1i(loc(p, 'uI3'), 3);
+    gl.uniform4fv(loc(p, 'uSC'), SC); gl.uniform4fv(loc(p, 'uSU'), SU); gl.uniform4fv(loc(p, 'uSA'), SA);
+    const E = logEnd(), c = add(E, D, -logLen / 2);
+    gl.uniform4f(loc(p, 'uLC'), c[0], c[1], c[2], logLen / 2);
+    gl.uniform4f(loc(p, 'uLA'), D[0], D[1], D[2], RR);
+    gl.uniform4f(loc(p, 'uLU'), K[0], K[1], K[2], 0);
+    gl.uniform4fv(loc(p, 'uLM'), LM);
+    gl.uniform4fv(loc(p, 'uWC'), WC); gl.uniform4fv(loc(p, 'uWS'), WS);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, patTex); gl.uniform1i(loc(p, 'uPat'), 0);
+  };
+  const drawLight = blend => {
+    const p = 'light', k = n;
+    gl.useProgram(P.light);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lm.fbo[lcur]);
+    gl.viewport(0, 0, LMW, LMH);
+    gl.uniform2f(loc(p, 'uRes'), LMW, LMH);
+    gl.uniform2f(loc(p, 'uJit'), ((k * .7548776662) % 1) - .5, ((k * .5698402910) % 1) - .5);
+    gl.uniform1f(loc(p, 'uBlend'), blend);
+    gl.uniform3fv(loc(p, 'uSun'), sunJit(k));
+    setGeo(p);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lm.tex[1 - lcur]); gl.uniform1i(loc(p, 'uPrev'), 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    lcur = 1 - lcur;
+  };
+  const drawScene = blend => {
+    packSlices();
+    drawLight(blend);
+    const p = 'scene';
+    gl.useProgram(P.scene);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[cur]);
+    gl.viewport(0, 0, W, Hh);
+    setCamU(p);
+    const k = n;
+    // 子像素抖动用 R2 序列，帧帧不重样
+    gl.uniform2f(loc(p, 'uJit'), ((k * .7548776662) % 1) - .5, ((k * .5698402910) % 1) - .5);
+    gl.uniform1f(loc(p, 'uSeed'), (k * .618034) % 1 * 50);
+    gl.uniform1f(loc(p, 'uBlend'), blend);
+    gl.uniform3fv(loc(p, 'uSun'), sunJit(k));
+    setGeo(p);
+    // 光圈 0.35 厘米，对焦在切口
+    const fd = dot(add(logEnd(), cam.pos, -1), cam.Z), la = k * 2.39996, lr = .35 * Math.sqrt(((k * .618034) % 1));
+    gl.uniform4f(loc(p, 'uLens'), 0, fd, 0, 0);
+    gl.uniform3fv(loc(p, 'uCamJ'), add(add(cam.pos, cam.X, Math.cos(la) * lr), cam.Y, Math.sin(la) * lr));
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, lm.tex[1 - lcur]); gl.uniform1i(loc(p, 'uLMap'), 2);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1 - cur]); gl.uniform1i(loc(p, 'uPrev'), 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    cur = 1 - cur;
+  };
+  const drawComp = () => {
+    const p = 'comp';
+    gl.useProgram(P.comp);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, Hh);
+    setCamU(p);
+    gl.uniform3fv(loc(p, 'uSun'), SUN);
+    gl.uniform3fv(loc(p, 'uKO'), knife.p);
+    gl.uniform3fv(loc(p, 'uKX'), K); gl.uniform3fv(loc(p, 'uKY'), [0, 1, 0]); gl.uniform3fv(loc(p, 'uKZ'), D);
+    gl.uniform1f(loc(p, 'uKOn'), knife.on ? 1 : 0);
+    gl.uniform4fv(loc(p, 'uWC'), WC); gl.uniform4fv(loc(p, 'uWS'), WS);
+    gl.uniform1i(loc(p, 'uI2'), 2); gl.uniform1i(loc(p, 'uI3'), 3);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1 - cur]); gl.uniform1i(loc(p, 'uAcc'), 1); gl.uniform1i(loc(p, 'uAccL'), 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+
+  /* ---- 循环：有东西在动就每帧算；静下来再累 40 帧收敛，然后停 ---- */
+  const CONV = 40;
+  let raf = 0, last = 0, visible = true, ready = false, knifeMoved = false;
+  const kick = () => { if (!raf && ready && visible) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+  function loop(now) {
+    raf = 0;
+    const dt = Math.min(.033, (now - last) / 1000); last = now;
+    let moving = false;
+    if (cut) { stepCut(dt); moving = true; }
+    if (slices.some(s => s.state !== 'rest')) { if (stepSlices(dt)) moving = true; else moving = true; }
+    // 刀跟指针：带一点阻尼，像手拿着
+    if (!cut) {
+      const dx = knife.tgt.map((v, i) => v - knife.p[i]), d = Math.hypot(...dx);
+      if (d > .002) { knife.p = knife.p.map((v, i) => v + dx[i] * Math.min(1, dt * 16)); knifeMoved = true; }
+    } else knifeMoved = true;
+    let drew = false;
+    if (moving || dirty) {
+      // 动的时候和上一帧对半混：静的地方照样平滑，动的糖片拖一点点影，像快门
+      drawScene(n === 0 ? 1 : fade > 0 ? .1 : .5);
+      if (fade > 0) fade--;
+      n = moving || fade > 0 ? 1 : 2; dirty = false; drew = true;
+    } else if (n < CONV) { n++; drawScene(1 / n); drew = true; }
+    if (drew || knifeMoved) { drawComp(); knifeMoved = false; }
+    const settling = moving || fade > 0 || n < CONV || cut || Math.hypot(...knife.tgt.map((v, i) => v - knife.p[i])) > .002;
+    if (settling && visible) raf = requestAnimationFrame(loop);
+  }
+
+  // 编译在后台；编好以后先画一帧再淡进来
+  const isDone = p => !pcx || gl.getProgramParameter(p, pcx.COMPLETION_STATUS_KHR);
+  const waitCompile = () => {
+    if (!isDone(P.light) || !isDone(P.scene) || !isDone(P.comp)) { requestAnimationFrame(waitCompile); return; }
+    for (const k of ['light', 'scene', 'comp']) if (!gl.getProgramParameter(P[k], gl.LINK_STATUS)) {
+      console.error(k, gl.getShaderInfoLog(P[k].fs) || gl.getProgramInfoLog(P[k]));
+      stage.dataset.still = ''; return;
+    }
+    resize();
+    drawScene(1); n = 1; dirty = false;
+    drawComp();
+    ready = true;
+    requestAnimationFrame(() => { cv.dataset.on = ''; dispatchEvent(new Event('candy-hero-ready')); });
+    kick();
+  };
+  waitCompile();
+  new ResizeObserver(() => { if (ready) { resize(); kick(); } }).observe(cv);
+  new IntersectionObserver(es => es.forEach(e => { visible = e.isIntersecting; if (visible) kick(); })).observe(stage);
+
+  /* ---- 指针就是刀 ---- */
+  const follow = e => {
+    const rd = rayTo(e.clientX, e.clientY);
+    if (rd[1] > -.02) return;
+    const t = (HOVER - cam.pos[1]) / rd[1];
+    knife.tgt = add(cam.pos, rd, t);
+    knife.follow = true;
+    kick();
+  };
+  cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') follow(e); });
+  cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { knife.follow = false; knife.tgt = restKnife(); kick(); } });
+  cv.addEventListener('pointerdown', e => {
+    if (!ready) return;
+    if (e.pointerType !== 'mouse') { knife.follow = false; knife.tgt = restKnife(); }
+    else follow(e);
+    if (REDUCED) { instantCut(); return; }
+    startCut();
+  });
+  cv.addEventListener('keydown', e => {
+    if (!ready || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    if (REDUCED) instantCut(); else startCut();
+  });
+  // 减少动态：不演刀落下、糖片倒下，直接多一片糖躺在切口前
+  const instantCut = () => {
+    if (slices.length >= MAXS) { reset(); dirty = true; kick(); return; }
+    const E = logEnd(), c = add(add(E, D, TH + RR + 2.5), K, (Math.random() - .5) * 4);
+    slices.push({ state: 'slide', tb: 1, x: c[0], z: c[2], vx: 0, vz: 0, w: 0, ang: Math.random() * 6, seed: Math.random() * 40 });
+    dirty = true; kick();
+  };
+  window.__candy = { startCut, get slices() { return slices; }, get n() { return n; } };
+})();
+</script>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head">
+    <h2 id="lib-h">元素库</h2>
+  </div>
+  <div class="grid">
+
+    <section class="spec" id="wrapper" data-part="wrap">
+      <header><h3>拧开糖纸领奖励</h3><span>Twist to Reveal</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="wrp" data-reward="满 39 减 6 元" data-note="今日 23:59 前可用">
+          <button class="wrp-c cgl" type="button" aria-expanded="false" aria-label="拧开糖纸"><canvas class="fx" data-cgl="wrap"></canvas></button>
+          <p class="wrp-r" aria-live="polite"><b class="wrp-v"></b><span class="wrp-n"></span></p>
+          <span class="wrp-h">拧开糖纸</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="jar" data-part="jar">
+      <header><h3>糖罐收集</h3><span>Candy Jar</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="jar" data-count="11" data-max="24">
+          <div class="jar-g cgl" role="img" aria-label="糖罐"><canvas class="fx" data-cgl="jar"></canvas></div>
+          <div class="jar-t">
+            <p class="jar-k"><b class="jar-n">11</b><span>/ <i class="jar-m">24</i> 颗</span></p>
+            <p class="jar-s">每天签到投一颗，集满一罐换一盒手工糖</p>
+            <button class="jar-b" type="button">投一颗</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="avatar" data-part="face">
+      <header><h3>切片头像</h3><span>Slice Avatar</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <figure class="fce"><span class="fce-a cgl" data-seed="3"><canvas class="fx" data-cgl="face"></canvas></span><figcaption>小满<small>糖坊主理人</small></figcaption></figure>
+        <figure class="fce"><span class="fce-a cgl" data-seed="11"><canvas class="fx" data-cgl="face"></canvas></span><figcaption>阿桃<small>拉糖师傅</small></figcaption></figure>
+        <figure class="fce"><span class="fce-a cgl" data-seed="26"><canvas class="fx" data-cgl="face"></canvas></span><figcaption>周可<small>熟客</small></figcaption></figure>
+      </div>
+    </section>
+
+    <section class="spec" id="loader" data-part="pop">
+      <header><h3>棒棒糖加载</h3><span>Lollipop Loader</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <span class="pop cgl" role="status" aria-label="加载中"><canvas class="fx" data-cgl="pop"></canvas></span>
+        <span class="pop-l"><span class="pop cgl pop-s" aria-hidden="true"><canvas class="fx" data-cgl="pop"></canvas></span>正在装盒…</span>
+      </div>
+    </section>
+
+    <section class="spec" id="progress" data-part="pull">
+      <header><h3>拉糖进度条</h3><span>Pulled Progress</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <div class="pul" data-value="64">
+          <p class="pul-h"><span>糖坯正在拉丝</span><b class="pul-v">64%</b></p>
+          <div class="pul-t cgl" role="progressbar" aria-label="拉糖进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="64"><canvas class="fx" data-cgl="pull"></canvas></div>
+          <p class="pul-f"><span>还需约 2 分钟</span><button class="pul-b" type="button">再拉一次</button></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="spec" id="button" data-part="btn">
+      <header><h3>硬糖按钮</h3><span>Hard Candy Button</span><span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg><svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg></button></span></header>
+      <div class="demo">
+        <button class="cbt cgl" type="button" data-tone="cherry"><canvas class="fx" data-cgl="btn"></canvas><span>立即兑换</span></button>
+        <button class="cbt cgl" type="button" data-tone="honey"><canvas class="fx" data-cgl="btn"></canvas><span>加入糖盒</span></button>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、样式、着色器和脚本，连同共用的渲染器）
+  (() => {
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const glsl = n => { const s = document.querySelector(`script[data-glsl="${n}"]`); return s ? `<script type="x-shader/x-fragment" data-glsl="${n}">\n${dedent(s.textContent)}\n</` + 'script>' : ''; };
+    const code = (part, raw) => {
+      const css = pick('style', ['candy-gl', part]);
+      const js = pick('script', ['candy-gl', part]);
+      const html = `<div class="candy-demo">\n${dedent(raw).replace(/^/gm, '  ')}\n</div>`;
+      const css2 = `${css}\n\n/* 演示用的底：和零件底下那块面同色，零件居中摆放 */\nbody { margin: 0; background: var(--candy-bg); }\n.candy-demo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 16px; min-height: 180px; padding: 28px; background: var(--candy-bg); }`;
+      return `<!-- HTML -->\n${html}\n\n<style>\n${css2}\n</style>\n\n${glsl('lib')}\n${glsl(part)}\n\n<script>\n${js}\n</` + 'script>\n';
+    };
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text; t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t); t.select();
+      const ok = document.execCommand('copy'); t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    window.__candyCode = code;   // 测试时用来取每一格的代码
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp._raw = raw;
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => { btn.classList.add('done'); clearTimeout(tm); tm = setTimeout(() => btn.classList.remove('done'), 1400); }, () => {});
+        });
+      });
+    });
+  })();
+</script>
+
+
+<script type="x-shader/x-fragment" data-glsl="lib">
+/* 元素库共用的 GLSL：噪声、影棚的环境光、一块顶视硬糖的着色。坐标是画布像素，y 朝上 */
+precision highp float;
+uniform vec2 uRes;
+uniform float uDpr, uT;
+uniform vec3 uBg;
+out vec4 o;
+#define PI 3.14159265
+float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+// 输出：只做伽马，底色原样出去，和零件外面的那块面接得上；高光到 1 为止
+vec3 outc(vec3 c) { return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+const vec3 LDIR = vec3(-.5, .58, .64);   // 光从左上方来（屏幕坐标，z 朝着看的人）
+// 影棚：左上一扇方窗，其余是暖白的墙；rough 越大窗的边越糊
+vec3 env(vec3 d, float rough) {
+  vec3 c = mix(vec3(.3, .27, .25), vec3(.95, .92, .88), smoothstep(-.6, .8, d.y));
+  vec2 q = d.xy / max(d.z, .05) - vec2(-.75, .85);
+  float sw = .04 + rough * 1.5;
+  float pane = smoothstep(.55 + sw, .55 - sw, abs(q.x)) * smoothstep(.42 + sw, .42 - sw, abs(q.y));
+  pane *= 1. - .9 * smoothstep(.03 + sw * .4, .01, abs(q.x)) * step(d.z, 2.);
+  return c + vec3(5.5, 5.4, 5.2) * pane * step(0., d.z);
+}
+// 一块硬糖（顶视）：d 是到轮廓的距离（像素，里面为负），g 是轮廓的外法向，w 是边上鼓起来的那一圈有多宽，
+// th 是糖最厚处（厘米，拿来算吸收），sig 吸收，milk 乳白的程度，under 是糖底下的颜色（底色、影子、透过来的光）
+vec3 hardCandy(float d, vec2 g, float w, float th, vec3 sig, float milk, vec3 milkC, vec3 under) {
+  float t = clamp(-d / w, 0., 1.);
+  float hp = sqrt(1. - (1. - t) * (1. - t));
+  float slope = (1. - t) / max(hp, .08);
+  vec3 n = normalize(vec3(g * slope * .9, 1.));
+  float thick = th * (.35 + .65 * hp) * 2.;
+  vec3 T = exp(-sig * thick);
+  float cv = n.z, F = .045 + .955 * pow(1. - cv, 5.);
+  vec3 R = reflect(vec3(0, 0, -1), n);
+  vec3 L = normalize(LDIR);
+  // 光从左上照进来，在糖里走一段，从右下那一侧的边上透出来：那一圈最亮最饱和
+  float back = max(dot(g, -L.xy), 0.) * smoothstep(1., .15, t);
+  vec3 glow = (1. - exp(-sig * .7)) * 0. + exp(-sig * .55) * back * 1.3;
+  vec3 scat = milkC * (1. - exp(-milk * milk * thick * 4.)) * (.55 + .5 * max(dot(n, L), 0.));
+  vec3 body = under * T * (1. - milk * milk * .9) + scat + glow * (1. - milk * .6);
+  float sp = pow(max(dot(R, L), 0.), 260.) * 5.;
+  return body * (1. - F) + env(R, .02) * F + sp;
+}
+</script>
+
+
+<script data-part="candy-gl">
+  /* 硬糖零件的渲染器：整页只开一个不显示的 WebGL2 画布，每个零件的 <canvas class="fx" data-cgl="…"> 轮流画进去再拷过来。
+     着色器 = 共用的 lib + 零件自己那段（<script data-glsl="零件名">）。滚出视口的不画；静着的画一次就停 */
+  const CandyGL = (() => {
+    const cv = document.createElement('canvas');
+    const gl = cv.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+    if (!gl) { document.documentElement.classList.add('no-cgl'); return null; }
+    const pcx = gl.getExtension('KHR_parallel_shader_compile');
+    const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const src = n => (document.querySelector(`script[data-glsl="${n}"]`) || {}).textContent || '';
+    const VS = '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0., 1.); }';
+    const progs = {};
+    // 页面上有主图时，等它画出第一帧再编这些着色器，免得和它抢 GPU
+    let go = !document.querySelector('.stage canvas');
+    if (!go) {
+      const start = () => { if (go) return; go = true; items.forEach(it => { it.p = prog(it.name); }); kick(); };
+      addEventListener('candy-hero-ready', start, { once: true });
+      setTimeout(start, 8000);
+    }
+    const prog = name => {
+      if (!go) return null;
+      if (progs[name]) return progs[name];
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      sh(gl.VERTEX_SHADER, VS); p.fs = sh(gl.FRAGMENT_SHADER, '#version 300 es\n' + src('lib') + '\n' + src(name));
+      gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+      p.loc = {};
+      return (progs[name] = p);
+    };
+    // 编译在后台：没编完之前不去查状态，免得主线程停下来等
+    const ready = p => {
+      if (p.ok !== undefined) return p.ok;
+      if (pcx && !gl.getProgramParameter(p, pcx.COMPLETION_STATUS_KHR)) return false;
+      p.ok = !!gl.getProgramParameter(p, gl.LINK_STATUS);
+      if (!p.ok) console.error(gl.getShaderInfoLog(p.fs) || gl.getProgramInfoLog(p));
+      return p.ok;
+    };
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const items = [];
+    const io = new IntersectionObserver(es => es.forEach(e => { e.target._vis = e.isIntersecting; if (e.isIntersecting) { e.target._cgl.dirty = true; kick(); } }), { rootMargin: '100px' });
+    const ro = new ResizeObserver(es => es.forEach(e => { if (e.target._cgl) { e.target._cgl.dirty = true; kick(); } }));
+    let raf = 0;
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    // --candy-bg 可以写成 #rgb、#rrggbb 或 rgb(...)；转成线性的颜色给着色器
+    const rgb = s => {
+      s = s.trim();
+      let m = [250, 246, 240];
+      if (s[0] === '#') { const h = s.length === 4 ? s.slice(1).split('').map(c => c + c).join('') : s.slice(1, 7); m = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+      else { const d = s.match(/[\d.]+/g); if (d && d.length >= 3) m = d.slice(0, 3).map(Number); }
+      return m.map(v => Math.pow(v / 255, 2.2));
+    };
+    // opts.u(t) 返回这一帧的 uniform：数 → float，2–4 个数的数组 → vec，Float32Array → vec4 数组；opts.anim() 为真就一直画
+    function add(c, name, opts = {}) {
+      const it = { c, name, opts, ctx: c.getContext('2d'), dirty: true, p: prog(name) };
+      c._cgl = it; items.push(it); io.observe(c); ro.observe(c);
+      kick();
+      return it;
+    }
+    function draw(it, now) {
+      const c = it.c, dpr = Math.min(devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(c.clientWidth * dpr)), h = Math.max(1, Math.round(c.clientHeight * dpr));
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
+      const p = it.p;
+      gl.useProgram(p);
+      gl.viewport(0, 0, w, h);
+      const L = n => p.loc[n] !== undefined ? p.loc[n] : (p.loc[n] = gl.getUniformLocation(p, n));
+      gl.uniform2f(L('uRes'), w, h); gl.uniform1f(L('uDpr'), dpr); gl.uniform1f(L('uT'), now / 1000);
+      gl.uniform3fv(L('uBg'), rgb(getComputedStyle(c).getPropertyValue('--candy-bg')));
+      const u = it.opts.u ? it.opts.u(now / 1000) : {};
+      for (const k in u) {
+        const v = u[k], l = L(k);
+        if (l === null) continue;
+        if (typeof v === 'number') gl.uniform1f(l, v);
+        else if (v instanceof Float32Array) gl.uniform4fv(l, v);
+        else if (k[0] === 'i') gl.uniform1i(l, v[0]);
+        else gl[`uniform${v.length}fv`](l, v);
+      }
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      it.ctx.clearRect(0, 0, w, h);
+      it.ctx.drawImage(cv, 0, cv.height - h, w, h, 0, 0, w, h);
+    }
+    function frame(now) {
+      raf = 0;
+      let again = false;
+      for (const it of items) {
+        if (!it.c._vis) continue;
+        if (!it.p || !ready(it.p)) { if (it.p && it.p.ok === undefined) again = true; continue; }
+        const anim = !REDUCED && it.opts.anim && it.opts.anim();
+        if (!it.dirty && !anim) continue;
+        draw(it, now);
+        it.dirty = false;
+        if (anim) again = true;
+      }
+      if (again) kick();
+    }
+    return { add, redraw: it => { it.dirty = true; kick(); }, reduced: REDUCED };
+  })();
+</script>
+
+<!-- 拧开糖纸领奖励 -->
+<script type="x-shader/x-fragment" data-glsl="wrap">
+/* 顶视：一颗樱桃红的硬糖，外面一层玻璃纸，两头拧成一撮。uOpen 0 → 1：拧结转着松开，糖纸摊成一张皱的方片 */
+uniform float uOpen;
+// 糖纸的外形：包着的时候是椭圆 + 两头的扇形撮；打开时是一张四角圆的方片
+float wrapSd(vec2 p, float s, float op) {
+  vec2 q = p / s;
+  float ell = (length(q / vec2(1.25, .82)) - 1.) * .82;
+  // 两头的撮：从拧结往外张开的扇形，边是一道道褶子
+  float side = sign(q.x);
+  vec2 f = vec2(abs(q.x) - 1.32, q.y);
+  float ang = atan(f.y, f.x);
+  float tw = (1. - op) * 3.;
+  float fan = max(length(f) - (.62 + .07 * sin(ang * 9. + tw * side + 1.)), abs(ang) - .78);
+  fan = max(fan, -f.x - .05);
+  float knot = length(f + vec2(.05, 0)) - .13;
+  float wrapped = min(min(ell, fan), knot);
+  vec2 bq = abs(q) - vec2(1.55, 1.05) * (.8 + .2 * op);
+  float sheet = length(max(bq, 0.)) + min(max(bq.x, bq.y), 0.) - .18 + .05 * (vn(q * 3.) - .5);
+  return mix(wrapped, sheet, smoothstep(.25, .85, op)) * s;
+}
+// 糖纸的起伏：撮里是从拧结放射出去的褶，壳上是往两头收的褶，打开以后是十字折痕加揉皱；都是低频的，免得闪
+float filmH(vec2 q, float op) {
+  float twist = (1. - op) * 2.4;
+  float r = length(vec2(abs(q.x) - 1.32, q.y));
+  float ang = atan(q.y, abs(q.x) - 1.32);
+  float inFan = smoothstep(1.15, 1.35, abs(q.x));
+  float pl = mix(sin(q.y * 6. + sin(q.x * 2.5) * 1.5 + q.x * 2.), sin(ang * 12. + twist * r * 4.), inFan);
+  float cr = abs(vn(q * 5.) - .5) + .4 * abs(vn(q * 9.) - .5);
+  float fold = smoothstep(.06, .0, abs(q.x)) + smoothstep(.06, .0, abs(q.y)) * .7;
+  return mix(abs(pl) * .8, .4 * fold, op) + cr * (.5 + .3 * op);
+}
+void main() {
+  vec2 p = gl_FragCoord.xy - uRes * .5;
+  float s = min(uRes.x / 4.3, uRes.y / 2.5);
+  float op = uOpen;
+  // 糖：一颗压扁的圆糖，打开后略往上抬一点，影子跟着变
+  float cs = s * .78;
+  float dc = (length(p / vec2(1.25, 1.)) - cs) * .9;
+  float e = 1.;
+  vec2 gc = normalize(vec2(length((p + vec2(e, 0)) / vec2(1.25, 1.)) - length((p - vec2(e, 0)) / vec2(1.25, 1.)), length((p + vec2(0, e)) / vec2(1.25, 1.)) - length((p - vec2(0, e)) / vec2(1.25, 1.))) + 1e-5);
+  // 底下：底色，糖和糖纸落下的影子；糖的影子里有透过来的红光
+  vec3 bg = uBg;
+  vec2 so = vec2(.14, -.2) * s;
+  float dcs = (length((p - so) / vec2(1.25, 1.)) - cs) * .9;
+  float sh = smoothstep(s * .35, -s * .2, dcs);
+  float caus = smoothstep(-s * .1, -s * .6, dcs);
+  vec3 cherry = vec3(.2, 2.3, 1.9);
+  vec3 under = bg * (1. - .55 * sh) + bg * exp(-cherry * .8) * caus * 1.6;
+  float dw = wrapSd(p, s, op);
+  float dws = wrapSd(p - so * .7, s, op);
+  under *= 1. - .12 * smoothstep(s * .2, -s * .2, dws) * (1. - op * .5);
+  vec3 col = under;
+  // 糖：里面拉了几道乳白的丝
+  if (dc < 1.5) {
+    vec2 q = p / cs;
+    float stripe = smoothstep(.55, .9, sin(q.x * 9. + q.y * 4. + vn(q * 3.) * 3.));
+    vec3 c = hardCandy(dc, gc, cs * .55, .9, cherry, .02 + .9 * stripe, vec3(1., .93, .93), under);
+    col = mix(c, col, smoothstep(-1., 1., dc));
+  }
+  // 玻璃纸：几乎透明，靠褶子上又细又亮的高光看出来；打开以后褶子摊平、变成一张皱纸
+  float aw = 1. - smoothstep(-1., 1., dw);
+  if (aw > 0.) {
+    // 褶子的高度场：在相邻两点上再算一次取差，得到法线（比屏幕导数稳，不出 2×2 的块）
+    float e = 1.2 / s;
+    vec2 q = p / s;
+    float h0 = filmH(q, op), hx = filmH(q + vec2(e, 0), op), hy = filmH(q + vec2(0, e), op);
+    vec3 n = normalize(vec3(-(hx - h0) / e * .1, -(hy - h0) / e * .1, 1.));
+    vec3 R = reflect(vec3(0, 0, -1), n);
+    float F = .05 + .95 * pow(1. - n.z, 5.);
+    float sp = pow(max(dot(R, normalize(LDIR)), 0.), 400.) * 5.;
+    vec3 film = env(R, .03) * F * 2. + sp + vec3(.05) * h0;
+    col = col * (1. - .1 * aw) + film * aw;
+    // 糖纸的边：一圈细细的亮线
+    col += smoothstep(1.5, 0., abs(dw + 1.)) * .25;
+  }
+  o = vec4(outc(col), 1.);
+}
+</script>
+<script data-part="wrap">
+  // 奖励写在 data-reward / data-note 上；点一下拧开（再点一下包回去）。拧开时发一个 candy-reveal 事件，产品里在这里记账
+  document.querySelectorAll('.wrp').forEach(w => {
+    const btn = w.querySelector('.wrp-c'), cv = w.querySelector('canvas');
+    w.querySelector('.wrp-v').textContent = w.dataset.reward || '';
+    w.querySelector('.wrp-n').textContent = w.dataset.note || '';
+    let op = 0, target = 0;
+    const it = CandyGL && CandyGL.add(cv, 'wrap', { u: () => ({ uOpen: op }), anim: () => Math.abs(op - target) > .002 });
+    let last = 0;
+    const step = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      op += (target - op) * Math.min(1, dt * 3.2);
+      if (Math.abs(op - target) < .002) op = target; else requestAnimationFrame(step);
+    };
+    btn.addEventListener('click', () => {
+      target = target ? 0 : 1;
+      btn.setAttribute('aria-expanded', target ? 'true' : 'false');
+      btn.setAttribute('aria-label', target ? '把糖纸包回去' : '拧开糖纸');
+      w.toggleAttribute('data-open', !!target);
+      if (target) w.dispatchEvent(new CustomEvent('candy-reveal', { bubbles: true, detail: { reward: w.dataset.reward } }));
+      if (CandyGL && CandyGL.reduced) op = target;
+      last = performance.now(); requestAnimationFrame(step);
+      if (it) CandyGL.redraw(it);
+    });
+  });
+</script>
+
+<!-- 糖罐收集 -->
+<script type="x-shader/x-fragment" data-glsl="jar">
+/* 正面看的玻璃罐：圆肩、宽口、一圈木盖。罐里的糖是一颗颗压扁的圆硬糖，位置由脚本里的小物理算好传进来 */
+uniform vec4 uC[40];      // 每颗糖：圆心 x, y（像素）、半径、颜色序号
+uniform float uN;
+float jarSd(vec2 p, vec2 h) {
+  // 罐身：圆角矩形；罐口收一点
+  vec2 q = abs(p - vec2(0, -h.y * .06)) - vec2(h.x * .86, h.y * .82);
+  float body = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - h.x * .22;
+  return body;
+}
+vec3 sigOf(float k) {
+  return k < .5 ? vec3(.2, 2.4, 2.) : k < 1.5 ? vec3(.08, .5, 1.8) : k < 2.5 ? vec3(1.6, .35, 1.1) : k < 3.5 ? vec3(1.5, 1.1, .18) : vec3(.15, 1.2, .5);
+}
+void main() {
+  vec2 p = gl_FragCoord.xy - uRes * .5;
+  vec2 hs = vec2(uRes.x * .4, uRes.y * .4);
+  vec3 bg = uBg;
+  float dj = jarSd(p, hs);
+  // 罐子落在台面上的影子
+  float sh = smoothstep(hs.x * .14, -hs.x * .3, jarSd(p - vec2(hs.x * .05, -hs.y * .05), hs)) * smoothstep(-hs.y * 1.2, -hs.y * .7, p.y);
+  vec3 col = bg * (1. - .25 * sh);
+  float inJar = 1. - smoothstep(-1., 1., dj);
+  // 罐里：先画糖（后面的被前面的压住），再盖一层玻璃
+  vec3 inside = bg * .93;
+  float glassW = hs.x * .05;
+  // 靠近罐壁的地方玻璃把里面的东西往中间挤一点
+  float squeeze = 1. + .06 * smoothstep(-glassW * 4., 0., dj);
+  vec2 pc = p / squeeze;
+  int n = int(uN);
+  for (int i = 0; i < 40; i++) {
+    if (i >= n) break;
+    vec4 c = uC[i];
+    vec2 d2 = pc - c.xy;
+    float d = length(d2 / vec2(1., .8)) - c.z;
+    if (d < 1.5) {
+      vec2 g = normalize(d2 / vec2(1., .64) + 1e-4);
+      // 糖背后接触的阴影
+      vec3 cc = hardCandy(d, g, c.z * .7, .7, sigOf(c.w), .02 + .8 * step(4.5, c.w), vec3(1., .95, .9), inside);
+      // 有一半的糖带两道白条纹
+      float strp = step(.5, fract(c.w * 7.31)) * smoothstep(.6, .9, sin((d2.x + d2.y) / c.z * 5.));
+      cc = mix(cc, vec3(.9, .87, .84) * (.7 + .4 * max(dot(normalize(vec3(g, 1.)), normalize(LDIR)), 0.)), strp * smoothstep(0., -c.z * .3, d) * .8);
+      inside = mix(cc, inside, smoothstep(-1., 1., d));
+    } else {
+      // 糖挨着别的糖投下的一点暗
+      inside *= 1. - .25 * smoothstep(c.z * .5, 0., d);
+    }
+  }
+  // 玻璃：罐壁两侧发暗发绿（看到的是一层厚玻璃的侧面），竖着两道窗的反光
+  float edge = smoothstep(-glassW * 1.6, 0., dj);
+  vec3 glass = inside * mix(vec3(.97, .99, .98), vec3(.62, .72, .7), edge);
+  float xr = p.x / hs.x;
+  float hl = smoothstep(.06, .0, abs(xr + .58)) * .9 + smoothstep(.025, .0, abs(xr + .44)) * .5 + smoothstep(.05, .0, abs(xr - .66)) * .3;
+  hl *= smoothstep(-hs.y * .9, -hs.y * .5, p.y) * smoothstep(hs.y * .8, hs.y * .4, p.y);
+  glass += vec3(1.6) * hl + smoothstep(1.5, 0., abs(dj + 1.)) * .35;
+  col = mix(col, glass, inJar);
+  // 罐口和木盖
+  vec2 lq = p - vec2(0, hs.y * .86);
+  vec2 lb = abs(lq) - vec2(hs.x * .78, hs.y * .1);
+  float dl = length(max(lb, 0.)) + min(max(lb.x, lb.y), 0.) - hs.y * .03;
+  if (dl < 1.5) {
+    float yy = lq.y / (hs.y * .13);
+    vec3 wood = lin(vec3(.66, .47, .3)) * (.85 + .25 * vn(vec2(lq.x * .02, lq.y * .4)) ) * (1. - .15 * sin(lq.x * .15 + vn(lq * .05) * 4.));
+    wood *= .65 + .5 * smoothstep(-1., .8, yy) - .3 * smoothstep(.5, 1., abs(yy));
+    col = mix(wood, col, smoothstep(-1., 1., dl));
+  }
+  o = vec4(outc(col), 1.);
+}
+</script>
+<script data-part="jar">
+  // data-count 是已经集到几颗，data-max 是一罐几颗。点“投一颗”加一颗，集满了按钮变灰；产品里改 data-count 也会跟着重排
+  document.querySelectorAll('.jar').forEach(j => {
+    const cv = j.querySelector('canvas'), btn = j.querySelector('.jar-b');
+    const nEl = j.querySelector('.jar-n'), mEl = j.querySelector('.jar-m');
+    const max = Math.min(40, +j.dataset.max || 24);
+    let count = Math.min(max, +j.dataset.count || 0);
+    mEl.textContent = max;
+    const C = new Float32Array(160);
+    let balls = [], W = 0, H = 0, moving = false;
+    const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    // 罐里的小物理：重力、互相顶住、罐壁挡住
+    const box = () => { const w = cv.clientWidth, h = cv.clientHeight; return { hw: w * .4 * 1.02, bot: -h * .4 * .99, top: h * .4 * .6 }; };
+    const spawn = (i, drop) => {
+      const w = cv.clientWidth, r = w * (.075 + .02 * rnd(i));
+      const b = box();
+      return { x: (rnd(i + 9) - .5) * b.hw, y: drop ? b.top + r : b.bot + r + (i % 6) * r * 1.6 + rnd(i + 3) * r, vx: 0, vy: 0, r, k: Math.floor(rnd(i + 5) * 5) + (i % 7 === 3 ? 5 : 0) };
+    };
+    const settle = steps => {
+      const b = box();
+      moving = false;
+      for (let s = 0; s < steps; s++) {
+        for (const o of balls) { o.vy -= 1400 / 120 / 120 * 60; o.x += o.vx / 120; o.y += o.vy / 120; }
+        for (let a = 0; a < balls.length; a++) for (let c = a + 1; c < balls.length; c++) {
+          const A = balls[a], B = balls[c], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), m = (A.r + B.r) * .92;
+          if (d < m && d > 1e-3) { const nx = dx / d, ny = dy / d, push = (m - d) / 2; A.x -= nx * push; A.y -= ny * push; B.x += nx * push; B.y += ny * push; const rv = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny; if (rv < 0) { const im = -rv * .6; A.vx -= nx * im; A.vy -= ny * im; B.vx += nx * im; B.vy += ny * im; } }
+        }
+        for (const o of balls) {
+          if (o.y - o.r * .8 < b.bot) { o.y = b.bot + o.r * .8; o.vy *= -.25; o.vx *= .8; }
+          if (o.x - o.r < -b.hw) { o.x = -b.hw + o.r; o.vx *= -.3; }
+          if (o.x + o.r > b.hw) { o.x = b.hw - o.r; o.vx *= -.3; }
+          o.vx *= .995;
+        }
+      }
+      for (const o of balls) if (Math.hypot(o.vx, o.vy) > 8) moving = true;
+    };
+    const pack = () => {
+      const dpr = cv.width / Math.max(1, cv.clientWidth);
+      balls.forEach((o, i) => C.set([o.x * dpr, o.y * dpr, o.r * dpr, o.k], i * 4));
+    };
+    const layout = () => {
+      if (cv.clientWidth === W && cv.clientHeight === H) return;
+      W = cv.clientWidth; H = cv.clientHeight;
+      balls = Array.from({ length: count }, (_, i) => spawn(i, false));
+      settle(600);
+    };
+    const it = CandyGL && CandyGL.add(cv, 'jar', {
+      u: () => { layout(); if (moving) settle(2); pack(); return { uC: C, uN: balls.length }; },
+      anim: () => moving,
+    });
+    const show = () => { nEl.textContent = count; btn.disabled = count >= max; btn.textContent = count >= max ? '已集满' : '投一颗'; };
+    show();
+    btn.addEventListener('click', () => {
+      if (count >= max) return;
+      count++; j.dataset.count = count; show();
+      const b = spawn(count - 1, true);
+      b.vx = (rnd(count) - .5) * 60;
+      balls.push(b);
+      if (CandyGL && CandyGL.reduced) settle(600);
+      moving = true;
+      if (it) CandyGL.redraw(it);
+    });
+    new MutationObserver(() => { const c = Math.min(max, +j.dataset.count || 0); if (c !== count) { count = c; W = 0; show(); if (it) CandyGL.redraw(it); } }).observe(j, { attributes: true, attributeFilter: ['data-count'] });
+  });
+</script>
+
+<!-- 切片头像 -->
+<script type="x-shader/x-fragment" data-glsl="face">
+/* 一片组合糖（正对着看）：外圈一层樱桃红，里面乳白的底上拼着一张脸。各色糖坯拼好再拉细，所以每条边都有一点歪、一点拖尾 */
+uniform float uSeed;
+float hs(float k) { return fract(sin(uSeed * 12.9898 + k * 78.233) * 43758.5453); }
+void main() {
+  vec2 p = gl_FragCoord.xy - uRes * .5;
+  float R = min(uRes.x, uRes.y) * .41;
+  vec3 bg = uBg;
+  // 片子投在下面的影子，里面带一点红光
+  float dsh = length(p - vec2(R * .06, -R * .09)) - R;
+  vec3 col = bg * (1. - .32 * smoothstep(R * .16, -R * .2, dsh)) + bg * vec3(.5, .05, .08) * smoothstep(0., -R * .5, dsh) * .5;
+  float d = length(p) - R;
+  if (d < 1.5) {
+    vec2 q = p / R;
+    // 拉糖的变形：整体拧一点，边上拖出尾巴
+    float r = length(q), a = atan(q.y, q.x);
+    a += .12 * r * r + .05 * (vn(q * 2.5 + uSeed) - .5);
+    r *= 1. + .04 * (vn(q * 3. + uSeed * 3.) - .5);
+    vec2 w = vec2(cos(a), sin(a)) * r;
+    float tail = (vn(vec2(r * 40., a * 3.)) - .5) * .05;
+    // 配色：按种子挑头发、脸、腮红
+    vec3 hairS = hs(1.) < .33 ? vec3(1.6, 1.9, 2.2) : hs(1.) < .66 ? vec3(.5, 1.4, 2.4) : vec3(2.2, 1.6, .6);
+    float hairStyle = hs(2.);
+    // 脸：一个椭圆，下巴略尖
+    vec2 fq = (w - vec2(0, -.1)) / vec2(.6, .64);
+    float face = length(fq + vec2(0, fq.y < 0. ? fq.y * .12 : 0.)) - 1. + tail;
+    // 头发：盖住上半，刘海按种子：齐刘海 / 中分 / 丸子头
+    float bang = hairStyle < .33 ? w.y - .1 - .035 * sin(w.x * 16.) : hairStyle < .66 ? w.y - .06 - .35 * abs(w.x) : w.y - .16;
+    float hair = max(length((w - vec2(0, .0)) / vec2(.72, .74)) - 1., -bang) + tail;
+    float bun = hairStyle >= .66 ? length(w - vec2(0, .7)) - .17 + tail : 1.;
+    hair = min(hair, bun);
+    float eyeY = -.05, eyeX = .22 + .03 * hs(3.);
+    float eyes = min(length((w - vec2(-eyeX, eyeY)) / vec2(1., 1.3)) - .075, length((w - vec2(eyeX, eyeY)) / vec2(1., 1.3)) - .075) + tail * .3;
+    float cheek = min(length(w - vec2(-.36, -.25)), length(w - vec2(.36, -.25))) - .095 + tail * .5;
+    float mouth = max(abs(length(w - vec2(0, -.17)) - .15) - .026, w.y + .22) + tail * .3;
+    if (hs(4.) > .5) mouth = length((w - vec2(0, -.34)) / vec2(1.3, .8)) - .06 + tail * .3;
+    float ring = abs(r - .87) - .02;
+    float rim = r - .89;
+    // 截面的糖：乳白底，红皮，各块颜色；吸收、乳白按块取
+    float e = .012;
+    vec3 sig = vec3(.06, .07, .1); float milk = .85; vec3 milkC = vec3(1., .97, .94);
+    float mFace = smoothstep(e, -e, face), mHair = smoothstep(e, -e, hair), mEye = smoothstep(e, -e, eyes), mCh = smoothstep(e, -e, cheek), mMo = smoothstep(e, -e, mouth);
+    milkC = mix(milkC, lin(vec3(1., .86, .74)), mFace); milk = mix(milk, .75, mFace);
+    sig = mix(sig, hairS, mHair); milk = mix(milk, .12, mHair); milkC = mix(milkC, exp(-hairS * .5), mHair);
+    milkC = mix(milkC, lin(vec3(.95, .55, .58)), mCh * mFace); milk = mix(milk, .55, mCh * mFace);
+    sig = mix(sig, vec3(3.), mEye); milk = mix(milk, .0, mEye);
+    sig = mix(sig, vec3(.3, 3., 2.5), mMo); milk = mix(milk, .15, mMo);
+    float mRim = smoothstep(-e, e, rim);
+    sig = mix(sig, vec3(.2, 2.6, 2.1), mRim); milk = mix(milk, .05, mRim);
+    milk = mix(milk, .95, smoothstep(e, -e, ring) * (1. - mRim));
+    vec2 g = normalize(p + 1e-4);
+    vec3 under = bg * .95;
+    vec3 c = hardCandy(d, g, R * .12, .35, sig, milk, milkC, under);
+    // 刀切面：顺着下刀方向的细刀痕，糖粉，气泡
+    float scr = vn(vec2(q.y * 70., q.x * 2. + uSeed)) * vn(vec2(q.y * 160., q.x * 5.));
+    c += vec3(.05) * smoothstep(.35, .7, scr);
+    vec2 cell = floor(q * 9.); vec2 fc = fract(q * 9.) - .5 - (vec2(h12(cell + uSeed), h12(cell + 7.)) - .5) * .6;
+    float br = .08 + .12 * h12(cell + 3.);
+    float bub = step(h12(cell * 1.7 + uSeed), .25) * smoothstep(br, br * .6, length(fc)) * smoothstep(br * .3, br * .7, length(fc));
+    c = mix(c, c * .75 + .25, bub * .6);
+    float dust = step(.93, h12(floor(p / uDpr * .9) + uSeed)) * smoothstep(.2, .9, vn(q * 3. + uSeed));
+    c = mix(c, vec3(.95), dust * .7);
+    // 边上的崩口：沿圆周一块块发白、往外歪
+    float an = atan(q.y, q.x) / 6.2832 + .5, cid = floor(an * 26.);
+    float chip = step(h12(vec2(cid, uSeed)), .3) * smoothstep(.93 - .05 * h12(vec2(cid, 2.)), .97, length(q)) * sin(fract(an * 26.) * PI);
+    c = mix(c, c * .7 + .35, chip * .7);
+    col = mix(c, col, smoothstep(-1., 1., d));
+  }
+  o = vec4(outc(col), 1.);
+}
+</script>
+<script data-part="face">
+  // 每个头像按 data-seed 拼一张脸；产品里拿用户 id 算一个数放进去，同一个人每次都是同一张脸
+  document.querySelectorAll('.fce-a').forEach(a => {
+    const seed = +a.dataset.seed || 1;
+    if (CandyGL) CandyGL.add(a.querySelector('canvas'), 'face', { u: () => ({ uSeed: seed }) });
+  });
+</script>
+
+<!-- 棒棒糖加载 -->
+<script type="x-shader/x-fragment" data-glsl="pop">
+/* 一支棒棒糖：糖盘是两股螺旋（樱桃红、乳白），中间夹一道橙；转的是糖，光不动，高光就停在左上 */
+void main() {
+  vec2 p = gl_FragCoord.xy - vec2(uRes.x * .5, uRes.y * .62);
+  float R = min(uRes.x * .38, uRes.y * .32);
+  vec3 bg = uBg;
+  // 纸棍：从糖盘底下伸出来，白卡纸，有一点圆柱的明暗
+  float sw = R * .1;
+  vec2 sq = p - vec2(0., -R * 1.25);
+  float stick = max(abs(sq.x) - sw, abs(sq.y) - R * .95);
+  float dsh = length(p - vec2(R * .07, -R * .1)) - R;
+  vec3 col = bg * (1. - .3 * smoothstep(R * .16, -R * .2, min(dsh, max(abs(sq.x - R * .06) - sw, abs(sq.y + R * .1) - R * .95))));
+  col += bg * vec3(.6, .1, .05) * smoothstep(0., -R * .6, dsh) * .35;
+  if (stick < 1.) {
+    float x = sq.x / sw;
+    vec3 paper = vec3(.86, .85, .82) * (.55 + .5 * sqrt(max(0., 1. - x * x)) + .15 * x * -1.);
+    col = mix(paper, col, smoothstep(-1., 1., stick));
+  }
+  float d = length(p) - R;
+  if (d < 1.5) {
+    float ang = atan(p.y, p.x) + uT * 2.6, r = length(p) / R;
+    float s = fract(ang / (2. * PI) * 2. - r * 1.35 + .04 * vn(p / R * 5.));
+    float red = smoothstep(.0, .02, s) * smoothstep(.36, .34, s);
+    float wht = smoothstep(.37, .39, s) * smoothstep(.55, .53, s);
+    float org = smoothstep(.56, .58, s) * smoothstep(.8, .78, s);
+    vec3 sig = vec3(.04, .12, .35); float milk = .03;
+    sig = mix(sig, vec3(.22, 2.8, 2.3), red); milk = mix(milk, .12, red);
+    sig = mix(sig, vec3(.06), wht); milk = mix(milk, .95, wht);
+    sig = mix(sig, vec3(.04, .7, 2.6), org); milk = mix(milk, .25, org);
+    vec3 c = hardCandy(d, normalize(p + 1e-4), R * .5, .55, sig, milk, vec3(1., .96, .93), bg * .96);
+    col = mix(c, col, smoothstep(-1., 1., d));
+  }
+  o = vec4(outc(col), 1.);
+}
+</script>
+<script data-part="pop">
+  // 放在哪里都行：用的时候显示，加载完把整个 .pop 拿掉
+  document.querySelectorAll('.pop').forEach(p => { if (CandyGL) CandyGL.add(p.querySelector('canvas'), 'pop', { anim: () => p.isConnected }); });
+</script>
+
+<!-- 拉糖进度条 -->
+<script type="x-shader/x-fragment" data-glsl="pull">
+/* 一道压在台面上的浅槽，糖条从左边拉进来：粗细按拉伸变，螺旋条纹跟着被拉开、慢慢拧 */
+uniform float uV;      // 进度 0–1
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  float H = uRes.y, r0 = H * .36, x0 = r0 * 1.1, x1 = mix(x0, uRes.x - r0 * .6, uV);
+  float yc = H * .5;
+  vec3 bg = uBg;
+  // 槽：一道浅浅的凹痕，上沿暗、下沿亮
+  float gy = (p.y - yc) / (H * .44);
+  float groove = smoothstep(1., .9, abs(gy)) * step(r0 * .5, p.x) * step(p.x, uRes.x - r0 * .5);
+  vec3 col = bg * (1. - .06 * groove - .1 * groove * smoothstep(.2, 1., gy) + .05 * groove * smoothstep(-.2, -1., gy));
+  // 糖条的半径：根部粗，往前慢慢细，最后一小段拉成尖
+  float u = clamp((p.x - x0) / max(x1 - x0, 1.), 0., 1.);
+  float tipL = min(r0 * 3., (x1 - x0) * .4);
+  float tip = smoothstep(x1, x1 - tipL, p.x);
+  float rad = r0 * mix(1., .72, u) * (.18 + .82 * sqrt(tip));
+  rad *= step(x0 - r0, p.x) * step(p.x, x1);
+  // 根部收成圆头
+  rad = p.x < x0 ? sqrt(max(r0 * r0 - (x0 - p.x) * (x0 - p.x), 0.)) : rad;
+  float dy = p.y - yc;
+  // 影子：往右下偏一点，里面透一点红
+  float sdy = dy + r0 * .25, shR = rad * 1.05;
+  col *= 1. - .3 * smoothstep(shR + r0 * .5, shR - r0 * .3, abs(sdy)) * step(1., rad);
+  float d = abs(dy) - rad;
+  if (d < 1.5 && rad > .5) {
+    float yy = clamp(dy / rad, -1., 1.);
+    // 螺纹：沿着条走的斜纹，被拉长的地方纹距变大
+    float stretch = mix(1., 2.4, u * u);
+    float phase = (p.x - x0) / (r0 * 2.2 * stretch) + asin(yy) / PI * .9 - uT * .25;
+    float s = fract(phase);
+    float red = smoothstep(.02, .06, s) * smoothstep(.42, .38, s);
+    float wht = smoothstep(.5, .54, s) * smoothstep(.66, .62, s);
+    float mint = smoothstep(.72, .76, s) * smoothstep(.9, .86, s);
+    vec3 sig = vec3(.05, .16, .45); float milk = .05;
+    sig = mix(sig, vec3(.22, 2.8, 2.3), red); milk = mix(milk, .1, red);
+    sig = mix(sig, vec3(.06), wht); milk = mix(milk, .95, wht);
+    sig = mix(sig, vec3(1.6, .3, 1.), mint); milk = mix(milk, .2, mint);
+    // 拉丝：顺着条的细亮丝
+    milk += .2 * smoothstep(.75, 1., sin((p.y - yc) / max(rad, 1.) * 26. + vn(vec2(p.x * .03, 0.)) * 6.)) * u;
+    vec2 g = vec2(0., sign(dy));
+    vec3 c = hardCandy(d, g, max(rad, 1.), .45, sig, milk, vec3(1., .96, .93), bg * .95);
+    col = mix(c, col, smoothstep(-1., 1., d));
+  }
+  o = vec4(outc(col), 1.);
+}
+</script>
+<script data-part="pull">
+  // 进度写在 data-value（0–100）；改它就跟着拉到那里。演示里“再拉一次”从 0 拉回去
+  document.querySelectorAll('.pul').forEach(b => {
+    const t = b.querySelector('.pul-t'), vEl = b.querySelector('.pul-v'), btn = b.querySelector('.pul-b');
+    let v = 0, target = Math.min(100, Math.max(0, +b.dataset.value || 0)) / 100, last = 0;
+    const it = CandyGL && CandyGL.add(t.querySelector('canvas'), 'pull', { u: () => ({ uV: v }), anim: () => true });
+    const step = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      v += (target - v) * Math.min(1, dt * 2.2);
+      if (Math.abs(v - target) < .001) v = target; else requestAnimationFrame(step);
+      const pc = Math.round(v * 100);
+      vEl.textContent = pc + '%'; t.setAttribute('aria-valuenow', pc);
+    };
+    const go = () => { if (CandyGL && CandyGL.reduced) { v = target; step(performance.now()); } else { last = performance.now(); requestAnimationFrame(step); } };
+    go();
+    btn.addEventListener('click', () => { v = 0; go(); });
+    new MutationObserver(() => { target = Math.min(100, Math.max(0, +b.dataset.value || 0)) / 100; go(); }).observe(b, { attributes: true, attributeFilter: ['data-value'] });
+  });
+</script>
+
+<!-- 硬糖按钮 -->
+<script type="x-shader/x-fragment" data-glsl="btn">
+/* 一块胶囊形的硬糖：樱桃红或蜂蜜色；里面拉着几道斜的乳白丝。按下去整块往下沉 1 像素，影子收小，高光往下走 */
+uniform float uPress, uHover, uTone;
+void main() {
+  vec2 p = gl_FragCoord.xy - uRes * .5;
+  float pr = uPress;
+  vec2 hs = uRes * .5 - vec2(4., 5.) * uDpr;
+  p.y += pr * uDpr * 1.2;
+  vec2 q = abs(p) - vec2(hs.x - hs.y, 0.);
+  float d = length(max(q, 0.)) - hs.y;
+  vec2 g = normalize(vec2(p.x > 0. ? max(q.x, 0.) : -max(q.x, 0.), p.y) + 1e-4);
+  vec3 bg = uBg;
+  vec3 sig = uTone < .5 ? vec3(.2, 2.5, 2.1) : vec3(.06, .5, 1.7);
+  vec2 sp0 = gl_FragCoord.xy - uRes * .5 - vec2(0., -mix(3., 1.5, pr) * uDpr);
+  vec2 sq = abs(sp0) - vec2(hs.x - hs.y, 0.);
+  float ds = length(max(sq, 0.)) - hs.y;
+  vec3 col = bg * (1. - .3 * smoothstep(mix(6., 3., pr) * uDpr, -4. * uDpr, ds)) + bg * exp(-sig * .6) * smoothstep(0., -hs.y * .6, ds) * .25;
+  if (d < 1.5) {
+    float st = smoothstep(.9, .99, sin((p.x * .55 + p.y) / hs.y * 3. + vn(p / hs.y * 2.) * 2.)) * .55;
+    vec3 s2 = sig * (1. + .35 * pr);
+    vec3 c = hardCandy(d, g, hs.y * 1.1, .55, s2, .02 + .8 * st, vec3(1., .95, .9), bg * .96);
+    // 悬停时窗的反光更亮；按下去高光滑到下半
+    float hl = smoothstep(.9, .0, length((p - vec2(-hs.x * .35, hs.y * mix(.45, -.1, pr))) / vec2(hs.x * .5, hs.y * .22)));
+    c += vec3(.5, .48, .45) * hl * (.35 + .4 * uHover) * (1. - pr * .4);
+    col = mix(c, col, smoothstep(-1., 1., d));
+  }
+  o = vec4(outc(col), 1.);
+}
+</script>
+<script data-part="btn">
+  // 两种糖：data-tone="cherry" 樱桃红，"honey" 蜂蜜色。按下、悬停有过渡
+  document.querySelectorAll('.cbt').forEach(b => {
+    let pr = 0, tp = 0, hv = 0, th = 0, last = 0, run = false;
+    const tone = b.dataset.tone === 'honey' ? 1 : 0;
+    const it = CandyGL && CandyGL.add(b.querySelector('canvas'), 'btn', { u: () => ({ uPress: pr, uHover: hv, uTone: tone }), anim: () => run });
+    const step = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      pr += (tp - pr) * Math.min(1, dt * 22); hv += (th - hv) * Math.min(1, dt * 10);
+      run = Math.abs(pr - tp) > .003 || Math.abs(hv - th) > .003;
+      if (run) requestAnimationFrame(step); else { pr = tp; hv = th; }
+      if (it) CandyGL.redraw(it);
+    };
+    const set = (p, h) => { if (p !== undefined) tp = p; if (h !== undefined) th = h; if (!run) { run = true; last = performance.now(); requestAnimationFrame(step); } };
+    b.addEventListener('pointerdown', () => { b.classList.add('down'); set(1); });
+    ['pointerup', 'pointercancel'].forEach(e => b.addEventListener(e, () => { b.classList.remove('down'); set(0); }));
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') set(undefined, 1); });
+    b.addEventListener('pointerleave', () => { b.classList.remove('down'); set(0, 0); });
+    b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') set(1); });
+    b.addEventListener('keyup', () => set(0));
+  });
+</script>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><a class="gh" href="https://github.com/yophon/1001-pages" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><span>064 · 糖果</span></footer>
+</body>
+</html>
