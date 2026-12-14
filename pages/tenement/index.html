@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>老楼剖面 · 一千零一页</title>
+<meta name="description" content="一栋六层老楼从中间剖开，十二户人家各过各的一天：有人炒菜，有人踩缝纫机，有人半夜起来哄孩子。一天的时刻一变，天色、灯和作息跟着变；一下雨，各家出来收衣服。下面是晾衣竿、声控灯和拉线开关。">
+<style data-part="core">
+  /* 老楼的底子：每一处画面是一个 .tl 盒子，里面一块画布，铺满盒子，按屏幕像素比画 */
+  .tl { position: relative; overflow: hidden; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+  .tl > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+<style>
+  :root {
+    --ink: #3b2a1f;
+    --muted: #7a6553;
+    --faint: #a3907b;
+    --rule: #e2d3b8;
+    --card: #fbf5e9;
+    --paper: #f2e8d5;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    --latin: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #fff; mix-blend-mode: difference; opacity: .55; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图：老楼剖面 ---------- */
+  .hero-head { position: absolute; z-index: 5; left: 0; top: 0; padding: 20px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 21px/1 var(--serif); color: var(--sky-ink, #3b2a1f); transition: color 1.2s, opacity .35s; }
+  /* 点进一户时左上角让给卡片 */
+  .zoomed .hero-head h1 { opacity: 0; }
+  .stage { position: relative; height: clamp(620px, 94vh, 1040px); background: #cdb894; overflow: hidden; }
+  @supports (height: 1svh) { .stage { height: clamp(620px, 94svh, 1040px); } }
+  @media (max-width: 699px) {
+    .stage { height: clamp(600px, 88vh, 800px); }
+    @supports (height: 1svh) { .stage { height: clamp(600px, 88svh, 800px); } }
+  }
+  .stage > .tl { position: absolute; inset: 0; }
+  .stage > .tl.hov { cursor: zoom-in; }
+  .stage > .tl.zoom { cursor: zoom-out; }
+
+  /* 底下的一天：拖着走时刻，右边下雨和停走 */
+  .dial {
+    position: absolute; z-index: 6; left: 50%; bottom: 14px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; width: min(660px, calc(100% - 20px)); padding: 7px 8px 7px 16px;
+    border-radius: 999px; background: rgb(251 245 233 / .88);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 0 0 1px rgb(59 42 31 / .14), 0 8px 24px -10px rgb(40 24 10 / .5);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .now { min-width: 50px; font: 600 18px/1 var(--latin); font-variant-numeric: tabular-nums; color: var(--ink); }
+  .track { position: relative; flex: 1; height: 38px; margin: 0 6px; cursor: pointer; touch-action: none; outline: none; }
+  .track::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 9px; border-radius: 5px;
+    background: linear-gradient(90deg, #161c44 0%, #1c2249 18%, #6a5c86 21.5%, #e39a7c 24%, #f4c98f 27%, #a9c8e6 33%, #9dc1e5 50%, #a8c3df 68%, #f2b57c 73.5%, #d98263 77.5%, #4b3f74 81%, #1a2048 85%, #161c44 100%);
+    box-shadow: inset 0 0 0 1px rgb(59 42 31 / .28), inset 0 2px 3px rgb(0 0 0 / .18);
+  }
+  .track .tk { position: absolute; top: 25px; font: 10.5px/1 var(--latin); color: var(--muted); transform: translateX(-50%); pointer-events: none; }
+  .thumb {
+    position: absolute; top: 15.5px; left: 0; display: grid; place-items: center; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+    border-radius: 50%; background: #fbf5e9; box-shadow: 0 0 0 1.5px var(--ink), 0 3px 8px -2px rgb(0 0 0 / .45); pointer-events: none;
+  }
+  .thumb svg { width: 15px; height: 15px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; }
+  .thumb .mn { display: none; }
+  .thumb.night .mn { display: block; }
+  .thumb.night .sn { display: none; }
+  .track:focus-visible .thumb { box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 5px rgb(59 42 31 / .22); }
+  .ib {
+    flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: var(--ink); cursor: pointer; transition: background-color .2s, color .2s;
+  }
+  .ib:hover { background: rgb(59 42 31 / .08); }
+  .ib:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .ib[aria-pressed="true"] { background: #4a5f78; color: #f4efe4; }
+  .ib svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ib .pl { display: none; }
+  .ib.paused .pl { display: block; }
+  .ib.paused .pa { display: none; }
+  @media (max-width: 459px) { .dial { gap: 2px; padding-left: 12px; } .now { min-width: 44px; font-size: 16px; } .ib { width: 34px; height: 34px; } }
+
+  /* 点进一户：左上一张小卡，写这户是谁、各人在干嘛 */
+  .card {
+    position: absolute; z-index: 6; left: clamp(12px, 3vw, 40px); top: 58px; width: min(290px, calc(100% - 24px));
+    padding: 13px 16px 12px; border-radius: 12px; background: rgb(251 245 233 / .95);
+    box-shadow: 0 0 0 1px rgb(59 42 31 / .16), 0 12px 30px -14px rgb(40 24 10 / .6);
+    opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; pointer-events: none;
+  }
+  .card.on { opacity: 1; transform: none; pointer-events: auto; }
+  .card-h { display: flex; align-items: baseline; gap: 9px; padding-right: 26px; }
+  .card-h b { font: 600 22px/1 var(--latin); }
+  .card-h span { font: 700 15.5px/1.2 var(--serif); }
+  .card p { margin: 6px 0 8px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .card ul { display: grid; gap: 2px; margin: 0; padding: 8px 0 0; border-top: 1px dashed rgb(59 42 31 / .2); list-style: none; font-size: 13px; }
+  .card li { display: flex; gap: 8px; }
+  .card li i { font-style: normal; color: var(--muted); }
+  .card-x { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+  .card-x:hover { color: var(--ink); background: rgb(59 42 31 / .08); }
+  .card-x:focus-visible { outline: 1.5px solid var(--ink); }
+  .card-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1440px; margin: 0 auto; padding: 44px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 700 clamp(30px, 3.2vw, 42px)/1 var(--serif); }
+  .grid {
+    display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "laundry laundry stair" "cord cord stair";
+  }
+  .spec[data-part="laundry"] { grid-area: laundry; }
+  .spec[data-part="stairwell"] { grid-area: stair; }
+  .spec[data-part="pullcord"] { grid-area: cord; }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #b48a5e; }
+  .spec header { display: flex; align-items: baseline; gap: 9px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 700 14.5px/1.3 var(--serif); }
+  .spec header > span:not(.acts) { font: italic 13px/1 var(--latin); color: var(--faint); }
+  .spec header .acts { display: flex; gap: 2px; margin: -6px -6px 0 auto; }
+  .demo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 150px; padding: 16px 16px 20px; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: #efe4cf; }
+  .cp:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #5f8a52; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  .spec[data-part="stairwell"] .demo { align-items: stretch; }
+  @media (max-width: 1079px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "laundry laundry" "cord stair"; } }
+  @media (max-width: 699px) {
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+    .spec { grid-area: auto !important; }
+    .demo { padding: 14px 12px 18px; }
+  }
+</style>
+<style data-part="laundry">
+  /* 晾衣竿：一块横条画面，右下角一个下雨按钮 */
+  .tl-laundry { width: 100%; max-width: 640px; height: 230px; border-radius: 10px; background: #a9c8e6; }
+  .tl-laundry .ld-btn {
+    position: absolute; right: 10px; bottom: 10px; padding: 5px 12px; border: 0; border-radius: 999px;
+    background: rgb(251 245 233 / .92); color: #3b2a1f; font: 13px/1.2 system-ui, sans-serif; cursor: pointer;
+    box-shadow: 0 0 0 1px rgb(59 42 31 / .2), 0 4px 10px -6px rgb(0 0 0 / .5);
+  }
+  .tl-laundry .ld-btn[aria-pressed="true"] { background: #4a5f78; color: #f4efe4; }
+  .tl-laundry .ld-btn:focus-visible { outline: 1.5px solid #3b2a1f; outline-offset: 2px; }
+</style>
+<style data-part="stairwell">
+  /* 声控灯：竖着的一条楼梯间，点哪层哪层亮 */
+  .tl-stair { width: 100%; max-width: 360px; min-height: 420px; border-radius: 10px; background: #1b1d33; cursor: pointer; }
+  .tl-stair .st-btn { position: absolute; right: 10px; bottom: 10px; padding: 5px 12px; border: 0; border-radius: 999px; background: rgb(251 245 233 / .92); color: #3b2a1f; font: 13px/1.2 system-ui, sans-serif; cursor: pointer; }
+  .tl-stair .st-btn:focus-visible { outline: 1.5px solid #f3e7d2; outline-offset: 2px; }
+</style>
+<style data-part="pullcord">
+  /* 拉线开关：拽住线头往下拉，松手 */
+  .tl-cord { width: 100%; max-width: 640px; height: 230px; border-radius: 10px; background: #2a2433; touch-action: none; }
+  .tl-cord.grab { cursor: grabbing; }
+  .tl-cord.can { cursor: grab; }
+  .tl-cord .cd-btn { position: absolute; right: 10px; bottom: 10px; padding: 5px 12px; border: 0; border-radius: 999px; background: rgb(251 245 233 / .92); color: #3b2a1f; font: 13px/1.2 system-ui, sans-serif; cursor: pointer; }
+  .tl-cord .cd-btn:focus-visible { outline: 1.5px solid #f3e7d2; outline-offset: 2px; }
+</style>
+<!--PART-STYLES-->
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 076</a>
+
+<header class="hero-head">
+  <h1>老楼剖面</h1>
+</header>
+
+<div class="stage" id="stage">
+  <div class="tl" id="hero" aria-label="一栋六层老楼从中间剖开，十二户人家各过各的一天"><canvas></canvas></div>
+  <div class="card" id="card" aria-live="polite" aria-hidden="true">
+    <div class="card-h"><b id="card-no"></b><span id="card-name"></span></div>
+    <p id="card-note"></p>
+    <ul id="card-who"></ul>
+    <button class="card-x" id="card-x" type="button" aria-label="回到整栋楼" title="回到整栋楼"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>
+  </div>
+  <div class="dial">
+    <output class="now" id="now" aria-live="off">18:30</output>
+    <div class="track" id="track" role="slider" tabindex="0" aria-label="一天里的时刻" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="1110" aria-valuetext="18:30">
+      <span class="tk" style="left:0%">0</span><span class="tk" style="left:25%">6</span><span class="tk" style="left:50%">12</span><span class="tk" style="left:75%">18</span><span class="tk" style="left:100%">24</span>
+      <i class="thumb" id="thumb"><svg class="sn" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg><svg class="mn" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.8 10.6A5.2 5.2 0 0 1 5.4 4.2a5.2 5.2 0 1 0 6.4 6.4z"/></svg></i>
+    </div>
+    <button class="ib" id="rain" type="button" aria-pressed="false" aria-label="下雨" title="下雨"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 9.5a7.5 7.5 0 0 1 15 0z"/><path d="M10 9.5v6.2a1.8 1.8 0 0 1-3.6 0"/><path d="M10 2v.4"/></svg></button>
+    <button class="ib" id="play" type="button" aria-label="停住时间" title="停住时间"><svg class="pa" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11M13 4.5v11"/></svg><svg class="pl" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6L16 10z"/></svg></button>
+  </div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="laundry" data-part="laundry">
+      <header><h3>晾衣竿</h3><span>bamboo pole</span></header>
+      <div class="demo">
+        <div class="tl tl-laundry" aria-label="从窗口伸出去的竹竿，晾着几件衣服，指针划过就起风；按下雨，衣服一件件收回窗里"><canvas></canvas><button class="ld-btn" type="button" aria-pressed="false">下雨</button></div>
+      </div>
+    </section>
+    <section class="spec" id="stairwell" data-part="stairwell">
+      <header><h3>声控灯</h3><span>stair light</span></header>
+      <div class="demo">
+        <div class="tl tl-stair" aria-label="夜里的三层楼梯间，点哪层就在哪层跺一脚，那层的灯亮一会儿再灭；隔一阵有人上楼，灯一层层亮上去"><canvas></canvas><button class="st-btn" type="button">跺一脚</button></div>
+      </div>
+    </section>
+    <section class="spec" id="pullcord" data-part="pullcord">
+      <header><h3>拉线开关</h3><span>pull cord</span></header>
+      <div class="demo">
+        <div class="tl tl-cord" aria-label="屋顶垂下一根拉线，往下拽一把再松手，咔嗒一声灯就亮或灭"><canvas></canvas><button class="cd-btn" type="button" aria-pressed="false">拉一下</button></div>
+      </div>
+    </section>
+<!--PART-HTML-->
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><span>076 · 老楼剖面</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、底子和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样，不带脚本后来改过的状态
+  (() => {
+    const ICON_LINK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>';
+    const ICON_COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>';
+    const ICON_OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', ['engine', part]);
+      return `<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelector('header').insertAdjacentHTML('beforeend', `<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICON_LINK}${ICON_OK}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICON_COPY}${ICON_OK}</button></span>`);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：前一两秒页面可能还在变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="engine">
+  // 老楼的底子：手画的线、天色、小人、画布。主图和元素库每一格都用它
+  const TL = (() => {
+    const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+    const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    // 按坐标取的固定抖动：同一处每次抖得一样，缓存重画也不闪
+    const hsh = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s) - .5; };
+    const rng = seed => () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const mul = (a, b) => [a[0] * b[0] / 255, a[1] * b[1] / 255, a[2] * b[2] / 255];
+    const scr = (a, b) => [255 - (255 - a[0]) * (255 - b[0]) / 255, 255 - (255 - a[1]) * (255 - b[1]) / 255, 255 - (255 - a[2]) * (255 - b[2]) / 255];
+    const sc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+    const css = (c, a = 1) => `rgba(${Math.round(clamp(c[0], 0, 255))},${Math.round(clamp(c[1], 0, 255))},${Math.round(clamp(c[2], 0, 255))},${a})`;
+    const shade = (h, k) => css(sc(hex(h), k));
+    // 关键帧：[[x, 值], ...]，值是数或颜色，中间平滑过渡
+    const key = (ks, x) => {
+      if (x <= ks[0][0]) return ks[0][1];
+      for (let i = 1; i < ks.length; i++) if (x <= ks[i][0]) {
+        const [x0, a] = ks[i - 1], [x1, b] = ks[i], t = (x - x0) / (x1 - x0 || 1), s = t * t * (3 - 2 * t);
+        return typeof a === 'number' ? a + (b - a) * s : mix(a, b, s);
+      }
+      return ks[ks.length - 1][1];
+    };
+    const K = a => a.map(([h, c]) => [h, typeof c === 'string' ? hex(c) : c]);
+
+    // ---------- 手画的线 ----------
+    const INK = '#3b2a1f';
+    // 折线每段按长度切小段，垂直方向抖一点；j 是抖的幅度
+    const wp = (g, pts, close, j = .7) => {
+      const n = pts.length;
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < n + (close ? 1 : 0); i++) {
+        const a = pts[i - 1], b = pts[i % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+        const k = Math.max(1, Math.ceil(L / 13)), nx = -dy / L, ny = dx / L;
+        for (let s = 1; s <= k; s++) {
+          const t = s / k, x = a[0] + dx * t, y = a[1] + dy * t, o = s < k ? hsh(x * .71, y * .73) * j * 2 : 0;
+          g.lineTo(x + nx * o, y + ny * o);
+        }
+      }
+      if (close) g.closePath();
+    };
+    const wr = (g, x, y, w, h, j = .6) => wp(g, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, j);
+    const paint = (g, fill, lw = 1, ink = INK) => {
+      if (fill) { g.fillStyle = fill; g.fill(); }
+      if (lw) { g.strokeStyle = ink; g.lineWidth = lw; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); }
+    };
+    const box = (g, x, y, w, h, fill, lw = 1, j = .5) => { g.beginPath(); wr(g, x, y, w, h, j); paint(g, fill, lw); };
+    const line = (g, pts, lw = 1, ink = INK, j = .5) => { g.beginPath(); wp(g, pts, false, j); g.strokeStyle = ink; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
+    const ell = (g, x, y, rx, ry, fill, lw = 1, rot = 0) => { g.beginPath(); g.ellipse(x, y, Math.abs(rx), Math.abs(ry), rot, 0, Math.PI * 2); paint(g, fill, lw); };
+    // 斜线排影，限在一个矩形里
+    const hatch = (g, x, y, w, h, gap = 4, a = .2, lw = .6, col = '59,42,31') => {
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.beginPath();
+      for (let i = -h; i < w; i += gap) { const o = hsh(x + i, y) * gap * .5; g.moveTo(x + i + o, y + h); g.lineTo(x + i + h + o, y); }
+      g.strokeStyle = `rgba(${col},${a})`; g.lineWidth = lw; g.stroke(); g.restore();
+    };
+    // 水彩那样的深浅斑，限在矩形里
+    const wash = (g, x, y, w, h, seed, a = .08) => {
+      const r = rng(seed);
+      for (let i = 0; i < 5; i++) {
+        const cx = x + r() * w, cy = y + r() * h, rad = (.35 + r() * .55) * Math.max(w, h) * .55, dark = r() < .6;
+        const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        gr.addColorStop(0, dark ? `rgba(110,70,30,${a})` : `rgba(255,250,236,${a * 1.3})`);
+        gr.addColorStop(1, 'rgba(110,70,30,0)');
+        g.fillStyle = gr; g.fillRect(x, y, w, h);
+      }
+    };
+    // 纸纹：一块噪点平铺，按设备像素正片叠底上去
+    let grainC = null;
+    const pats = new WeakMap();
+    const grain = (g, a = .1) => {
+      if (!grainC) {
+        grainC = document.createElement('canvas'); grainC.width = grainC.height = 160;
+        const x = grainC.getContext('2d'), d = x.createImageData(160, 160), r = rng(11);
+        for (let i = 0; i < d.data.length; i += 4) { const v = 196 + r() * 59; d.data[i] = v; d.data[i + 1] = v * .984; d.data[i + 2] = v * .95; d.data[i + 3] = 255; }
+        x.putImageData(d, 0, 0);
+      }
+      let p = pats.get(g); if (!p) { p = g.createPattern(grainC, 'repeat'); pats.set(g, p); }
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.globalAlpha = a; g.fillStyle = p;
+      g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
+    };
+
+    // ---------- 天色：按钟点给天顶、地平线的颜色，屋外的亮度和照在东西上的颜色 ----------
+    const SKY_T = K([[0, '#0c1131'], [4.6, '#111638'], [5.6, '#2e396c'], [6.6, '#6f92c5'], [8, '#8cb4de'], [12, '#82b0de'], [16.4, '#8ab0d8'], [17.8, '#6f87bf'], [18.7, '#4a4e8c'], [19.5, '#262b5c'], [20.6, '#131a41'], [24, '#0c1131']]);
+    const SKY_H = K([[0, '#1e2350'], [4.6, '#262852'], [5.6, '#c78878'], [6.6, '#f5c592'], [8, '#f1e3c4'], [12, '#f0eedc'], [16.4, '#f3e0b8'], [17.8, '#f6b277'], [18.7, '#e68660'], [19.5, '#8a596e'], [20.6, '#2d2d57'], [24, '#1e2350']]);
+    const AMB = [[0, .06], [4.8, .07], [5.8, .28], [7, .76], [8.2, 1], [16.6, 1], [17.8, .8], [18.8, .4], [19.7, .15], [20.6, .07], [24, .06]];
+    const WARM = [[0, 0], [5.2, 0], [6.2, .85], [7.6, 0], [16.8, 0], [18.2, .95], [19.4, .3], [20.2, 0], [24, 0]];
+    const NIGHT = [54, 62, 112], DAY = [255, 251, 243], GOLD = [255, 196, 148], STORM = [150, 156, 168];
+    const sky = (h, rain = 0) => {
+      h = ((h % 24) + 24) % 24;
+      let top = key(SKY_T, h), hor = key(SKY_H, h);
+      const a0 = key(AMB, h), w = key(WARM, h) * (1 - rain * .8);
+      const amb = a0 * (1 - .32 * rain);
+      let tint = mix(NIGHT, DAY, a0);
+      tint = mix(tint, mul(tint, GOLD), w * .6);
+      tint = mix(tint, mul(tint, STORM), rain * .75);
+      const grey = sc(STORM, .25 + a0 * .62);
+      top = mix(top, sc(grey, .82), rain * .75); hor = mix(hor, grey, rain * .7);
+      return { h, top, hor, amb, a0, tint, warm: w };
+    };
+
+    // ---------- 小人 ----------
+    // 脚底在 (x, y)，d 朝向（1 朝右），k 缩放。L 长相：skin hair top bot，hs 发型，kid old dress gl
+    // P 姿势：m 'st' 站 'wk' 走 'sit' 坐；ph 走路相位；aF aB 前后胳膊 [肩角, 肘角]（0 朝下，正的往前）
+    //   lean 上身前倾，tilt 歪头，shut 闭眼，seat 坐多高，tread 踩踏板，bob 上下颠
+    const prep = L => { if (!L._b) { L._b = shade(L.top, .8); L._lb = shade(L.bot, .8); } return L; };
+    const fig = (g, x, y, d, k, L, P = {}, prop) => {
+      prep(L);
+      const s = L.kid ? .7 : 1, sit = P.m === 'sit', seat = P.seat || 17;
+      const TH = 13.5 * s, SH = 14 * s, UA = 10.5 * s, FA = 9.5 * s;
+      g.save(); g.translate(x, y); g.scale(d * k, k);
+      g.lineCap = g.lineJoin = 'round';
+      const legs = [];
+      for (let i = 0; i < 2; i++) {
+        let kn, ft;
+        if (sit) {
+          const lift = P.tread ? Math.max(0, Math.sin(P.tread + i * Math.PI)) * 2.4 : 0;
+          kn = [TH * .97 + (i ? 1 : 0), -lift];
+          ft = [kn[0] + 1.6, Math.min(seat + 2, L.kid ? 12 : 99) - lift * .5];
+        } else {
+          const ph = (P.ph || 0) + i * Math.PI;
+          const sw = P.m === 'wk' ? Math.sin(ph) * .44 : (P.sp || 0) * (i ? 1 : -1);
+          const bd = P.m === 'wk' ? Math.max(0, Math.sin(ph + 1.7)) * .75 : (P.kn || 0);
+          kn = [Math.sin(sw) * TH, Math.cos(sw) * TH];
+          ft = [kn[0] + Math.sin(sw - bd) * SH, kn[1] + Math.cos(sw - bd) * SH];
+        }
+        legs.push([[i ? 1 : -1, 0], kn, ft]);
+      }
+      const hipY = sit ? -seat - 2 : -Math.max(legs[0][2][1], legs[1][2][1]) + (P.bob || 0);
+      const lean = (P.lean || 0) + (L.old ? 1.4 : 0), shY = hipY - 17 * s, sx = lean;
+      const sh = [sx + .4, shY + 2.4];
+      const arm = ([a, e]) => {
+        const el = [sh[0] + Math.sin(a) * UA, sh[1] + Math.cos(a) * UA];
+        return [sh, el, [el[0] + Math.sin(a + e) * FA, el[1] + Math.cos(a + e) * FA]];
+      };
+      const aB = arm(P.aB || [-.12, .1]), aF = arm(P.aF || [.1, .12]);
+      const limb = (pts, w, col) => {
+        g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+        g.strokeStyle = INK; g.lineWidth = w + 1.9; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke();
+      };
+      const hand = p => { g.beginPath(); g.arc(p[0], p[1], 1.85 * s + .25, 0, 7); g.fillStyle = L.skin; g.fill(); g.lineWidth = .8; g.strokeStyle = INK; g.stroke(); };
+      limb(aB, 3.5 * s + .5, L._b); hand(aB[2]);
+      legs.forEach((lg, i) => {
+        const pts = lg.map(p => [p[0], p[1] + hipY]);
+        limb(pts, (L.dress ? 2.6 : 4.3) * s + .5, L.dress ? L.skin : i ? L.bot : L._lb);
+        const f = pts[2];
+        g.beginPath(); g.ellipse(f[0] + 1.7 * s, f[1] - .7, 3.1 * s + .4, 1.75 * s + .2, 0, 0, 7); g.fillStyle = L.shoe || '#3a2c24'; g.fill(); g.lineWidth = .7; g.strokeStyle = INK; g.stroke();
+      });
+      // 身子
+      g.beginPath();
+      g.moveTo(sx - 5.9 * s, shY + .6);
+      g.quadraticCurveTo(sx, shY - 1.7, sx + 5.9 * s, shY + .6);
+      g.lineTo(5.3 * s, hipY + 2.6);
+      g.quadraticCurveTo(0, hipY + 3.7, -5.3 * s, hipY + 2.6);
+      g.closePath(); paint(g, L.top, 1);
+      if (L.apron) { g.beginPath(); g.moveTo(sx + 1, shY + 5); g.lineTo(sx + 5.6 * s, shY + 5); g.lineTo(6.5 * s, hipY + 9); g.lineTo(1, hipY + 9); g.closePath(); paint(g, L.apron, .8); }
+      if (L.dress) {
+        g.beginPath(); g.moveTo(-5.3 * s, hipY - 2); g.lineTo(5.3 * s, hipY - 2);
+        if (sit) { g.lineTo(TH + 2, hipY + 3); g.lineTo(-5, hipY + 4); }
+        else { g.lineTo(8.6 * s, hipY + 12 * s); g.quadraticCurveTo(0, hipY + 13.5 * s, -8.6 * s, hipY + 12 * s); }
+        g.closePath(); paint(g, L.bot, 1);
+      }
+      // 头
+      const r = L.kid ? 6.1 : 6.3, hx = sx * 1.25 + 1.1 * s + (P.hx || 0), hy = shY - 1.6 - r + (P.hy || 0);
+      g.beginPath(); g.rect(hx - 1.6, hy + r - 2, 3.4, 3.2); g.fillStyle = L.skin; g.fill();
+      g.save(); g.translate(hx, hy); g.rotate(P.tilt || 0);
+      const hs = L.hs || 'short';
+      g.fillStyle = L.hair; g.strokeStyle = INK; g.lineWidth = .8;
+      if (hs === 'long') { g.beginPath(); g.moveTo(-r * .2, -r * .6); g.quadraticCurveTo(-r * 1.25, -r * .2, -r * 1.05, r * 1.75); g.lineTo(-r * .15, r * 1.6); g.closePath(); g.fill(); g.stroke(); }
+      if (hs === 'pony') { g.beginPath(); g.ellipse(-r * 1.2, r * .25, r * .42, r * .85, .5, 0, 7); g.fill(); g.stroke(); }
+      if (hs === 'bun') { g.beginPath(); g.arc(-r * .82, -r * .72, r * .44, 0, 7); g.fill(); g.stroke(); }
+      g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = L.skin; g.fill(); g.stroke();
+      // 耳朵
+      g.beginPath(); g.arc(-r * .15, r * .12, 1.5, 0, 7); g.fill(); g.lineWidth = .6; g.stroke();
+      g.fillStyle = L.hair; g.lineWidth = .8;
+      if (hs === 'bald') {
+        g.beginPath(); g.arc(0, 0, r - .3, Math.PI * .62, Math.PI * 1.12); g.strokeStyle = L.hair; g.lineWidth = 2.6; g.stroke();
+      } else {
+        const a1 = hs === 'crew' ? 1.9 : 1.93;
+        g.beginPath(); g.arc(0, 0, r + .5, Math.PI * .7, Math.PI * a1);
+        g.quadraticCurveTo(r * .5, -r * (hs === 'crew' ? .7 : .5), r * .1, -r * .45);
+        g.quadraticCurveTo(-r * .38, -r * .2, -r * .42, r * .58); g.closePath(); g.fill(); g.stroke();
+        if (hs === 'perm') for (let i = 0; i < 6; i++) { const a = Math.PI * (.8 + i * .2); g.beginPath(); g.arc(Math.cos(a) * r * .92, Math.sin(a) * r * .92, r * .33, 0, 7); g.fill(); g.stroke(); }
+        if (hs === 'kid') { g.beginPath(); g.moveTo(-r * .1, -r * 1.02); g.quadraticCurveTo(r * .2, -r * 1.6, r * .5, -r * 1.3); g.strokeStyle = INK; g.lineWidth = .9; g.stroke(); }
+      }
+      // 眼睛、脸蛋
+      g.strokeStyle = INK; g.fillStyle = INK;
+      if (P.shut) { g.beginPath(); g.arc(r * .46, -r * .08, 1.1, Math.PI * .15, Math.PI * .85); g.lineWidth = .7; g.stroke(); }
+      else { g.beginPath(); g.arc(r * .47, -r * .07, .85, 0, 7); g.fill(); }
+      if (L.gl) { g.beginPath(); g.arc(r * .5, -r * .08, 2.1, 0, 7); g.moveTo(r * .5 - 2.1, -r * .1); g.lineTo(-r * .1, -r * .2); g.lineWidth = .55; g.stroke(); }
+      g.beginPath(); g.arc(r * .42, r * .38, 1.4, 0, 7); g.fillStyle = 'rgba(222,110,90,.32)'; g.fill();
+      g.restore();
+      limb(aF, 3.5 * s + .5, L.top); hand(aF[2]);
+      const J = { hF: aF[2], hB: aB[2], eF: aF[1], head: [hx, hy, r], sh, hipY, s };
+      if (prop) prop(g, J);
+      g.restore();
+      return { hx: x + d * k * aF[2][0], hy: y + k * aF[2][1], bx: x + d * k * aB[2][0], by: y + k * aB[2][1], tx: x + d * k * hx, ty: y + k * (hy - r) };
+    };
+
+    // ---------- 画布：按像素比定尺寸，看不见就不画 ----------
+    const views = [];
+    const view = (el, o) => {
+      const cv = el.querySelector('canvas'), g = cv.getContext('2d');
+      const v = { el, cv, g, W: 0, H: 0, dpr: 1, t: 0, on: false, o };
+      const fit = () => {
+        const W = Math.max(1, el.clientWidth), H = Math.max(1, el.clientHeight);
+        let dpr = Math.min(window.devicePixelRatio || 1, o.dpr || 2.5);
+        const cap = o.px || 4e6;
+        if (W * H * dpr * dpr > cap) dpr = Math.max(1, Math.sqrt(cap / (W * H)));
+        if (W === v.W && H === v.H && dpr === v.dpr) return;
+        Object.assign(v, { W, H, dpr });
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        if (o.resize) o.resize(v);
+      };
+      if (o.init) o.init(v);
+      new ResizeObserver(fit).observe(el); fit();
+      new IntersectionObserver(es => { v.on = es[es.length - 1].isIntersecting; }, { rootMargin: '120px' }).observe(el);
+      views.push(v);
+      return v;
+    };
+    let last = 0;
+    const loop = now => {
+      const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
+      if (!document.hidden) for (const v of views) if (v.on) { v.t += dt; v.o.frame(v, dt); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    const at = (v, e) => { const r = v.el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
+    return { clamp, ss, hsh, rng, hex, mix, mul, scr, sc, css, shade, key, INK, wp, wr, paint, box, line, ell, hatch, wash, grain, sky, fig, view, at };
+  })();
+</script>
+
+<script>
+  // 主图：六层老楼从中间剖开，每层左右两户，中间是楼梯间。钟点往前走，各家照自己的作息挪地方；
+  // 一下雨，在家醒着的人拿叉杆出来收衣服；点一户放大，左上角写这户是谁、各人此刻在干嘛
+  (() => {
+    const { clamp, ss, hsh, hex, mix, sc, css, wp, paint, box, line, ell, hatch, grain, sky, fig, view, at } = TL;
+    // 世界坐标，画的时候整体缩放：户宽、楼梯间宽、墙厚、阳台进深、晾衣竿伸出、层高、楼板厚、层数、屋顶、地面
+    const RW = 170, SW = 58, WT = 7, BAL = 34, POLE = 56, FH = 84, SL = 7, NF = 6, ROOF = 50, GND = 34;
+    const BX = POLE + BAL, BW = RW * 2 + SW + WT * 2, WW = BW + (BAL + POLE) * 2, BASE = ROOF + NF * FH, WH = BASE + SL + GND;
+    const SX = BX + WT + RW; // 楼梯间左边
+    const KF = .8; // 小人缩放
+    // 一户里的位置，u 从阳台那面墙往里量：座位、饭桌、床、灶台、阳台、出门
+    const SPOT = { seat: 26, table: 58, bed: 106, stove: 136, bal: -WT - BAL / 2, door: RW + 12 };
+    // 每样事：在哪儿、卡片上怎么写
+    const ACT = {
+      sleep: ['bed', '睡觉'], cook: ['stove', '做饭'], wash: ['stove', '洗碗'],
+      eat: ['table', '吃饭'], veg: ['table', '择菜'], chat: ['table', '喝茶聊天'],
+      read: ['seat', '看书看报'], radio: ['seat', '听收音机'], tv: ['seat', '看电视'], sew: ['seat', '踩缝纫机'],
+      piano: ['seat', '弹琴'], desk: ['seat', '写作业'], knit: ['seat', '织毛衣'], guitar: ['seat', '弹吉他'],
+      laptop: ['seat', '对着电脑改图'], paint: ['seat', '画画'], baby: ['seat', '抱着孩子哄'],
+      taichi: ['bal', '打太极'], bird: ['bal', '逗鸟'], water: ['bal', '浇花'],
+      out: ['door', '不在家'], take: ['bal', '收衣服'], hang: ['bal', '晾衣服']
+    };
+    const SK = ['#f3cfa8', '#e7b88e', '#f6d8b8', '#d9a77d'];
+    const M = (name, L, sch) => ({ name, L, sch });
+    const H = (no, name, note, item, clothes, quilt, who, ex) => ({ no, name, note, item, clothes, quilt, who, ...ex });
+    // 十二户，从一楼左户数起。sch 是作息：[几点起, 干什么]，一直干到下一条
+    const HOUSES = [
+      H(101, '孙家', '一楼挨着院门。孙伯退休前是钳工，天一亮先在阳台上打一套太极。', 'radio', ['#c9563c', '#efe6d0', '#6d87a8'], '#c96a4a', [
+        M('孙伯', { skin: SK[1], hair: '#d9d3c6', hs: 'bald', top: '#7d8a6a', bot: '#4c4a46', old: 1 },
+          [[0, 'sleep'], [5.8, 'taichi'], [7, 'eat'], [7.6, 'radio'], [11.5, 'eat'], [12.2, 'sleep'], [14, 'radio'], [17.8, 'eat'], [18.6, 'radio'], [21.3, 'sleep']]),
+        M('孙婶', { skin: SK[0], hair: '#8d8781', hs: 'perm', top: '#b5654a', bot: '#5a4a3e', apron: '#efe3c6', old: 1 },
+          [[0, 'sleep'], [6, 'cook'], [7, 'eat'], [7.6, 'out'], [10.4, 'cook'], [11.5, 'eat'], [12.2, 'veg'], [17, 'cook'], [17.8, 'eat'], [18.6, 'wash'], [19.2, 'chat'], [21.3, 'sleep']])
+      ]),
+      H(102, '何家', '爸爸在厂里上夜班，女儿念高三。父女俩一天就早晚两顿饭能碰上面。', 'desk', ['#f2efe6', '#4f6f9a', '#e2b04a'], '#6f8fb4', [
+        M('何师傅', { skin: SK[3], hair: '#2e2620', hs: 'crew', top: '#4f6278', bot: '#3d3b3a' },
+          [[0, 'out'], [7.2, 'eat'], [8, 'sleep'], [15.8, 'cook'], [17.2, 'eat'], [18, 'read'], [19.6, 'out']]),
+        M('小何', { skin: SK[2], hair: '#2b211c', hs: 'pony', top: '#e8e4da', bot: '#3f5a86' },
+          [[0, 'sleep'], [6.4, 'eat'], [7.1, 'out'], [16.8, 'desk'], [17.2, 'eat'], [18, 'desk'], [22.8, 'sleep']])
+      ]),
+      H(201, '林家', '林阿姨是裁缝，街坊改裤脚、做窗帘都找她。缝纫机一响就是一整天。', 'sew', ['#e7c3c9', '#7a6a9a', '#f0e4c8', '#3e5a7a'], '#d58aa0', [
+        M('林阿姨', { skin: SK[0], hair: '#2f2520', hs: 'bun', top: '#c98a5a', bot: '#4d4038', apron: '#e9dcc0' },
+          [[0, 'sleep'], [6.2, 'cook'], [7, 'eat'], [7.6, 'sew'], [11.6, 'cook'], [12.2, 'eat'], [12.8, 'sew'], [17.4, 'cook'], [18.4, 'eat'], [19, 'sew'], [21.8, 'sleep']]),
+        M('林叔', { skin: SK[1], hair: '#3a302a', hs: 'short', top: '#5e7d64', bot: '#463e36', gl: 1 },
+          [[0, 'sleep'], [6.8, 'eat'], [7.5, 'out'], [18.2, 'eat'], [19, 'read'], [21.8, 'sleep']])
+      ]),
+      H(202, '周家', '刚结婚搬来半年，两人都上班。晚饭挤在一个灶台前做，谁也不肯让谁掌勺。', 'tv', ['#e2b04a', '#f2efe6', '#c9563c', '#5b7f9e'], '#e0b25a', [
+        M('小周', { skin: SK[2], hair: '#2a211b', hs: 'short', top: '#3f6c8c', bot: '#2f3338' },
+          [[0, 'sleep'], [7, 'eat'], [7.6, 'out'], [18.3, 'cook'], [19.2, 'eat'], [19.8, 'tv'], [23.6, 'sleep']]),
+        M('阿芳', { skin: SK[0], hair: '#3a2a20', hs: 'long', top: '#d4735a', bot: '#e4d6b8', dress: 1 },
+          [[0, 'sleep'], [7, 'eat'], [7.6, 'out'], [18, 'cook'], [19.2, 'eat'], [19.8, 'tv'], [23.6, 'sleep']])
+      ]),
+      H(301, '陈家', '孩子刚满百天，半夜两点多准醒。灯一亮，楼上楼下都知道。', 'crib', ['#f5f0e2', '#f5f0e2', '#e8c56a', '#9fc0d8', '#f5f0e2'], '#9fc0a0', [
+        M('陈嫂', { skin: SK[2], hair: '#2b2019', hs: 'pony', top: '#e08a6a', bot: '#5a5048' },
+          [[0, 'sleep'], [2.4, 'baby'], [3.1, 'sleep'], [6.4, 'baby'], [7.4, 'eat'], [8, 'wash'], [9, 'baby'], [11, 'cook'], [12, 'eat'], [12.6, 'sleep'], [14.5, 'baby'], [17.2, 'cook'], [18.6, 'eat'], [19.3, 'baby'], [21, 'sleep']]),
+        M('陈哥', { skin: SK[1], hair: '#231b16', hs: 'crew', top: '#8a6a4a', bot: '#3a3a3e' },
+          [[0, 'sleep'], [6.8, 'eat'], [7.4, 'out'], [18.4, 'eat'], [19.3, 'wash'], [20, 'read'], [22.3, 'sleep']])
+      ]),
+      H(302, '吴老师', '退休的音乐老师，一个人住。下午两点半的琴声，楼里人拿来对表。', 'piano', ['#8a5a7a', '#e8dcc0'], '#b07a8e', [
+        M('吴老师', { skin: SK[0], hair: '#cfc9bf', hs: 'perm', top: '#8a5a7a', bot: '#3f3a40', gl: 1, old: 1 },
+          [[0, 'sleep'], [6, 'water'], [6.6, 'cook'], [7.2, 'eat'], [8, 'piano'], [9.5, 'read'], [11.4, 'cook'], [12, 'eat'], [12.6, 'sleep'], [14.5, 'piano'], [16.8, 'water'], [17.4, 'cook'], [18.2, 'eat'], [18.8, 'read'], [22, 'sleep']])
+      ], { plants: 1 }),
+      H(401, '赵家', '三代人挤两间半。奶奶管饭，爸爸管签字，小赵管把作业拖到九点。', 'desk', ['#3f5a86', '#f2efe6', '#e2b04a', '#7d8a6a', '#c9563c'], '#c9a24a', [
+        M('赵奶奶', { skin: SK[1], hair: '#bdb6ab', hs: 'bun', top: '#5f6f86', bot: '#3a3530', apron: '#d8c8a8', old: 1 },
+          [[0, 'sleep'], [5.6, 'cook'], [7, 'eat'], [7.6, 'out'], [9.6, 'veg'], [11, 'cook'], [12, 'eat'], [12.6, 'sleep'], [14.2, 'veg'], [16.6, 'cook'], [18.2, 'eat'], [19, 'chat'], [21, 'sleep']]),
+        M('赵爸', { skin: SK[3], hair: '#2a221c', hs: 'crew', top: '#a8794e', bot: '#383634', gl: 1 },
+          [[0, 'sleep'], [7, 'eat'], [7.6, 'out'], [18.2, 'eat'], [19, 'read'], [22.8, 'sleep']]),
+        M('小赵', { skin: SK[2], hair: '#241c17', hs: 'kid', top: '#d8574a', bot: '#3f5a86', kid: 1 },
+          [[0, 'sleep'], [6.8, 'eat'], [7.4, 'out'], [16.4, 'desk'], [18.2, 'eat'], [19, 'desk'], [21, 'sleep']])
+      ]),
+      H(402, '小麦', '画插画的，接了活儿就在家画。整栋楼最后一盏灯，多半是她的。', 'easel', ['#4f7a6e', '#e8dcc0', '#d9a441'], '#5f8f8a', [
+        M('小麦', { skin: SK[2], hair: '#3b2b22', hs: 'long', top: '#e0a542', bot: '#46566e' },
+          [[0, 'paint'], [2.6, 'sleep'], [10.2, 'cook'], [10.8, 'eat'], [11.4, 'paint'], [15, 'out'], [17.6, 'cook'], [18.2, 'eat'], [19, 'paint']])
+      ], { cat: 1 }),
+      H(501, '钱家', '一对画眉养了九年。钱爷爷每早提着笼子去河边遛，比儿子回来得勤。', 'shelf', ['#efe6d0', '#6d6a64', '#b5654a'], '#7a8f6a', [
+        M('钱爷爷', { skin: SK[1], hair: '#d6d0c4', hs: 'bald', top: '#e8e1d0', bot: '#4a4640', gl: 1, old: 1 },
+          [[0, 'sleep'], [5.2, 'bird'], [6, 'out'], [8.4, 'eat'], [9, 'bird'], [10.2, 'read'], [11.6, 'eat'], [12.2, 'sleep'], [14.4, 'chat'], [16.6, 'bird'], [17.6, 'eat'], [18.4, 'read'], [21, 'sleep']]),
+        M('钱奶奶', { skin: SK[0], hair: '#a39d95', hs: 'perm', top: '#7a5a8a', bot: '#403a36', old: 1 },
+          [[0, 'sleep'], [6.2, 'water'], [7, 'cook'], [8.4, 'eat'], [9, 'out'], [11, 'cook'], [11.6, 'eat'], [12.2, 'sleep'], [14.4, 'chat'], [17, 'cook'], [17.6, 'eat'], [18.4, 'knit'], [21, 'sleep']])
+      ], { cage: 1, plants: 1 }),
+      H(502, '郑家', '老郑在巷口早点铺蒸包子，四点不到就下楼，楼梯灯一层一层亮下去。', 'tv', ['#f2efe6', '#f2efe6', '#5b7f9e', '#c9563c'], '#d0704a', [
+        M('老郑', { skin: SK[3], hair: '#2c241e', hs: 'crew', top: '#efe6d4', bot: '#3c3a38' },
+          [[0, 'sleep'], [3.8, 'out'], [13.2, 'eat'], [13.8, 'sleep'], [17, 'tv'], [18.4, 'eat'], [19, 'tv'], [20.6, 'sleep']]),
+        M('郑姨', { skin: SK[0], hair: '#2f2520', hs: 'bun', top: '#5f8a6a', bot: '#4a3f38', apron: '#e8dcc0' },
+          [[0, 'sleep'], [6.8, 'water'], [7.4, 'out'], [12.6, 'cook'], [13.2, 'eat'], [13.8, 'wash'], [14.4, 'knit'], [17.6, 'cook'], [18.4, 'eat'], [19, 'tv'], [21.6, 'sleep']])
+      ]),
+      H(601, '合租的两个', '顶楼冬冷夏热，房租便宜。两个刚毕业的合租，一个弹琴，一个熬夜改图。', 'shelf', ['#2f3338', '#6d87a8', '#efe6d0', '#2f3338'], '#5b6f9a', [
+        M('阿杰', { skin: SK[2], hair: '#1f1a16', hs: 'short', top: '#c9563c', bot: '#3a4a6a' },
+          [[0, 'guitar'], [1.4, 'sleep'], [9.6, 'eat'], [10.2, 'out'], [18.6, 'cook'], [19.4, 'eat'], [20, 'guitar']]),
+        M('小宇', { skin: SK[1], hair: '#2a211c', hs: 'crew', top: '#6d7f5a', bot: '#33302e', gl: 1 },
+          [[0, 'laptop'], [1.8, 'sleep'], [7.6, 'out'], [19.4, 'eat'], [20, 'wash'], [20.6, 'laptop']])
+      ]),
+      H(602, '马奶奶', '阳台上二十几盆花。下雨天先收衣服还是先搬花，她每回都要犹豫一下。', 'radio', ['#e8c56a', '#efe6d0', '#9a6a8a'], '#c98a5a', [
+        M('马奶奶', { skin: SK[0], hair: '#e2ddd4', hs: 'perm', top: '#c97a4a', bot: '#4a4038', old: 1 },
+          [[0, 'sleep'], [5.4, 'water'], [6.2, 'cook'], [7, 'eat'], [7.6, 'out'], [9.4, 'veg'], [11.2, 'cook'], [11.8, 'eat'], [12.4, 'sleep'], [14.6, 'knit'], [16.8, 'water'], [17.4, 'cook'], [18, 'eat'], [18.6, 'radio'], [20.6, 'sleep']])
+      ], { plants: 1, cat: 1 })
+    ];
+    // 每户的落点。画的时候平移到外墙内侧，右户再左右翻过来，所以户里一律按 u 画
+    const houses = HOUSES.map((h, i) => {
+      const f = (i >> 1) + 1, side = i & 1;
+      return Object.assign(h, {
+        i, f, side, dir: side ? -1 : 1, ox: side ? SX + SW + RW : BX + WT,
+        top: ROOF + (NF - f) * FH + SL, fl: ROOF + (NF - f + 1) * FH,
+        cl: 0, wet: 0, lit: 0, task: null, ppl: h.who.map(() => ({ cx: null, ph: 0, d: 1, act: 'sleep', k: 0 }))
+      });
+    });
+    const actAt = (sch, t) => { let a = sch[sch.length - 1][1]; for (const [h0, x] of sch) if (t >= h0) a = x; return a; };
+    const clothesTime = t => t >= 7 && t < 17.6;
+
+    const $ = id => document.getElementById(id);
+    const heroEl = $('hero'), card = $('card'), track = $('track'), thumb = $('thumb'), nowEl = $('now'), rainB = $('rain'), playB = $('play');
+    const S = { hour: 18.5, last: 18.5, run: !matchMedia('(prefers-reduced-motion: reduce)').matches, rainT: 0, rain: 0, zoom: null, zf: null, fz: 0, hov: null, stair: new Array(NF).fill(0), who: '', ink: '' };
+
+    // ---------- 底下的一天 ----------
+    const fmt = h => { const m = Math.floor(h * 60) % 1440; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+    let shown = '';
+    const setHour = h => {
+      S.hour = ((h % 24) + 24) % 24;
+      thumb.style.left = `${S.hour / 24 * 100}%`;
+      const t = fmt(S.hour);
+      if (t === shown) return;
+      shown = t; nowEl.textContent = t;
+      track.setAttribute('aria-valuenow', Math.floor(S.hour * 60)); track.setAttribute('aria-valuetext', t);
+      thumb.classList.toggle('night', S.hour < 6 || S.hour >= 19);
+    };
+    const fromX = e => { const r = track.getBoundingClientRect(); setHour(clamp((e.clientX - r.left) / r.width, 0, .9999) * 24); };
+    track.addEventListener('pointerdown', e => { track.setPointerCapture(e.pointerId); fromX(e); });
+    track.addEventListener('pointermove', e => { if (track.hasPointerCapture(e.pointerId)) fromX(e); });
+    track.addEventListener('keydown', e => {
+      const st = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25, PageUp: 1, PageDown: -1 }[e.key];
+      if (st) setHour(S.hour + st); else if (e.key === 'Home') setHour(0); else if (e.key === 'End') setHour(23.99); else return;
+      e.preventDefault();
+    });
+    rainB.addEventListener('click', () => {
+      S.rainT = S.rainT ? 0 : 1;
+      const l = S.rainT ? '雨停' : '下雨';
+      rainB.setAttribute('aria-pressed', S.rainT ? 'true' : 'false'); rainB.setAttribute('aria-label', l); rainB.title = l;
+    });
+    const syncPlay = () => { const l = S.run ? '停住时间' : '让时间走'; playB.classList.toggle('paused', !S.run); playB.setAttribute('aria-label', l); playB.title = l; };
+    playB.addEventListener('click', () => { S.run = !S.run; syncPlay(); });
+    syncPlay(); setHour(S.hour);
+
+    // ---------- 镜头：平时整栋楼放得下，点一户就推到那一户 ----------
+    const cam = { s: 0, x: 0, y: 0 };
+    // 上头只留够水箱、天线（世界 y 约 -44）；地面那截可以压在钟点条底下，地平线停在条上沿
+    const fitAll = v => {
+      const T = 40, B = 72, TOP = 46, GL = BASE + SL, s = Math.min((v.W - 12) / (WW + 24), (v.H - T - B) / (GL + TOP));
+      return { s, x: (v.W - WW * s) / 2, y: v.H - B - GL * s };
+    };
+    // 一户连阳台带竹竿在世界里占的横向范围
+    const span = (h, out = POLE) => { const a = h.ox + h.dir * (-WT - BAL - out), b = h.ox + h.dir * (RW + 4); return [Math.min(a, b), Math.max(a, b)]; };
+    const fitHouse = (v, h) => {
+      const [a, b] = span(h), y0 = h.top - SL - 6, y1 = h.fl + SL + 4, wide = v.W >= 760;
+      const L = wide ? 340 : 10, R = v.W - 10, T = wide ? 56 : Math.min(v.H * .42, 270), B = v.H - 76;
+      const s = Math.min((R - L) / (b - a), (B - T) / (y1 - y0), 5);
+      return { s, x: (L + R - (a + b) * s) / 2, y: (T + B - (y0 + y1) * s) / 2 };
+    };
+    const pick = (px, py) => {
+      const x = (px - cam.x) / cam.s, y = (py - cam.y) / cam.s;
+      return houses.find(h => { const [a, b] = span(h, 0); return y > h.top - SL && y < h.fl + SL && x > a && x < b; }) || null;
+    };
+    const open = h => {
+      S.zoom = h; S.who = '';
+      if (h) { S.zf = h; $('card-no').textContent = h.no; $('card-name').textContent = h.name; $('card-note').textContent = h.note; }
+      card.classList.toggle('on', !!h); card.setAttribute('aria-hidden', h ? 'false' : 'true');
+      heroEl.classList.toggle('zoom', !!h); heroEl.classList.remove('hov');
+      document.body.classList.toggle('zoomed', !!h);
+    };
+    const whoText = h => h.who.map((m, i) => `<li><b>${m.name}</b><i>${ACT[h.ppl[i].act][1]}</i></li>`).join('');
+    heroEl.addEventListener('pointermove', e => {
+      const [x, y] = at(hero, e), h = pick(x, y), other = !!h && h !== S.zoom;
+      S.hov = h; heroEl.classList.toggle('hov', other); heroEl.classList.toggle('zoom', !!S.zoom && !other);
+    });
+    heroEl.addEventListener('pointerleave', () => { S.hov = null; heroEl.classList.remove('hov'); });
+    heroEl.addEventListener('click', e => { const [x, y] = at(hero, e), h = pick(x, y); open(h && h !== S.zoom ? h : null); });
+    $('card-x').addEventListener('click', () => open(null));
+    addEventListener('keydown', e => { if (e.key === 'Escape' && S.zoom) open(null); });
+    // ---------- 作息：每人按钟点找该去的地方走过去；衣服该收该晾，就派家里第一个醒着的人去 ----------
+    const update = (dt, jump, dark) => {
+      const want = !S.rainT && clothesTime(S.hour);
+      for (const h of houses) {
+        const N = h.clothes.length, goal = want ? N : 0;
+        h.ppl.forEach((p, i) => { p.base = actAt(h.who[i].sch, S.hour); });
+        const hi = h.ppl.findIndex(p => p.base !== 'out' && p.base !== 'sleep');
+        if (jump) h.cl = hi >= 0 || !want ? goal : h.cl;
+        h.task = hi >= 0 && Math.abs(h.cl - goal) > .02 ? (goal > h.cl ? 'hang' : 'take') : null;
+        let awake = 0;
+        h.ppl.forEach((p, i) => {
+          const act = h.task && i === hi ? h.task : p.base, at0 = ACT[act][0];
+          // 同一处已经有人，就往旁边错开
+          let k = 0; for (let j = 0; j < i; j++) if (ACT[h.ppl[j].act][0] === at0) k++;
+          let tu = SPOT[at0], d = 1;
+          if (at0 === 'table') { tu = [34, 82, 58][k % 3]; d = k % 3 === 1 ? -1 : 1; }
+          else if (at0 === 'seat') { tu += k * 20; d = -1; }
+          else if (at0 === 'stove') tu -= k * 20;
+          else if (at0 === 'bal') { tu -= k * 7; d = -1; }
+          const back = p.gone && act !== 'out';
+          if (p.cx === null || jump) p.cx = tu;
+          else if (back) p.cx = SPOT.door;
+          if (back && !jump) stairWalk(h.f, 1);
+          const gap = tu - p.cx, st = dt * 60;
+          p.mv = !jump && Math.abs(gap) > .8;
+          if (p.mv) { p.cx += clamp(gap, -st, st); p.ph += dt * 10; p.d = Math.sign(gap); } else { p.cx = tu; p.d = d; }
+          const gone = act === 'out' && !p.mv;
+          if (gone && !p.gone && !jump && p.cx !== null) stairWalk(h.f, -1);
+          p.gone = gone; p.act = act; p.k = k; p.at = !p.mv;
+          if (!gone && act !== 'sleep') awake = 1;
+          if (p.mv && p.cx > RW - 10) S.stair[h.f - 1] = 3;
+        });
+        // 人站到阳台上了才动手，雨里收得快些
+        const hp = hi >= 0 ? h.ppl[hi] : null;
+        if (h.task && hp && hp.at) {
+          const r = dt * (S.rainT ? 2.2 : 1.4);
+          h.cl = goal > h.cl ? Math.min(goal, h.cl + r) : Math.max(goal, h.cl - r);
+        }
+        h.wet = clamp(h.wet + (h.cl > .5 && S.rain > .3 ? dt * .25 : -dt * .02), 0, 1);
+        const tl = awake && dark ? 1 : 0;
+        h.lit = jump ? tl : h.lit + (tl - h.lit) * Math.min(1, dt * 5);
+      }
+      for (let f = 0; f < NF; f++) S.stair[f] = Math.max(0, S.stair[f] - dt);
+      walkers.forEach(w => { w.y += w.v * dt / 1.4; S.stair[clamp(Math.floor(w.y), 0, NF - 1)] = 2.5; });
+      for (let i = walkers.length - 1; i >= 0; i--) if (walkers[i].y < 0 || walkers[i].y > walkers[i].end) walkers.splice(i, 1);
+    };
+    // 楼梯上走着的人：出门从自家那层往下走，回家从一楼往上走；走过哪层哪层的声控灯亮
+    const walkers = [];
+    const stairWalk = (f, dir) => {
+      if (walkers.length > 8) return;
+      walkers.push(dir < 0 ? { y: f - 1 + .5, v: -1, end: NF } : { y: 0, v: 1, end: f - .5 });
+    };
+    // ---------- 楼身：剖开的墙和楼板涂砖色加排线，楼梯间每层两跑 ----------
+    const C = { cut: '#b8774e', cutL: '#cf9a6c', ground: '#b49a74', pave: '#cdb690', stair: '#d4bc95', rail: '#6b4a34', wood: '#9a6a42', woodL: '#b88456', face: '#dcb88e' };
+    const cut = (g, x, y, w, h) => { box(g, x, y, w, h, C.cut, .9, .3); hatch(g, x, y, w, h, 3.6, .2, .5, '255,232,204'); };
+    // 一跑楼梯：从 (x0, y0) 到 (x1, y1)，n 级
+    const flight = (g, x0, y0, x1, y1, n, fill) => {
+      const pts = [[x0, y0]], dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+      for (let i = 0; i < n; i++) { pts.push([x0 + dx * i, y0 + dy * (i + 1)]); pts.push([x0 + dx * (i + 1), y0 + dy * (i + 1)]); }
+      pts.push([x1, y1 + 8], [x0, y0 + 8]);
+      g.beginPath(); wp(g, pts, true, .25); paint(g, fill, .8);
+    };
+    const stairSeg = (g, f, top, fl) => {
+      g.fillStyle = C.stair; g.fillRect(SX, top - SL, SW, fl - top + SL);
+      hatch(g, SX, top - SL, SW, fl - top + SL, 7, .07);
+      const mid = fl - FH / 2, xr = SX + SW - 18;
+      flight(g, xr, mid, SX + 16, fl - FH, 6, '#c3a57b');       // 后面那跑，折回去往上
+      cut(g, xr, mid, 18, 5);                                  // 半层平台
+      flight(g, SX + 16, fl, xr, mid, 6, '#e4cea6');
+      line(g, [[SX + 14, fl - 19], [xr + 2, mid - 19]], 1.3, C.rail);
+      for (let i = 1; i < 6; i++) { const x = SX + 16 + (xr - SX - 16) * i / 6; line(g, [[x, fl - (fl - mid) * i / 6 - 19], [x, fl - (fl - mid) * (i + .5) / 6]], .6, C.rail); }
+      // 声控灯
+      const on = S.stair[f - 1] > 0;
+      line(g, [[SX + SW / 2, top], [SX + SW / 2, top + 5]], .6);
+      ell(g, SX + SW / 2, top + 7.5, 2.6, 2.6, on ? '#fff3c8' : '#d8d0bc', .6);
+    };
+    const shell = g => {
+      // 地面
+      g.fillStyle = C.ground; g.fillRect(-3000, BASE + SL, WW + 6000, 900);
+      g.fillStyle = C.pave; g.fillRect(-3000, BASE + SL, WW + 6000, 5);
+      line(g, [[-3000, BASE + SL], [WW + 3000, BASE + SL]], 1);
+      // 楼梯间冒出屋顶的小屋
+      box(g, SX - 8, ROOF - 46, SW + 16, 46, C.face, 1);
+      box(g, SX + SW / 2 - 9, ROOF - 36, 18, 15, '#8a9aa8', .9);
+      line(g, [[SX + SW / 2, ROOF - 36], [SX + SW / 2, ROOF - 21]], .8);
+      cut(g, SX - 14, ROOF - 52, SW + 28, 7);
+      // 楼梯间，每层一段
+      for (let f = 1; f <= NF; f++) { const top = ROOF + (NF - f) * FH + SL; stairSeg(g, f, top, top + FH - SL); }
+      // 楼板：中间几层在楼梯间只留左边的平台，好让楼梯穿上去
+      for (let j = 0; j <= NF; j++) {
+        const y = ROOF + j * FH, x0 = BX - BAL, x1 = BX + BW + BAL;
+        if (j === 0 || j === NF) cut(g, x0, y, x1 - x0, SL);
+        else { cut(g, x0, y, SX + 16 - x0, SL); cut(g, SX + SW, y, x1 - SX - SW, SL); }
+      }
+      // 女儿墙
+      cut(g, BX - BAL, ROOF - 14, 5, 14); cut(g, BX + BW + BAL - 5, ROOF - 14, 5, 14);
+      line(g, [[BX - BAL, ROOF - 14], [BX + BW + BAL, ROOF - 14]], .7, 'rgba(59,42,31,.35)');
+      // 外墙和分户墙：每层留门洞，外墙通阳台，里墙通楼梯间
+      for (let f = 1; f <= NF; f++) {
+        const top = ROOF + (NF - f) * FH + SL, fl = top + FH - SL;
+        for (const x of [BX, BX + BW - WT]) cut(g, x, top, WT, FH - SL - 56);
+        for (const x of [SX, SX + SW - 4]) cut(g, x, top, 4, FH - SL - 54);
+        // 半开的户门
+        box(g, SX + 2, fl - 54, 2.5, 54, '#8a5a3a', .6); box(g, SX + SW - 4.5, fl - 54, 2.5, 54, '#8a5a3a', .6);
+      }
+    };
+    // ---------- 屋里：都在 u 坐标里画，0 是阳台那面墙 ----------
+    const WALL = ['#f1ddb6', '#ead3b0', '#f3e3c0', '#e8d6b9', '#efd8ad', '#e4d4b2'];
+    const DADO = ['#9fb59c', '#a9bccd', '#c6a984', '#b9c59b', '#a8b9aa', '#caa891'];
+    const BOOK = ['#c9563c', '#6d87a8', '#e0a542', '#7d8a6a', '#efe6d0'];
+    // 各家靠阳台墙那块的家什，都摆在 u 0–24；on 是电视开着、孩子被抱走了
+    const ITEMS = {
+      radio: (g, F) => {
+        box(g, 2, F - 22, 16, 22, C.wood, .9); line(g, [[2, F - 12], [18, F - 12]], .6);
+        box(g, 4, F - 31, 13, 9, '#7a4f33', .9); ell(g, 8.5, F - 26.5, 2.6, 2.6, '#d9c39a', .6); line(g, [[16, F - 31], [21, F - 42]], .7);
+      },
+      desk: (g, F) => {
+        box(g, 0, F - 25, 22, 3.5, C.woodL, .9); box(g, 0, F - 21.5, 9, 21.5, C.wood, .8); line(g, [[20, F - 21], [20, F]], 1.6, C.wood);
+        box(g, 3, F - 31, 9, 6, '#e8d9a8', .6); box(g, 4, F - 35, 7, 4, '#6d87a8', .6);
+        line(g, [[16, F - 25], [16, F - 37], [21, F - 40]], 1, '#4a5a4a'); ell(g, 21, F - 39, 3.5, 1.8, '#4f7a6e', .7, .4);
+      },
+      sew: (g, F, h) => {
+        box(g, 0, F - 25, 22, 3, C.woodL, .9);
+        line(g, [[3, F - 22], [19, F]], 1.1, '#3a3533'); line(g, [[19, F - 22], [3, F]], 1.1, '#3a3533');
+        ell(g, 15, F - 9, 4.5, 4.5, null, 1); box(g, 4, F - 4, 14, 2, '#3a3533', .6);
+        g.beginPath(); wp(g, [[3, F - 25], [3, F - 35], [17, F - 35], [17, F - 32], [8, F - 32], [8, F - 25]], true, .2); paint(g, '#2f2b2a', .8);
+        line(g, [[15, F - 32], [15, F - 27]], .8); box(g, 9, F - 27, 12, 2, h.clothes[0], .5);
+      },
+      tv: (g, F, h, on) => {
+        box(g, 0, F - 20, 20, 20, C.wood, .9); line(g, [[0, F - 10], [20, F - 10]], .6);
+        box(g, 1, F - 37, 17, 17, '#5a4c42', 1); box(g, 3, F - 35, 12, 12, on ? '#d6eef0' : '#7f8f8c', .7);
+        line(g, [[9, F - 37], [4, F - 45]], .7); line(g, [[9, F - 37], [14, F - 46]], .7);
+      },
+      piano: (g, F) => { box(g, 0, F - 38, 18, 38, '#4a2e22', 1); box(g, 17, F - 23, 7, 3, '#f4efe4', .7); box(g, 3, F - 46, 9, 8, '#c98a4a', .6); },
+      easel: (g, F) => {
+        line(g, [[4, F], [12, F - 46]], 1.4, C.wood); line(g, [[20, F], [12, F - 46]], 1.4, C.wood);
+        box(g, 3, F - 42, 18, 20, '#f6efdf', .9); ell(g, 9, F - 34, 4, 3, '#e0a542', 0); ell(g, 15, F - 28, 4, 2.5, '#4f7a6e', 0);
+        box(g, 2, F - 22, 20, 2, C.wood, .6);
+      },
+      crib: (g, F, h, on) => {
+        box(g, 1, F - 22, 22, 14, '#f3ead6', .9);
+        for (let x = 4.5; x < 22; x += 3.5) line(g, [[x, F - 22], [x, F - 8]], .6);
+        line(g, [[2, F - 8], [2, F]], 1.4, C.wood); line(g, [[22, F - 8], [22, F]], 1.4, C.wood);
+        if (!on) ell(g, 16, F - 12, 3, 3, '#f6d8b8', .6);
+      },
+      shelf: (g, F) => {
+        box(g, 0, F - 52, 17, 52, C.wood, 1);
+        for (let r = 0; r < 4; r++) for (let x = 2; x < 15; x += 3) { const y = F - 49 + r * 12, o = (hsh(x, y) + .5) * 3; box(g, x, y + o, 2.6, 9 - o, BOOK[(x + r) % 5], .4); }
+      }
+    };
+    const room = (g, h, sk) => {
+      const y = h.top, F = h.fl, i = h.i;
+      g.fillStyle = WALL[i % 6]; g.fillRect(0, y, RW, F - y);
+      g.fillStyle = DADO[(i * 5 + 1) % 6]; g.fillRect(0, F - 25, RW, 25);
+      line(g, [[0, F - 25], [RW, F - 25]], .6, 'rgba(59,42,31,.5)');
+      g.fillStyle = '#a8784e'; g.fillRect(0, F - 3, RW, 3);
+      // 后墙的窗，窗里是此刻的天
+      const wx = 48, wy = y + 11, ww = 34, wh = 26;
+      g.fillStyle = css(mix(sk.top, sk.hor, .6)); g.fillRect(wx, wy, ww, wh);
+      box(g, wx, wy, ww, wh, null, 1.6, .3);
+      line(g, [[wx + ww / 2, wy], [wx + ww / 2, wy + wh]], 1.1, '#6a4a32'); line(g, [[wx, wy + wh / 2], [wx + ww, wy + wh / 2]], .9, '#6a4a32');
+      g.globalAlpha = .8; g.fillStyle = h.quilt; g.fillRect(wx - 5, wy - 3, 7, wh + 6); g.fillRect(wx + ww - 2, wy - 3, 7, wh + 6); g.globalAlpha = 1;
+      // 挂历、相框
+      box(g, 92, y + 12, 13, 17, '#f7efe0', .7); g.fillStyle = '#c9563c'; g.fillRect(92.5, y + 12.5, 12, 4);
+      box(g, 112, y + 15, 12, 10, '#d9b98a', .8);
+      // 吊灯
+      line(g, [[66, y], [66, y + 12]], .6);
+      g.beginPath(); wp(g, [[60, y + 17], [72, y + 17], [68.5, y + 12], [63.5, y + 12]], true, .2); paint(g, '#e8d9b8', .7);
+      ell(g, 66, y + 18.5, 2.2, 2, h.lit > .5 ? '#fff4cc' : '#d8d2c0', .6);
+      // 饭桌、暖水瓶
+      box(g, 40, F - 23, 38, 3.5, C.woodL, .9); line(g, [[43, F - 20], [43, F]], 1.6, C.wood); line(g, [[75, F - 20], [75, F]], 1.6, C.wood);
+      ell(g, 50, F - 24.5, 4, 1.5, '#f4efe4', .6); box(g, 67, F - 34, 5, 11, '#d0573f', .7);
+      // 床
+      box(g, 86, F - 15, 44, 8, '#c49a6a', .9); line(g, [[88, F - 7], [88, F]], 1.6, C.wood);
+      box(g, 127, F - 31, 4, 31, C.wood, .9); box(g, 115, F - 19, 11, 4, '#f6f0e2', .7);
+      // 灶台、碗柜
+      box(g, 146, F - 27, 24, 27, '#d9cdb5', .9); box(g, 146, F - 28, 24, 3, '#8a7a66', .8);
+      ell(g, 156, F - 30, 6, 2, '#4a4440', .8); line(g, [[150, F - 30], [143, F - 32]], 1, '#4a4440');
+      box(g, 146, y + 8, 24, 18, '#a6c0b4', .9); line(g, [[158, y + 8], [158, y + 26]], .7);
+      ITEMS[h.item](g, F, h, h.ppl.some(p => p.at && (p.act === 'tv' || p.act === 'baby')));
+    };
+    // ---------- 阳台和晾衣竿：竹竿从阳台伸出楼外，衣服一件件挂在上面 ----------
+    const CLX = i => -WT - 14 - i * 17;      // 第 i 件衣服挂在竿上哪儿，0 最靠楼
+    const poleY = h => h.top + 12;
+    const cloth = (g, x, y, col, type, t, wet, i) => {
+      const c = wet > .02 ? css(mix(hex(col), [70, 78, 96], wet * .35)) : col;
+      g.save(); g.translate(x, y); g.rotate(Math.sin(t * 1.3 + i * 1.9) * (.04 + S.rain * .07));
+      g.beginPath();
+      const len = [17, 20, 14, 26, 19][type];
+      if (type === 0) wp(g, [[-7, 0], [7, 0], [11, 5], [8, 7], [6, 5], [6, 17], [-6, 17], [-6, 5], [-8, 7], [-11, 5]], true, .3);
+      else if (type === 1) wp(g, [[-6, 0], [6, 0], [7, 20], [2, 20], [0, 7], [-2, 20], [-7, 20]], true, .3);
+      else if (type === 2) wp(g, [[-7, 0], [7, 0], [7, 14], [-7, 14]], true, .4);
+      else if (type === 3) wp(g, [[-9, 0], [9, 0], [9, 26], [-9, 26]], true, .5);
+      else wp(g, [[-5, 0], [5, 0], [9, 19], [-9, 19]], true, .3);
+      paint(g, c, .8);
+      if (type === 2 || type === 3) line(g, [[-6, len - 3], [6, len - 3]], .6, 'rgba(255,255,255,.6)');
+      box(g, -1, -2, 2, 4, '#d8b070', .5, .1);
+      if (wet > .3 && S.rain > .2) { const dy = (t * 26 + i * 7) % 8; ell(g, 0, len + 2 + dy, .8, 1.4, 'rgba(170,198,226,.85)', 0); }
+      g.restore();
+    };
+    const balcony = (g, h, t) => {
+      const F = h.fl, x0 = -WT - BAL, py = poleY(h);
+      // 花盆
+      if (h.plants) [[-36, '#6f9a52', 9], [-28, '#8aa85a', 7], [-20, '#5f8a4a', 11], [-13, '#9ab060', 6]].forEach(([x, c, r], j) => {
+        ell(g, x, F - 6 - r * .6, r * .6, r * .7, c, .7); if (j % 2) ell(g, x + 1, F - 7 - r, 1.6, 1.6, j > 1 ? '#e8705a' : '#f2c84a', .4);
+        g.beginPath(); wp(g, [[x - 3.5, F - 7], [x + 3.5, F - 7], [x + 2.5, F], [x - 2.5, F]], true, .2); paint(g, '#b8673e', .7);
+      });
+      // 栏杆
+      box(g, x0, F - 24, 4, 24, C.cutL, .9);
+      line(g, [[x0, F - 24], [-WT, F - 24]], 1.6, C.rail);
+      for (let x = x0 + 8; x < -WT; x += 6) line(g, [[x, F - 23], [x, F]], .8, C.rail);
+      // 鸟笼
+      if (h.cage) {
+        const cx = x0 + 9, cy = h.top + 22;
+        line(g, [[cx, h.top], [cx, cy - 9]], .6);
+        g.beginPath(); g.moveTo(cx - 6, cy + 7); g.lineTo(cx - 6, cy - 3); g.quadraticCurveTo(cx, cy - 11, cx + 6, cy - 3); g.lineTo(cx + 6, cy + 7); g.closePath(); paint(g, 'rgba(240,226,190,.35)', .8);
+        for (let k = -3; k <= 3; k += 3) line(g, [[cx + k, cy - 6], [cx + k, cy + 7]], .5);
+        ell(g, cx - 1, cy + 3 + Math.sin(t * 7) * .5, 2.6, 1.8, '#b88a4a', .5); ell(g, cx + 1.5, cy + 1.6, 1.3, 1.3, '#b88a4a', .4);
+      }
+      // 竹竿：一头搭在墙上的钩子，伸出楼外
+      line(g, [[-WT - 1, py - 4], [-WT - 1, py + 1]], 1, C.rail);
+      line(g, [[-WT, py], [x0 - POLE + 4, py + 2]], 3.2, '#7a5a2e', .2);
+      line(g, [[-WT, py - .4], [x0 - POLE + 4, py + 1.6]], 1.6, '#d6b26a', .2);
+      for (let s = -WT - 22; s > x0 - POLE + 8; s -= 22) line(g, [[s, py - 1.4], [s, py + 1.8]], .7, '#7a5a2e');
+      h.clothes.forEach((c, i) => { if (h.cl > i + .5) cloth(g, CLX(i), py + 1 + i * .04, c, (i + h.no) % 5, t, h.wet, i); });
+    };
+    // ---------- 小人：每样事一个姿势，手里拿点东西 ----------
+    const POSE = (act, w) => {
+      const s = Math.sin;
+      switch (act) {
+        case 'cook': return { aF: [1.35 + s(w * 5) * .22, .5], aB: [.9, .8], lean: 1 };
+        case 'wash': return { aF: [1.1 + s(w * 4) * .15, .7], aB: [1 - s(w * 4) * .15, .7], lean: 2 };
+        case 'eat': return { m: 'sit', aF: [.55, 1.3 + Math.max(0, s(w * 2.3)) * 1.2], aB: [1.15, .4] };
+        case 'veg': case 'chat': return { m: 'sit', aF: [1.15, .35 + s(w * 2) * .1], aB: [1, .6], lean: 1.5 };
+        case 'read': return { m: 'sit', aF: [.6, 1.8], aB: [.5, 1.9], lean: -1 };
+        case 'laptop': return { m: 'sit', aF: [1.05, .9 + s(w * 9) * .06], aB: [.95, 1], lean: 2 };
+        case 'radio': case 'tv': return { m: 'sit', aF: [.45, .9], aB: [.2, .7], lean: -1.5, tilt: s(w * .7) * .08 };
+        case 'sew': return { m: 'sit', aF: [1.35, .25], aB: [1.2, .4], lean: 2.5, tread: w * 9 };
+        case 'piano': return { m: 'sit', aF: [1.25 + s(w * 7) * .08, .35], aB: [1.15 + s(w * 6 + 1) * .08, .45], lean: 1 };
+        case 'desk': return { m: 'sit', aF: [1.3, .6 + s(w * 5) * .1], aB: [1, 1], lean: 3, tilt: .2 };
+        case 'knit': return { m: 'sit', aF: [.7, 1.5 + s(w * 6) * .15], aB: [.75, 1.5 - s(w * 6) * .15] };
+        case 'guitar': return { m: 'sit', aF: [.55, 1.15 + s(w * 10) * .12], aB: [1, 1.5], tilt: .15 };
+        case 'paint': return { aF: [1.9 + s(w * 1.6) * .3, .25], aB: [.5, 1.3] };
+        case 'baby': return { aF: [.55, 1.7], aB: [.5, 1.8], bob: s(w * 3) * .7, tilt: .25 };
+        case 'taichi': return { aF: [1.2 + s(w * .9) * .6, .3], aB: [1.1 + s(w * .9 + 2) * .6, .3], kn: .25, sp: .22 };
+        case 'bird': return { aF: [2.3, .3], tilt: -.3 };
+        case 'water': return { aF: [1.25, .15], lean: 1.5 };
+        case 'take': case 'hang': return { aF: [2.05 + s(w * 3) * .12, -.15], aB: [1.75 + s(w * 3) * .12, .1] };
+      }
+      return {};
+    };
+    const PROP = {
+      read: (g, J) => { const [x, y] = J.hF; g.beginPath(); wp(g, [[x - 1, y - 5], [x + 5, y - 8], [x + 6, y + 2], [x, y + 4]], true, .2); paint(g, '#f4ecd8', .8); },
+      laptop: (g, J) => { const [x, y] = J.hF; box(g, x - 7, y + 1, 10, 1.6, '#8a8a8a', .6); g.beginPath(); wp(g, [[x + 3, y + 1], [x + 7, y - 7]], false, .1); g.lineWidth = 1.6; g.strokeStyle = '#5a5a5a'; g.stroke(); },
+      baby: (g, J) => { const [x, y] = J.hF; ell(g, x - 2, y - 3, 6.5, 4, '#f3e6d0', .8, -.2); ell(g, x + 3, y - 5.5, 3, 3, '#f6d8b8', .7); },
+      water: (g, J) => { const [x, y] = J.hF; box(g, x - 3, y, 7, 6, '#7a9a8a', .8); line(g, [[x + 4, y + 2], [x + 10, y - 2]], 1.2, '#5f7f70'); },
+      guitar: (g, J) => { ell(g, 6, J.hipY - 4, 6, 4.6, '#c98a4a', .9); ell(g, 6, J.hipY - 4, 1.6, 1.6, '#4a3020', 0); line(g, [[9, J.hipY - 6], [21, J.hipY - 16]], 1.8, '#6a4a32'); },
+      knit: (g, J) => { const [x, y] = J.hF; line(g, [[x - 4, y + 2], [x + 6, y - 5]], .7); ell(g, x + 1, y + 4, 3.5, 2.5, '#c9563c', .7); },
+      paint: (g, J) => { const [x, y] = J.hF; line(g, [[x, y], [x + 4, y - 6]], .9, '#6a4a32'); const [bx, by] = J.hB; ell(g, bx + 1, by, 4, 2, '#e8d2a8', .6); },
+      cook: (g, J) => { const [x, y] = J.hF; line(g, [[x, y], [x + 7, y + 3]], 1.2, '#6a4a32'); }
+    };
+    const stool = (g, x, F) => { box(g, x - 5, F - 14.5, 10, 2.4, C.woodL, .8); line(g, [[x - 4, F - 12], [x - 4.6, F]], 1.2, C.wood); line(g, [[x + 4, F - 12], [x + 4.6, F]], 1.2, C.wood); };
+    // 收、晾衣服用的叉杆：从手里伸到竿上那一件
+    const fork = (g, r, h) => {
+      const N = h.clothes.length, ti = clamp(Math.ceil(h.cl) - (h.task === 'take' ? 1 : 0), 0, N - 1), tx = CLX(ti), ty = poleY(h);
+      line(g, [[r.bx + 1, r.by + 3], [tx + 1, ty - 1]], 1.3, '#8a6a3a', .2);
+      line(g, [[tx + 1, ty - 1], [tx - 2, ty - 5]], .9, '#8a6a3a'); line(g, [[tx + 1, ty - 1], [tx + 4, ty - 4]], .9, '#8a6a3a');
+    };
+    // 睡着的人：头搁枕头上，一床被子盖着；没人睡就把被子叠在床脚
+    const bedtime = (g, h, sl, t) => {
+      const F = h.fl;
+      if (!sl.length) { box(g, 89, F - 20, 18, 5, h.quilt, .8); return; }
+      sl.forEach(([p, L], j) => {
+        const r = L.kid ? 4.2 : 5, hx = 119 - j * 7, hy = F - 19.5 - j * 1.2;
+        ell(g, hx, hy, r, r, L.skin, .8);
+        if (L.hs !== 'bald') { g.beginPath(); g.arc(hx, hy, r + .3, -Math.PI * .5, Math.PI * .5); g.closePath(); paint(g, L.hair, .7); }
+        line(g, [[hx - 3, hy - .5], [hx - 1.5, hy]], .6);
+        // 打呼的 z
+        const a = (t * .5 + j * .37 + h.i * .21) % 1, zx = hx - 4 + a * 6, zy = hy - 9 - a * 12;
+        g.globalAlpha = Math.sin(a * Math.PI) * .7;
+        line(g, [[zx, zy], [zx + 3, zy], [zx, zy + 3], [zx + 3, zy + 3]], .7, '#5a4a6a', 0);
+        g.globalAlpha = 1;
+      });
+      const b = Math.sin(t * 1.6 + h.i) * .6, top = F - 24 - sl.length * .8 + b;
+      g.beginPath(); g.moveTo(87, F - 15); g.quadraticCurveTo(88, top, 98, top); g.quadraticCurveTo(108, top + .5, 114 - (sl.length - 1) * 5, F - 21); g.lineTo(116, F - 15); g.closePath();
+      paint(g, h.quilt, .9);
+      for (let k = 0; k < 4; k++) ell(g, 92 + k * 6, F - 18 - (k % 2) * 2, 1.2, 1.2, 'rgba(255,246,226,.7)', 0);
+    };
+    const people = (g, h, t) => {
+      const asleep = p => !p.gone && p.act === 'sleep' && p.at;
+      bedtime(g, h, h.ppl.map((p, i) => [p, h.who[i].L]).filter(([p]) => asleep(p)), t);
+      h.ppl.forEach((p, i) => {
+        if (p.gone || asleep(p)) return;
+        const L = h.who[i].L;
+        const P = p.mv ? { m: 'wk', ph: p.ph } : POSE(p.act, t + i * 1.7);
+        if (P.m === 'sit') stool(g, p.cx, h.fl);
+        const r = fig(g, p.cx, h.fl, p.d, KF, L, P, !p.mv && PROP[p.act]);
+        if (!p.mv && (p.act === 'take' || p.act === 'hang')) fork(g, r, h);
+      });
+    };
+    // ---------- 合成 ----------
+    // 楼先画在一张底片上，按天色整片乘暗；亮灯的屋子乘暖光；再垫到天空上面
+    const ROOMS = [
+      ...houses.map(h => ({ h, x: Math.min(h.ox, h.ox + h.dir * RW), y: h.top, w: RW, hh: h.fl - h.top, lx: h.ox + h.dir * 66, ly: h.top + 18 })),
+      ...Array.from({ length: NF }, (_, j) => { const y = ROOF + (NF - j - 1) * FH + SL; return { f: j + 1, x: SX, y, w: SW, hh: FH - SL, lx: SX + SW / 2, ly: y + 8 }; })
+    ];
+    const LAMP = [255, 224, 172], STAIRLAMP = [255, 208, 140];
+    const litOf = (r, dark) => r.h ? r.h.lit : !dark ? 0 : r.lamp ? 1 : clamp(S.stair[r.f - 1] / .3, 0, 1);
+    const world = (g, sk, t) => {
+      scenery(g, sk, t);
+      shell(g); roofTop(g);
+      for (const h of houses) {
+        g.save(); g.translate(h.ox, 0); g.scale(h.dir, 1);
+        room(g, h, sk); balcony(g, h, t); people(g, h, t);
+        g.restore();
+      }
+      stairFolk(g, t);
+    };
+    let lay, msk;
+    const frame = (v, dt) => {
+      if (S.run) setHour(S.hour + dt / 6);   // 一小时走六秒
+      let dh = S.hour - S.last; dh -= Math.round(dh / 24) * 24; S.last = S.hour;
+      const jump = Math.abs(dh) > .3;
+      S.rain = clamp(S.rain + clamp(S.rainT - S.rain, -dt * .45, dt * .45), 0, 1);
+      const sk = sky(S.hour, ss(0, 1, S.rain)), t = v.t, dp = v.dpr;
+      const dark = sk.a0 < .5 || (S.rain > .5 && sk.a0 < .8);
+      update(dt, jump, dark);
+      const tg = S.zoom ? fitHouse(v, S.zoom) : fitAll(v), q = cam.s ? 1 - Math.exp(-dt * 5) : 1;
+      cam.s += (tg.s - cam.s) * q; cam.x += (tg.x - cam.x) * q; cam.y += (tg.y - cam.y) * q;
+      S.fz += ((S.zoom ? 1 : 0) - S.fz) * Math.min(1, dt * 5);
+      // 1. 底片
+      const L = lay.getContext('2d');
+      L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, lay.width, lay.height);
+      L.setTransform(dp * cam.s, 0, 0, dp * cam.s, dp * cam.x, dp * cam.y);
+      world(L, sk, t);
+      // 2. 乘天色：屋外一层，屋里各按亮不亮灯；乘完按原来的形状裁回来
+      const Mk = msk.getContext('2d');
+      Mk.globalCompositeOperation = 'copy'; Mk.drawImage(lay, 0, 0);
+      L.globalCompositeOperation = 'multiply';
+      L.beginPath(); L.rect(-5000, -5000, WW + 10000, 10000); ROOMS.forEach(r => L.rect(r.x, r.y, r.w, r.hh));
+      L.fillStyle = css(sk.tint); L.fill('evenodd');
+      const inT = sc(sk.tint, .93);
+      for (const r of ROOMS) { const l = litOf(r, dark); L.fillStyle = css(mix(inT, r.h ? LAMP : STAIRLAMP, l * (r.h ? 1 : .85))); L.fillRect(r.x, r.y, r.w, r.hh); }
+      L.globalCompositeOperation = 'destination-in'; L.setTransform(1, 0, 0, 1, 0, 0); L.drawImage(msk, 0, 0);
+      // 放大一户时别家压暗：只压底片上画了东西的地方（source-atop），那户连竿子带衣服留亮，天另外整片压
+      const dim = `rgba(36,24,14,${.42 * S.fz})`;
+      if (S.fz > .01 && S.zf) {
+        const [x0, x1] = span(S.zf), z = S.zf;
+        L.setTransform(dp * cam.s, 0, 0, dp * cam.s, dp * cam.x, dp * cam.y); L.globalCompositeOperation = 'source-atop';
+        L.beginPath(); L.rect(-5000, -5000, WW + 10000, 10000); L.rect(x0, z.top - SL, x1 - x0, z.fl - z.top + SL * 2);
+        L.fillStyle = dim; L.fill('evenodd');
+        L.globalCompositeOperation = 'source-over'; L.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      // 3. 天空垫底，底片贴上，灯晕一圈
+      const g = v.g;
+      g.setTransform(dp, 0, 0, dp, 0, 0); g.globalCompositeOperation = 'source-over';
+      skyBg(g, v, sk, t);
+      if (S.fz > .01) { g.fillStyle = dim; g.fillRect(0, 0, v.W, v.H); }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lay, 0, 0); g.setTransform(dp, 0, 0, dp, 0, 0);
+      g.globalCompositeOperation = 'screen';
+      for (const r of ROOMS) {
+        const l = litOf(r, dark) * (S.zf && r.h !== S.zf ? 1 - .42 * S.fz : 1); if (l < .02) continue;
+        const x = cam.x + r.x * cam.s, y = cam.y + r.y * cam.s, w = r.w * cam.s, hh = r.hh * cam.s, lx = cam.x + r.lx * cam.s, ly = cam.y + r.ly * cam.s;
+        const gr = g.createRadialGradient(lx, ly, 0, lx, ly, (r.h ? 95 : 45) * cam.s);
+        gr.addColorStop(0, `rgba(255,190,110,${.34 * l})`); gr.addColorStop(1, 'rgba(255,190,110,0)');
+        g.fillStyle = gr; g.fillRect(x, y, w, hh);
+      }
+      g.globalCompositeOperation = 'source-over';
+      rainFx(g, v, t);
+      // 4. 指着的那户描一圈，只框到阳台栏杆
+      const ring = h => { const [x0, x1] = span(h, 0); return [cam.x + x0 * cam.s, cam.y + (h.top - SL) * cam.s, (x1 - x0) * cam.s, (h.fl - h.top + SL * 2) * cam.s]; };
+      if (S.hov && S.hov !== S.zoom) {
+        const [x, y, w, hh] = ring(S.hov);
+        g.beginPath(); g.roundRect(x - 2, y - 2, w + 4, hh + 4, 6); g.lineWidth = 2; g.strokeStyle = 'rgba(255,244,220,.9)'; g.stroke();
+      }
+      grain(g, .08);
+      const ink = sk.a0 < .45 ? '#f3e7d2' : '#3b2a1f';
+      if (ink !== S.ink) { S.ink = ink; document.documentElement.style.setProperty('--sky-ink', ink); }
+      if (S.zoom) { const s = whoText(S.zoom); if (s !== S.who) { S.who = s; $('card-who').innerHTML = s; } }
+    };
+    const hero = view(heroEl, {
+      px: 4.5e6,
+      init: () => { lay = document.createElement('canvas'); msk = document.createElement('canvas'); },
+      resize: v => { lay.width = msk.width = v.cv.width; lay.height = msk.height = v.cv.height; },
+      frame
+    });
+    // ---------- 天：渐变、星星、日月、云。都在屏幕坐标里画，垫在楼后面 ----------
+    const skyBg = (g, v, sk, t) => {
+      const gy = Math.max(60, cam.y + (BASE + SL) * cam.s), clear = 1 - S.rain;
+      const gr = g.createLinearGradient(0, 0, 0, gy);
+      gr.addColorStop(0, css(sk.top)); gr.addColorStop(1, css(sk.hor));
+      g.fillStyle = gr; g.fillRect(0, 0, v.W, v.H);
+      const night = (1 - ss(.15, .45, sk.a0)) * clear;
+      if (night > .02) for (let i = 0; i < 110; i++) {
+        const x = (hsh(i, 7) + .5) * v.W, y = (hsh(i, 9) + .5) * gy * .85, tw = .55 + .45 * Math.sin(t * (1 + (hsh(i, 3) + .5) * 2) + i);
+        g.fillStyle = `rgba(255,248,226,${night * tw * .85})`; g.fillRect(x, y, i % 9 ? 1.2 : 2, i % 9 ? 1.2 : 2);
+      }
+      // 太阳 5:48 从左边升起，18:48 落到右边；月亮夜里接着走
+      const body = (p, r, core, halo, a) => {
+        const x = v.W * (.1 + .8 * p), y = gy - Math.sin(p * Math.PI) * (gy - 80) * .9;
+        const hg = g.createRadialGradient(x, y, 0, x, y, r * 5);
+        hg.addColorStop(0, halo.replace('A', .5 * a)); hg.addColorStop(1, halo.replace('A', 0));
+        g.fillStyle = hg; g.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+        g.globalAlpha = a; ell(g, x, y, r, r, core, 0); g.globalAlpha = 1;
+        return [x, y];
+      };
+      const sp = (S.hour - 5.8) / 13;
+      if (sp > 0 && sp < 1) {
+        const low = 1 - Math.sin(sp * Math.PI);
+        body(sp, 15, css(mix([255, 244, 210], [255, 170, 110], low)), `rgba(255,${Math.round(214 - low * 50)},150,A)`, clear * .9 + .1);
+      }
+      const mp = ((S.hour - 18.6 + 24) % 24) / 11.6;
+      if (mp > 0 && mp < 1) {
+        const [x, y] = body(mp, 11, '#f6efd8', 'rgba(220,226,255,A)', clear * .85 + .15);
+        g.globalAlpha = .18 * clear; ell(g, x - 3, y - 2, 2.6, 2.2, '#8a8aa0', 0); ell(g, x + 4, y + 3, 2, 1.8, '#8a8aa0', 0); g.globalAlpha = 1;
+      }
+      // 云：雨天多、低、灰
+      const n = 5 + Math.round(S.rain * 6), cc = mix(sc([255, 250, 240], .22 + .78 * sk.a0), sk.hor, .3 + sk.warm * .3);
+      const col = css(mix(cc, [120, 124, 136], S.rain * .55));
+      for (let i = 0; i < n; i++) {
+        const sz = 22 + (hsh(i, 21) + .5) * 30, w = v.W + sz * 8;
+        const x = ((hsh(i, 22) + .5) * w + t * (5 + (hsh(i, 23) + .5) * 7)) % w - sz * 4, y = gy * (.12 + (hsh(i, 24) + .5) * .42) * (1 - S.rain * .35);
+        g.globalAlpha = (i < 5 ? .7 : S.rain) * (.55 + S.rain * .35);
+        g.fillStyle = col; g.beginPath();
+        for (let k = 0; k < 5; k++) { const dx = (k - 2) * sz * .55, r = sz * (.42 + (2 - Math.abs(k - 2)) * .18); g.moveTo(x + dx + r, y); g.ellipse(x + dx, y - (2 - Math.abs(k - 2)) * sz * .12, r, r * .7, 0, 0, Math.PI * 2); }
+        g.fill(); g.globalAlpha = 1;
+      }
+    };
+    // 雨丝：楼身里面不下
+    const rainFx = (g, v, t) => {
+      if (S.rain < .02) return;
+      const bx = cam.x + BX * cam.s, by = cam.y + (ROOF - 52) * cam.s, bw = BW * cam.s, bh = (BASE + 52 - ROOF) * cam.s;
+      g.save(); g.beginPath(); g.rect(0, 0, v.W, v.H); g.rect(bx, by, bw, bh); g.clip('evenodd');
+      g.strokeStyle = `rgba(214,226,242,${.5 * S.rain})`; g.lineWidth = 1; g.beginPath();
+      const n = Math.round(v.W * v.H / 2400 * S.rain), H = v.H + 40;
+      for (let i = 0; i < n; i++) {
+        const sp = 650 + (hsh(i, 3) + .5) * 350, y = ((hsh(i, 2) + .5) * H + t * sp) % H - 20;
+        const x = ((hsh(i, 1) + .5) * (v.W + 60) - y * .2 + 60) % (v.W + 60) - 30;
+        g.moveTo(x, y); g.lineTo(x - 3, y + 13);
+      }
+      g.stroke(); g.restore();
+    };
+    // ---------- 街景：远处的楼、梧桐、路灯、电线；屋顶的水箱和天线；楼梯上走着的人 ----------
+    const LX = WW + 46;   // 路灯
+    ROOMS.push({ lamp: 1, x: LX - 12, y: ROOF + 150, w: 24, hh: 14, lx: LX + 5, ly: ROOF + 160 });
+    const FAR = [[-760, 260, 120], [-610, 200, 210], [-380, 320, 150], [-200, 180, 120], [WW + 90, 220, 170], [WW + 300, 300, 120], [WW + 450, 190, 230]];
+    const scenery = (g, sk, t) => {
+      for (const [x, w, hgt] of FAR) {
+        const y = BASE + SL - hgt;
+        box(g, x, y, w, hgt, '#c9ae8a', .8); box(g, x - 4, y - 5, w + 8, 5, '#b39370', .7);
+        for (let r = y + 14; r < BASE - 10; r += 26) for (let c = x + 12; c < x + w - 14; c += 24) box(g, c, r, 11, 13, (hsh(c, r) > .25) ? '#f2dca8' : '#8e8070', .5);
+      }
+      // 梧桐
+      line(g, [[-40, BASE + SL], [-44, BASE - 90], [-30, BASE - 150]], 7, '#7a5a3e', 1.5);
+      line(g, [[-44, BASE - 100], [-80, BASE - 150]], 4, '#7a5a3e', 1);
+      const sway = Math.sin(t * .8) * (1.5 + S.rain * 3);
+      [[-60, 190, 46], [-20, 175, 40], [-90, 160, 36], [-40, 225, 42], [-5, 140, 30]].forEach(([x, y, r], i) => ell(g, x + sway * (i % 2 ? 1 : .6), BASE - y, r, r * .78, ['#8aa05e', '#7d9656', '#9aae66'][i % 3], .9));
+      // 路灯和电线
+      line(g, [[LX, BASE + SL], [LX, ROOF + 156], [LX + 6, ROOF + 150]], 3, '#4e4a46');
+      g.beginPath(); wp(g, [[LX - 2, ROOF + 152], [LX + 13, ROOF + 152], [LX + 10, ROOF + 158], [LX + 1, ROOF + 158]], true, .2); paint(g, '#5a5450', .8);
+      ell(g, LX + 5.5, ROOF + 159.5, 3.4, 1.6, '#fff0c4', .6);
+      g.beginPath(); g.moveTo(BX + BW + BAL, ROOF - 10); g.quadraticCurveTo((BX + BW + BAL + LX) / 2, ROOF + 60, LX, ROOF + 148); g.moveTo(-3000, ROOF + 40); g.quadraticCurveTo(-200, ROOF + 120, BX - BAL, ROOF - 10);
+      g.strokeStyle = 'rgba(40,30,24,.7)'; g.lineWidth = .8; g.stroke();
+      // 楼下一辆自行车
+      const bx = BX + BW + BAL + 18, by = BASE + SL;
+      ell(g, bx, by - 7, 7, 7, null, 1.1); ell(g, bx + 22, by - 7, 7, 7, null, 1.1);
+      line(g, [[bx, by - 7], [bx + 8, by - 17], [bx + 19, by - 17], [bx + 22, by - 7]], 1.2, '#2f5a6a');
+      line(g, [[bx + 8, by - 17], [bx + 11, by - 7], [bx + 19, by - 17]], 1.2, '#2f5a6a'); line(g, [[bx + 7, by - 19], [bx + 11, by - 19]], 1.8, '#3a2a20');
+    };
+    const roofTop = g => {
+      // 水箱
+      const tx = SX + 6, ty = ROOF - 52;
+      line(g, [[tx + 4, ty], [tx + 4, ty - 10]], 2, '#5a4a3e'); line(g, [[tx + SW - 16, ty], [tx + SW - 16, ty - 10]], 2, '#5a4a3e');
+      box(g, tx - 2, ty - 38, SW - 8, 28, '#9aa6a2', 1); line(g, [[tx - 2, ty - 28], [tx + SW - 10, ty - 28]], .6); line(g, [[tx - 2, ty - 20], [tx + SW - 10, ty - 20]], .6);
+      ell(g, tx + (SW - 12) / 2, ty - 38, (SW - 8) / 2, 3, '#aab4b0', .8);
+      // 天线
+      const ax = BX + 50;
+      line(g, [[ax, ROOF], [ax, ROOF - 70]], 1.3, '#4a4440');
+      for (let k = 0; k < 4; k++) line(g, [[ax - 14 + k * 2, ROOF - 64 + k * 9], [ax + 14 - k * 2, ROOF - 64 + k * 9]], .9, '#4a4440');
+      // 屋顶上的葱盆和一只鸽子
+      box(g, BX + BW - 60, ROOF - 9, 22, 9, '#b8673e', .8);
+      for (let k = 0; k < 5; k++) line(g, [[BX + BW - 57 + k * 4, ROOF - 9], [BX + BW - 58 + k * 4.5, ROOF - 20 - (k % 2) * 4]], 1, '#6f9a52');
+      ell(g, BX + BW + BAL - 12, ROOF - 18, 5, 3.6, '#9a9aa6', .7); ell(g, BX + BW + BAL - 8, ROOF - 21.5, 2.4, 2.4, '#8a8a98', .6);
+    };
+    const WALKER = { skin: SK[1], hair: '#2a221c', hs: 'short', top: '#6d6a8a', bot: '#3a3632' };
+    const stairFolk = (g, t) => {
+      for (const w of walkers) {
+        const f0 = Math.floor(w.y), fr = w.y - f0, fl = BASE - f0 * FH, xl = SX + 16, xr = SX + SW - 18;
+        const a = fr < .5 ? fr * 2 : fr * 2 - 1, x = fr < .5 ? xl + (xr - xl) * a : xr - (xr - xl) * a, y = fl - FH / 2 * (fr < .5 ? a : 1 + a);
+        fig(g, x, y, (fr < .5 ? 1 : -1) * (w.v > 0 ? 1 : -1), KF * .9, WALKER, { m: 'wk', ph: t * 9 });
+      }
+    };
+  })();
+</script>
+<script data-part="laundry">
+  // 晾衣竿：从窗口伸出去，衣服随风晃，指针划过去就起一阵风；按“下雨”，窗里伸出叉杆把衣服一件件收回去，雨停再晾出来
+  document.querySelectorAll('.tl-laundry').forEach(el => {
+    const { box, line, ell, wp, paint, css, mix, hex, clamp, hsh, hatch, grain } = TL;
+    const btn = el.querySelector('.ld-btn');
+    const CL = [['#c9563c', 0], ['#efe6d0', 3], ['#6d87a8', 1], ['#e2b04a', 2], ['#8a5a7a', 4]];
+    const st = { rainT: 0, rain: 0, cl: CL.length, wet: 0, wind: 0, px: null };
+    btn.addEventListener('click', () => {
+      st.rainT = 1 - st.rainT;
+      btn.setAttribute('aria-pressed', st.rainT ? 'true' : 'false'); btn.textContent = st.rainT ? '雨停' : '下雨';
+    });
+    el.addEventListener('pointermove', e => { const [x] = TL.at(v, e); if (st.px !== null) st.wind = clamp(st.wind + (x - st.px) * .015, -1.2, 1.2); st.px = x; });
+    el.addEventListener('pointerleave', () => { st.px = null; });
+    // 衣服样子：0 衬衫 1 裤子 2 毛巾 3 床单 4 裙子
+    const shape = (g, type) => {
+      const P = [[[-7, 0], [7, 0], [11, 5], [8, 7], [6, 5], [6, 17], [-6, 17], [-6, 5], [-8, 7], [-11, 5]], [[-6, 0], [6, 0], [7, 20], [2, 20], [0, 7], [-2, 20], [-7, 20]],
+        [[-7, 0], [7, 0], [7, 14], [-7, 14]], [[-9, 0], [9, 0], [9, 26], [-9, 26]], [[-5, 0], [5, 0], [9, 19], [-9, 19]]][type];
+      g.beginPath(); wp(g, P, true, .3);
+    };
+    const v = TL.view(el, {
+      frame(v, dt) {
+        const g = v.g, W = v.W, H = v.H, t = v.t;
+        st.rain = clamp(st.rain + clamp(st.rainT - st.rain, -dt * .8, dt * .8), 0, 1);
+        st.wind *= Math.exp(-dt * 1.2);
+        const goal = st.rainT ? 0 : CL.length, busy = Math.abs(st.cl - goal) > .02 && (!st.rainT || st.rain > .15);
+        if (busy) st.cl = goal > st.cl ? Math.min(goal, st.cl + dt * 1.6) : Math.max(goal, st.cl - dt * 2.2);
+        st.wet = clamp(st.wet + (st.rain > .3 && st.cl > .5 ? dt * .3 : -dt * .05), 0, 1);
+        g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+        g.fillStyle = css(mix(hex('#a9c8e6'), [128, 136, 152], st.rain)); g.fillRect(0, 0, W, H);
+        // 墙和窗
+        const wx = Math.min(150, W * .3), py = H * .3, k = Math.min(1.6, H / 150);
+        box(g, -2, -2, wx + 2, H + 4, '#dcb88e', 1); hatch(g, 0, 0, wx, H, 9, .07);
+        box(g, wx - 70, py - 26, 52, 70, '#4a3a30', 1.4); box(g, wx - 76, py + 44, 64, 6, '#c9a27a', 1);
+        line(g, [[wx - 44, py - 26], [wx - 44, py + 44]], 1.2, '#7a5a3e');
+        // 竹竿，一头搭在窗台外的钩子上
+        const x1 = W - 12, y1 = py + 5;
+        line(g, [[wx - 18, py], [x1, y1]], 4, '#7a5a2e', .2); line(g, [[wx - 18, py - .5], [x1, y1 - .6]], 2, '#d6b26a', .2);
+        for (let s = wx + 10; s < x1; s += 30) line(g, [[s, py - 2], [s, py + 2.5]], .8, '#7a5a2e');
+        const sp = (x1 - wx - 30) / CL.length, X = i => wx + 26 + i * sp, Y = i => py + (y1 - py) * (X(i) - wx + 18) / (x1 - wx + 18);
+        CL.forEach(([c, type], i) => {
+          if (st.cl <= i + .5) return;
+          g.save(); g.translate(X(i), Y(i) + 1); g.scale(k, k);
+          g.rotate(Math.sin(t * 1.6 + i * 1.3) * (.05 + st.rain * .06) + st.wind * .35);
+          shape(g, type); paint(g, st.wet > .02 ? css(mix(hex(c), [70, 78, 96], st.wet * .35)) : c, .8);
+          box(g, -1, -2, 2, 4, '#d8b070', .5, .1);
+          if (st.wet > .3 && st.rain > .2) ell(g, 0, 24 + (t * 26 + i * 7) % 9, .8, 1.4, 'rgba(176,204,230,.9)', 0);
+          g.restore();
+        });
+        // 叉杆从窗里伸出来，够着正要收（或刚挂上）的那件
+        if (busy) {
+          const i = clamp(Math.ceil(st.cl) - (goal < st.cl ? 1 : 0), 0, CL.length - 1), tx = X(i), ty = Y(i);
+          line(g, [[wx - 40, py + 34], [tx, ty - 1]], 1.6, '#8a6a3a', .2);
+          line(g, [[tx, ty - 1], [tx - 3, ty - 6]], 1, '#8a6a3a'); line(g, [[tx, ty - 1], [tx + 3, ty - 6]], 1, '#8a6a3a');
+          ell(g, wx - 40, py + 34, 3, 3, '#f3cfa8', .8);
+        }
+        if (st.rain > .02) {
+          g.beginPath(); g.strokeStyle = `rgba(220,232,246,${.55 * st.rain})`; g.lineWidth = 1;
+          for (let i = 0; i < 140 * st.rain; i++) { const y = ((hsh(i, 2) + .5) * (H + 30) + t * (600 + (hsh(i, 3) + .5) * 300)) % (H + 30) - 15, x = ((hsh(i, 1) + .5) * W - y * .2 + W) % W; if (x > wx) { g.moveTo(x, y); g.lineTo(x - 3, y + 12); } }
+          g.stroke();
+        }
+        grain(g, .07);
+      }
+    });
+  });
+</script>
+<script data-part="stairwell">
+  // 声控灯：夜里三层楼梯间。点哪层就在哪层跺一脚，那层的灯亮五秒，快灭时闪两下；隔一阵有人上楼，灯跟着一层层亮上去
+  document.querySelectorAll('.tl-stair').forEach(el => {
+    const { box, line, ell, wp, paint, css, mix, hex, clamp, fig, grain } = TL;
+    const N = 3, on = new Array(N).fill(0), lt = new Array(N).fill(0), st = { walk: -1, next: 2.5 };
+    const stomp = f => { on[f] = 5; };
+    el.addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      const [, y] = TL.at(v, e); stomp(clamp(N - 1 - Math.floor(y / (v.H / N)), 0, N - 1));
+    });
+    el.querySelector('.st-btn').addEventListener('click', () => stomp(0));
+    const flight = (g, x0, y0, x1, y1, n, fill) => {
+      const pts = [[x0, y0]], dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+      for (let i = 0; i < n; i++) pts.push([x0 + dx * i, y0 + dy * (i + 1)], [x0 + dx * (i + 1), y0 + dy * (i + 1)]);
+      pts.push([x1, y1 + 9], [x0, y0 + 9]);
+      g.beginPath(); wp(g, pts, true, .25); paint(g, fill, .9);
+    };
+    const DARK = hex('#2b2b42'), WARM = hex('#f0d5a2'), SD = hex('#3c3a52'), SW = hex('#d8b98c'), BD = hex('#33324a'), BW = hex('#b8996e');
+    const WHO = { skin: '#e7b88e', hair: '#2a221c', hs: 'short', top: '#6d6a8a', bot: '#3a3632' };
+    const v = TL.view(el, {
+      frame(v, dt) {
+        const g = v.g, W = v.W, H = v.H, t = v.t, fh = H / N, xl = W * .2, xr = W * .78, k = Math.min(1.1, fh / 110);
+        st.next -= dt;
+        if (st.walk < 0 && st.next < 0) st.walk = 0;
+        if (st.walk >= 0) {
+          st.walk += dt / 2.4;
+          const f = Math.floor(st.walk);
+          if (f < N) on[f] = Math.max(on[f], 2.5); else { st.walk = -1; st.next = 6 + Math.random() * 6; }
+        }
+        g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+        for (let f = 0; f < N; f++) {
+          on[f] = Math.max(0, on[f] - dt);
+          const tgt = on[f] > 0 ? (on[f] < .6 && Math.sin(on[f] * 36) < 0 ? .25 : 1) : 0;
+          lt[f] += (tgt - lt[f]) * Math.min(1, dt * 16);
+          const l = lt[f], y0 = H - (f + 1) * fh, fl = H - f * fh - 8, mid = fl - fh / 2;
+          g.fillStyle = css(mix(DARK, WARM, l)); g.fillRect(0, y0, W, fh);
+          flight(g, xr, mid, xl, fl - fh, 7, css(mix(BD, BW, l)));
+          box(g, xr, mid, W - xr + 2, 6, css(mix(BD, BW, l * .9)), .9);
+          flight(g, xl, fl, xr, mid, 7, css(mix(SD, SW, l)));
+          line(g, [[xl - 2, fl - 24], [xr + 2, mid - 24]], 1.4, css(mix(hex('#57506a'), hex('#6b4a34'), l)));
+          box(g, -2, fl, xl + 2, 8, css(mix(BD, hex('#b8774e'), l)), .9);
+          // 墙上的门和层号
+          box(g, 6, fl - 50, 24, 50, css(mix(hex('#3a3046'), hex('#8a5a3a'), l)), .9);
+          g.fillStyle = css(mix(hex('#6a6680'), hex('#7a6553'), l)); g.font = '600 12px Georgia, serif'; g.fillText(`${f + 1}`, 36, fl - 36);
+          // 灯：亮着有一圈光
+          const lx = W / 2, ly = y0 + 12;
+          line(g, [[lx, y0], [lx, ly - 3]], .7, '#8a8070');
+          if (l > .02) {
+            const gr = g.createRadialGradient(lx, ly, 0, lx, ly, fh * .9);
+            gr.addColorStop(0, `rgba(255,236,180,${.55 * l})`); gr.addColorStop(1, 'rgba(255,220,160,0)');
+            g.fillStyle = gr; g.fillRect(0, y0, W, fh);
+          }
+          ell(g, lx, ly, 3.6, 3.6, l > .5 ? '#fff6d4' : '#8a8576', .7);
+        }
+        // 上楼的人
+        if (st.walk >= 0 && st.walk < N) {
+          const f = Math.floor(st.walk), fr = st.walk - f, fl = H - f * fh - 8, a = fr < .5 ? fr * 2 : fr * 2 - 1;
+          const x = fr < .5 ? xl + (xr - xl) * a : xr - (xr - xl) * a, y = fl - fh / 2 * (fr < .5 ? a : 1 + a);
+          fig(g, x, y, fr < .5 ? 1 : -1, k, WHO, { m: 'wk', ph: t * 9 });
+        }
+        grain(g, .07);
+      }
+    });
+  });
+</script>
+<script data-part="pullcord">
+  // 拉线开关：屋顶上的拉线盒垂下一根线，线头一颗木珠。拽住往下拉过一截再松手，咔嗒一声灯亮或灭，线弹回去还晃几下
+  document.querySelectorAll('.tl-cord').forEach(el => {
+    const { box, line, ell, wp, paint, css, mix, hex, clamp, grain } = TL;
+    const btn = el.querySelector('.cd-btn');
+    const st = { on: false, lit: 0, y: 0, vy: 0, a: 0, va: 0, grab: null, click: 0, auto: -1 };
+    const geo = () => { const W = v.W, H = v.H, sx = W * .66, top = 16; return { sx, top, by: top + Math.min(110, H * .5) }; };
+    const flip = () => {
+      st.on = !st.on; st.click = 1;
+      btn.setAttribute('aria-pressed', st.on ? 'true' : 'false'); btn.textContent = st.on ? '再拉一下' : '拉一下';
+    };
+    el.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      const [x, y] = TL.at(v, e), G = geo(), bx = G.sx + Math.sin(st.a) * (G.by - G.top), by = G.by + st.y;
+      if (Math.hypot(x - bx, y - by) > 26) return;
+      st.grab = { y0: y - st.y, x0: x, armed: true }; el.setPointerCapture(e.pointerId); el.classList.add('grab');
+    });
+    el.addEventListener('pointermove', e => {
+      const [x, y] = TL.at(v, e), G = geo();
+      if (!st.grab) { el.classList.toggle('can', Math.hypot(x - G.sx, y - G.by - st.y) < 26); return; }
+      st.y = clamp(y - st.grab.y0, 0, 44); st.a = clamp((x - st.grab.x0) / 220, -.3, .3);
+    });
+    const release = () => {
+      if (!st.grab) return;
+      if (st.y > 16) flip();
+      st.vy = -st.y * 4; st.va = -st.a * 3 + (st.y > 16 ? .4 : 0); st.grab = null; el.classList.remove('grab');
+    };
+    el.addEventListener('pointerup', release); el.addEventListener('pointercancel', release);
+    btn.addEventListener('click', () => { if (st.auto < 0 && !st.grab) st.auto = 0; });
+    const DARK = hex('#2a2433'), WARM = hex('#f2dcb0'), WD = hex('#3a3040'), WL = hex('#d9a070');
+    const v = TL.view(el, {
+      frame(v, dt) {
+        const g = v.g, W = v.W, H = v.H, t = v.t, G = geo();
+        // 按钮：自己拽一把
+        if (st.auto >= 0) { st.auto += dt; st.y = Math.sin(Math.min(1, st.auto / .35) * Math.PI / 2) * 26; if (st.auto > .4) { st.grab = {}; release(); st.auto = -1; } }
+        if (!st.grab && st.auto < 0) {
+          st.vy += (-90 * st.y - 7 * st.vy) * dt; st.y = Math.max(-4, st.y + st.vy * dt);
+          st.va += (-18 * Math.sin(st.a) - .9 * st.va) * dt; st.a += st.va * dt;
+        }
+        st.lit += ((st.on ? 1 : 0) - st.lit) * Math.min(1, dt * 18);
+        st.click = Math.max(0, st.click - dt * 4);
+        const l = st.lit;
+        g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+        g.fillStyle = css(mix(DARK, WARM, l)); g.fillRect(0, 0, W, H);
+        g.fillStyle = css(mix(hex('#2f3a3a'), hex('#9fb59c'), l)); g.fillRect(0, H - 52, W, 52);
+        line(g, [[0, H - 52], [W, H - 52]], .7, 'rgba(59,42,31,.5)');
+        // 桌子、暖水瓶、墙上的钟
+        const tx = W * .2;
+        box(g, tx - 40, H - 44, 80, 4, css(mix(WD, WL, l)), .9); line(g, [[tx - 34, H - 40], [tx - 34, H]], 1.6, '#6a4a32'); line(g, [[tx + 34, H - 40], [tx + 34, H]], 1.6, '#6a4a32');
+        box(g, tx + 10, H - 66, 9, 22, css(mix(hex('#4a2a2a'), hex('#d0573f'), l)), .8);
+        ell(g, W * .42, 58, 14, 14, css(mix(WD, hex('#f6efdf'), l)), 1.1);
+        const hr = t * .02, mn = t * .25;
+        line(g, [[W * .42, 58], [W * .42 + Math.sin(hr) * 7, 58 - Math.cos(hr) * 7]], 1.2); line(g, [[W * .42, 58], [W * .42 + Math.sin(mn) * 11, 58 - Math.cos(mn) * 11]], .8);
+        // 吊灯
+        const lx = W * .32, ly = 64;
+        line(g, [[lx, 0], [lx, ly - 12]], .8);
+        if (l > .02) { const gr = g.createRadialGradient(lx, ly, 0, lx, ly, W * .55); gr.addColorStop(0, `rgba(255,232,170,${.6 * l})`); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+        g.beginPath(); wp(g, [[lx - 22, ly], [lx + 22, ly], [lx + 8, ly - 13], [lx - 8, ly - 13]], true, .2); paint(g, css(mix(hex('#4a5a4a'), hex('#6f9a7a'), .3 + l * .7)), 1);
+        ell(g, lx, ly + 3, 5, 4.5, l > .5 ? '#fff8dc' : '#6a6458', .8);
+        // 拉线盒、线、木珠
+        box(g, G.sx - 9, 0, 18, G.top, css(mix(hex('#4a4450'), hex('#efe6d0'), l)), 1);
+        if (st.click > 0) ell(g, G.sx, G.top, 12 * st.click + 3, 4 * st.click + 1, `rgba(255,240,200,${st.click * .8})`, 0);
+        const len = G.by - G.top + st.y, bx = G.sx + Math.sin(st.a) * len, by = G.top + Math.cos(st.a) * len;
+        g.beginPath(); g.moveTo(G.sx, G.top); g.quadraticCurveTo(G.sx + Math.sin(st.a) * len * .4, G.top + len * .55, bx, by - 6);
+        g.strokeStyle = css(mix(hex('#8a8070'), hex('#f4efe4'), l)); g.lineWidth = 1.2; g.stroke();
+        ell(g, bx, by, 5, 7, '#b88456', 1); line(g, [[bx - 2, by - 3], [bx - 2, by + 3]], .6, 'rgba(255,240,210,.6)');
+        grain(g, .07);
+      }
+    });
+  });
+</script>
+<!--PART-SCRIPTS-->
+</body>
+</html>
