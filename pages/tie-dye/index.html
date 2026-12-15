@@ -107,7 +107,7 @@
 </header>
 
 <div class="stage" id="stage">
-  <div class="td" id="hero" role="img" aria-label="俯看染坊的木案：中间铺着一块刚解开的靛蓝扎染棉布，四周是四口染缸、棉线轴、夹板、针线和蜡壶。在布上点或拖来绑结，点染缸浸染，再解开铺平看花纹"><canvas></canvas><span class="td-tag" id="hero-tag">刚解开 · <b>靛蓝三浸</b></span></div>
+  <div class="td" id="hero" role="img" aria-label="侧光下俯看染坊的旧木案：中间铺着一块刚解开、套染过几回的靛蓝扎染棉布，左边是线轴、竹签、折好的布、夹板、针插和蜡壶，右边四口粗陶染缸。在布上点或拖来绑结，按住陶缸浸染，再解开铺平看花纹"><canvas></canvas><span class="td-tag" id="hero-tag">铺平 · <b>靛蓝 ×3</b></span></div>
   <div class="bench" id="bench">
     <div class="grp" role="group" aria-label="扎法">
       <span class="lab">扎法</span>
@@ -162,11 +162,11 @@
     </section>
     <section class="spec" id="vat-mix" data-part="vat-mix">
       <header><h3>色缸混色</h3><span>Vat Mixing</span></header>
-      <div class="demo"><div class="td td-vat" role="img" aria-label="俯看一口染缸，点缸沿的四只料罐往里倒染料，在缸里拖动搅匀，旁边的布条显示染出的颜色"><canvas></canvas></div></div>
+      <div class="demo"><div class="td td-vat" role="img" aria-label="俯看一口粗陶染缸，点缸边的四只料碗往里倒染料，在缸里拖动搅匀，旁边的布条显示染出的颜色"><canvas></canvas></div></div>
     </section>
     <section class="spec" id="batik" data-part="batik">
       <header><h3>蜡防染</h3><span>Wax Resist</span></header>
-      <div class="demo"><div class="td td-wax" role="img" aria-label="用蜡壶在布上拖出蜡线，松手后蜡冷却开裂，浸染后裂纹里渗出细细的冰纹"><canvas></canvas></div></div>
+      <div class="demo"><div class="td td-wax" role="img" aria-label="用蜡刀在布上拖出蜡线，松手后蜡冷却开裂，浸染后裂纹里渗出细细的冰纹"><canvas></canvas></div></div>
     </section>
     <section class="spec" id="spiral" data-part="spiral">
       <header><h3>旋涡</h3><span>Spiral Twist</span></header>
@@ -174,7 +174,7 @@
     </section>
     <section class="spec wide" id="oxidation" data-part="oxidation">
       <header><h3>靛蓝氧化</h3><span>Indigo Oxidation</span></header>
-      <div class="demo"><div class="td td-ox" role="img" aria-label="一条布从靛蓝缸里提出来，先是黄绿色，遇到空气慢慢变蓝；点一下再浸一次，颜色一次比一次深"><canvas></canvas><span class="td-tag">浸 <b>1 次</b></span></div></div>
+      <div class="demo"><div class="td td-ox" role="img" aria-label="一条布从靛蓝缸里提出来，先是黄绿色，遇到空气从边上一块块变蓝；点一下再浸一次，颜色一次比一次深"><canvas></canvas><span class="td-tag">浸 <b>1 次</b></span></div></div>
     </section>
   </div>
 </main>
@@ -238,7 +238,7 @@
 </script>
 
 <script data-part="engine">
-  // 扎染的底子：噪声、画布、棉布纹理、染料配色、一块会记住防染和染液的布。主图和元素库每一格都用它
+  // 扎染的底子：噪声、画布、棉布纱线、染料配色、一块记得住防染和染液的布，还有木案上的线轴、夹板、陶缸。主图和元素库每一格都用它
   const TD = (() => {
     const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
     const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -252,6 +252,8 @@
     };
     const fbm = (x, y, o = 4) => { let s = 0, a = .5, n = 0; for (let k = 0; k < o; k++) { s += a * n2(x, y); n += a; x = x * 2.03 + 17.1; y = y * 2.03 - 9.7; a *= .5; } return s / n; };
     const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+    const rgb = (c, k = 1, a = 1) => `rgba(${Math.round(Math.min(255, c[0] * k))},${Math.round(Math.min(255, c[1] * k))},${Math.round(Math.min(255, c[2] * k))},${a})`;
+    const rrect = (g, x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 
     // 一块画面：画布按屏幕像素比铺满盒子；只在看得见时才逐帧画；指针坐标换成画布像素
     function view(el, o) {
@@ -312,45 +314,54 @@
       io.observe(el);
     }
 
-    // 平纹棉布的纱线：经纱纬纱一上一下，每根粗细不匀（竹节），纱上有细毛。返回一张灰度图，用“正片叠底”压在染色上
-    function weave(w, h, p, seed = 1, linen = .35) {
-      p = Math.max(3, Math.round(p));
-      const c = canvas(w, h), g = c.getContext('2d'), im = g.createImageData(c.width, c.height), d = im.data;
-      const tw = [], tf = [];
-      for (let i = 0; i < c.width / p + 2; i++) tw.push([.72 + .3 * h2(i, seed) * linen * 2, .95 + .07 * h2(i, seed + 7)]);
-      for (let j = 0; j < c.height / p + 2; j++) tf.push([.72 + .3 * h2(seed + 3, j) * linen * 2, .95 + .07 * h2(seed + 9, j)]);
-      for (let y = 0, o = 0; y < c.height; y++) {
-        const fy0 = y / p, j = Math.floor(fy0), fy = fy0 - j;
-        for (let x = 0; x < c.width; x++, o += 4) {
-          const fx0 = x / p, i = Math.floor(fx0), fx = fx0 - i;
-          const sw = tw[i][0] * (.9 + .2 * n2(i * 3.1, fy0 * .09)), sf = tf[j][0] * (.9 + .2 * n2(fx0 * .09, j * 3.1));
-          const aw = 1 - ((fx - .5) / (sw * .5)) ** 2, af = 1 - ((fy - .5) / (sf * .5)) ** 2;
-          const top = (i + j) & 1;
+    // 平纹棉布：经纱纬纱一上一下，纱有粗有细（竹节），走得也不全直，交织处露缝。返回灰度图，用“正片叠底”压在染色上
+    function weave(w, h, p, seed = 1) {
+      p = Math.max(2.2, p);
+      const c = canvas(w, h), W = c.width, H = c.height, g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data;
+      const nx = Math.ceil(W / p) + 6, ny = Math.ceil(H / p) + 6, tw = new Float32Array(nx), lw = new Float32Array(nx), tf = new Float32Array(ny), lf = new Float32Array(ny);
+      for (let i = 0; i < nx; i++) { tw[i] = .6 + .34 * h2(i, seed); lw[i] = .9 + .12 * h2(i, seed + 7); }
+      for (let j = 0; j < ny; j++) { tf[j] = .6 + .34 * h2(seed + 3, j); lf[j] = .9 + .12 * h2(seed + 9, j); }
+      for (let y = 0, o = 0; y < H; y++) {
+        const Y = y / p;
+        for (let x = 0; x < W; x++, o += 4) {
+          const X = x / p, fx0 = X + .45 * (n2(X * .05 + seed, Y * .14) - .5) + 2, fy0 = Y + .45 * (n2(X * .14, Y * .05 - seed) - .5) + 2;
+          const i = Math.floor(fx0), j = Math.floor(fy0), fx = fx0 - i, fy = fy0 - j;
+          const sw = tw[i] * (.82 + .36 * n2(i * 3.7, fy0 * .16)), sf = tf[j] * (.82 + .36 * n2(fx0 * .16, j * 3.7));
+          const aw = 1 - ((fx - .5) / (sw * .5)) ** 2, af = 1 - ((fy - .5) / (sf * .5)) ** 2, top = (i + j) & 1;
           let L;
-          if (top ? aw > 0 : af > 0) {
-            const a = top ? aw : af, along = top ? fy : fx;
-            L = (.85 + .15 * Math.sqrt(a)) * (.9 + .1 * Math.sin(Math.PI * along)) * (top ? tw[i][1] : tf[j][1]);
-          } else if (aw > 0 || af > 0) {
-            L = .78 + .12 * Math.sqrt(Math.max(aw, af));
-          } else L = .68;
-          L += (h2(x * 7 + seed, y * 3) - .5) * .07;
-          const v = Math.round(clamp(L, .55, 1) * 255);
-          d[o] = v; d[o + 1] = v; d[o + 2] = Math.round(v * .985); d[o + 3] = 255;
+          if (top ? aw > 0 : af > 0) { const a = top ? aw : af, al = top ? fy : fx; L = (.8 + .2 * Math.sqrt(a)) * (.86 + .14 * Math.sin(Math.PI * al)) * (top ? lw[i] : lf[j]); }
+          else if (aw > 0 || af > 0) L = .74 + .14 * Math.sqrt(Math.max(aw, af));
+          else L = .64;
+          L += (h2(x * 7 + seed, y * 3) - .5) * .08;
+          const vv = clamp(L, .5, 1) * 255; d[o] = vv; d[o + 1] = vv * .992; d[o + 2] = vv * .975; d[o + 3] = 255;
         }
       }
       g.putImageData(im, 0, 0);
       return c;
     }
+    // 浮在布面上的棉绒：一根根细短的弯纤维，大多发白（深色布上看着起一层霜），少数发暗
+    function fuzz(w, h, s, seed = 1) {
+      const c = canvas(w, h), g = c.getContext('2d'), R = rng(seed * 7 + 1), n = Math.round(c.width * c.height / (170 * s * s));
+      g.lineCap = 'round';
+      for (let k = 0; k < n; k++) {
+        const x = R() * c.width, y = R() * c.height, a = R() * Math.PI * 2, l = (1.4 + R() * R() * 7) * s, b = (R() - .5) * 1.6, lite = R() < .74;
+        g.strokeStyle = lite ? `rgba(255,250,238,${.05 + R() * .13})` : `rgba(10,14,28,${.05 + R() * .09})`;
+        g.lineWidth = (.28 + R() * .4) * s;
+        g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + Math.cos(a) * l * .5 - Math.sin(a) * b * l * .3, y + Math.sin(a) * l * .5 + Math.cos(a) * b * l * .3, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+      }
+      return c;
+    }
 
-    // 四缸染料：吸光度按 R G B 三色算，叠在一起相乘，所以靛蓝套栀黄会变绿。fresh 是刚出缸、还没氧化的靛蓝（黄绿）
+    // 四缸染料：吸光度按 R G B 三色算，叠在一起相乘，所以靛蓝套栀黄会变绿。FRESH 是刚出缸、还没氧化的靛蓝（黄绿）
     const DYES = [
-      { name: '靛蓝', A: [2.7, 1.95, 1.12], hex: '#21457f' },
+      { name: '靛蓝', A: [2.5, 1.72, .92], hex: '#21457f' },
       { name: '茜红', A: [.22, 1.65, 1.25], hex: '#b83a45' },
       { name: '栀黄', A: [.07, .38, 1.95], hex: '#e0a92a' },
       { name: '胡桃', A: [1.05, 1.18, 1.35], hex: '#6b4a33' },
     ];
     const FRESH = [1.15, .42, 1.55];
-    const WHITE = [253, 249, 239];
+    const WHITE = [252, 248, 238];
     function ink(c0, c1, c2, c3, fr, out) {
       for (let k = 0; k < 3; k++) {
         const a = c0 * DYES[0].A[k] + c1 * DYES[1].A[k] + c2 * DYES[2].A[k] + c3 * DYES[3].A[k] + fr * (FRESH[k] - DYES[0].A[k]);
@@ -385,30 +396,68 @@
       g.putImageData(im, 0, 0);
       return c;
     }
+    // 案面整张底图：木板 + 从左边低低照来的光 + 四周压暗
+    function deskBg(w, h, s, seed = 9) {
+      const c = canvas(w, h), g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high'; g.drawImage(table(w / 2, h / 2, s / 2, seed), 0, 0, w, h);
+      const lt = g.createLinearGradient(0, 0, w, h * .35); lt.addColorStop(0, 'rgba(255,212,150,.17)'); lt.addColorStop(.5, 'rgba(0,0,0,0)'); lt.addColorStop(1, 'rgba(0,0,0,.32)');
+      g.fillStyle = lt; g.fillRect(0, 0, w, h);
+      const vg = g.createRadialGradient(w * .42, h * .45, Math.min(w, h) * .3, w * .5, h * .5, Math.max(w, h) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)');
+      g.fillStyle = vg; g.fillRect(0, 0, w, h);
+      return c;
+    }
+    // 木头面：顺纹的深浅和年轮，做一张 256 的小图，画夹板时裁着用
+    const woods = {};
+    function woodTex(seed = 1, tone = [196, 150, 98]) {
+      const key = seed + ':' + tone.join(); if (woods[key]) return woods[key];
+      const c = canvas(256, 256), g = c.getContext('2d'), im = g.createImageData(256, 256), d = im.data;
+      for (let y = 0, o = 0; y < 256; y++) for (let x = 0; x < 256; x++, o += 4) {
+        const gr = fbm(x * .008 + seed, y * .05, 4), ring = Math.sin(y * .16 + gr * 16 + fbm(x * .02 - seed, y * .015, 2) * 8);
+        const L = .72 + .3 * gr + .09 * ring + .05 * (h2(x + seed, y) - .5) - .1 * smooth(.6, .95, Math.abs(ring)) * (gr > .5 ? 1 : .4);
+        d[o] = tone[0] * L; d[o + 1] = tone[1] * L; d[o + 2] = tone[2] * L; d[o + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      return woods[key] = c;
+    }
 
-    // 一块布：N×N 个格子，记着四种染料的浓度 c、这一轮扎出来的防染 R、扎紧时的褶皱 K、解开后留下的折痕 H。
-    // 坐标都按布的边长归一到 0..1
+    // 盒式模糊（横竖各一遍，滑动求和），连做两遍近似高斯。A 原地改，T 是借用的缓冲
+    function box(A, T, N, r) {
+      const k = 1 / (2 * r + 1);
+      for (let y = 0; y < N; y++) {
+        const o = y * N; let s = 0;
+        for (let x = -r; x <= r; x++) s += A[o + clamp(x, 0, N - 1)];
+        for (let x = 0; x < N; x++) { T[o + x] = s * k; s += A[o + Math.min(N - 1, x + r + 1)] - A[o + Math.max(0, x - r)]; }
+      }
+      for (let x = 0; x < N; x++) {
+        let s = 0;
+        for (let y = -r; y <= r; y++) s += T[clamp(y, 0, N - 1) * N + x];
+        for (let y = 0; y < N; y++) { A[y * N + x] = s * k; s += T[Math.min(N - 1, y + r + 1) * N + x] - T[Math.max(0, y - r) * N + x]; }
+      }
+    }
+
+    // 一块布：N×N 个格子，记着四种染料的浓度 c、这一轮扎出来的防染 R（0 吃色，1 全挡）、扎紧时的褶皱 K、解开后留下的折痕 H。
+    // mot 是吃色的不匀（大片的云斑 + 一根根纱的深浅），ox 是各处遇空气氧化的快慢。坐标都按布的边长归一到 0..1
     class Cloth {
       constructor(N = 300, seed = 5) {
-        const NN = N * N; this.N = N; this.seed = seed;
-        Object.assign(this, { c: new Float32Array(NN * 4), fr: new Float32Array(NN), R: new Float32Array(NN), K: new Float32Array(NN), H: new Float32Array(NN),
-          SA: new Float32Array(NN), ST: new Float32Array(NN), snap: new Float32Array(NN * 4), mot: new Float32Array(NN), wr: new Float32Array(NN), rv: new Float32Array(NN), img: null });
+        const NN = N * N, F = () => new Float32Array(NN); this.N = N; this.seed = seed; this.ver = 0;
+        Object.assign(this, { c: new Float32Array(NN * 4), snap: new Float32Array(NN * 4), fr: F(), R: F(), K: F(), H: F(), SA: F(), ST: F(), WX: F(), mot: F(), wr: F(), rv: F(), ox: F(), img: null });
         for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
-          this.mot[i] = .7 + .6 * fbm(x / N * 7 + seed, y / N * 7, 5) + .12 * (h2(x + seed, y) - .5);
-          this.wr[i] = (fbm(x / N * 3.2 + seed * 3, y / N * 3.2, 4) - .5) * 1.2 + (fbm(x / N * 11, y / N * 11 - seed, 3) - .5) * .35;
+          const u = x / N, v = y / N;
+          this.mot[i] = (.7 + .55 * fbm(u * 6 + seed, v * 6, 4)) * (.9 + .1 * h2(y, seed + 1) + .1 * h2(x, seed + 2)) * (.94 + .12 * n2(u * 40, v * 3 + seed));
+          this.wr[i] = (fbm(u * 3 + seed * 3, v * 3, 4) - .5) * 1.1 + (fbm(u * 10, v * 10 - seed, 3) - .5) * .4;
+          this.ox[i] = .7 + .9 * fbm(u * 5 - seed, v * 5 + 2, 3);
         }
         this.reset();
       }
       reset() {
-        this.c.fill(0); this.fr.fill(0); this.R.fill(0); this.K.fill(0); this.H.fill(0); this.SA.fill(0);
-        this.binds = []; this.pa = [0, 0, 0, 0]; this.pf = 0; this.dips = 0; this.opening = false; this.bound = false; this.frm = 0; this.dirty = true;
-        this.WX = this.WX || new Float32Array(this.N * this.N); this.WX.fill(0);
+        for (const a of [this.c, this.fr, this.R, this.K, this.H, this.SA, this.WX]) a.fill(0);
+        this.binds = []; this.pa = [0, 0, 0, 0]; this.pf = 0; this.dips = 0; this.dn = 0; this.opening = false; this.bound = false; this.frm = 0; this.dirty = true;
       }
       // 每个格子在一个外接框里挨个算，函数返回 [防染, 褶皱]
       paint(x0, y0, x1, y1, f) {
         const N = this.N, a = Math.max(0, Math.floor(x0 * N)), b = Math.min(N - 1, Math.ceil(x1 * N)), c = Math.max(0, Math.floor(y0 * N)), d = Math.min(N - 1, Math.ceil(y1 * N));
         if (this.opening) this.finish();
-        if (!this.bound) { this.snap.set(this.c); this.bound = true; this.pa = [0, 0, 0, 0]; this.pf = 0; }
+        if (!this.bound) { this.snap.set(this.c); this.bound = true; this.pa = [0, 0, 0, 0]; this.pf = 0; this.dn = 0; }
         for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) {
           const i = y * N + x, r = f((x + .5) / N, (y + .5) / N, i);
           if (!r) continue;
@@ -417,53 +466,71 @@
         }
         this.dirty = true;
       }
-      // 绞缬：揪起一撮布、缠几圈线。缠线处一圈圈留白，褶子里放射状留白，尖上整块不吃色
-      knot(x, y, r, wraps = 5) {
-        const sd = this.binds.length * 13.7;
-        this.binds.push({ type: 'knot', x, y, r, wraps });
-        this.paint(x - r * 1.3, y - r * 1.3, x + r * 1.3, y + r * 1.3, (u, v) => {
-          const dx = u - x, dy = v - y, d = Math.hypot(dx, dy) / r; if (d > 1.3) return null;
-          const th = Math.atan2(dy, dx), jit = .06 * (n2(th * 2 + sd, d * 3) - .5);
-          const tw = th + .5 * (n2(d * 2.5 + sd, th * .8) - .5), nf = 7 + (sd % 3);
-          const fold = .5 + .5 * Math.cos(tw * nf + 2.4 * n2(d * 2 + sd, Math.cos(th) * 3) + sd);
-          const fine = .5 + .5 * Math.cos(tw * nf * 2.6 + sd * 2 + 3 * n2(d * 4, th * 2 + sd));
-          const fade = Math.pow(smooth(1.12, .05, d + .22 * (n2(th * 3 + sd, sd) - .5)), .7);
-          let R = Math.max(smooth(.42 + .5 * d, .98, fold), smooth(.78 + .2 * d, 1, fine) * .5) * fade * .95;
-          for (let k = 0; k < wraps; k++) { const b = .14 + .4 * k / Math.max(1, wraps - 1), w = .028 + .03 * h2(k, sd | 0), br = smooth(.25, .55, n2(th * 2.2 + k * 5, sd + k)); R = Math.max(R, smooth(w, w * .2, Math.abs(d - b + jit * 1.6)) * (.95 - .3 * k / wraps) * (.35 + .65 * br)); }
-          R = Math.max(R, smooth(.2, .06, d + .1 * (n2(th * 2.5, sd + 1) - .5)));
-          return [R * (.86 + .2 * n2(u * 140, v * 140)), Math.cos(tw * nf + sd) * smooth(1.3, .3, d) * .9];
+      // 绞缬：揪起一撮布、从尖往下缠线。布锥里整片被裹住留白，只有露在外面的褶脊吃色，成一道道往外放宽的蓝线；
+      // 缠线处一圈圈把蓝线勒断（蛛网），外沿被染液慢慢吃进去、边是毛的。轮廓、褶数、每道褶的宽窄都按位置取噪声，没有两朵一样
+      knot(x, y, r, wraps = 5, tw = 0) {
+        const sd = (this.binds.length * 13.7 + x * 71.3 + y * 53.9 + this.seed * 5.1) % 97, si = sd * 9 | 0;
+        const nf = Math.round(4 + Math.min(1, r * 6) * 4 + h2(si, 3) * 5), rings = [];
+        for (let k = 0; k < wraps; k++) rings.push([.1 + .5 * (k + .35 + .3 * h2(k, si)) / wraps, .016 + .022 * h2(k + 5, si), h2(k + 9, si)]);
+        this.binds.push({ type: 'knot', x, y, r, wraps, tw, sd });
+        this.paint(x - r * 1.5, y - r * 1.5, x + r * 1.5, y + r * 1.5, (u, v) => {
+          const dx = u - x, dy = v - y, th = Math.atan2(dy, dx), cs = Math.cos(th), sn = Math.sin(th);
+          const rr = r * (1 + .32 * (n2(cs * 1.2 + sd, sn * 1.2 - sd) - .5) + .14 * (n2(cs * 3 - sd, sn * 3 + sd) - .5));
+          const d = Math.hypot(dx, dy) / rr; if (d > 1.4) return null;
+          const ph = th / (Math.PI * 2) * nf + 1.3 * (fbm(d * 1.7 + sd, cs * 1.1 + sn * .8 + sd, 3) - .5) + tw * d;
+          const fi = Math.floor(ph), q = Math.abs(ph - fi - .5) * 2, wk = .5 + .5 * h2(((fi % nf) + nf) % nf, si);
+          const P = smooth(1.04, .58, d + .3 * (fbm(cs * 2 + sd, sn * 2 + d * .5, 3) - .5));
+          const lw = (.05 + .32 * d) * wk, ridge = smooth(1 - lw - .1, 1 - lw * .3, q) * smooth(.05, .22, d) * (.5 + .5 * n2(d * 6 + fi * 3.3, sd));
+          const fine = Math.abs(((ph * 2.6 + .6 * n2(d * 5, th + sd)) % 1 + 1) % 1 - .5) * 2, fl = smooth(.88, .97, fine) * .5 * smooth(.25, .7, d) * smooth(.3, .6, n2(d * 4, ph));
+          let R = P * (1 - .92 * Math.max(ridge, fl)) * .94;
+          for (const [b, ww, gp] of rings) {
+            const j = .035 * (n2(th * 2.2 + b * 30, sd) - .5), br = smooth(.15 + .3 * gp, .42 + .3 * gp, n2(th * 3.1 + b * 17, sd + b * 9));
+            R = Math.max(R, smooth(ww, ww * .25, Math.abs(d - b - j)) * .99 * br * P);
+          }
+          R = Math.max(R, smooth(.13, .04, d * (1 + .6 * (q - .5))), .34 * smooth(1.38, .9, d) * smooth(.35, .62, n2(th * 3 + sd, d * 3)));
+          return [clamp(R * (.9 + .12 * n2(u * 150, v * 150))), (Math.cos(ph * Math.PI * 2) * .9 + .25 * Math.cos(ph * 4.6 * Math.PI)) * smooth(1.3, .25, d)];
         });
       }
-      // 旋涡：从中心拧成圆饼、几道线十字捆住。留白是几条旋臂，浸染时每次只吃到其中几扇
+      // 旋涡：从中心拧成圆饼、几道线捆住。留白是几条宽窄不匀的旋臂，臂间还有细碎的小褶；浸染时每次只吃到其中三分之一的扇
       spiral(x, y, r, arms = 4, tw = 5.2) {
-        this.binds.push({ type: 'spiral', x, y, r, arms });
-        this.paint(x - r, y - r, x + r, y + r, (u, v, i) => {
-          const dx = u - x, dy = v - y, d = Math.hypot(dx, dy) / r; if (d > 1) return null;
-          const th = Math.atan2(dy, dx) + d * tw + .25 * (n2(d * 6, Math.atan2(dy, dx)) - .5);
-          const band = .5 + .5 * Math.cos(th * arms);
-          this.SA[i] = Math.max(this.SA[i], smooth(1, .85, d)); this.ST[i] = th;
-          return [Math.max(smooth(.9, .99, band) * .9, smooth(.04, .015, d)) * smooth(1, .9, d), Math.cos(th * 9) * .3 * smooth(1, .6, d)];
+        const sd = (this.binds.length * 11.3 + x * 37.1 + y * 29.7) % 89;
+        this.binds.push({ type: 'spiral', x, y, r, arms, tw, sd });
+        this.paint(x - r * 1.1, y - r * 1.1, x + r * 1.1, y + r * 1.1, (u, v, i) => {
+          const dx = u - x, dy = v - y, a0 = Math.atan2(dy, dx), cs = Math.cos(a0), sn = Math.sin(a0);
+          const d = Math.hypot(dx, dy) / (r * (1 + .14 * (n2(cs * 1.4 + sd, sn * 1.4) - .5))); if (d > 1) return null;
+          const th = a0 + d * tw + .6 * (fbm(d * 2.5 + sd, cs * .9 + sn * .6, 3) - .5);
+          const band = .5 + .5 * Math.cos(th * arms + 1.6 * (n2(d * 4 + sd, cs + sn) - .5));
+          const w = .66 + .22 * n2(d * 3 + sd, th * .7 + 4), cr = .5 + .5 * Math.cos(th * arms * 5 + d * 7 + 2.5 * n2(d * 6, cs * 2 + sd)), edge = smooth(1, .82, d);
+          this.SA[i] = Math.max(this.SA[i], edge); this.ST[i] = th;
+          const R = Math.max(smooth(w, w + .24, band) * .93, smooth(.72, .97, cr) * .4 * smooth(.15, .5, d), smooth(.07, .02, d));
+          return [R * edge * (.88 + .16 * n2(u * 150, v * 150)), (Math.cos(th * arms * 2) * .45 + Math.cos(th * arms * 5 + d * 7) * .25) * edge];
         });
       }
-      // 折扇：顺着拖动方向风琴折，折边吃色、折里留白，再按段勒几道线
-      fan(x0, y0, x1, y1) {
-        const L = Math.hypot(x1 - x0, y1 - y0) || .01, ux = (x1 - x0) / L, uy = (y1 - y0) / L, p = .045;
-        this.binds.push({ type: 'fan', x0, y0, x1, y1 });
+      // 折扇：顺着拖动方向风琴折，折里留白（里层的褶挡得更多），折线走得弯弯的；再在头、中、尾勒三道线
+      fan(x0, y0, x1, y1, hw = .3, pp = 0, wob = 1.1) {
+        const L = Math.hypot(x1 - x0, y1 - y0) || .01, ux = (x1 - x0) / L, uy = (y1 - y0) / L, sd = (this.binds.length * 7.7 + x0 * 41 + y1 * 23) % 83, p = pp || .036 + .012 * h2(sd | 0, 4);
+        const ties = [0, .5, 1].map((t, k) => [L * t + .03 * (h2(k, sd | 0) - .5), .012 + .012 * h2(k + 3, sd | 0)]);
+        this.binds.push({ type: 'fan', x0, y0, x1, y1, hw });
         this.paint(0, 0, 1, 1, (u, v) => {
-          const a = (u - x0) * ux + (v - y0) * uy, b = (u - x0) * -uy + (v - y0) * ux;
-          const inside = smooth(-.12, -.02, a) * smooth(L + .12, L + .02, a) * smooth(.34, .26, Math.abs(b));
+          const a = (u - x0) * ux + (v - y0) * uy, b = (u - x0) * -uy + (v - y0) * ux, ed = hw * (1 + .3 * (n2(a * 5 + sd, 1) - .5));
+          const inside = smooth(-.1, -.02, a) * smooth(L + .1, L + .02, a) * smooth(ed + .07, ed - .03, Math.abs(b));
           if (inside < .01) return null;
-          const f = Math.abs(((b / p) % 1 + 1) % 1 - .5) * 2, wob = .08 * (n2(a * 20, b * 3) - .5);
-          let R = smooth(.25, .05, f + wob) * .85;
-          for (let k = 0; k <= 3; k++) R = Math.max(R, smooth(.016, .005, Math.abs(a - L * k / 3 + .01 * (n2(b * 30, k) - .5))));
-          return [R * inside, Math.cos(b / p * Math.PI * 2) * .7 * inside];
+          const bb = b / p + wob * (fbm(a * 4 + sd, b * 3, 3) - .5), fi = Math.floor(bb), f = Math.abs(bb - fi - .5) * 2;
+          const thr = .5 + .3 * n2(a * 7 + fi * 3.1, sd);
+          let R = smooth(thr, thr + .3, f) * (fi & 1 ? .55 : 1) * (.8 + .2 * n2(a * 30, fi));
+          for (const [t, w] of ties) {
+            const da = Math.abs(a - t - .012 * (n2(b * 25, t * 9) - .5));
+            R = Math.max(R, smooth(w, w * .3, da) * smooth(.2, .45, n2(b * 14 + t, sd)), smooth(.07, .01, da) * f * .6);
+          }
+          return [R * inside, Math.cos(bb * Math.PI * 2) * .75 * inside];
         });
       }
-      // 夹板：布先叠成 4×4 再沿对角折成三角，夹上一块板，展开后板形按镜像排满整块布
+      // 夹板：布先叠成 4×4 再沿对角折成三角，夹上一块板，展开后板形按镜像排满整块布。
+      // 越靠里的层挡得越多；板沿漏进去的染液按展开后的位置取噪声，所以每一格的边都毛得不一样
       clamp(x, y, shape = 0, size = .075) {
         const g = .25, fold = u => { const m = ((u % (2 * g)) + 2 * g) % (2 * g); return m < g ? m : 2 * g - m; };
-        const loc = (u, v) => { let a = fold(u), b = fold(v); return b > a ? [b, a] : [a, b]; };
-        const [cx, cy] = loc(x, y);
+        const loc = (u, v) => { const a = fold(u), b = fold(v); return b > a ? [b, a] : [a, b]; };
+        const [cx, cy] = loc(x, y), sd = (this.binds.length * 5.3 + x * 61) % 71;
         this.binds.push({ type: 'clamp', x, y, shape, size });
         const sdf = (px, py) => {
           if (shape === 0) return Math.hypot(px, py) - size;
@@ -472,64 +539,68 @@
           const q = [Math.abs(px), Math.abs(py)]; return Math.max(q[0] * .866 + q[1] * .5, q[1]) - size * .9;
         };
         this.paint(0, 0, 1, 1, (u, v) => {
-          const [a, b] = loc(u, v), s = sdf(a - cx, b - cy) + .006 * (n2(u * 60, v * 60) - .5);
-          const fl = Math.min(fold(u), g - fold(u), fold(v), g - fold(v), Math.abs(fold(u) - fold(v)) * .7);
-          return [smooth(.008, -.006, s) * .97, smooth(.012, 0, fl) * .5 + smooth(.006, -.004, Math.abs(s)) * .4];
+          const [a, b] = loc(u, v), lay = h2(Math.floor(u / g) + 3, Math.floor(v / g) + 7);
+          const s = sdf(a - cx, b - cy) - size * .14 * (lay - .5) + .016 * (fbm(u * 16 + sd, v * 16, 3) - .5);
+          const fl = Math.min(fold(u), g - fold(u), fold(v), g - fold(v), Math.abs(fold(u) - fold(v)) * .7) + .004 * (n2(u * 50, v * 50) - .5);
+          return [Math.max(smooth(.01, -.012, s) * (.86 + .12 * lay), smooth(.012, 0, fl) * .42 * smooth(.3, .6, n2(u * 9, v * 9 + sd))), smooth(.012, 0, fl) * .55 + smooth(.008, -.004, Math.abs(s)) * .35];
         });
       }
-      // 针缝：沿一条线走平针，抽紧后线两侧挤出细褶，留下一串虚线
-      stitch(pts) {
+      // 针缝：沿一条线走平针，抽紧后线两侧挤出一排长短不一的细褶，留下针眼的白点和人字形的白道
+      stitch(pts, sp = .016, reach = .03) {
         if (pts.length < 2) return;
-        this.binds.push({ type: 'stitch', pts });
-        const sp = .02, L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        const sd = (this.binds.length * 3.9 + pts[0][0] * 47) % 61, si = sd | 0, Ls = [0];
+        for (let i = 1; i < pts.length; i++) Ls.push(Ls[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
         let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-        this.paint(x0 - .06, y0 - .06, x1 + .06, y1 + .06, (u, v) => {
+        this.binds.push({ type: 'stitch', pts });
+        this.paint(x0 - reach - .02, y0 - reach - .02, x1 + reach + .02, y1 + reach + .02, (u, v) => {
           let bd = 1e9, bs = 0;
           for (let i = 1; i < pts.length; i++) {
             const [ax, ay] = pts[i - 1], [bx, by] = pts[i], ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey || 1e-9;
             const t = clamp(((u - ax) * ex + (v - ay) * ey) / l2), dx = u - ax - ex * t, dy = v - ay - ey * t, d = dx * dx + dy * dy;
-            if (d < bd) { bd = d; bs = L[i - 1] + (L[i] - L[i - 1]) * t; }
+            if (d < bd) { bd = d; bs = Ls[i - 1] + (Ls[i] - Ls[i - 1]) * t; }
           }
-          const d = Math.sqrt(bd); if (d > .06) return null;
-          const ph = bs / sp, dash = smooth(.32, .18, Math.abs(ph % 1 - .5));
-          const pleat = smooth(.75, .98, .5 + .5 * Math.cos(ph * Math.PI * 2 + d * 40));
-          return [Math.max(smooth(.011, .004, d) * (.45 + .5 * dash), pleat * smooth(.045, .008, d) * .8), Math.cos(ph * Math.PI * 2) * smooth(.06, 0, d) * .8];
+          const d = Math.sqrt(bd); if (d > reach + .02) return null;
+          const ph = bs / sp + .6 * (n2(bs * 40 + sd, d * 30) - .5), k = Math.floor(ph), len = .008 + reach * h2(k, si) ** 1.2;
+          const chev = ph + d * (3 + 6 * h2(k + 3, si)) + .5 * (n2(d * 80, bs * 60) - .5), f = Math.abs(chev - Math.floor(chev) - .5) * 2;
+          const pleat = smooth(.6, .15, f) * smooth(len, len * .2, d) * (.8 + .2 * h2(k + 7, si)) * (.6 + .4 * smooth(.2, .45, n2(bs * 70, sd + d * 40)));
+          const hole = smooth(.005, .0015, d) * smooth(.3, .1, Math.abs(ph - k - .5));
+          return [Math.max(pleat * .97, hole * .85, smooth(.006, .002, d) * .3), Math.cos(chev * Math.PI * 2) * smooth(reach + .01, 0, d) * .45];
         });
       }
-      // 蜡防：蜡壶走过的地方整片挡住染液，揉过的蜡会裂，裂缝里渗进细细的冰纹
+      // 蜡防：蜡刀走过的地方整片挡住染液，边是毛的；揉过的蜡会裂，裂缝弯弯曲曲、粗细不一，只在一部分地方裂开，渗进细细的冰纹
       wax(pts, w = .016) {
         if (!pts.length) return;
         const dp = [pts[0]]; for (let k = 1; k < pts.length; k++) { const [ax, ay] = pts[k - 1], [bx, by] = pts[k], n = Math.ceil(Math.hypot(bx - ax, by - ay) / (w * .4)); for (let q = 1; q <= n; q++) dp.push([ax + (bx - ax) * q / n, ay + (by - ay) * q / n]); }
         pts = dp; this.binds.push({ type: 'wax', pts });
-        const WX = this.WX;
+        const WX = this.WX, sd = (this.binds.length * 4.1 + pts[0][1] * 33) % 59;
         let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
         this.paint(x0 - w * 2, y0 - w * 2, x1 + w * 2, y1 + w * 2, (u, v, i) => {
           let bd = 1e9; for (let k = 0; k < pts.length; k++) { const dx = u - pts[k][0], dy = v - pts[k][1], d = dx * dx + dy * dy; if (d < bd) bd = d; }
-          const d = Math.sqrt(bd) - w * (.85 + .3 * n2(u * 40, v * 40)); if (d > .004) return null;
-          const m = smooth(.004, -.003, d); if (m > WX[i]) WX[i] = m;
-          const X = u * 26, Y = v * 26, xi = Math.floor(X), yi = Math.floor(Y); let f1 = 9, f2 = 9;
+          const d = Math.sqrt(bd) - w * (.8 + .4 * n2(u * 35 + sd, v * 35)); if (d > .005) return null;
+          const m = smooth(.005, -.003, d); if (m > WX[i]) WX[i] = m;
+          const X = u * 24 + 1.2 * (n2(u * 6, v * 6 + sd) - .5), Y = v * 24 + 1.2 * (n2(u * 6 + 9, v * 6) - .5), xi = Math.floor(X), yi = Math.floor(Y); let f1 = 9, f2 = 9;
           for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const px = xi + a + h2(xi + a, yi + b), py = yi + b + h2(yi + b + 31, xi + a), q = Math.hypot(px - X, py - Y); if (q < f1) { f2 = f1; f1 = q; } else if (q < f2) f2 = q; }
-          return [m * (f2 - f1 < .06 ? .2 : .98), 0];
+          const cw = .03 + .06 * n2(u * 30, v * 30 - sd), crack = smooth(cw, cw * .3, f2 - f1) * smooth(.3, .55, n2(u * 8 + sd, v * 8));
+          return [m * (.97 - .75 * crack), 0];
         });
       }
-      // 浸一缸：没被挡住的地方吃色，防染边上染液洇进去一点、在边沿积出一道深色水迹；旋涡那一片每次只吃到三分之一的扇
+      // 浸一缸：没被挡住的地方吃色。扎着的时候每多浸一次，染液就往褶子里多钻一点（防染按次数变薄）；
+      // 染液顺着纱线往防染边上洇（近处一层、远处一层淡的），洇到头积出一道深色水迹；每一缸吃色的云斑都不一样
       dip(k, amt = .5) {
-        const N = this.N, NN = N * N, R = this.R, E = this.e1 || (this.e1 = new Float32Array(NN)), B = this.e2 || (this.e2 = new Float32Array(NN));
-        for (let i = 0; i < NN; i++) E[i] = 1 - R[i];
-        B.set(E); const r = Math.max(1, Math.round(N * .007));
-        for (let pass = 0; pass < 2; pass++) for (let ax = 0; ax < 2; ax++) {
-          const T = this.e3 || (this.e3 = new Float32Array(NN)); T.set(B);
-          for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
-            let s = 0, n = 0;
-            for (let q = -r; q <= r; q++) { const bb = b + q; if (bb < 0 || bb >= N) continue; s += ax ? T[bb * N + a] : T[a * N + bb]; n++; }
-            B[ax ? b * N + a : a * N + b] = s / n;
-          }
-        }
-        const dn = this.dips++, base = k * NN;
-        for (let i = 0; i < NN; i++) {
-          let e = Math.pow(lerp(E[i], B[i], .4), 1.7);
-          if (this.SA[i] > 0) { const q = ((this.ST[i] / (Math.PI * 2) * 3 + dn) % 3 + 3) % 3; e *= lerp(1, .1 + .9 * smooth(0, .12, q) * smooth(1.12, 1, q), this.SA[i]); }
-          const add = amt * (e * this.mot[i] + .3 * 4 * B[i] * (1 - B[i]) * e);
+        const N = this.N, NN = N * N, R = this.R, A = () => new Float32Array(NN);
+        const E = this.e1 || (this.e1 = A()), B = this.e2 || (this.e2 = A()), C = this.e3 || (this.e3 = A()), T = this.e4 || (this.e4 = A());
+        const n = this.bound ? this.dn++ : 0, ex = 1 + .55 * n;
+        for (let i = 0; i < NN; i++) E[i] = 1 - (R[i] > 0 ? Math.pow(R[i], ex) : 0);
+        B.set(E); C.set(E);
+        const r1 = Math.max(1, Math.round(N * .004 * (1 + .4 * n))), r2 = Math.max(2, Math.round(N * .014 * (1 + .3 * n)));
+        box(B, T, N, r1); box(B, T, N, r1); box(C, T, N, r2); box(C, T, N, r2);
+        const dn = this.dips++, base = k * NN, f = 2.2 + 3 * h2(dn, this.seed), oa = this.seed * 1.7 + dn * 5.3, ph = dn % 3;
+        for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
+          const e0 = E[i], b = B[i], c2 = C[i];
+          let e = e0 + (1 - e0) * (.5 * smooth(.3, 1, b) + .1 * c2), tide = .8 * (1 - e0) * Math.exp(-(((c2 - .26) / .08) ** 2)) + .5 * 4 * b * (1 - b) * e0;
+          if (this.SA[i] > 0) { const q = ((this.ST[i] / (Math.PI * 2) * 3 + ph) % 3 + 3) % 3, sf = lerp(1, .08 + .92 * smooth(0, .14, q) * smooth(1.14, 1, q), this.SA[i]); e *= sf; tide *= sf; }
+          const nm = .78 + .44 * fbm(x / N * f + oa, y / N * f - oa, 3);
+          const add = amt * (e * this.mot[i] * nm + .35 * tide);
           this.c[base + i] += add; if (k === 0) this.fr[i] += add;
         }
         if (this.bound) { this.pa[k] += amt * .95; if (k === 0) this.pf += amt * .95; }
@@ -549,41 +620,43 @@
       }
       finish() {
         const NN = this.N * this.N;
-        for (let i = 0; i < NN; i++) { this.H[i] = this.H[i] * .6 + this.K[i] * .3; this.K[i] = 0; this.R[i] = 0; this.SA[i] = 0; this.WX[i] = 0; }
-        this.opening = false; this.bound = false; this.binds = []; this.dirty = true;
+        for (let i = 0; i < NN; i++) { this.H[i] = this.H[i] * .6 + this.K[i] * .26; this.K[i] = 0; this.R[i] = 0; this.SA[i] = 0; this.WX[i] = 0; }
+        this.opening = false; this.bound = false; this.binds = []; this.dn = 0; this.dirty = true;
       }
+      // 每帧：解开的进度；刚出靛蓝缸的黄绿色一块块氧化成蓝（各处快慢不同）
       update(dt) {
         if (this.opening) { this.ot += dt / 1.8; this.dirty = true; if (this.ot >= 1.15) this.finish(); }
         if (this.frm > .004) {
-          const f = Math.exp(-dt / 1.1); this.frm *= f; this.pf *= f; this.dirty = true;
-          for (let i = 0; i < this.fr.length; i++) this.fr[i] *= f;
+          this.frm *= Math.exp(-dt / 1.6); this.pf *= Math.exp(-dt / 1.1); this.dirty = true;
+          const q = dt / 1.1, fr = this.fr, ox = this.ox;
+          for (let i = 0; i < fr.length; i++) if (fr[i]) fr[i] *= Math.max(0, 1 - q * ox[i]);
+          if (this.frm <= .004) fr.fill(0);
         }
       }
-      // 画成 N×N 的图：扎着的时候只看到外层一样的颜色；解开时一片片换成真花纹；再按褶皱打光
+      // 画成 N×N 的图：扎着的时候只看到外层的颜色；解开时一片片换成真花纹；再按褶皱和折痕打侧光（光从左边来）
       render() {
         const N = this.N, NN = N * N;
-        if (!this.img) { this.cv = canvas(N, N); this.cx = this.cv.getContext('2d'); this.img = this.cx.createImageData(N, N); this.hg = new Float32Array(NN); }
-        const d = this.img.data, hg = this.hg, c = this.c, s = this.snap, out = [0, 0, 0], bound = this.bound;
-        const ot = this.opening ? this.ot * 1.9 : 0;
+        if (!this.img) { this.cv = canvas(N, N); this.cx = this.cv.getContext('2d'); this.img = this.cx.createImageData(N, N); this.hg = new Float32Array(NN); this.tt = new Float32Array(NN); }
+        const d = this.img.data, hg = this.hg, tt = this.tt, c = this.c, s = this.snap, out = [0, 0, 0], bound = this.bound, p = this.pa, ot = this.opening ? this.ot * 1.9 : 0, sc = N / 300;
         for (let i = 0; i < NN; i++) {
           const t = !bound ? 1 : this.opening ? smooth(0, 1, (ot - this.rv[i]) / .3) : 0;
-          hg[i] = this.wr[i] * .75 + this.H[i] * .32 + this.K[i] * (1 - t) * .9;
+          tt[i] = t; hg[i] = this.wr[i] * .5 + this.H[i] * .3 + clamp(this.K[i], -1.1, 1.1) * (1 - t) * .6;
         }
         for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
-          const t = !bound ? 1 : this.opening ? smooth(0, 1, (ot - this.rv[i]) / .3) : 0, m = this.mot[i];
+          const t = tt[i], m = this.mot[i];
           let c0 = c[i], c1 = c[NN + i], c2 = c[2 * NN + i], c3 = c[3 * NN + i], f = this.fr[i];
           if (t < 1) {
-            const p = this.pa, S0 = s[i] + p[0] * m, S1 = s[NN + i] + p[1] * m, S2 = s[2 * NN + i] + p[2] * m, S3 = s[3 * NN + i] + p[3] * m;
-            c0 = lerp(S0, c0, t); c1 = lerp(S1, c1, t); c2 = lerp(S2, c2, t); c3 = lerp(S3, c3, t); f = lerp(this.pf * m, f, t);
+            c0 = lerp(s[i] + p[0] * m, c0, t); c1 = lerp(s[NN + i] + p[1] * m, c1, t); c2 = lerp(s[2 * NN + i] + p[2] * m, c2, t); c3 = lerp(s[3 * NN + i] + p[3] * m, c3, t);
+            f = lerp(this.pf * m * (1.4 - .5 * this.ox[i]), f, t);
           }
-          ink(c0, c1, c2, c3, f, out);
+          ink(c0, c1, c2, c3, Math.max(0, f), out);
           const gx = hg[i + (x < N - 1 ? 1 : 0)] - hg[i - (x > 0 ? 1 : 0)], gy = hg[i + (y < N - 1 ? N : 0)] - hg[i - (y > 0 ? N : 0)];
-          const sc = N / 300, l = clamp(1 + (-gx * .8 - gy) * 4.2 * sc, .5, 1.4), hi = Math.max(0, l - 1.08) * 90;
-          let w = this.WX[i] * (1 - t);
-          const o = i * 4;
-          d[o] = lerp(out[0] * l + hi, 236, w * .4); d[o + 1] = lerp(out[1] * l + hi, 214, w * .4); d[o + 2] = lerp(out[2] * l + hi, 150, w * .4); d[o + 3] = 255;
+          const l = clamp(1 + (-gx * .95 - gy * .5) * 4.4 * sc, .52, 1.4), hi = Math.max(0, l - 1.07) * 70, w = this.WX[i] * (1 - t), o = i * 4;
+          let r = out[0] * l + hi, gg = out[1] * l + hi, b = out[2] * l + hi;
+          if (w > 0) { const sp = Math.max(0, l - .98) * 160 * w; r = lerp(r, 226, w * .42) + sp; gg = lerp(gg, 204, w * .42) + sp; b = lerp(b, 140, w * .42) + sp * .8; }
+          d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
         }
-        this.cx.putImageData(this.img, 0, 0); this.dirty = false;
+        this.cx.putImageData(this.img, 0, 0); this.dirty = false; this.ver++;
         return this.cv;
       }
       // 扎着时外层的颜色（给线团、布褶上色）
@@ -593,120 +666,205 @@
       }
     }
 
-    // 布面：纱线纹理 + 毛边。按画布像素大小一次画好，之后每帧只是贴图
+    // 布面：纱线纹理、棉绒、四边的毛边（毛边借布本身的颜色）。按画布像素一次做好，之后每帧只是贴图
     function sheet(S, s, seed = 2) {
-      const pad = Math.ceil(6 * s), wv = weave(S, S, Math.max(1.6, 2.05 * s), seed), fr = canvas(S + pad * 2, S + pad * 2), g = fr.getContext('2d'), R = rng(seed + 11);
-      g.lineCap = 'round';
-      for (let side = 0; side < 4; side++) for (let k = 0; k < S / (1.7 * s); k++) {
-        if (R() < .35) continue;
-        const u = k * 1.7 * s + R() * s, len = (R() ** 2 * 5 + .6) * s, a = (R() - .5) * .9, w = (.4 + R() * .5) * s;
+      const pad = Math.ceil(7 * s), wv = weave(S, S, Math.max(2.2, 2.1 * s), seed), fz = fuzz(S, S, s, seed), fr = canvas(S + pad * 2, S + pad * 2), g = fr.getContext('2d'), R = rng(seed + 11);
+      g.lineCap = 'round'; g.strokeStyle = '#fff';
+      for (let side = 0; side < 4; side++) for (let k = 0; k < S / (1.5 * s); k++) {
+        if (R() < .3) continue;
+        const u = k * 1.5 * s + R() * s, len = (R() ** 2 * (side & 1 ? 3.5 : 6) + .5) * s, a = (R() - .5) * 1.1;
         const [x, y, nx, ny] = [[pad + u, pad, 0, -1], [pad + S, pad + u, 1, 0], [pad + u, pad + S, 0, 1], [pad, pad + u, -1, 0]][side];
-        g.strokeStyle = `rgba(${235 - R() * 40},${230 - R() * 40},${215 - R() * 40},${.35 + R() * .4})`; g.lineWidth = w;
-        g.beginPath(); g.moveTo(x - nx * s, y - ny * s); g.quadraticCurveTo(x + nx * len * .6 + ny * a * len, y + ny * len * .6 - nx * a * len, x + nx * len + ny * a * len * 1.6, y + ny * len - nx * a * len * 1.6); g.stroke();
+        g.globalAlpha = .45 + R() * .5; g.lineWidth = (.45 + R() * .5) * s;
+        g.beginPath(); g.moveTo(x - nx * 1.5 * s, y - ny * 1.5 * s);
+        g.quadraticCurveTo(x + nx * len * .6 + ny * a * len, y + ny * len * .6 - nx * a * len, x + nx * len + ny * a * len * 1.6, y + ny * len - nx * a * len * 1.6); g.stroke();
       }
-      return { wv, fr, pad };
+      g.globalAlpha = 1;
+      return { wv, fz, fr, fc: canvas(fr.width, fr.height), pad, ver: -1, cl: null };
     }
-    function drawCloth(g, cl, sh, X, Y, S, s) {
-      g.save();
-      g.shadowColor = 'rgba(10,5,0,.55)'; g.shadowBlur = 26 * s; g.shadowOffsetX = 5 * s; g.shadowOffsetY = 10 * s;
-      g.fillStyle = '#ddd5c4'; g.fillRect(X, Y, S, S); g.restore();
+    function drawCloth(g, cl, sh, X, Y, S, s, flat = false) {
+      const cv = cl.dirty || !cl.cv ? cl.render() : cl.cv, P = sh.pad;
+      if (sh.ver !== cl.ver || sh.cl !== cl) {
+        const f = sh.fc.getContext('2d'), W = sh.fc.width;
+        f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, W, W); f.drawImage(sh.fr, 0, 0);
+        f.globalCompositeOperation = 'source-in'; f.imageSmoothingEnabled = true; f.drawImage(cv, 0, 0, W, W);
+        f.globalCompositeOperation = 'source-atop'; f.fillStyle = 'rgba(0,0,0,.16)'; f.fillRect(0, 0, W, W);
+        sh.ver = cl.ver; sh.cl = cl;
+      }
+      if (!flat) { g.save(); g.shadowColor = 'rgba(8,4,0,.55)'; g.shadowBlur = 22 * s; g.shadowOffsetX = 6 * s; g.shadowOffsetY = 9 * s; g.fillStyle = '#3a3a3a'; g.fillRect(X, Y, S, S); g.restore(); }
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(cl.dirty || !cl.cv ? cl.render() : cl.cv, X, Y, S, S);
-      g.globalCompositeOperation = 'multiply'; g.drawImage(sh.wv, X, Y, S, S);
-      g.globalCompositeOperation = 'source-over';
-      const e = g.createLinearGradient(X, 0, X + 5 * s, 0); e.addColorStop(0, 'rgba(0,0,0,.18)'); e.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = e; g.fillRect(X, Y, 5 * s, S);
-      g.drawImage(sh.fr, X - sh.pad, Y - sh.pad);
+      g.drawImage(cv, X, Y, S, S);
+      g.globalCompositeOperation = 'multiply'; g.globalAlpha = .78; g.drawImage(sh.wv, X, Y, S, S);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(sh.fz, X, Y, S, S);
+      if (!flat) { const e = g.createLinearGradient(X, 0, X + S, 0); e.addColorStop(0, 'rgba(255,244,222,.06)'); e.addColorStop(.5, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,.1)'); g.fillStyle = e; g.fillRect(X, Y, S, S); }
+      g.drawImage(sh.fc, X - P * S / (sh.fc.width - 2 * P), Y - P * S / (sh.fc.width - 2 * P), S + 2 * P * S / (sh.fc.width - 2 * P), S + 2 * P * S / (sh.fc.width - 2 * P));
     }
-    const rgb = (c, k = 1, a = 1) => `rgba(${Math.round(Math.min(255, c[0] * k))},${Math.round(Math.min(255, c[1] * k))},${Math.round(Math.min(255, c[2] * k))},${a})`;
-    // 一根棉线：先画暗的底，再画亮的捻纹，看着是一股股拧起来的
-    function yarn(g, pts, w, col, s) {
+
+    // 一根棉线：先落一道影子，再画暗的底、亮的身子，左上一溜亮的捻纹
+    function yarn(g, pts, w, col, s, sh = 1) {
       g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-      g.strokeStyle = rgb(col, .55); g.lineWidth = w * 1.25; g.stroke();
-      g.strokeStyle = rgb(col, 1); g.lineWidth = w; g.stroke();
-      g.setLineDash([w * .9, w * .7]); g.strokeStyle = rgb(col, 1.18); g.lineWidth = w * .4; g.stroke();
+      const n = pts.length, path = () => {
+        g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+        if (n < 3) { for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]); return; }
+        for (let i = 1; i < n - 1; i++) g.quadraticCurveTo(pts[i][0], pts[i][1], i < n - 2 ? (pts[i][0] + pts[i + 1][0]) / 2 : pts[n - 1][0], i < n - 2 ? (pts[i][1] + pts[i + 1][1]) / 2 : pts[n - 1][1]);
+      };
+      if (sh) { g.save(); g.translate(w * .8 * sh, w * .9 * sh); path(); g.strokeStyle = 'rgba(8,4,0,.3)'; g.lineWidth = w * 1.4; g.stroke(); g.restore(); }
+      path(); g.strokeStyle = rgb(col, .52); g.lineWidth = w * 1.2; g.stroke();
+      g.strokeStyle = rgb(col, .95); g.lineWidth = w * .82; g.stroke();
+      g.translate(-w * .16, -w * .2); g.setLineDash([w * .7, w * .55]); g.strokeStyle = rgb(col, 1.24, .9); g.lineWidth = w * .36; path(); g.stroke();
       g.restore();
     }
-    // 扎好的一撮布：俯看是一圈收进去的褶子，中间立着一个被线缠住的布尖
+    // 扎好的一撮布：底下一圈收进去的褶（迎光的面亮、背光的暗），中间立起一截被线缠住的布颈，尖上翻出一朵布头；影子落在右下
     function bundle(g, x, y, R, wraps, col, th, s, seed = 1) {
-      const n = 18, rnd = rng(seed);
+      const rnd = rng(seed * 31 + 7), n = 12 + seed % 5, rn = R * .26, nx = x - R * .08, ny = y - R * .22, top = ny - rn * (1.2 + wraps * .2);
+      g.save(); g.shadowColor = 'rgba(5,3,0,.5)'; g.shadowBlur = R * .4; g.shadowOffsetX = R * .36; g.shadowOffsetY = R * .26;
+      g.fillStyle = rgb(col, .7); g.beginPath(); g.ellipse(nx + R * .05, (ny + top) / 2 + R * .1, rn * 1.5, (ny - top) * .7 + rn, -.15, 0, 7); g.fill(); g.restore();
+      const base = []; for (let k = 0; k < n; k++) base.push([k / n * Math.PI * 2 + (rnd() - .5) * .3, .62 + rnd() * .14]);
+      const ex = (a, f) => [x + Math.cos(a) * R * f, y + Math.sin(a) * R * f * .92], ix = a => [nx + Math.cos(a) * rn, ny + Math.sin(a) * rn * .8];
       for (let k = 0; k < n; k++) {
-        const a0 = k / n * Math.PI * 2 + seed, a1 = a0 + Math.PI * 2 / n, rr = R * (.85 + .3 * rnd());
-        const lit = .5 + .5 * Math.cos(a0 + .8 + Math.PI * .75);
-        const gr = g.createLinearGradient(x, y, x + Math.cos(a0) * rr, y + Math.sin(a0) * rr);
-        gr.addColorStop(0, rgb(col, .55 + .5 * lit, .95)); gr.addColorStop(.7, rgb(col, .75 + .4 * lit, .55)); gr.addColorStop(1, rgb(col, 1, 0));
-        g.fillStyle = gr; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a0) * rr, y + Math.sin(a0) * rr);
-        g.quadraticCurveTo(x + Math.cos((a0 + a1) / 2) * rr * .8, y + Math.sin((a0 + a1) / 2) * rr * .8, x + Math.cos(a1) * rr * .95, y + Math.sin(a1) * rr * .95); g.fill();
+        const [a0, f0] = base[k], [a1r, f1] = base[(k + 1) % n], a1 = k === n - 1 ? a1r + Math.PI * 2 : a1r, am = (a0 + a1) / 2, fm = (f0 + f1) * .51;
+        for (const [aa, fa, bb, fb, side] of [[a0, f0, am, fm, 0], [am, fm, a1, f1, 1]]) {
+          const nrm = side ? am + Math.PI / 2 : am - Math.PI / 2, lit = clamp(.8 + .24 * -Math.cos(nrm - .34) + .18 * -Math.cos(am - .34), .45, 1.2);
+          const [p0x, p0y] = ix(aa), [p1x, p1y] = ix(bb), [q0x, q0y] = ex(aa, fa), [q1x, q1y] = ex(bb, fb), [mx, my] = ex(am, fm), bow = side ? -.06 : .06;
+          const gr = g.createLinearGradient(nx, ny, mx, my); gr.addColorStop(0, rgb(col, lit * .86)); gr.addColorStop(.4, rgb(col, lit * .98, .85)); gr.addColorStop(.85, rgb(col, 1, .15)); gr.addColorStop(1, rgb(col, 1, 0));
+          g.fillStyle = gr; g.beginPath(); g.moveTo(p0x, p0y);
+          const [c0x, c0y] = ex(aa + bow, fa * .55), [c1x, c1y] = ex(bb + bow, fb * .55);
+          g.quadraticCurveTo(c0x, c0y, q0x, q0y); g.quadraticCurveTo((q0x + q1x) / 2 + (x - (q0x + q1x) / 2) * .04, (q0y + q1y) / 2 + (y - (q0y + q1y) / 2) * .04, q1x, q1y); g.quadraticCurveTo(c1x, c1y, p1x, p1y); g.closePath(); g.fill();
+        }
       }
-      const r = R * .3, hx = x - r * .5, hy = y - r * .9;
-      g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 8 * s; g.shadowOffsetX = 4 * s; g.shadowOffsetY = 6 * s;
-      const gr = g.createRadialGradient(hx - r * .4, hy - r * .5, r * .1, hx, hy, r * 1.4);
-      gr.addColorStop(0, rgb(col, 1.35)); gr.addColorStop(.6, rgb(col, .9)); gr.addColorStop(1, rgb(col, .5));
-      g.fillStyle = gr; g.beginPath(); g.ellipse(hx, hy, r, r * 1.3, -.5, 0, Math.PI * 2); g.fill(); g.restore();
+      // 布颈：左边亮右边暗的一截圆柱
+      const cg = g.createLinearGradient(nx - rn, 0, nx + rn, 0); cg.addColorStop(0, rgb(col, .85)); cg.addColorStop(.3, rgb(col, 1.18)); cg.addColorStop(.7, rgb(col, .7)); cg.addColorStop(1, rgb(col, .42));
+      g.fillStyle = cg; rrect(g, nx - rn, top, rn * 2, ny - top + rn * .5, rn * .9); g.fill();
+      // 布尖翻出来的一朵
+      for (let k = 0; k < 6; k++) {
+        const a = -Math.PI / 2 + (k - 2.5) * .5 + (rnd() - .5) * .3, l = rn * (.9 + rnd() * .7), bx = nx + Math.cos(a) * l, by = top + rn * .3 + Math.sin(a) * l, lit = .8 + .4 * -Math.cos(a - .34);
+        const pg = g.createLinearGradient(nx, top + rn * .4, bx, by); pg.addColorStop(0, rgb(col, lit * .8)); pg.addColorStop(1, rgb(col, lit * 1.05));
+        g.fillStyle = pg; g.beginPath(); g.moveTo(nx + Math.cos(a - 1.2) * rn * .5, top + rn * .5); g.quadraticCurveTo(bx + Math.cos(a - 1.6) * rn * .3, by + Math.sin(a - 1.6) * rn * .3, bx, by);
+        g.quadraticCurveTo(bx + Math.cos(a + 1.6) * rn * .3, by + Math.sin(a + 1.6) * rn * .3, nx + Math.cos(a + 1.2) * rn * .5, top + rn * .5); g.fill();
+      }
+      // 一圈圈缠线：疏密不匀，有的斜着压过前一圈
       for (let k = 0; k < wraps; k++) {
-        const t = (k + .5) / wraps, cy = hy + r * 1.1 * (t * 2 - 1) * .8, hw = r * Math.sqrt(1 - ((t * 2 - 1) * .8) ** 2);
-        yarn(g, [[hx - hw * .95, cy + hw * .3], [hx, cy + hw * .55], [hx + hw * .95, cy + hw * .2]], Math.max(1, 1.7 * s), th, s);
+        const yy = top + rn * .9 + (ny - top - rn * .5) * (k + .5) / wraps + (rnd() - .5) * rn * .3, sag = rn * (.18 + rnd() * .16), tilt = (rnd() - .5) * rn * .35;
+        yarn(g, [[nx - rn * 1.03, yy - sag * .4 - tilt], [nx - rn * .5, yy + sag * .5 - tilt * .5], [nx + rn * .2, yy + sag * .8 + tilt * .2], [nx + rn * 1.03, yy - sag * .2 + tilt]], Math.max(1.1 * s, rn * (.15 + rnd() * .08)), th, s, .6);
       }
     }
-    // 一块夹板：圆、方、三角、六角，木纹顺着横走
-    function board(g, x, y, shape, r, s) {
+    // 拧成的圆饼（旋涡）：有厚度，面上一道道旋着的褶，一边亮一边暗；ties 道线从中间捆过去、绕到饼底下
+    function disc(g, x, y, R, col, s, spin = 0, tw = 4.2, ties = 0, th = null, seed = 1) {
+      const h = Math.max(3 * s, R * .09), path = new Path2D();
+      for (let k = 0; k <= 72; k++) { const a = k / 72 * Math.PI * 2, q = R * (1 + .07 * (n2(Math.cos(a) * 1.6 + seed, Math.sin(a) * 1.6) - .5)); k ? path.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * .97) : path.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q * .97); }
+      path.closePath();
+      g.save(); g.shadowColor = 'rgba(5,3,0,.55)'; g.shadowBlur = R * .22; g.shadowOffsetX = R * .14 + h; g.shadowOffsetY = R * .1 + h; g.fillStyle = rgb(col, .4); g.fill(path); g.restore();
+      for (let k = h; k > 0; k -= Math.max(.7, s * .7)) { g.save(); g.translate(k * .15, k); g.fillStyle = rgb(col, .36 + .34 * (1 - k / h)); g.fill(path); g.restore(); }
+      const gr = g.createRadialGradient(x - R * .35, y - R * .4, R * .05, x, y, R * 1.05); gr.addColorStop(0, rgb(col, 1.18)); gr.addColorStop(.7, rgb(col, .95)); gr.addColorStop(1, rgb(col, .72));
+      g.fillStyle = gr; g.fill(path);
+      g.save(); g.clip(path); g.lineCap = 'round';
+      for (let k = 0, n = 30; k < n; k++) {
+        const a0 = k / n * Math.PI * 2 + spin + .14 * (h2(k, seed) - .5);
+        for (const [off, c, w] of [[-.035, 1.3, .9], [.035, .52, 1.3]]) {
+          g.strokeStyle = rgb(col, c, .45 + .35 * h2(k + 3, seed)); g.lineWidth = w * s * (.8 + .7 * h2(k + 9, seed)); g.beginPath();
+          for (let q = 0; q <= 28; q++) { const d = q / 28, an = a0 + off - d * tw; q ? g.lineTo(x + Math.cos(an) * R * d * 1.02, y + Math.sin(an) * R * d) : g.moveTo(x, y); }
+          g.stroke();
+        }
+      }
+      g.restore();
+      if (ties && th) for (let k = 0; k < ties; k++) {
+        const an = k / ties * Math.PI + .35, c = Math.cos(an), sn = Math.sin(an);
+        yarn(g, [[x - c * R * 1.05, y - sn * R * 1.02 + h * .7], [x - c * R * .5, y - sn * R * .5 - R * .02], [x + c * R * .5, y + sn * R * .5 - R * .02], [x + c * R * 1.05, y + sn * R * 1.02 + h * .7]], Math.max(1.4 * s, R * .025), th, s);
+      }
+    }
+    const shapePath = (shape, r) => {
       const p = new Path2D();
       if (shape === 0) p.arc(0, 0, r, 0, Math.PI * 2);
       else { const n = [0, 4, 3, 6][shape], rr = r * [1, 1.15, 1.2, 1][shape], off = [0, Math.PI / 4, -Math.PI / 2, 0][shape]; for (let k = 0; k < n; k++) p.lineTo(Math.cos(off + k / n * Math.PI * 2) * rr, Math.sin(off + k / n * Math.PI * 2) * rr); p.closePath(); }
-      g.save(); g.translate(x, y); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 * s; g.shadowOffsetX = 4 * s; g.shadowOffsetY = 8 * s;
-      const wd = g.createLinearGradient(-r, -r, r, r); wd.addColorStop(0, '#c99a62'); wd.addColorStop(1, '#7d5530');
-      g.fillStyle = wd; g.fill(p); g.shadowColor = 'transparent'; g.save(); g.clip(p);
-      g.strokeStyle = 'rgba(60,35,15,.35)'; g.lineWidth = .8 * s;
-      for (let k = -6; k <= 6; k++) { g.beginPath(); g.moveTo(-r * 1.3, k * r * .2); g.bezierCurveTo(-r * .3, k * r * .2 + r * .06, r * .3, k * r * .2 - r * .05, r * 1.3, k * r * .2); g.stroke(); }
-      g.restore(); g.strokeStyle = 'rgba(255,230,190,.35)'; g.lineWidth = 1.2 * s; g.stroke(p);
+      return p;
+    };
+    // 一块夹板：圆、方、三角、六角。有厚度（侧面朝下露出来），顶面是顺纹的木头，边上吃了一圈靛蓝；光从左上来，影子落右下
+    function board(g, x, y, shape, r, s, h = 6, seed = 2, stain = .45) {
+      const p = shapePath(shape, r), H = h * s;
+      g.save(); g.translate(x, y);
+      g.save(); g.shadowColor = 'rgba(6,3,0,.6)'; g.shadowBlur = 6 * s + H; g.shadowOffsetX = H * 1.3; g.shadowOffsetY = H * 1.1; g.translate(0, H); g.fillStyle = '#2a1a0c'; g.fill(p); g.restore();
+      for (let k = H; k > 0; k -= Math.max(.6, .6 * s)) { const L = .5 + .4 * (1 - k / H); g.save(); g.translate(0, k); g.fillStyle = `rgb(${130 * L | 0},${86 * L | 0},${48 * L | 0})`; g.fill(p); g.restore(); }
+      g.save(); g.clip(p); g.drawImage(woodTex(seed), -r * 1.25, -r * 1.25, r * 2.5, r * 2.5);
+      const lt = g.createLinearGradient(-r, -r, r, r); lt.addColorStop(0, 'rgba(255,236,200,.24)'); lt.addColorStop(1, 'rgba(30,15,0,.34)'); g.fillStyle = lt; g.fillRect(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
+      if (stain) { const st = g.createRadialGradient(0, 0, r * .45, 0, 0, r * 1.2); st.addColorStop(0, 'rgba(25,45,90,0)'); st.addColorStop(1, `rgba(25,45,90,${stain})`); g.fillStyle = st; g.fillRect(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6); }
+      g.restore();
+      g.lineWidth = 1.1 * s; g.strokeStyle = 'rgba(255,232,196,.38)'; g.save(); g.translate(-.5 * s, -.5 * s); g.stroke(p); g.restore();
       g.restore();
     }
-    // 把布上扎着的东西都画出来：结、旋涡饼、折扇、夹板、针脚。解开时跟着淡出
+    // 一只躺着的线轴：两片木轴盘，中间绕满棉线（圆柱：左上亮、右下暗）；rot 是轴的方向
+    function spool(g, x, y, L, R, rot, s, col = [242, 234, 216], fill = .9) {
+      const fw = L * .12, hl = L / 2, rw = R * (.5 + .4 * fill);
+      g.save(); g.translate(x, y); g.rotate(rot);
+      g.save(); g.shadowColor = 'rgba(6,3,0,.6)'; g.shadowBlur = R * .45; g.shadowOffsetX = R * .5; g.shadowOffsetY = R * .42; g.fillStyle = '#000';
+      rrect(g, -hl, -R, fw, R * 2, fw * .45); g.fill(); rrect(g, hl - fw, -R, fw, R * 2, fw * .45); g.fill(); g.fillRect(-hl + fw, -rw, L - fw * 2, rw * 2); g.restore();
+      const cy = g.createLinearGradient(0, -rw, 0, rw);
+      cy.addColorStop(0, rgb(col, .5)); cy.addColorStop(.25, rgb(col, 1.04)); cy.addColorStop(.5, rgb(col, .9)); cy.addColorStop(1, rgb(col, .38));
+      g.fillStyle = cy; g.fillRect(-hl + fw, -rw, L - fw * 2, rw * 2);
+      const n = Math.max(8, Math.round((L - fw * 2) / (1.5 * s))), st = (L - fw * 2) / n; g.lineWidth = Math.max(.5, .55 * s);
+      for (let k = 0; k < n; k++) { const px = -hl + fw + (k + .2) * st; g.strokeStyle = k & 1 ? 'rgba(90,75,55,.24)' : 'rgba(255,255,250,.24)'; g.beginPath(); g.moveTo(px, -rw); g.lineTo(px + st * .7, rw); g.stroke(); }
+      for (const sx of [-hl, hl - fw]) {
+        const fg = g.createLinearGradient(0, -R, 0, R); fg.addColorStop(0, '#4a2d14'); fg.addColorStop(.22, '#c99b62'); fg.addColorStop(.5, '#a87642'); fg.addColorStop(1, '#3a220e');
+        g.fillStyle = fg; rrect(g, sx, -R, fw, R * 2, fw * .45); g.fill();
+        g.fillStyle = 'rgba(255,232,190,.25)'; g.fillRect(sx + fw * .14, -R * .8, fw * .22, R * 1.6);
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(sx + fw * .78, -R * .85, fw * .16, R * 1.7);
+      }
+      g.restore();
+    }
+    // 陶缸（俯看）：外面一圈鼓出来的缸肩，挂着深色釉，带铁斑和流釉；厚厚的缸口；口里一圈内壁（右边那面迎光）。液面另画
+    function crock(r, s, seed = 1, tone = [62, 40, 26]) {
+      const P = Math.ceil(r * 2.15), c = canvas(P * 2, P * 2), g = c.getContext('2d'), o = P, R = rng(seed * 13 + 5), rb = r * 1.32;
+      g.save(); g.shadowColor = 'rgba(4,2,0,.62)'; g.shadowBlur = r * .4; g.shadowOffsetX = r * .26; g.shadowOffsetY = r * .2;
+      g.fillStyle = rgb(tone, .5); g.beginPath(); g.arc(o, o, rb, 0, 7); g.fill(); g.restore();
+      const sh = g.createRadialGradient(o - r * .3, o - r * .35, r * .5, o, o, rb);
+      sh.addColorStop(0, rgb(tone, 1.5)); sh.addColorStop(.62, rgb(tone, 1.05)); sh.addColorStop(.9, rgb(tone, .6)); sh.addColorStop(1, rgb(tone, .3));
+      g.fillStyle = sh; g.beginPath(); g.arc(o, o, rb, 0, 7); g.fill();
+      g.save(); g.beginPath(); g.arc(o, o, rb, 0, 7); g.clip();
+      // 釉层厚薄不匀：几块发亮的积釉、几块发干的哑斑，再撒铁斑
+      for (let k = 0; k < 16; k++) {
+        const a = R() * 7, d = r + (rb - r) * (.15 + R() * .7), q = r * (.1 + R() * .22), x = o + Math.cos(a) * d, y = o + Math.sin(a) * d * (.9 + R() * .2);
+        const b = g.createRadialGradient(x, y, 0, x, y, q); b.addColorStop(0, R() < .5 ? 'rgba(150,110,70,.2)' : 'rgba(10,5,2,.28)'); b.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = b; g.beginPath(); g.ellipse(x, y, q, q * (.5 + R() * .5), a, 0, 7); g.fill();
+      }
+      for (let k = 0; k < 320; k++) { const a = R() * 7, d = r + (rb - r) * R(), q = Math.max(.4, r * (.005 + R() * .016)); g.fillStyle = `rgba(${R() < .6 ? '16,8,3' : '176,134,88'},${.18 + R() * .3})`; g.beginPath(); g.arc(o + Math.cos(a) * d, o + Math.sin(a) * d, q, 0, 7); g.fill(); }
+      const hl = g.createRadialGradient(o - rb * .6, o - rb * .48, 0, o - rb * .6, o - rb * .48, r * .62); hl.addColorStop(0, 'rgba(255,240,215,.34)'); hl.addColorStop(.4, 'rgba(255,240,215,.1)'); hl.addColorStop(1, 'rgba(255,240,215,0)');
+      g.fillStyle = hl; g.fillRect(0, 0, P * 2, P * 2);
+      g.restore();
+      // 缸口：滚圆的厚唇，左上迎光、右下背光
+      const lip = g.createRadialGradient(o, o, r * .84, o, o, r * 1.04); lip.addColorStop(0, rgb(tone, .5)); lip.addColorStop(.45, rgb(tone, 1.45)); lip.addColorStop(1, rgb(tone, .55));
+      const ring = () => { g.beginPath(); g.arc(o, o, r * 1.04, 0, Math.PI * 2); g.moveTo(o + r * .84, o); g.arc(o, o, r * .84, 0, Math.PI * 2, true); };
+      g.fillStyle = lip; ring(); g.fill();
+      const ls = g.createLinearGradient(o - r, o - r, o + r, o + r); ls.addColorStop(0, 'rgba(255,232,200,.26)'); ls.addColorStop(.45, 'rgba(255,232,200,0)'); ls.addColorStop(.6, 'rgba(0,0,0,0)'); ls.addColorStop(1, 'rgba(0,0,0,.4)');
+      g.fillStyle = ls; ring(); g.fill();
+      const wl = g.createLinearGradient(o - r, 0, o + r, 0); wl.addColorStop(0, rgb(tone, .2)); wl.addColorStop(.6, rgb(tone, .42)); wl.addColorStop(1, rgb(tone, .95));
+      g.fillStyle = wl; g.beginPath(); g.arc(o, o, r * .84, 0, 7); g.fill();
+      return { c, o };
+    }
+
+    // 把布上扎着的东西都画出来：结、旋涡饼、折扇的线、夹板、针脚。解开时跟着淡出
     function drawBinds(g, cl, X, Y, S, s, t = 0) {
       const a = !cl.bound ? 0 : cl.opening ? 1 - smooth(0, .3, cl.ot) : 1;
       if (a <= 0) return;
       g.save(); g.globalAlpha = a;
-      const col = [0, 0, 0], th = [0, 0, 0];
+      const col = [0, 0, 0], th = [0, 0, 0], P = (u, v) => [X + u * S, Y + v * S];
+      ink(cl.pa[0] * .7, cl.pa[1] * .7, cl.pa[2] * .7, cl.pa[3] * .7, cl.pf * .7, th);
       cl.binds.forEach((b, n) => {
-        const P = (u, v) => [X + u * S, Y + v * S];
-        if (b.type === 'knot' || b.type === 'spiral') cl.surf(b.x, b.y, col);
-        else if (b.type !== 'stitch' && b.type !== 'wax') cl.surf(b.x ?? b.x0, b.y ?? b.y0, col);
-        ink(cl.pa[0] * .7, cl.pa[1] * .7, cl.pa[2] * .7, cl.pa[3] * .7, cl.pf * .7, th);
-        if (b.type === 'knot') { const [x, y] = P(b.x, b.y); bundle(g, x, y, b.r * S * .9, b.wraps, col, th, s, n + 1); }
-        if (b.type === 'spiral') {
-          const [x, y] = P(b.x, b.y), R = b.r * S * .82;
-          g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 7 * s;
-          const gr = g.createRadialGradient(x - R * .3, y - R * .35, R * .1, x, y, R);
-          gr.addColorStop(0, rgb(col, 1.25)); gr.addColorStop(1, rgb(col, .7)); g.fillStyle = gr;
-          g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill(); g.restore();
-          g.lineWidth = 1.3 * s;
-          for (let k = 0; k < 22; k++) {
-            g.strokeStyle = k & 1 ? rgb(col, .55, .8) : rgb(col, 1.3, .55); g.beginPath();
-            for (let q = 0; q <= 30; q++) { const d = q / 30, an = k / 22 * Math.PI * 2 - d * 4.2 + t * .05; q ? g.lineTo(x + Math.cos(an) * R * d, y + Math.sin(an) * R * d) : g.moveTo(x, y); }
-            g.stroke();
-          }
-          for (let k = 0; k < b.arms; k++) { const an = k / b.arms * Math.PI + .3; yarn(g, [[x - Math.cos(an) * R * 1.04, y - Math.sin(an) * R * 1.04], [x + Math.cos(an) * R * 1.04, y + Math.sin(an) * R * 1.04]], 2 * s, th, s); }
-        }
+        cl.surf(b.x ?? b.x0 ?? b.pts[0][0], b.y ?? b.y0 ?? b.pts[0][1], col);
+        if (b.type === 'knot') { const [x, y] = P(b.x, b.y); bundle(g, x, y, b.r * S * .85, b.wraps, col, th, s, n + 1 + (b.sd | 0)); }
+        if (b.type === 'spiral') { const [x, y] = P(b.x, b.y); disc(g, x, y, b.r * S * .8, col, s, t * .05, 4.2, b.arms, th, n + 3); }
         if (b.type === 'fan') {
-          const [x0, y0] = P(b.x0, b.y0), [x1, y1] = P(b.x1, b.y1), L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, W = .3 * S;
-          for (let k = 0; k <= 3; k++) {
-            const cx = x0 + ux * L * k / 3, cy = y0 + uy * L * k / 3;
-            g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 4 * s; g.shadowOffsetY = 2 * s;
-            for (let j = -2; j <= 2; j++) yarn(g, [[cx - uy * W + ux * j * 2.2 * s, cy + ux * W + uy * j * 2.2 * s], [cx + uy * W + ux * j * 2.2 * s, cy - ux * W + uy * j * 2.2 * s]], 1.6 * s, th, s);
-            g.restore();
+          const [x0, y0] = P(b.x0, b.y0), [x1, y1] = P(b.x1, b.y1), L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, W = (b.hw || .3) * S;
+          for (let k = 0; k <= 2; k++) {
+            const cx = x0 + ux * L * k / 2, cy = y0 + uy * L * k / 2;
+            for (let j = -2; j <= 2; j++) { const o = j * 2.3 * s, bend = (1.5 + j * .3) * s; yarn(g, [[cx - uy * W + ux * o, cy + ux * W + uy * o], [cx + ux * (o + bend), cy + uy * (o + bend)], [cx + uy * W + ux * o, cy - ux * W + uy * o]], 1.6 * s, th, s); }
           }
         }
-        if (b.type === 'clamp') {
-          const [x, y] = P(b.x, b.y); board(g, x, y, b.shape, b.size * S * 1.05, s);
-        }
+        if (b.type === 'clamp') { const [x, y] = P(b.x, b.y); board(g, x, y, b.shape, b.size * S * 1.05, s, 6, n + 2, .35); }
         if (b.type === 'stitch') {
-          const pts = b.pts.map(p => P(p[0], p[1]));
-          g.save(); g.setLineDash([5 * s, 4 * s]); g.lineCap = 'round';
+          const pts = b.pts.map(p => P(p[0], p[1])), sp = Math.max(4 * s, .02 * S);
+          g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash([sp * .55, sp * .45]);
           g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2.6 * s; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + s, y + 1.5 * s) : g.moveTo(x + s, y + 1.5 * s)); g.stroke();
-          g.strokeStyle = '#efe4cc'; g.lineWidth = 1.7 * s; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+          g.strokeStyle = rgb(th, 1); g.lineWidth = 1.7 * s; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
           g.restore();
-          const [ex, ey] = pts[pts.length - 1]; yarn(g, [[ex, ey], [ex + 10 * s, ey + 14 * s], [ex + 4 * s, ey + 26 * s]], 1.5 * s, [236, 226, 204], s);
+          const [ex, ey] = pts[pts.length - 1]; yarn(g, [[ex, ey], [ex + 10 * s, ey + 14 * s], [ex + 4 * s, ey + 26 * s]], 1.5 * s, th, s);
         }
       });
       g.restore();
@@ -717,9 +875,7 @@
       const D = { X: 0, Y: 0, S: 1, bg: null, sh: null };
       D.resize = v => {
         D.S = Math.round(Math.min(v.w, v.h) * fs); D.X = Math.round(v.w * fx - D.S / 2); D.Y = Math.round(v.h * fy - D.S / 2);
-        D.bg = canvas(v.w, v.h); const g = D.bg.getContext('2d'); g.drawImage(table(v.w / 2, v.h / 2, v.s / 2, 9), 0, 0, v.w, v.h);
-        const lt = g.createRadialGradient(v.w * .3, 0, 0, v.w * .5, v.h * .5, Math.max(v.w, v.h)); lt.addColorStop(0, 'rgba(255,214,150,.14)'); lt.addColorStop(1, 'rgba(0,0,0,.45)');
-        g.fillStyle = lt; g.fillRect(0, 0, v.w, v.h); D.sh = sheet(D.S, v.s, 3);
+        D.bg = deskBg(v.w, v.h, v.s, 9); D.sh = sheet(D.S, v.s, 3);
       };
       D.draw = (v, binds = true) => { v.g.drawImage(D.bg, 0, 0); drawCloth(v.g, cl, D.sh, D.X, D.Y, D.S, v.s); if (binds) drawBinds(v.g, cl, D.X, D.Y, D.S, v.s, v.t); };
       D.at = (x, y) => [(x - D.X) / D.S, (y - D.Y) / D.S];
@@ -727,162 +883,204 @@
       return D;
     }
     // 排一串步骤：[秒, 函数]，到点就做
-    const steps = () => { const q = []; return { add(t, f) { q.push([t, f]); }, run(dt) { for (const s of q) s[0] -= dt; while (q.length && q[0][0] <= 0) q.shift()[1](); }, busy: () => q.length > 0, clear() { q.length = 0; } }; };
+    const steps = () => { const q = []; return { add(t, f) { q.push([t, f]); }, run(dt) { if (q.length) q[0][0] -= dt; while (q.length && q[0][0] <= 0) { const r = q.shift(); if (q.length) q[0][0] += r[0]; r[1](); } }, busy: () => q.length > 0, clear() { q.length = 0; } }; };
 
-    return { clamp, smooth, lerp, rng, h2, n2, fbm, canvas, view, tag, weave, DYES, ink, table, Cloth, sheet, drawCloth, rgb, yarn, bundle, drawBinds, desk, steps, board, lazy };
+    return { clamp, smooth, lerp, rng, h2, n2, fbm, canvas, rgb, rrect, view, tag, lazy, weave, fuzz, DYES, ink, table, deskBg, woodTex, box, Cloth, sheet, drawCloth, yarn, bundle, disc, shapePath, board, spool, crock, drawBinds, desk, steps };
   })();
 </script>
 
 <script>
-  // 主图：俯看染坊木案。中间一块布，右边四口染缸，左边一排工具
+  // 主图：侧光下俯看染坊的旧木案。中间一块布，右边四口粗陶缸，左边线轴、竹签、折好的布、夹板、针插、蜡壶
   (() => {
     const el = document.getElementById('hero'); if (!el) return;
-    const { clamp, smooth, rng, canvas, table, Cloth, sheet, drawCloth, drawBinds, DYES, rgb, yarn, fbm, n2 } = TD;
+    const { clamp, smooth, rng, canvas, deskBg, Cloth, sheet, drawCloth, drawBinds, DYES, rgb, rrect, yarn, n2, h2, spool, board, crock, weave } = TD;
     const cl = new Cloth(440, 7);
-    const L = {}, vats = [], props = [];
-    let bg, sh, tool = 'knot', drag = null, dipA = 0, shape = 0, hover = null, history = [];
-    const VAT = [[28, 58, 108], [128, 26, 38], [205, 150, 28], [74, 48, 30]];
+    const L = {}, vats = [], props = [], drips = [], ripples = [];
+    let bg, sh, tool = 'knot', drag = null, dipA = 0, dipK = 0, wet = 0, soak = null, shape = 0, hover = null, history = [];
+    const VAT = [[24, 46, 96], [124, 22, 34], [206, 150, 30], [72, 46, 28]];
 
-    // 开场那块：中间一朵大绞缬，外面一圈小结，四角折扇，靛蓝三浸；再夹板点几处茜红
+    // 开场那块：头一轮扎一朵偏左上的大绞缬、右下一朵小的、一串大小不一的小结斜着连过去，右边几行平针；浸两回靛蓝解开。
+    // 第二轮在深地上再扎几处，又浸两回——先扎的地方留浅蓝，后扎的留白，一层层浓淡
     function opening() {
       cl.reset();
-      cl.knot(.5, .5, .2, 7);
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + .2; cl.knot(.5 + Math.cos(a) * .29, .5 + Math.sin(a) * .29, .088, 4); }
-      for (const [x, y] of [[.1, .1], [.9, .1], [.1, .9], [.9, .9]]) cl.knot(x, y, .11, 5);
-      cl.stitch(Array.from({ length: 90 }, (_, i) => { const a = i / 89 * Math.PI * 2; return [.5 + Math.cos(a) * .43, .5 + Math.sin(a) * .43]; }));
-      cl.dip(0, .5); cl.dip(0, .45); cl.dip(0, .4);
-      cl.unbind(); cl.finish();
+      cl.knot(.36, .37, .25, 8, .55);
+      cl.knot(.72, .71, .15, 5, -.45);
+      [[.13, .83, .05, 4], [.23, .7, .04, 3], [.52, .86, .058, 5], [.62, .17, .048, 4], [.84, .33, .04, 3], [.1, .12, .05, 4], [.158, .185, .03, 2], [.082, .215, .026, 2], [.47, .62, .036, 3], [.61, .29, .026, 2], [.35, .14, .022, 2]]
+        .forEach(([x, y, r, w], k) => cl.knot(x, y, r, w, (k & 1 ? .4 : -.3) * (1 + k % 3 * .4)));
+      for (let k = 0; k < 4; k++) cl.stitch(Array.from({ length: 46 }, (_, i) => { const t = i / 45; return [.865 + k * .03 + .012 * Math.sin(t * 9 + k * 1.7) + .006 * n2(t * 6, k * 4), .05 + t * .9]; }));
+      cl.dip(0, .5); cl.dip(0, .42); cl.unbind(); cl.finish();
+      [[.58, .44, .07], [.3, .9, .045], [.92, .9, .05], [.2, .48, .04]].forEach(([x, y, r], k) => cl.knot(x, y, r, 3, k & 1 ? .3 : -.3));
+      cl.stitch(Array.from({ length: 50 }, (_, i) => { const t = i / 49; return [.05 + t * .72, .965 - .02 * Math.sin(t * 7)]; }));
+      cl.dip(0, .2); cl.unbind(); cl.finish();
       history = ['靛蓝', '靛蓝', '靛蓝'];
-      cl.frm = 0; cl.fr.fill(0);
+      cl.frm = 0; cl.fr.fill(0); cl.pf = 0;
     }
 
     function layout(v) {
-      const W = v.w, H = v.h, s = v.s, land = W / H > 1.1;
+      const W = v.w, H = v.h, land = W / H > 1.3;
+      vats.length = 0; props.length = 0;
       if (land) {
         L.S = Math.round(Math.min(H * .86, W * .5)); L.X = Math.round(W * .5 - L.S / 2 + W * .01); L.Y = Math.round((H - L.S) / 2 + H * .02);
         const vr = Math.min((W - L.X - L.S) * .2, H * .13), vx = L.X + L.S + (W - L.X - L.S) * .5;
-        vats.length = 0;
-        [[-1, -1.25], [1, -.95], [-1, 1.2], [1, 1.5]].forEach(([a, b], k) => vats.push({ k, x: vx + a * vr * 1.14, y: H * .47 + b * vr * 1.1, r: vr * (k === 0 ? 1.04 : .96) }));
-        const px = L.X * .5, sc = Math.min(L.X / 250, H / 640);
-        props.length = 0;
-        [['knot', .17], ['spiral', .3], ['fan', .44], ['clamp', .59], ['stitch', .74], ['wax', .88]].forEach(([t, f], k) => props.push({ t, x: px + (k & 1 ? 1 : -1) * L.X * .12, y: H * f, r: 52 * sc }));
+        [[-1, -1.25], [1, -.95], [-1, 1.2], [1, 1.5]].forEach(([a, b], k) => vats.push({ k, x: vx + a * vr * 1.14, y: H * .47 + b * vr * 1.1, r: vr * (k === 0 ? 1.12 : 1.06) }));
+        const sc = Math.min(L.X / 250, H / 640) * 1.22;
+        [['knot', .34, .16, -.42], ['spiral', .64, .31, .55], ['fan', .3, .46, -.12], ['clamp', .66, .6, 0], ['stitch', .3, .76, 0], ['wax', .64, .89, 0]]
+          .forEach(([t, fx, fy, a]) => props.push({ t, x: L.X * fx, y: H * fy, a, r: 52 * sc }));
       } else {
         L.S = Math.round(Math.min(W * .92, H * .64)); L.X = Math.round((W - L.S) / 2); L.Y = Math.round(H * .08);
         const top = L.Y + L.S, room = H - top, vr = Math.min(W / 10.5, room * .3);
-        vats.length = 0; for (let k = 0; k < 4; k++) vats.push({ k, x: W * (.14 + k * .24), y: top + room * .48, r: vr });
-        props.length = 0;
+        for (let k = 0; k < 4; k++) vats.push({ k, x: W * (.14 + k * .24), y: top + room * .5, r: vr });
+        // 两边空得下就摆三件工具
+        const side = L.X, sc = Math.min(side / 120, H / 700);
+        if (side > 100 * v.s) [['knot', 0, .2, -1.2], ['clamp', 0, .5, 0], ['stitch', 0, .78, 0], ['spiral', 1, .25, 1.1], ['fan', 1, .52, 1.45], ['wax', 1, .8, 0]]
+          .forEach(([t, r, fy, a]) => props.push({ t, x: r ? W - side / 2 : side / 2, y: L.Y + L.S * fy, a, r: 46 * sc }));
       }
+      for (const vt of vats) { vt.rim = vt.r / 1.32; vt.rl = vt.rim * .78; }
     }
 
-    const shade = (g, s, f) => { g.save(); g.shadowColor = 'rgba(8,4,0,.55)'; g.shadowBlur = 12 * s; g.shadowOffsetX = 4 * s; g.shadowOffsetY = 8 * s; f(); g.restore(); };
-    const wood = (g, x0, y0, x1, y1, a = '#c39462', b = '#6e4a28') => { const w = g.createLinearGradient(x0, y0, x1, y1); w.addColorStop(0, a); w.addColorStop(1, b); return w; };
-    // 工具：线轴、竹筷、折好的布条、夹板、针、蜡壶。都是俯看，光从左上来
+    const cast = (g, s, h, f) => { g.save(); g.shadowColor = 'rgba(6,3,0,.58)'; g.shadowBlur = (4 + h * .9) * s; g.shadowOffsetX = h * 1.15 * s; g.shadowOffsetY = h * .9 * s; f(); g.restore(); };
+    // 一根竹签：一头粗一头细，圆柱的光，两个竹节，尖上吃了靛蓝
+    function stick(g, x, y, len, w, a, s) {
+      g.save(); g.translate(x, y); g.rotate(a);
+      const P = new Path2D(); P.moveTo(-len / 2, -w); P.lineTo(len / 2, -w * .5); P.arc(len / 2, 0, w * .5, -Math.PI / 2, Math.PI / 2); P.lineTo(-len / 2, w); P.closePath();
+      cast(g, s, 4, () => { g.fillStyle = '#000'; g.fill(P); });
+      const gr = g.createLinearGradient(0, -w, 0, w); gr.addColorStop(0, '#f2dba6'); gr.addColorStop(.35, '#d6ae6e'); gr.addColorStop(1, '#6f4b22'); g.fillStyle = gr; g.fill(P);
+      g.save(); g.clip(P);
+      for (const f of [-.3, .1]) { const nx = len * f; g.fillStyle = 'rgba(90,55,20,.55)'; g.fillRect(nx, -w, 1.2 * s, 2 * w); g.fillStyle = 'rgba(255,240,200,.45)'; g.fillRect(nx + 1.2 * s, -w, .8 * s, 2 * w); }
+      const tp = g.createLinearGradient(len * .18, 0, len / 2, 0); tp.addColorStop(0, 'rgba(25,45,95,0)'); tp.addColorStop(.35, 'rgba(25,45,95,.7)'); tp.addColorStop(1, 'rgba(12,24,54,.92)'); g.fillStyle = tp; g.fillRect(len * .18, -w, len * .34, 2 * w);
+      g.strokeStyle = 'rgba(80,50,20,.18)'; g.lineWidth = .5 * s; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(-len / 2, k * w * .35); g.lineTo(len / 2, k * w * .2); g.stroke(); }
+      g.restore(); g.restore();
+    }
+    let tiny = null;
+    const cloth = (s) => tiny || (tiny = weave(160, 160, Math.max(2.2, 2 * s), 12));
+    // 工具：都是俯看，光从左边低低地照过来，影子落在右下
     const DRAW = {
-      knot(g, x, y, u, s) {
-        shade(g, s, () => { g.fillStyle = wood(g, x - 34 * u, y - 34 * u, x + 34 * u, y + 34 * u); g.beginPath(); g.arc(x, y, 34 * u, 0, 7); g.fill(); });
-        const th = g.createRadialGradient(x - 8 * u, y - 10 * u, 4 * u, x, y, 28 * u); th.addColorStop(0, '#fbf3e2'); th.addColorStop(1, '#c9bba0');
-        g.fillStyle = th; g.beginPath(); g.arc(x, y, 28 * u, 0, 7); g.fill();
-        g.strokeStyle = 'rgba(120,100,70,.28)'; g.lineWidth = .7 * s; for (let r = 11; r < 28; r += 1.6) { g.beginPath(); g.arc(x, y, r * u, 0, 7); g.stroke(); }
-        g.fillStyle = wood(g, x - 10 * u, y - 10 * u, x + 10 * u, y + 10 * u, '#a77a4a', '#5a3a1e'); g.beginPath(); g.arc(x, y, 10 * u, 0, 7); g.fill();
-        g.fillStyle = '#20160d'; g.beginPath(); g.arc(x, y, 3.5 * u, 0, 7); g.fill();
-        yarn(g, [[x + 26 * u, y + 8 * u], [x + 44 * u, y + 26 * u], [x + 40 * u, y + 52 * u], [x + 58 * u, y + 70 * u]], 1.6 * s, [238, 228, 206], s);
+      // 线轴躺着，线头拖出来在案上绕了半圈
+      knot(g, x, y, u, s, a) {
+        const R = 23 * u, c = Math.cos(a), sn = Math.sin(a), bx = x - sn * R * .8, by = y + c * R * .8;
+        yarn(g, [[bx, by], [bx + 22 * u, by + 24 * u], [bx + 6 * u, by + 50 * u], [bx - 26 * u, by + 44 * u], [bx - 40 * u, by + 60 * u]], 1.4 * s, [236, 226, 204], s);
+        spool(g, x, y, 80 * u, R, a, s, [240, 232, 214], .92);
       },
-      spiral(g, x, y, u, s) {
-        for (const [dx, a] of [[-5, -.5], [6, -.42]]) shade(g, s, () => {
-          g.save(); g.translate(x + dx * u, y); g.rotate(a);
-          g.fillStyle = wood(g, -60 * u, 0, 60 * u, 0, '#d8b47c', '#8f6334'); g.beginPath(); g.moveTo(-64 * u, -3 * u); g.lineTo(62 * u, -1.6 * u); g.lineTo(62 * u, 1.6 * u); g.lineTo(-64 * u, 3 * u); g.fill();
-          g.fillStyle = '#1d3b6e'; g.fillRect(40 * u, -2 * u, 22 * u, 4 * u); g.restore();
-        });
+      // 两根竹签
+      spiral(g, x, y, u, s, a) { stick(g, x - 6 * u, y - 5 * u, 124 * u, 3.6 * u, a, s); stick(g, x + 6 * u, y + 6 * u, 118 * u, 3.4 * u, a + .07, s); },
+      // 一块风琴折好、染过的布，侧面露出层层的折边，中间勒着两道线
+      fan(g, x, y, u, s, a) {
+        g.save(); g.translate(x, y); g.rotate(a);
+        const w = 104 * u, h = 42 * u, n = 9, pw = w / n, th = 5 * u, R = rng(5);
+        cast(g, s, 7, () => { g.fillStyle = '#000'; g.fillRect(-w / 2, -h / 2, w, h + th); });
+        for (let k = 0; k < n; k++) { const x0 = -w / 2 + k * pw; g.fillStyle = k & 1 ? '#15244a' : '#2b4270'; g.beginPath(); g.moveTo(x0, h / 2); g.lineTo(x0 + pw, h / 2); g.lineTo(x0 + pw, h / 2 + th * (k & 1 ? .55 : 1)); g.lineTo(x0, h / 2 + th * (k & 1 ? 1 : .55)); g.fill(); }
+        for (let k = 0; k < n; k++) {
+          const x0 = -w / 2 + k * pw, gr = g.createLinearGradient(x0, 0, x0 + pw, 0);
+          if (k & 1) { gr.addColorStop(0, '#2a4677'); gr.addColorStop(1, '#172a52'); } else { gr.addColorStop(0, '#6684b4'); gr.addColorStop(1, '#3a5a8c'); }
+          g.fillStyle = gr; g.fillRect(x0, -h / 2, pw + .6, h);
+        }
+        g.lineCap = 'round';
+        for (let k = 1; k < n; k++) { const x0 = -w / 2 + k * pw; g.strokeStyle = `rgba(232,236,240,${k & 1 ? .6 : .32})`; g.lineWidth = (k & 1 ? 2.2 : 1.2) * u; g.beginPath(); for (let q = 0; q <= 8; q++) { const yy = -h / 2 + q / 8 * h, xx = x0 + (R() - .5) * 1.2 * u; q ? g.lineTo(xx, yy) : g.moveTo(xx, yy); } g.stroke(); }
+        g.globalCompositeOperation = 'multiply'; g.drawImage(cloth(s), 0, 0, 160, 160 * h / w, -w / 2, -h / 2, w, h); g.globalCompositeOperation = 'source-over';
+        for (const f of [-.24, .26]) yarn(g, [[f * w - 1 * u, -h / 2 - 3 * u], [f * w + 1.5 * u, 0], [f * w + 2 * u, h / 2 + th + 2 * u]], 2 * s, [232, 222, 200], s);
+        g.restore();
       },
-      fan(g, x, y, u, s) {
-        shade(g, s, () => { g.fillStyle = '#e9e0cc'; g.fillRect(x - 46 * u, y - 18 * u, 92 * u, 36 * u); });
-        for (let k = 0; k < 12; k++) { const gx = x - 46 * u + k * 92 / 12 * u, gr = g.createLinearGradient(gx, 0, gx + 92 / 12 * u, 0); gr.addColorStop(0, k & 1 ? '#bdb29b' : '#fbf5e8'); gr.addColorStop(1, k & 1 ? '#f1e9d8' : '#cfc4ad'); g.fillStyle = gr; g.fillRect(gx, y - 18 * u, 92 / 12 * u + .5, 36 * u); }
-        for (const f of [-.25, .25]) yarn(g, [[x + f * 92 * u - 1, y - 21 * u], [x + f * 92 * u + 2, y + 21 * u]], 2.2 * s, [236, 226, 204], s);
-      },
-      clamp(g, x, y, u, s) {
-        shade(g, s, () => { g.fillStyle = wood(g, x - 40 * u, y - 40 * u, x + 30 * u, y + 30 * u); g.beginPath(); g.arc(x - 12 * u, y + 4 * u, 30 * u, 0, 7); g.fill(); });
-        shade(g, s, () => { g.fillStyle = wood(g, x, y - 30 * u, x + 40 * u, y + 30 * u, '#d2a670', '#7a5230'); g.beginPath(); g.moveTo(x + 24 * u, y - 34 * u); g.lineTo(x + 54 * u, y + 20 * u); g.lineTo(x - 4 * u, y + 20 * u); g.closePath(); g.fill(); });
-        g.strokeStyle = 'rgba(60,35,15,.3)'; g.lineWidth = .8 * s; for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(x - 40 * u, y + 4 * u + k * 7 * u); g.quadraticCurveTo(x - 12 * u, y + k * 7 * u + 7 * u, x + 16 * u, y + 4 * u + k * 7 * u); g.stroke(); }
-      },
+      // 一方一圆两块夹板摞着，边上吃了靛蓝
+      clamp(g, x, y, u, s) { board(g, x - 16 * u, y + 10 * u, 1, 28 * u, s, 7, 3, .55); board(g, x + 16 * u, y - 12 * u, 0, 24 * u, s, 7, 6, .4); },
+      // 针插：一团裹着靛蓝布的软包，四周收褶；插着两根针，一根穿着线
       stitch(g, x, y, u, s) {
-        shade(g, s, () => { const gr = g.createRadialGradient(x - 10 * u, y - 10 * u, 2 * u, x, y, 26 * u); gr.addColorStop(0, '#c4513f'); gr.addColorStop(1, '#6e1f18'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 24 * u, 0, 7); g.fill(); });
-        g.strokeStyle = 'rgba(40,10,5,.35)'; g.lineWidth = s; for (let k = 0; k < 8; k++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(k * .785) * 24 * u, y + Math.sin(k * .785) * 24 * u); g.stroke(); }
-        shade(g, s, () => { g.strokeStyle = '#d9dde2'; g.lineWidth = 1.8 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 6 * u, y - 4 * u); g.lineTo(x + 58 * u, y + 34 * u); g.stroke(); });
-        yarn(g, [[x + 56 * u, y + 33 * u], [x + 40 * u, y + 52 * u], [x + 12 * u, y + 46 * u], [x - 10 * u, y + 62 * u]], 1.3 * s, [236, 226, 204], s);
+        const r = 23 * u;
+        cast(g, s, 8, () => { g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+        const gr = g.createRadialGradient(x - r * .4, y - r * .45, r * .1, x, y, r * 1.05); gr.addColorStop(0, '#6d8ac0'); gr.addColorStop(.55, '#2f4b82'); gr.addColorStop(1, '#13213f');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip();
+        for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .2, lit = -Math.cos(a - .34); g.strokeStyle = lit > 0 ? `rgba(200,215,240,${.25 * lit})` : `rgba(5,10,25,${-.4 * lit})`; g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(x + Math.cos(a) * r * .35, y + Math.sin(a) * r * .35); g.quadraticCurveTo(x + Math.cos(a + .15) * r * .7, y + Math.sin(a + .15) * r * .7, x + Math.cos(a) * r * 1.02, y + Math.sin(a) * r * 1.02); g.stroke(); }
+        g.globalCompositeOperation = 'multiply'; g.drawImage(cloth(s), x - r, y - r, r * 2, r * 2); g.restore();
+        g.fillStyle = 'rgba(230,236,245,.85)'; g.beginPath(); g.arc(x - r * .12, y - r * .15, r * .16, 0, 7); g.fill();
+        for (const [a, l, thd] of [[-.5, 52, 1], [-1.9, 38, 0]]) {
+          const x0 = x + Math.cos(a) * r * .1, y0 = y + Math.sin(a) * r * .1, x1 = x0 + Math.cos(a) * l * u, y1 = y0 + Math.sin(a) * l * u;
+          g.save(); g.lineCap = 'round'; g.strokeStyle = 'rgba(6,3,0,.45)'; g.lineWidth = 1.8 * s; g.beginPath(); g.moveTo(x0 + 3 * s, y0 + 3 * s); g.lineTo(x1 + 4 * s, y1 + 4 * s); g.stroke();
+          const ng = g.createLinearGradient(x0, y0 - 2 * s, x0, y0 + 2 * s); ng.addColorStop(0, '#f4f6f8'); ng.addColorStop(1, '#6d737a'); g.strokeStyle = ng; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+          g.strokeStyle = 'rgba(20,20,24,.8)'; g.lineWidth = .6 * s; g.beginPath(); g.moveTo(x1 - Math.cos(a) * 4 * u, y1 - Math.sin(a) * 4 * u); g.lineTo(x1 - Math.cos(a) * 2 * u, y1 - Math.sin(a) * 2 * u); g.stroke(); g.restore();
+          if (thd) yarn(g, [[x1, y1], [x1 + 12 * u, y1 + 4 * u], [x1 + 18 * u, y1 + 26 * u], [x1 - 2 * u, y1 + 48 * u], [x1 + 8 * u, y1 + 66 * u]], 1.3 * s, [238, 228, 206], s);
+        }
       },
+      // 黄铜蜡壶，里面半凝的蜂蜡；一把竹柄蜡刀斜搭在壶沿
       wax(g, x, y, u, s) {
-        shade(g, s, () => { g.save(); g.translate(x + 34 * u, y - 22 * u); g.rotate(-.6); g.fillStyle = wood(g, 0, -4 * u, 0, 4 * u, '#d7b178', '#7d5a2e'); g.fillRect(0, -3.5 * u, 54 * u, 7 * u); g.restore(); });
-        shade(g, s, () => { const gr = g.createRadialGradient(x - 8 * u, y - 8 * u, 3 * u, x, y, 32 * u); gr.addColorStop(0, '#e0995c'); gr.addColorStop(1, '#6f3a1a'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 30 * u, 0, 7); g.fill(); });
-        const wx = g.createRadialGradient(x - 6 * u, y - 8 * u, 2 * u, x, y, 24 * u); wx.addColorStop(0, '#fff1c4'); wx.addColorStop(.5, '#e9c56f'); wx.addColorStop(1, '#a8772e');
-        g.fillStyle = wx; g.beginPath(); g.arc(x, y, 23 * u, 0, 7); g.fill();
-        g.fillStyle = 'rgba(255,255,240,.7)'; g.beginPath(); g.ellipse(x - 9 * u, y - 10 * u, 7 * u, 3 * u, -.6, 0, 7); g.fill();
+        const r = 25 * u;
+        cast(g, s, 12, () => { g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+        const cu = g.createRadialGradient(x - r * .45, y - r * .5, r * .1, x, y, r); cu.addColorStop(0, '#f0c68a'); cu.addColorStop(.5, '#b0743a'); cu.addColorStop(1, '#4a250e');
+        g.fillStyle = cu; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(255,236,200,.55)'; g.lineWidth = 1.4 * s; g.beginPath(); g.arc(x, y, r * .93, Math.PI * .95, Math.PI * 1.5); g.stroke();
+        const iw = g.createLinearGradient(x - r, 0, x + r, 0); iw.addColorStop(0, '#3a1c08'); iw.addColorStop(1, '#a0642c'); g.fillStyle = iw; g.beginPath(); g.arc(x, y, r * .84, 0, 7); g.fill();
+        const wx = g.createRadialGradient(x + r * .1, y + r * .05, r * .05, x, y, r * .76); wx.addColorStop(0, '#f6dc94'); wx.addColorStop(.7, '#d9a552'); wx.addColorStop(1, '#8a5a22');
+        g.fillStyle = wx; g.beginPath(); g.arc(x + r * .04, y + r * .03, r * .74, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(255,248,220,.35)'; g.lineWidth = .8 * s; for (let k = 1; k < 4; k++) { g.beginPath(); g.arc(x + r * .1, y + r * .08, r * .18 * k, -2.4, -.8); g.stroke(); }
+        g.fillStyle = 'rgba(255,252,235,.75)'; g.beginPath(); g.ellipse(x - r * .32, y - r * .28, r * .18, r * .07, -.6, 0, 7); g.fill();
+        stick(g, x + r * .95, y - r * .6, 74 * u, 2.6 * u, -.62, s);
+        g.save(); g.translate(x + r * .2, y - r * .06); g.rotate(-.62 + Math.PI);
+        cast(g, s, 3, () => { g.fillStyle = '#000'; g.beginPath(); g.moveTo(-2 * u, -4 * u); g.lineTo(-14 * u, 0); g.lineTo(-2 * u, 4 * u); g.fill(); });
+        const bl = g.createLinearGradient(0, -4 * u, 0, 4 * u); bl.addColorStop(0, '#f2c58a'); bl.addColorStop(1, '#6a3a14'); g.fillStyle = bl;
+        g.beginPath(); g.moveTo(-2 * u, -4 * u); g.lineTo(-14 * u, 0); g.lineTo(-2 * u, 4 * u); g.closePath(); g.fill(); g.restore();
       },
     };
-    // 染缸：粗陶缸沿，里面的染液；靛蓝缸中间浮着一团古铜色的靛花
+    // 染缸里的液面：越近缸壁越暗；靛蓝缸中间浮着一团带古铜光的靛花，别的缸沿壁一圈细沫
     function vatLiquid(vt, s) {
-      const r = vt.r * .8, c = canvas(r * 2 + 4, r * 2 + 4), g = c.getContext('2d'), o = r + 2, col = VAT[vt.k], R = rng(vt.k + 3);
-      const gr = g.createRadialGradient(o - r * .25, o - r * .3, r * .05, o, o, r);
-      gr.addColorStop(0, rgb(col, 1.35)); gr.addColorStop(.65, rgb(col, .95)); gr.addColorStop(1, rgb(col, .45));
+      const r = vt.rl, c = canvas(r * 2 + 4, r * 2 + 4), g = c.getContext('2d'), o = r + 2, col = VAT[vt.k], R = rng(vt.k + 3);
+      const gr = g.createRadialGradient(o + r * .15, o + r * .1, r * .05, o, o, r);
+      gr.addColorStop(0, rgb(col, 1.2)); gr.addColorStop(.7, rgb(col, .85)); gr.addColorStop(1, rgb(col, .3));
       g.fillStyle = gr; g.beginPath(); g.arc(o, o, r, 0, 7); g.fill();
-      const fr = vt.k === 0 ? 34 : vt.k === 3 ? 10 : 6;
-      for (let i = 0; i < fr * 3; i++) {
-        const a = R() * 7, d = Math.sqrt(R()) * r * (vt.k ? .7 : .32), br = (1 + R() * (vt.k ? 2.5 : 5)) * s;
-        const x = o + Math.cos(a) * d, y = o + Math.sin(a) * d * .9;
-        const bg2 = g.createRadialGradient(x - br * .3, y - br * .4, 0, x, y, br);
-        if (vt.k === 0) { bg2.addColorStop(0, 'rgba(210,170,230,.95)'); bg2.addColorStop(.6, 'rgba(110,70,140,.9)'); bg2.addColorStop(1, 'rgba(40,30,70,.6)'); }
-        else { bg2.addColorStop(0, 'rgba(255,255,255,.55)'); bg2.addColorStop(1, rgb(col, 1.2, .1)); }
-        g.fillStyle = bg2; g.beginPath(); g.arc(x, y, br, 0, 7); g.fill();
+      for (let i = 0; i < 26; i++) { const a = R() * 7, d = Math.sqrt(R()) * r * .9, q = r * (.12 + R() * .3); const b = g.createRadialGradient(o + Math.cos(a) * d, o + Math.sin(a) * d, 0, o + Math.cos(a) * d, o + Math.sin(a) * d, q); b.addColorStop(0, R() < .5 ? rgb(col, 1.4, .18) : rgb(col, .5, .22)); b.addColorStop(1, rgb(col, 1, 0)); g.fillStyle = b; g.fillRect(0, 0, c.width, c.height); }
+      if (vt.k === 0) {
+        const fx = o - r * .12, fy = o - r * .04, halo = g.createRadialGradient(fx, fy, 0, fx, fy, r * .55); halo.addColorStop(0, 'rgba(120,86,70,.45)'); halo.addColorStop(1, 'rgba(120,86,70,0)');
+        g.fillStyle = halo; g.fillRect(0, 0, c.width, c.height);
+        const film = g.createRadialGradient(o - r * .3, o - r * .2, 0, o, o, r); film.addColorStop(0, 'rgba(120,96,110,.22)'); film.addColorStop(.6, 'rgba(60,70,110,.12)'); film.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = film; g.fillRect(0, 0, c.width, c.height);
+        for (let i = 0; i < 150; i++) {
+          const a = R() * 7, d = r * .42 * Math.sqrt(R()) * (.55 + .8 * n2(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6)), br = r * (.018 + R() * R() * .08), x = fx + Math.cos(a) * d * 1.15, y = fy + Math.sin(a) * d * .85;
+          const b = g.createRadialGradient(x - br * .35, y - br * .4, 0, x, y, br);
+          b.addColorStop(0, 'rgba(236,206,160,.55)'); b.addColorStop(.25, 'rgba(128,92,74,.8)'); b.addColorStop(.7, 'rgba(62,42,66,.85)'); b.addColorStop(1, 'rgba(18,18,40,0)');
+          g.fillStyle = b; g.beginPath(); g.arc(x, y, br, 0, 7); g.fill();
+        }
+        g.strokeStyle = 'rgba(160,128,120,.14)'; g.lineWidth = 1.2 * s; for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(fx + (R() - .5) * r * .2, fy, r * (.4 + k * .06) * 1.1, r * (.4 + k * .06) * .85, R(), R() * 7, R() * 7 + 1.2); g.stroke(); }
+      } else {
+        for (let c0 = 0; c0 < 4; c0++) { const a0 = R() * 7, n = 8 + R() * 18; for (let i = 0; i < n; i++) { const a = a0 + (R() - .5) * .5, d = r * (.8 + R() * .18), br = r * (.008 + R() * R() * .035); g.fillStyle = `rgba(248,238,210,${.18 + R() * .3})`; g.beginPath(); g.arc(o + Math.cos(a) * d, o + Math.sin(a) * d, br, 0, 7); g.fill(); } }
+        for (let i = 0; i < 30; i++) { const a = R() * 7, d = Math.sqrt(R()) * r * .75; g.fillStyle = vt.k === 3 ? 'rgba(150,110,70,.5)' : rgb(col, 1.4, .3); g.beginPath(); g.arc(o + Math.cos(a) * d, o + Math.sin(a) * d, (.5 + R()) * s, 0, 7); g.fill(); }
       }
       return c;
     }
-    function vatRim(g, vt, s) {
-      const { x, y, r } = vt;
-      g.save(); g.shadowColor = 'rgba(5,2,0,.7)'; g.shadowBlur = 22 * s; g.shadowOffsetX = 6 * s; g.shadowOffsetY = 12 * s;
-      const rim = g.createRadialGradient(x - r * .4, y - r * .45, r * .2, x, y, r);
-      rim.addColorStop(0, '#8a6a4e'); rim.addColorStop(.7, '#4b3424'); rim.addColorStop(1, '#22160e');
-      g.fillStyle = rim; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore();
-      g.strokeStyle = 'rgba(255,225,180,.28)'; g.lineWidth = 2 * s; g.beginPath(); g.arc(x, y, r * .9, Math.PI * .95, Math.PI * 1.6); g.stroke();
-      g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 3 * s; g.beginPath(); g.arc(x, y, r * .81, 0, 7); g.stroke();
-      for (let k = 0; k < 40; k++) { const a = k / 40 * 7, d = r * (.84 + .14 * TD.h2(k, vt.k)); g.fillStyle = `rgba(${k & 1 ? '20,12,6' : '190,160,120'},.18)`; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, (1 + TD.h2(vt.k, k) * 2) * s, 0, 7); g.fill(); }
+    // 案子上留下的一滴染液
+    function stain(g, x, y, r, col, s) {
+      const b = g.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, rgb(col, .7, .45)); b.addColorStop(.8, rgb(col, .6, .35)); b.addColorStop(1, rgb(col, .4, 0));
+      g.fillStyle = b; g.beginPath(); g.ellipse(x, y, r, r * (.75 + Math.random() * .25), Math.random() * 3, 0, 7); g.fill();
     }
 
     function resize(v) {
       layout(v);
       const s = v.s, W = v.w, H = v.h;
-      bg = canvas(W, H); const g = bg.getContext('2d');
-      g.imageSmoothingQuality = 'high'; g.drawImage(table(W / 2, H / 2, s / 2, 4), 0, 0, W, H);
-      const lt = g.createRadialGradient(W * .3, H * .1, 0, W * .45, H * .45, Math.max(W, H) * .85);
-      lt.addColorStop(0, 'rgba(255,214,150,.16)'); lt.addColorStop(.55, 'rgba(0,0,0,0)'); lt.addColorStop(1, 'rgba(0,0,0,.55)');
-      g.fillStyle = lt; g.fillRect(0, 0, W, H);
-      for (const p of props) DRAW[p.t](g, p.x, p.y, p.r / 52, s);
+      bg = deskBg(W, H, s, 4); const g = bg.getContext('2d');
+      const R = rng(17);
+      for (let i = 0; i < 14; i++) { const x = R() * W, y = R() * H; if (x > L.X - 20 * s && x < L.X + L.S + 20 * s && y > L.Y - 20 * s && y < L.Y + L.S + 20 * s) continue; stain(g, x, y, (2 + R() * 6) * s, VAT[R() < .7 ? 0 : 3], s); }
+      for (const p of props) DRAW[p.t](g, p.x, p.y, p.r / 52, s, p.a);
       for (const vt of vats) {
         const Rn = rng(vt.k + 40);
-        for (let i = 0; i < 7; i++) { const a = Rn() * 7, d = vt.r * (1.05 + Rn() * .5), rr = (1.5 + Rn() * 5) * s, x = vt.x + Math.cos(a) * d, y = vt.y + Math.sin(a) * d;
-          g.fillStyle = rgb(VAT[vt.k], .8, .5 + Rn() * .3); g.beginPath(); g.ellipse(x, y, rr, rr * (.7 + Rn() * .3), a, 0, 7); g.fill();
-          g.fillStyle = 'rgba(255,240,220,.25)'; g.beginPath(); g.arc(x - rr * .3, y - rr * .3, rr * .3, 0, 7); g.fill(); }
-        vatRim(g, vt, s); vt.liq = vatLiquid(vt, s);
-      }
-      if (props.length) {
-        g.font = `600 ${Math.round(12 * s)}px "Songti SC","STSong","Noto Serif SC","SimSun",serif`; g.textAlign = 'center'; g.fillStyle = 'rgba(245,232,210,.55)';
-        for (const vt of vats) g.fillText(DYES[vt.k].name, vt.x, vt.y + vt.r + 18 * s);
+        for (let i = 0; i < 6; i++) { const a = Rn() * 7, d = vt.r * (1.05 + Rn() * .45); stain(g, vt.x + Math.cos(a) * d, vt.y + Math.sin(a) * d, (1.5 + Rn() * 5) * s, VAT[vt.k], s); }
+        const cr = crock(vt.rim, s, vt.k + 1, [[46, 34, 28], [66, 40, 26], [74, 50, 30], [58, 38, 24]][vt.k]);
+        g.drawImage(cr.c, vt.x - cr.o, vt.y - cr.o);
+        vt.liq = vatLiquid(vt, s);
       }
       sh = sheet(L.S, s, 4);
     }
 
-    const ripples = [];
     const at = (x, y) => [(x - L.X) / L.S, (y - L.Y) / L.S];
     const onCloth = (x, y) => { const [u, w] = at(x, y); return u > -.01 && u < 1.01 && w > -.01 && w < 1.01; };
     const hitVat = (x, y) => vats.find(vt => Math.hypot(x - vt.x, y - vt.y) < vt.r);
-    const hitProp = (x, y) => props.find(p => Math.hypot(x - p.x, y - p.y) < p.r * 1.1);
+    const hitProp = (x, y) => props.find(p => Math.hypot(x - p.x, y - p.y) < p.r * 1.15);
     const tagEl = document.getElementById('hero-tag');
     function status() {
       const cnt = {}; history.forEach(n => cnt[n] = (cnt[n] || 0) + 1);
       const dy = Object.keys(cnt).map(n => n + (cnt[n] > 1 ? ' ×' + cnt[n] : '')).join(' · ') || '白坯';
-      const html = cl.bound ? `扎着 ${cl.binds.length} 处 · <b>${dy}</b>` : `铺平 · <b>${dy}</b>`;
+      const html = soak ? `浸在${DYES[soak.k].name}缸里 · <b>${soak.t.toFixed(1)} 秒</b>` : cl.bound ? `扎着 ${cl.binds.length} 处 · <b>${dy}</b>` : `铺平 · <b>${dy}</b>`;
       if (tagEl.innerHTML !== html) tagEl.innerHTML = html;
     }
-    function dip(k) {
-      cl.dip(k, k === 0 ? .42 : .26); history.push(DYES[k].name); dipA = 1;
+    // 浸一缸：按住缸越久吃色越多
+    function dip(k, f = 1) {
+      cl.dip(k, (k === 0 ? .42 : .26) * f); history.push(DYES[k].name); dipA = 1; dipK = k; wet = 1;
       const vt = vats.find(q => q.k === k); if (vt) ripples.push({ vt, t: 0 }, { vt, t: -.25 });
       status();
     }
@@ -890,21 +1088,22 @@
       tool = t;
       document.querySelectorAll('#bench [data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
     }
+    // 落一处扎法：拖得远结就大、缠的圈多；往左拖往右拖，褶子拧的方向相反
     function place(v, d) {
-      const [u0, w0] = at(d.x0, d.y0), [u1, w1] = at(d.x, d.y), far = Math.hypot(u1 - u0, w1 - w0), R = Math.random;
+      const [u0, w0] = at(d.x0, d.y0), [u1, w1] = at(d.x, d.y), far = Math.hypot(u1 - u0, w1 - w0), R = Math.random, dir = u1 >= u0 ? 1 : -1;
       const pts = d.pts.map(([x, y]) => at(x, y));
-      if (tool === 'knot') cl.knot(u0, w0, far > .03 ? clamp(far, .05, .32) : .09 + R() * .05, far > .12 ? 6 : 5);
-      if (tool === 'spiral') cl.spiral(u0, w0, far > .06 ? clamp(far, .1, .6) : .32, 3 + (R() * 3 | 0));
-      if (tool === 'fan') { if (far > .05) cl.fan(u0, w0, u1, w1); else cl.fan(u0 - .2, w0 - .2, u0 + .2, w0 + .2); }
+      if (tool === 'knot') { const r = far > .03 ? clamp(far, .05, .32) : .08 + R() * .05; cl.knot(u0, w0, r, clamp(Math.round(3 + r * 22), 3, 9), far > .03 ? dir * clamp(far * 1.6, .15, .55) : (R() - .5) * .6); }
+      if (tool === 'spiral') { const r = far > .06 ? clamp(far, .1, .6) : .32; cl.spiral(u0, w0, r, 3 + (R() * 3 | 0), dir * (4 + r * 6)); }
+      if (tool === 'fan') { if (far > .05) cl.fan(u0, w0, u1, w1, clamp(far * .7, .14, .32)); else cl.fan(u0 - .2, w0 - .2, u0 + .2, w0 + .2); }
       if (tool === 'clamp') { cl.clamp(u0, w0, shape, .06 + R() * .03); shape = (shape + 1) % 4; }
       if (tool === 'stitch') cl.stitch(far > .03 ? pts : Array.from({ length: 40 }, (_, i) => [u0 + Math.cos(i / 39 * 7) * .07, w0 + Math.sin(i / 39 * 7) * .07]));
       if (tool === 'wax') cl.wax(pts.length > 1 ? pts : [[u0, w0]], pts.length > 1 ? .014 : .028);
       status();
     }
+    // 导出：1600 见方的布，带纱线、棉绒、折痕和毛边，四周透明
     function save() {
-      const S = 1400, c = canvas(S, S), g = c.getContext('2d');
-      g.imageSmoothingQuality = 'high'; g.drawImage(cl.render(), 0, 0, S, S);
-      g.globalCompositeOperation = 'multiply'; g.drawImage(TD.weave(S, S, 2.6, 4), 0, 0);
+      const S = 1600, P = 36, c = canvas(S + P * 2, S + P * 2), g = c.getContext('2d');
+      drawCloth(g, cl, sheet(S, 2, 4), P, P, S, 2, true);
       c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '扎染.png'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
     }
     document.getElementById('bench').addEventListener('click', e => {
@@ -915,6 +1114,7 @@
       if (b.dataset.act === 'redo') { cl.reset(); history = []; status(); }
       if (b.dataset.act === 'save') save();
     });
+    const endSoak = () => { if (!soak) return; const k = soak.k, f = clamp(.9 + Math.max(0, soak.t - .25) * .7, .9, 2); soak = null; dip(k, f); };
 
     opening();
     TD.view(el, {
@@ -922,43 +1122,62 @@
       resize,
       draw(v) {
         const g = v.g, s = v.s, t = v.t;
-        cl.update(v.dt); dipA = Math.max(0, dipA - v.dt * 1.4);
+        cl.update(v.dt); dipA = Math.max(0, dipA - v.dt * 1.2); wet = Math.max(0, wet - v.dt / 4.5);
+        if (soak) soak.t += v.dt;
         g.globalCompositeOperation = 'source-over'; g.drawImage(bg, 0, 0);
         for (const vt of vats) {
-          const r = vt.r * .8, o = vt.liq.width / 2;
+          const r = vt.rl, o = vt.liq.width / 2, act = soak && soak.k === vt.k;
           g.save(); g.beginPath(); g.arc(vt.x, vt.y, r, 0, 7); g.clip();
-          g.drawImage(vt.liq, vt.x - o + Math.sin(t * .7 + vt.k) * .8 * s, vt.y - o + Math.cos(t * .6 + vt.k) * .8 * s);
-          const a = t * .25 + vt.k * 1.7, sx = vt.x - r * .35 + Math.cos(a) * r * .08, sy = vt.y - r * .4 + Math.sin(a) * r * .05;
-          const hl = g.createRadialGradient(sx, sy, 0, sx, sy, r * .5); hl.addColorStop(0, 'rgba(255,245,225,.22)'); hl.addColorStop(1, 'rgba(255,245,225,0)');
+          g.save(); g.translate(vt.x, vt.y); g.rotate(Math.sin(t * .11 + vt.k * 2) * .08 + t * .012); g.drawImage(vt.liq, -o + Math.sin(t * .5 + vt.k) * 1.4 * s, -o + Math.cos(t * .43 + vt.k) * 1.4 * s); g.restore();
+          const sx = vt.x - r * .42 + Math.sin(t * .3 + vt.k) * r * .06, sy = vt.y - r * .3 + Math.cos(t * .23 + vt.k) * r * .03;
+          const hl = g.createRadialGradient(sx, sy, 0, sx, sy, r * .5); hl.addColorStop(0, 'rgba(255,240,215,.2)'); hl.addColorStop(1, 'rgba(255,240,215,0)');
           g.fillStyle = hl; g.fillRect(vt.x - r, vt.y - r, r * 2, r * 2);
+          if (act) {
+            const k = Math.min(1, soak.t * 3), sub = g.createRadialGradient(vt.x, vt.y, 0, vt.x, vt.y, r * .75); sub.addColorStop(0, `rgba(0,0,0,${.4 * k})`); sub.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = sub; g.fillRect(vt.x - r, vt.y - r, r * 2, r * 2);
+            for (let q = 0; q < 8; q++) { const a = q * 2.4 + t * .6, d = r * .5 * ((t * .7 + q * .13) % 1); g.fillStyle = 'rgba(255,245,230,.35)'; g.beginPath(); g.arc(vt.x + Math.cos(a) * d, vt.y + Math.sin(a) * d, (1 + q % 3) * s, 0, 7); g.fill(); }
+          }
           for (const q of ripples) if (q.vt === vt && q.t > 0) { g.strokeStyle = `rgba(255,240,220,${.35 * (1 - q.t)})`; g.lineWidth = 2 * s * (1 - q.t) + .5; g.beginPath(); g.arc(vt.x, vt.y, r * q.t * 1.05, 0, 7); g.stroke(); }
           g.restore();
-          if (hover === vt) { g.strokeStyle = 'rgba(255,235,200,.5)'; g.lineWidth = 2 * s; g.beginPath(); g.arc(vt.x, vt.y, vt.r + 5 * s, 0, 7); g.stroke(); }
+          if (hover === vt || act) { g.strokeStyle = `rgba(255,232,195,${act ? .55 : .35})`; g.lineWidth = 1.5 * s; g.beginPath(); g.arc(vt.x, vt.y, vt.rim * 1.08, 0, 7); g.stroke(); }
         }
         for (const q of ripples) q.t += v.dt * .7;
         while (ripples.length && ripples[0].t > 1) ripples.shift();
+        // 选中的工具底下落一片暖光
         for (const p of props) if (p.t === tool || hover === p) {
-          g.strokeStyle = p.t === tool ? 'rgba(255,226,170,.75)' : 'rgba(255,235,200,.35)'; g.lineWidth = 1.6 * s; g.setLineDash([5 * s, 5 * s]);
-          g.beginPath(); g.arc(p.x, p.y, p.r * 1.05, t * .3, t * .3 + 7); g.stroke(); g.setLineDash([]);
+          const gl = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 1.6); gl.addColorStop(0, `rgba(255,214,150,${p.t === tool ? .2 : .1})`); gl.addColorStop(1, 'rgba(255,214,150,0)');
+          g.save(); g.globalCompositeOperation = 'screen'; g.fillStyle = gl; g.fillRect(p.x - p.r * 1.6, p.y - p.r * 1.6, p.r * 3.2, p.r * 3.2); g.restore();
         }
-        const k = 1 - .025 * Math.sin(Math.PI * dipA), S = L.S * k, X = L.X + (L.S - S) / 2, Y = L.Y + (L.S - S) / 2;
+        const sink = soak ? Math.min(1, soak.t * 3) : 0, pulse = Math.sin(Math.PI * dipA), kk = 1 - .03 * pulse - .035 * sink;
+        const S = L.S * kk, X = L.X + (L.S - S) / 2, Y = L.Y + (L.S - S) / 2;
         drawCloth(g, cl, sh, X, Y, S, s);
-        if (dipA > 0) { g.fillStyle = `rgba(20,30,50,${.25 * Math.sin(Math.PI * dipA)})`; g.fillRect(X, Y, S, S); }
+        // 刚出缸：湿布发暗、带一层水光，下沿往案上滴
+        const wt = Math.max(wet, sink), tint = Math.max(pulse, sink);
+        if (wt > 0 || tint > 0) {
+          g.save(); g.globalCompositeOperation = 'multiply';
+          g.fillStyle = `rgba(${VAT[soak ? soak.k : dipK].map(c => Math.round(255 - (255 - c) * .5 * tint)).join(',')},1)`; if (tint > 0) g.fillRect(X, Y, S, S);
+          g.fillStyle = `rgba(150,160,175,${.35 * wt})`; g.fillRect(X, Y, S, S);
+          g.globalCompositeOperation = 'screen'; const sg = g.createLinearGradient(X, Y, X + S, Y + S); sg.addColorStop(0, `rgba(190,205,230,${.1 * wt})`); sg.addColorStop(.4, 'rgba(0,0,0,0)'); sg.addColorStop(1, `rgba(150,170,200,${.05 * wt})`);
+          g.fillStyle = sg; g.fillRect(X, Y, S, S); g.restore();
+        }
+        if (wet > .15 && Math.random() < wet * .35) drips.push({ x: X + (.04 + Math.random() * .92) * S, y: Y + S, v: 0, end: Y + S + (4 + Math.random() * 26) * s, k: dipK });
         drawBinds(g, cl, X, Y, S, s, t);
+        for (const d of drips) { d.v += 700 * s * v.dt; d.y += d.v * v.dt; g.fillStyle = rgb(VAT[d.k], .9, .85); g.beginPath(); g.ellipse(d.x, d.y, 1.4 * s, 2.4 * s, 0, 0, 7); g.fill(); if (d.y >= d.end) { stain(bg.getContext('2d'), d.x, d.end, (1.5 + Math.random() * 2.5) * s, VAT[d.k], s); d.done = true; } }
+        for (let i = drips.length - 1; i >= 0; i--) if (drips[i].done) drips.splice(i, 1);
         if (drag && drag.on) {
-          g.save(); g.strokeStyle = 'rgba(255,244,220,.85)'; g.lineWidth = 1.5 * s; g.setLineDash([6 * s, 5 * s]);
+          g.save(); g.strokeStyle = 'rgba(255,244,220,.8)'; g.lineWidth = 1.4 * s; g.setLineDash([5 * s, 5 * s]); g.lineCap = 'round';
           const d = Math.hypot(drag.x - drag.x0, drag.y - drag.y0);
           g.beginPath();
           if (tool === 'knot' || tool === 'spiral') g.arc(drag.x0, drag.y0, Math.max(d, 6 * s), 0, 7);
           else if (tool === 'fan') { g.moveTo(drag.x0, drag.y0); g.lineTo(drag.x, drag.y); }
           else if (tool !== 'clamp') drag.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-          if (tool === 'wax') { g.setLineDash([]); g.strokeStyle = 'rgba(240,215,150,.75)'; g.lineWidth = L.S * .028; g.lineCap = 'round'; g.lineJoin = 'round'; }
+          if (tool === 'wax') { g.setLineDash([]); g.strokeStyle = 'rgba(240,215,150,.75)'; g.lineWidth = L.S * .028; g.lineJoin = 'round'; }
           g.stroke(); g.restore();
         }
         status();
       },
       down(v, x, y) {
-        const vt = hitVat(x, y); if (vt) { dip(vt.k); return; }
+        const vt = hitVat(x, y); if (vt) { soak = { k: vt.k, t: 0 }; ripples.push({ vt, t: 0 }); return; }
         const p = hitProp(x, y); if (p) { setTool(p.t); return; }
         if (onCloth(x, y)) drag = { on: true, x0: x, y0: y, x, y, pts: [[x, y]] };
       },
@@ -971,21 +1190,22 @@
         hover = hitVat(x, y) || hitProp(x, y) || null;
         el.style.cursor = hover ? 'pointer' : onCloth(x, y) ? 'crosshair' : 'default';
       },
-      up(v) { if (drag && drag.on) place(v, drag); drag = null; },
-      cancel() { drag = null; },
+      up(v) { endSoak(); if (drag && drag.on) place(v, drag); drag = null; },
+      cancel() { endSoak(); drag = null; },
     });
   })();
 </script>
 
 <script data-part="kumo">
-  // 绞缬：点一下揪起一撮布缠线，浸两次靛蓝，再解开。上下拖动改缠线圈数（缠得多，同心的白圈就多）
+  // 绞缬：点一下揪起一撮布缠线，浸两次靛蓝（出缸先黄绿、一块块氧化变蓝），再解开。上下拖动改缠线圈数：缠得多，勒断蓝线的白圈就多
   document.querySelectorAll('.td-kumo').forEach(el => TD.lazy(el, () => {
     const cl = new TD.Cloth(240, 3), D = TD.desk(cl, .86), Q = TD.steps();
     let wraps = 5, y0 = 0, w0 = 5;
-    cl.knot(.5, .5, .3, 6); cl.dip(0, .5); cl.dip(0, .45); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0;
+    cl.knot(.43, .46, .3, 7, .5); cl.knot(.8, .19, .09, 3, -.4); cl.knot(.19, .82, .075, 4, .3); cl.knot(.83, .79, .05, 2, -.2); cl.knot(.14, .19, .042, 2, .5);
+    cl.dip(0, .55); cl.dip(0, .45); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0;
     const tie = (u, w) => {
-      cl.knot(u, w, .14 + Math.random() * .1, wraps);
-      Q.add(.7, () => cl.dip(0, .42)); Q.add(.5, () => cl.dip(0, .38)); Q.add(.9, () => cl.unbind());
+      cl.knot(u, w, .14 + Math.random() * .1, wraps, (Math.random() - .5) * .9);
+      Q.add(.8, () => cl.dip(0, .42)); Q.add(.6, () => cl.dip(0, .36)); Q.add(1.6, () => cl.unbind());
     };
     TD.view(el, {
       resize: D.resize,
@@ -998,19 +1218,18 @@
 </script>
 
 <script data-part="stitch">
-  // 针缝：拖出一道平针，松手抽紧线、浸靛蓝、拆线。开场是几行木纹似的平针（杢目绞）
+  // 针缝：拖出一道平针，松手抽紧线、浸靛蓝、拆线。开场是九行弯弯的平针抽紧后染的木纹（杢目绞）
   document.querySelectorAll('.td-stitch').forEach(el => TD.lazy(el, () => {
-    const cl = new TD.Cloth(260, 8), D = TD.desk(cl, .86), Q = TD.steps();
+    const cl = new TD.Cloth(300, 8), D = TD.desk(cl, .86), Q = TD.steps(), { n2, yarn } = TD;
     let pts = null;
-    for (let r = 0; r < 7; r++) cl.stitch(Array.from({ length: 50 }, (_, i) => [.08 + i / 49 * .84, .14 + r * .12 + .03 * Math.sin(i / 49 * 9 + r * .8)]));
-    cl.dip(0, .5); cl.dip(0, .4); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0;
+    for (let r = 0; r < 9; r++) { const y = .09 + r * .1 + .012 * Math.sin(r * 2.3); cl.stitch(Array.from({ length: 60 }, (_, i) => { const t = i / 59; return [.05 + t * .9, y + .028 * Math.sin(t * 6.5 + r * .7) + .03 * (n2(t * 3, r * 1.3) - .5)]; }), .02, .05); }
+    cl.dip(0, .55); cl.dip(0, .42); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0;
     TD.view(el, {
       resize: D.resize,
       draw(v) {
         Q.run(v.dt); cl.update(v.dt); D.draw(v);
         if (pts && pts.length > 1) {
-          const g = v.g; g.save(); g.setLineDash([5 * v.s, 4 * v.s]); g.strokeStyle = '#f3e8d0'; g.lineWidth = 1.6 * v.s; g.lineCap = 'round';
-          g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.restore();
+          const g = v.g; g.save(); g.setLineDash([5 * v.s, 4 * v.s]); yarn(g, pts, 1.5 * v.s, [240, 230, 208], v.s); g.restore();
         }
       },
       down(v, x, y) { pts = D.on(x, y) && !Q.busy() ? [[x, y]] : null; },
@@ -1018,7 +1237,7 @@
       up(v) {
         if (pts && pts.length > 4) {
           cl.stitch(pts.map(([x, y]) => D.at(x, y)));
-          Q.add(.8, () => cl.dip(0, .45)); Q.add(.5, () => cl.dip(0, .35)); Q.add(.9, () => cl.unbind());
+          Q.add(.8, () => cl.dip(0, .45)); Q.add(.6, () => cl.dip(0, .35)); Q.add(1.4, () => cl.unbind());
         }
         pts = null;
       },
@@ -1027,30 +1246,41 @@
 </script>
 
 <script data-part="batik">
-  // 蜡防染：拖出蜡线，松手后浸一次靛蓝、煮掉蜡。先画的蜡线最白，后画的一层层带上浅蓝
+  // 蜡防染：用蜡刀拖出蜡线，松手后浸一次靛蓝、煮掉蜡。先画的蜡线最白，后画的一层层带上浅蓝；蜡裂开的地方渗进冰纹
   document.querySelectorAll('.td-wax').forEach(el => TD.lazy(el, () => {
-    const cl = new TD.Cloth(260, 12), D = TD.desk(cl, .86), Q = TD.steps();
+    const cl = new TD.Cloth(260, 12), D = TD.desk(cl, .86), Q = TD.steps(), R = TD.rng(4);
     let pts = null;
-    const flower = (cx, cy, r, n, ph) => { for (let k = 0; k < n; k++) { const a = ph + k / n * Math.PI * 2; cl.wax(Array.from({ length: 30 }, (_, i) => { const t = i / 29, q = Math.sin(t * Math.PI) * .32; return [cx + Math.cos(a + q) * r * t, cy + Math.sin(a + q) * r * t]; }), .022); } };
-    flower(.5, .5, .3, 8, 0); flower(.5, .5, .16, 8, .4);
-    for (const [x, y] of [[.13, .13], [.87, .13], [.13, .87], [.87, .87]]) flower(x, y, .1, 5, 1);
+    const line = (n, f) => Array.from({ length: n }, (_, i) => f(i / (n - 1)));
+    // 中间一朵八瓣花：每瓣用细蜡线勾一圈，瓣里一道筋；花心一团蜡、外面一圈蜡点。四角各一个涡纹
+    const cx = .47, cy = .5;
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * Math.PI * 2 + .12 * (R() - .5), Lp = .25 + .05 * R(), Wp = .06 + .025 * R(), bend = (R() - .5) * .5;
+      const at = (al, sd) => { const q = a + bend * al / Lp; return [cx + Math.cos(q) * (al + .07) - Math.sin(q) * sd, cy + Math.sin(q) * (al + .07) + Math.cos(q) * sd]; };
+      cl.wax(line(64, t => { const q = t * Math.PI * 2, al = Lp * (1 - Math.cos(q)) / 2; return at(al, Wp * Math.sin(q) * (.35 + .65 * Math.sin(Math.PI * al / Lp))); }), .0085);
+      cl.wax(line(20, t => at(Lp * (.12 + .6 * t), 0)), .006);
+    }
+    cl.wax([[cx, cy]], .045);
+    for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2 + R() * .2; cl.wax([[cx + Math.cos(a) * .072, cy + Math.sin(a) * .072]], .009 + R() * .004); }
+    for (const [x, y, dir] of [[.13, .14, 1], [.84, .15, -1], [.12, .86, -1], [.85, .85, 1]]) cl.wax(line(70, t => { const q = t * Math.PI * 3.4 * dir + R() * .02, r = .012 + .075 * t; return [x + Math.cos(q) * r, y + Math.sin(q) * r]; }), .0085);
     cl.dip(0, .55); cl.dip(0, .4); cl.unbind(); cl.finish();
-    cl.wax(Array.from({ length: 120 }, (_, i) => { const a = i / 119 * Math.PI * 2; return [.5 + Math.cos(a) * .42, .5 + Math.sin(a) * .42]; }), .012);
+    cl.wax(line(150, t => { const a = t * Math.PI * 2; return [.47 + Math.cos(a) * (.41 + .02 * Math.sin(a * 5)), .5 + Math.sin(a) * (.42 + .015 * Math.sin(a * 3 + 1))]; }), .008);
+    for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2 + R() * .05; cl.wax([[.47 + Math.cos(a) * .37, .5 + Math.sin(a) * .375]], .006 + R() * .003); }
     cl.dip(0, .5); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0;
     TD.view(el, {
       resize: D.resize,
       draw(v) {
         Q.run(v.dt); cl.update(v.dt); D.draw(v);
         if (pts && pts.length) {
-          const g = v.g; g.save(); g.strokeStyle = 'rgba(246,226,160,.85)'; g.lineWidth = D.S * .032; g.lineCap = g.lineJoin = 'round';
-          g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 4 * v.s; g.shadowOffsetY = 2 * v.s;
-          g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (pts.length === 1) g.lineTo(pts[0][0] + .1, pts[0][1]); g.stroke(); g.restore();
+          const g = v.g; g.save(); g.lineCap = g.lineJoin = 'round'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 4 * v.s; g.shadowOffsetX = 2 * v.s; g.shadowOffsetY = 2 * v.s;
+          g.strokeStyle = 'rgba(236,206,128,.9)'; g.lineWidth = D.S * .032;
+          g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (pts.length === 1) g.lineTo(pts[0][0] + .1, pts[0][1]); g.stroke();
+          g.shadowColor = 'transparent'; g.strokeStyle = 'rgba(255,248,215,.55)'; g.lineWidth = D.S * .009; g.translate(-D.S * .006, -D.S * .006); g.stroke(); g.restore();
         }
       },
       down(v, x, y) { pts = D.on(x, y) && !Q.busy() ? [[x, y]] : null; },
       move(v, x, y, dx, dy, down) { if (down && pts) { const l = pts[pts.length - 1]; if (Math.hypot(x - l[0], y - l[1]) > 3 * v.s) pts.push([x, y]); } },
       up(v) {
-        if (pts) { cl.wax(pts.map(([x, y]) => D.at(x, y)), .016); Q.add(.9, () => cl.dip(0, .32)); Q.add(1.1, () => cl.unbind()); }
+        if (pts) { cl.wax(pts.map(([x, y]) => D.at(x, y)), .016); Q.add(.9, () => cl.dip(0, .32)); Q.add(1.6, () => cl.unbind()); }
         pts = null;
       },
     });
@@ -1058,38 +1288,43 @@
 </script>
 
 <script data-part="itajime">
-  // 夹板：左边是叠成三角的布和一块夹板，拖着夹板挪位置；点一下换板形。右边是解开后的布，跟着实时变
+  // 夹板：左边是叠成三角的一摞布和一块夹板，拖着夹板挪位置；点一下换板形。右边是解开后的布，跟着实时变
   document.querySelectorAll('.td-clamp').forEach(el => TD.lazy(el, () => {
-    const { canvas, table, sheet, drawCloth, weave, board } = TD;
+    const { deskBg, sheet, drawCloth, weave, fuzz, board } = TD;
     const cl = new TD.Cloth(200, 6), NAMES = ['圆', '方', '三角', '六角'], G = .25;
-    let shape = 0, a = .17, b = .075, size = .07, dirty = true, last = -1, bg, sh, wv, T, TX, TY, S, CX, CY;
+    let shape = 0, a = .17, b = .075, size = .07, dirty = true, last = -1, bg, sh, wv, fz, T, TX, TY, S, CX, CY;
     const bake = () => { cl.reset(); cl.clamp(a, b, shape, size); cl.dip(0, .55); cl.dip(0, .45); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0; dirty = false; };
     TD.view(el, {
       resize(v) {
         T = Math.round(Math.min(v.w * .38, v.h * .7)); TX = Math.round(v.w * .25 - T * .55); TY = Math.round(v.h * .5 - T * .5);
         S = Math.round(Math.min(v.w * .48, v.h * .84)); CX = Math.round(v.w * .73 - S / 2); CY = Math.round(v.h * .5 - S / 2);
-        bg = canvas(v.w, v.h); bg.getContext('2d').drawImage(table(v.w / 2, v.h / 2, v.s / 2, 6), 0, 0, v.w, v.h);
-        sh = sheet(S, v.s, 5); wv = weave(T, T, Math.max(1.6, 2 * v.s), 8);
+        bg = deskBg(v.w, v.h, v.s, 6); sh = sheet(S, v.s, 5); wv = weave(T, T, Math.max(2.2, 2 * v.s), 8); fz = fuzz(T, T, v.s, 8);
       },
       draw(v) {
         const g = v.g, s = v.s;
         if (dirty && v.t - last > .07) { bake(); last = v.t; }
         g.drawImage(bg, 0, 0);
         const tri = new Path2D(); tri.moveTo(TX, TY); tri.lineTo(TX + T, TY); tri.lineTo(TX + T, TY + T); tri.closePath();
-        for (let k = 5; k >= 0; k--) {
-          g.save(); g.translate(k * 1.6 * s, k * 2.2 * s);
-          if (k === 5) { g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 16 * s; g.shadowOffsetY = 6 * s; }
-          g.fillStyle = k ? `rgb(${215 - k * 9},${208 - k * 9},${192 - k * 9})` : '#f4efe3'; g.fill(tri); g.restore();
+        // 一摞叠好的布：侧面一层层布边往右下错开
+        for (let k = 8; k >= 0; k--) {
+          g.save(); g.translate(k * 1 * s, k * 1.5 * s);
+          if (k === 8) { g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 16 * s; g.shadowOffsetX = 6 * s; g.shadowOffsetY = 6 * s; }
+          g.fillStyle = k ? `rgb(${224 - k * 6},${218 - k * 6},${204 - k * 7})` : '#f3eee2'; g.fill(tri);
+          if (k) { g.shadowColor = 'transparent'; g.strokeStyle = 'rgba(70,58,40,.28)'; g.lineWidth = .6 * s; g.stroke(tri); }
+          g.restore();
         }
-        g.save(); g.clip(tri); g.globalCompositeOperation = 'multiply'; g.drawImage(wv, TX, TY);
-        g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(90,70,40,.25)'; g.lineWidth = s;
-        for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(TX + T * k / 4, TY); g.lineTo(TX + T * k / 4, TY + T * k / 4); g.stroke(); }
+        g.save(); g.clip(tri); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .8; g.drawImage(wv, TX, TY);
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(fz, TX, TY);
+        const lt = g.createLinearGradient(TX, TY, TX + T, TY + T); lt.addColorStop(0, 'rgba(255,248,230,.12)'); lt.addColorStop(1, 'rgba(40,25,10,.16)'); g.fillStyle = lt; g.fill(tri);
+        g.strokeStyle = 'rgba(90,70,40,.22)'; g.lineWidth = s;
+        for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(TX + T * k / 4, TY); g.lineTo(TX + T * k / 4 + 1.5 * s, TY + T * k / 4); g.stroke(); }
         g.restore();
-        board(g, TX + a / G * T, TY + b / G * T, shape, size / G * T * 1.05, s);
-        g.strokeStyle = 'rgba(245,230,205,.5)'; g.lineWidth = 1.4 * s; g.setLineDash([4 * s, 4 * s]);
-        const ax = TX + T + 14 * s, bx = CX - 10 * s, ay = v.h * .5;
-        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, ay); g.stroke(); g.setLineDash([]);
-        g.beginPath(); g.moveTo(bx - 6 * s, ay - 5 * s); g.lineTo(bx, ay); g.lineTo(bx - 6 * s, ay + 5 * s); g.stroke();
+        const bx = TX + a / G * T, by = TY + b / G * T, br = size / G * T * 1.05;
+        board(g, bx, by, shape, br, s, 8, 4 + shape, .3);
+        g.strokeStyle = 'rgba(245,230,205,.45)'; g.lineWidth = 1.4 * s; g.setLineDash([4 * s, 4 * s]);
+        const ax = TX + T + 18 * s, ex = CX - 12 * s, ay = v.h * .5;
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(ex, ay); g.stroke(); g.setLineDash([]);
+        g.beginPath(); g.moveTo(ex - 6 * s, ay - 5 * s); g.lineTo(ex, ay); g.lineTo(ex - 6 * s, ay + 5 * s); g.stroke();
         drawCloth(g, cl, sh, CX, CY, S, s);
         TD.tag(el, `板形 <b>${NAMES[shape]}</b>`);
       },
@@ -1106,7 +1341,7 @@
 <script data-part="spiral">
   // 旋涡：按住布绕圈拖，把布从中心拧成一张圆饼；松手后三扇分别浇茜红、栀黄、靛蓝，再解开。拧得越多，旋臂越弯
   document.querySelectorAll('.td-spiral').forEach(el => TD.lazy(el, () => {
-    const cl = new TD.Cloth(260, 21), D = TD.desk(cl, .86), Q = TD.steps(), { rgb } = TD;
+    const cl = new TD.Cloth(260, 21), D = TD.desk(cl, .86), Q = TD.steps();
     let tw = 0, spin = 0, prev = null;
     cl.spiral(.5, .5, .72, 4, 7); cl.dip(1, .55); cl.dip(2, .7); cl.dip(0, .45); cl.unbind(); cl.finish(); cl.fr.fill(0); cl.frm = 0;
     TD.view(el, {
@@ -1114,15 +1349,9 @@
       draw(v) {
         Q.run(v.dt); cl.update(v.dt); D.draw(v);
         if (prev !== null && tw > .2) {
-          const g = v.g, s = v.s, cx = D.X + D.S / 2, cy = D.Y + D.S / 2, R = D.S * (.5 - .16 * Math.min(1, tw / 12)), k = Math.min(1, tw / 3);
-          g.save(); g.globalAlpha = k; g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 16 * s; g.shadowOffsetY = 8 * s;
-          const gr = g.createRadialGradient(cx - R * .3, cy - R * .3, R * .1, cx, cy, R); gr.addColorStop(0, '#fbf6ea'); gr.addColorStop(1, '#bdb29c');
-          g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.shadowColor = 'transparent';
-          for (let n = 0; n < 26; n++) {
-            g.strokeStyle = n & 1 ? 'rgba(90,75,50,.45)' : 'rgba(255,255,250,.7)'; g.lineWidth = (n & 1 ? 1.2 : 1.6) * s; g.beginPath();
-            for (let q = 0; q <= 24; q++) { const d = q / 24, an = n / 26 * Math.PI * 2 + spin - d * (1 + tw * .35); q ? g.lineTo(cx + Math.cos(an) * R * d, cy + Math.sin(an) * R * d) : g.moveTo(cx, cy); }
-            g.stroke();
-          }
+          const g = v.g, R = D.S * (.5 - .16 * Math.min(1, tw / 12));
+          g.save(); g.globalAlpha = Math.min(1, tw / 3);
+          TD.disc(g, D.X + D.S / 2, D.Y + D.S / 2, R, [244, 239, 228], v.s, spin, 1 + tw * .35, 0, null, 5);
           g.restore();
         }
       },
@@ -1136,7 +1365,7 @@
         if (prev !== null) {
           const t = Math.max(2.5, Math.min(11, 2 + tw * .7));
           cl.reset(); cl.spiral(.5, .5, .72, 3 + (tw * 3 | 0) % 3, t * Math.sign(spin || 1));
-          [1, 2, 0].forEach((k, i) => Q.add(i ? .4 : .3, () => cl.dip(k, k === 2 ? .7 : .5))); Q.add(1, () => cl.unbind());
+          [1, 2, 0].forEach((k, i) => Q.add(i ? .45 : .3, () => cl.dip(k, k === 2 ? .7 : .5))); Q.add(1.4, () => cl.unbind());
         }
         prev = null;
       },
@@ -1145,62 +1374,90 @@
 </script>
 
 <script data-part="oxidation">
-  // 靛蓝氧化：布条从缸里提起来是黄绿色，碰到空气一两秒变蓝。点一下再浸一次，右边一格格记下每浸一次的颜色
+  // 靛蓝氧化：布条从缸里提起来是黄绿色，碰到空气从边上一块块变蓝。点一下再浸一次，右边一块块小样记下每浸一次的颜色
   document.querySelectorAll('.td-ox').forEach(el => TD.lazy(el, () => {
-    const { canvas, table, weave, ink, rgb, smooth, rng } = TD;
-    let bg, wv, c = .35, fr = 0, ph = 1, wet = 0, sw = [.35], L = {};
+    const { canvas, deskBg, weave, fuzz, ink, rgb, smooth, rng, fbm, yarn } = TD;
+    const GW = 28, GH = 56, sc = canvas(GW, GH), sx = sc.getContext('2d'), im = sx.createImageData(GW, GH), oxv = new Float32Array(GW * GH), mt = new Float32Array(GW * GH);
+    for (let y = 0, i = 0; y < GH; y++) for (let x = 0; x < GW; x++, i++) {
+      const e = Math.min(x + .5, GW - .5 - x, (GH - y) * .6) / (GW / 2);
+      oxv[i] = .5 + 1.4 * (1 - Math.min(1, e)) * (.6 + .7 * fbm(x * .22, y * .11, 3)) + .3 * fbm(x * .3 + 9, y * .2, 2); mt[i] = .82 + .36 * fbm(x * .15 + 5, y * .08, 3);
+    }
+    let bg, body, wv, fz, c = .35, fr = 0, ph = 1, wet = 0, sw = [.35], L = {};
     const drops = [], col = [0, 0, 0];
     TD.view(el, {
       resize(v) {
         const s = v.s, W = v.w, H = v.h;
         L.vx = W * (W > H * 1.6 ? .26 : .3); L.vr = Math.min(W * .17, H * .3); L.vy = H * .78; L.sw = Math.min(L.vr * 1.35, H * .72); L.sh = H * .62;
-        bg = canvas(W, H); const g = bg.getContext('2d'); g.drawImage(table(W / 2, H / 2, s / 2, 13), 0, 0, W, H);
-        g.fillStyle = 'rgba(10,6,2,.35)'; g.fillRect(0, 0, W, H);
-        wv = weave(L.sw, L.sh, Math.max(1.6, 2 * s), 6);
+        bg = deskBg(W, H, s, 13); const g = bg.getContext('2d'); g.fillStyle = 'rgba(10,6,2,.3)'; g.fillRect(0, 0, W, H);
+        wv = weave(L.sw, L.sh, Math.max(2.2, 2 * s), 6); fz = fuzz(L.sw, L.sh, s, 6);
+        // 缸身（正面）：一圈圈拉坯的棱、深色釉上带铁斑和往下流的釉泪
+        const { vx, vy, vr } = L, er = vr * .34, top = vy - vr * .55, bot = vy + vr * .45;
+        body = canvas(W, H); const b = body.getContext('2d'), R = rng(11);
+        const path = new Path2D(); path.moveTo(vx - vr, top); path.ellipse(vx, top, vr, er, 0, Math.PI, 0, true); path.bezierCurveTo(vx + vr * 1.08, top + vr * .4, vx + vr * .95, bot - vr * .1, vx + vr * .85, bot); path.ellipse(vx, bot, vr * .85, er * .8, 0, 0, Math.PI); path.bezierCurveTo(vx - vr * .95, bot - vr * .1, vx - vr * 1.08, top + vr * .4, vx - vr, top); path.closePath();
+        b.save(); b.shadowColor = 'rgba(0,0,0,.6)'; b.shadowBlur = 18 * s; b.shadowOffsetX = 12 * s; b.shadowOffsetY = 6 * s;
+        const gl = b.createLinearGradient(vx - vr, 0, vx + vr, 0); gl.addColorStop(0, '#2a1a10'); gl.addColorStop(.22, '#7a5638'); gl.addColorStop(.4, '#4f3522'); gl.addColorStop(1, '#120a05');
+        b.fillStyle = gl; b.fill(path); b.restore();
+        b.save(); b.clip(path);
+        for (const f of [.22, .58]) { const yy = top + (bot - top) * f; b.strokeStyle = 'rgba(0,0,0,.14)'; b.lineWidth = 2.5 * s; b.beginPath(); b.ellipse(vx, yy, vr * 1.05, er * .9, 0, .15, Math.PI - .15); b.stroke(); b.strokeStyle = 'rgba(255,220,180,.07)'; b.lineWidth = 1.5 * s; b.beginPath(); b.ellipse(vx, yy - 2.5 * s, vr * 1.05, er * .9, 0, .15, Math.PI - .15); b.stroke(); }
+        for (let k = 0; k < 10; k++) { const x = vx + (R() - .5) * vr * 1.6, y = top + R() * (bot - top), q = vr * (.12 + R() * .25); const p = b.createRadialGradient(x, y, 0, x, y, q); p.addColorStop(0, R() < .5 ? 'rgba(140,100,64,.18)' : 'rgba(8,4,2,.25)'); p.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = p; b.fillRect(x - q, y - q, q * 2, q * 2); }
+        for (let k = 0; k < 14; k++) { const x = vx + (R() - .5) * vr * 1.8, l = (bot - top) * (.2 + R() * .5); const dg = b.createLinearGradient(0, top, 0, top + l); dg.addColorStop(0, 'rgba(30,18,10,.5)'); dg.addColorStop(1, 'rgba(30,18,10,0)'); b.fillStyle = dg; b.fillRect(x, top, (2 + R() * 4) * s, l); }
+        for (let k = 0; k < 260; k++) { b.fillStyle = `rgba(${R() < .6 ? '10,5,2' : '170,128,84'},${.2 + R() * .3})`; b.beginPath(); b.arc(vx + (R() - .5) * vr * 2, top + R() * (bot - top + er), (.4 + R() * 1.2) * s, 0, 7); b.fill(); }
+        const hl = b.createLinearGradient(vx - vr * .7, 0, vx - vr * .3, 0); hl.addColorStop(0, 'rgba(255,236,210,0)'); hl.addColorStop(.5, 'rgba(255,236,210,.14)'); hl.addColorStop(1, 'rgba(255,236,210,0)'); b.fillStyle = hl; b.fillRect(vx - vr, top, vr, bot - top + er);
+        b.restore();
+        b.strokeStyle = 'rgba(255,220,170,.32)'; b.lineWidth = 2.4 * s; b.beginPath(); b.ellipse(vx, top, vr, er, 0, 0, Math.PI); b.stroke();
       },
       draw(v) {
         const g = v.g, s = v.s, W = v.w, H = v.h, t = v.t;
         if (ph < 1) {
           const was = ph; ph = Math.min(1, ph + v.dt / 2.2);
-          if (was < .5 && ph >= .5) { c += .32 * (1 - c / 3); fr = .9; wet = 1; }
+          if (was < .5 && ph >= .5) { c += .32 * (1 - c / 3); fr = 1; wet = 1; }
           if (ph === 1) sw.push(c);
         }
-        fr *= Math.exp(-v.dt / 1.3); wet = Math.max(0, wet - v.dt / 5);
+        fr *= Math.exp(-v.dt / 1.5); wet = Math.max(0, wet - v.dt / 5);
         g.drawImage(bg, 0, 0);
         const { vx, vy, vr } = L, er = vr * .34;
-        // 缸后沿和液面
-        g.fillStyle = '#2a1c12'; g.beginPath(); g.ellipse(vx, vy - vr * .55, vr, er, 0, 0, 7); g.fill();
-        const lq = g.createRadialGradient(vx - vr * .3, vy - vr * .6, 0, vx, vy - vr * .55, vr); lq.addColorStop(0, '#2c4f86'); lq.addColorStop(1, '#0c1a33');
+        // 缸后沿和液面：靛蓝上浮着一团古铜色的靛花
+        g.fillStyle = '#21150d'; g.beginPath(); g.ellipse(vx, vy - vr * .55, vr, er, 0, 0, 7); g.fill();
+        const lq = g.createRadialGradient(vx - vr * .3, vy - vr * .6, 0, vx, vy - vr * .55, vr); lq.addColorStop(0, '#2c4f86'); lq.addColorStop(1, '#0a1730');
         g.fillStyle = lq; g.beginPath(); g.ellipse(vx, vy - vr * .52, vr * .9, er * .82, 0, 0, 7); g.fill();
-        const R = rng(3); for (let i = 0; i < 40; i++) { const a = R() * 7, d = Math.sqrt(R()) * vr * .3; g.fillStyle = `rgba(${150 + R() * 60},${110 + R() * 40},${170 + R() * 50},.8)`; g.beginPath(); g.arc(vx + vr * .35 + Math.cos(a) * d, vy - vr * .52 + Math.sin(a) * d * .3, (1 + R() * 2.5) * s, 0, 7); g.fill(); }
-        // 布条：挂在竹竿上，浸的时候往下沉
-        const dip = Math.sin(Math.PI * Math.min(1, ph)) * L.sh * .62, sx = vx - L.sw / 2 + Math.sin(t * .9) * 2 * s, sy = H * .08 + dip;
-        g.fillStyle = '#c9a46c'; g.fillRect(vx - L.sw * .75, sy - 4 * s, L.sw * 1.5, 6 * s);
-        const rows = 40;
-        for (let r = 0; r < rows; r++) {
-          const y = sy + r / rows * L.sh, f = r / rows, cc = c * (1 + .25 * f), ff = fr * (1 - .4 * (1 - f) * smooth(0, 1, fr));
-          ink(cc, 0, 0, 0, ff, col); g.fillStyle = rgb(col, 1 - .08 * wet); g.fillRect(sx, y, L.sw, L.sh / rows + 1);
+        const R = rng(3); for (let i = 0; i < 46; i++) { const a = R() * 7, d = Math.sqrt(R()) * vr * .32, x = vx + vr * .3 + Math.cos(a) * d, y = vy - vr * .52 + Math.sin(a) * d * .3, br = (1 + R() * 2.6) * s; const bb = g.createRadialGradient(x - br * .3, y - br * .4, 0, x, y, br); bb.addColorStop(0, 'rgba(250,222,180,.9)'); bb.addColorStop(.4, 'rgba(140,100,90,.9)'); bb.addColorStop(1, 'rgba(40,30,60,.7)'); g.fillStyle = bb; g.beginPath(); g.arc(x, y, br, 0, 7); g.fill(); }
+        // 布条：挂在竹竿上，浸的时候往下沉；提上来先黄绿，边上先变蓝
+        const dip = Math.sin(Math.PI * Math.min(1, ph)) * L.sh * .62, bx = vx - L.sw / 2 + Math.sin(t * .9) * 2 * s, by = H * .08 + dip;
+        for (let y = 0, i = 0; y < GH; y++) for (let x = 0; x < GW; x++, i++) {
+          const f = y / GH, cc = c * (1 + .25 * f) * mt[i], ff = Math.pow(fr, oxv[i]) * (fr > .001 ? 1 : 0);
+          ink(cc, 0, 0, 0, ff * cc / Math.max(.2, c), col); const o = i * 4, k = 1 - .1 * wet; im.data[o] = col[0] * k; im.data[o + 1] = col[1] * k; im.data[o + 2] = col[2] * k; im.data[o + 3] = 255;
         }
-        const fold = g.createLinearGradient(sx, 0, sx + L.sw, 0);
-        for (let k = 0; k <= 8; k++) fold.addColorStop(k / 8, `rgba(${k & 1 ? '255,255,255,.1' : '0,0,0,.18'})`);
-        g.fillStyle = fold; g.fillRect(sx, sy, L.sw, L.sh);
-        g.globalCompositeOperation = 'multiply'; g.drawImage(wv, sx, sy); g.globalCompositeOperation = 'source-over';
-        if (wet > 0) { g.fillStyle = `rgba(255,255,255,${.08 * wet})`; g.fillRect(sx + L.sw * .1, sy, L.sw * .12, L.sh); }
-        if (wet > .05 && Math.random() < wet * .5) drops.push({ x: sx + Math.random() * L.sw, y: sy + L.sh, vy: 0 });
+        sx.putImageData(im, 0, 0);
+        g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 14 * s; g.shadowOffsetX = 8 * s; g.shadowOffsetY = 4 * s; g.fillStyle = '#222'; g.fillRect(bx, by, L.sw, L.sh); g.restore();
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(sc, bx, by, L.sw, L.sh);
+        const fold = g.createLinearGradient(bx, 0, bx + L.sw, 0);
+        for (let k = 0; k <= 10; k++) fold.addColorStop(k / 10, `rgba(${k & 1 ? '255,255,255,.08' : '0,0,0,.16'})`);
+        g.fillStyle = fold; g.fillRect(bx, by, L.sw, L.sh);
+        g.globalCompositeOperation = 'multiply'; g.globalAlpha = .8; g.drawImage(wv, bx, by); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(fz, bx, by);
+        if (wet > 0) { const sg = g.createLinearGradient(bx, 0, bx + L.sw, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(.2, `rgba(255,255,255,${.1 * wet})`); sg.addColorStop(.35, 'rgba(255,255,255,0)'); g.fillStyle = sg; g.fillRect(bx, by, L.sw, L.sh); }
+        g.strokeStyle = 'rgba(240,230,210,.5)'; g.lineWidth = .6 * s; for (let k = 0; k < L.sw / (2 * s); k++) { const x = bx + k * 2 * s + 1, l = (1 + ((k * 7) % 5)) * s; g.beginPath(); g.moveTo(x, by + L.sh); g.lineTo(x + (k % 3 - 1) * s, by + L.sh + l); g.stroke(); }
+        // 竹竿
+        const bg2 = g.createLinearGradient(0, by - 6 * s, 0, by + 2 * s); bg2.addColorStop(0, '#f0d49a'); bg2.addColorStop(1, '#7a5426');
+        g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 6 * s; g.shadowOffsetY = 4 * s; g.fillStyle = bg2; TD.rrect(g, vx - L.sw * .78, by - 6 * s, L.sw * 1.56, 7 * s, 3.5 * s); g.fill(); g.restore();
+        for (const f of [-.3, .25]) { g.fillStyle = 'rgba(90,55,20,.6)'; g.fillRect(vx + L.sw * f, by - 6 * s, 1.4 * s, 7 * s); }
+        if (wet > .05 && Math.random() < wet * .5) drops.push({ x: bx + Math.random() * L.sw, y: by + L.sh, vy: 0 });
         for (const d of drops) { d.vy += 900 * s * v.dt; d.y += d.vy * v.dt; ink(c * 1.2, 0, 0, 0, fr, col); g.fillStyle = rgb(col, 1.2, .8); g.beginPath(); g.ellipse(d.x, d.y, 1.6 * s, 2.6 * s, 0, 0, 7); g.fill(); }
         while (drops.length && drops[0].y > vy - vr * .55) drops.shift();
-        // 缸前身挡住浸下去的那段
-        const body = g.createLinearGradient(vx - vr, 0, vx + vr, 0); body.addColorStop(0, '#1d130b'); body.addColorStop(.35, '#6b4a30'); body.addColorStop(1, '#140c06');
-        g.fillStyle = body; g.beginPath(); g.moveTo(vx - vr, vy - vr * .55); g.ellipse(vx, vy - vr * .55, vr, er, 0, Math.PI, 0, true); g.lineTo(vx + vr * .85, vy + vr * .45); g.ellipse(vx, vy + vr * .45, vr * .85, er * .8, 0, 0, Math.PI); g.closePath(); g.fill();
-        g.strokeStyle = 'rgba(255,220,170,.3)'; g.lineWidth = 2 * s; g.beginPath(); g.ellipse(vx, vy - vr * .55, vr, er, 0, 0, Math.PI); g.stroke();
-        // 右边色样
-        const n = sw.length, x0 = vx + vr * 1.45, cw = Math.min((W - x0 - 24 * s) / 8, H * .42), y0 = H * .5 - cw * .75;
+        g.drawImage(body, 0, 0);
+        // 右边一排小样：一小块一小块剪下的布，带毛边
+        const n = sw.length, x0 = vx + vr * 1.5, cw = Math.min((W - x0 - 24 * s) / 8, H * .42), y0 = H * .5 - cw * .75;
         g.font = `500 ${Math.round(10 * s)}px ui-monospace, Consolas, monospace`; g.textAlign = 'center';
         for (let k = 0; k < 8; k++) {
-          const x = x0 + k * cw;
-          if (k < n) { ink(sw[k], 0, 0, 0, 0, col); g.fillStyle = rgb(col); g.fillRect(x + 3 * s, y0, cw - 6 * s, cw * 1.3); }
-          else { g.strokeStyle = 'rgba(240,225,200,.18)'; g.strokeRect(x + 3 * s, y0, cw - 6 * s, cw * 1.3); }
-          g.fillStyle = 'rgba(240,225,200,.55)'; g.fillText(String(k + 1), x + cw / 2, y0 + cw * 1.3 + 14 * s);
+          const x = x0 + k * cw, w = cw - 7 * s, h = cw * 1.3, rot = (((k * 37) % 9) - 4) * .006;
+          if (k < n) {
+            ink(sw[k] * (1 + .1 * ((k * 13) % 3)), 0, 0, 0, 0, col);
+            g.save(); g.translate(x + 3.5 * s + w / 2, y0 + h / 2); g.rotate(rot);
+            g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 6 * s; g.shadowOffsetX = 3 * s; g.shadowOffsetY = 3 * s; g.fillStyle = rgb(col); g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
+            g.globalCompositeOperation = 'multiply'; g.globalAlpha = .8; g.drawImage(wv, 0, 0, w, h, -w / 2, -h / 2, w, h); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(fz, 0, 0, w, h, -w / 2, -h / 2, w, h);
+            g.strokeStyle = rgb(col, 1.15, .7); g.lineWidth = .6 * s; for (let q = 0; q < w / (2 * s); q++) { const xx = -w / 2 + q * 2 * s + 1; g.beginPath(); g.moveTo(xx, h / 2); g.lineTo(xx + ((q % 3) - 1) * .6 * s, h / 2 + (1 + (q * 5) % 4) * s); g.stroke(); }
+            g.restore();
+          } else { g.strokeStyle = 'rgba(240,225,200,.16)'; g.setLineDash([3 * s, 3 * s]); g.strokeRect(x + 3.5 * s, y0, w, h); g.setLineDash([]); }
+          g.fillStyle = 'rgba(240,225,200,.55)'; g.fillText(String(k + 1), x + cw / 2, y0 + h + 16 * s);
         }
         TD.tag(el, `浸 <b>${n} 次</b>`);
       },
@@ -1214,24 +1471,23 @@
 </script>
 
 <script data-part="fan-fold">
-  // 折扇：一条风琴折过、勒过线又染过的布带。左右拖动把它打开、合上：合起来只看到吃色的折边，打开才见折里的白线
+  // 折扇：一条风琴折过、勒过线又染过的布带。左右拖动把它打开、合上：合起来只看到吃色的折面，打开才见折里的白线
   document.querySelectorAll('.td-fan').forEach(el => TD.lazy(el, () => {
-    const { canvas, table, weave, smooth, yarn } = TD;
+    const { deskBg, weave, fuzz, smooth, yarn } = TD;
     const cl = new TD.Cloth(300, 17), n = 13, p = .045;
-    cl.fan(.5, .04, .5, .96); cl.dip(0, .5); cl.dip(0, .42); cl.unbind(); cl.finish();
-    cl.fr.fill(0); cl.frm = 0; cl.dirty = true; const tex = cl.render(); let bg, wv, o = .78, ot = .78, Wf, hs;
+    cl.fan(.5, .04, .5, .96, .45, p, .35); cl.dip(0, .5); cl.dip(0, .42); cl.unbind(); cl.finish();
+    cl.fr.fill(0); cl.frm = 0; cl.dirty = true; const tex = cl.render(); let bg, wv, fz, o = .78, ot = .78, Wf, hs;
     TD.view(el, {
       resize(v) {
         Wf = v.w * .88; hs = Math.min(v.h * .66, Wf * .62);
-        bg = canvas(v.w, v.h); bg.getContext('2d').drawImage(table(v.w / 2, v.h / 2, v.s / 2, 17), 0, 0, v.w, v.h);
-        wv = weave(Wf / n + 2, hs, Math.max(1.6, 2 * v.s), 4);
+        bg = deskBg(v.w, v.h, v.s, 17); wv = weave(Wf / n + 2, hs, Math.max(2.2, 2 * v.s), 4); fz = fuzz(Wf / n + 2, hs, v.s, 4);
       },
       draw(v) {
         const g = v.g, s = v.s, N = cl.N;
         o += (ot - o) * Math.min(1, v.dt * 6);
         g.drawImage(bg, 0, 0);
         const th = Math.acos(o), P = Wf / n, pw = P * o, x0 = v.w / 2 - pw * n / 2, y0 = v.h / 2 - hs / 2, dep = P * Math.sin(th) * .18;
-        g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 18 * s; g.shadowOffsetY = 10 * s;
+        g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 18 * s; g.shadowOffsetX = 8 * s; g.shadowOffsetY = 10 * s;
         g.fillStyle = '#000'; g.fillRect(x0, y0 + dep, pw * n, hs - dep * 2); g.restore();
         for (let k = 0; k < n; k++) {
           const xa = x0 + k * pw, xb = xa + pw, back = k & 1 ? 'a' : 'b';
@@ -1239,13 +1495,16 @@
           g.save(); g.beginPath(); g.moveTo(xa, ya0); g.lineTo(xb, yb0); g.lineTo(xb, yb1); g.lineTo(xa, ya1); g.closePath(); g.clip();
           g.imageSmoothingQuality = 'high';
           g.drawImage(tex, (.5 - (n / 2 - k) * p) * N, .2 * N, p * N, .35 * N, xa, y0, pw + .6, hs);
-          g.globalCompositeOperation = 'multiply'; g.drawImage(wv, 0, 0, P, hs, xa, y0, pw + .6, hs); g.globalCompositeOperation = 'source-over';
+          g.globalCompositeOperation = 'multiply'; g.globalAlpha = .8; g.drawImage(wv, 0, 0, P, hs, xa, y0, pw + .6, hs); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(fz, 0, 0, P, hs, xa, y0, pw + .6, hs);
+          // 光从左来：朝左的折面亮，朝右的暗；山折一道亮边，谷折一道暗缝
           const lit = (k & 1 ? 1 : -1) * Math.sin(th), sg = g.createLinearGradient(xa, 0, xb, 0);
-          sg.addColorStop(0, `rgba(${lit > 0 ? '255,250,235' : '0,0,0'},${Math.abs(lit) * (lit > 0 ? .12 : .4)})`); sg.addColorStop(1, `rgba(${lit > 0 ? '255,250,235' : '0,0,0'},${Math.abs(lit) * (lit > 0 ? .02 : .2)})`);
-          g.fillStyle = sg; g.fillRect(xa, y0, pw + 1, hs); g.restore();
+          sg.addColorStop(0, `rgba(${lit > 0 ? '255,250,235' : '0,0,0'},${Math.abs(lit) * (lit > 0 ? .14 : .42)})`); sg.addColorStop(1, `rgba(${lit > 0 ? '255,250,235' : '0,0,0'},${Math.abs(lit) * (lit > 0 ? .02 : .22)})`);
+          g.fillStyle = sg; g.fillRect(xa, y0, pw + 1, hs);
+          g.fillStyle = k & 1 ? `rgba(0,0,0,${.35 * Math.sin(th)})` : `rgba(255,248,230,${.22 * Math.sin(th)})`; g.fillRect(k & 1 ? xb - 1.2 * s : xa, y0, 1.2 * s, hs);
+          g.restore();
         }
         const tie = smooth(.45, .2, o);
-        if (tie > 0) { g.save(); g.globalAlpha = tie; for (let j = -2; j <= 2; j++) yarn(g, [[x0 - 3 * s, v.h / 2 + j * 2.6 * s - hs * .04], [x0 + pw * n + 3 * s, v.h / 2 + j * 2.6 * s - hs * .04]], 1.7 * s, [236, 226, 204], s); g.restore(); }
+        if (tie > 0) { g.save(); g.globalAlpha = tie; for (let j = -2; j <= 2; j++) yarn(g, [[x0 - 3 * s, v.h / 2 + j * 2.6 * s - hs * .04], [v.w / 2, v.h / 2 + j * 2.6 * s - hs * .04 + 1.5 * s], [x0 + pw * n + 3 * s, v.h / 2 + j * 2.6 * s - hs * .04]], 1.7 * s, [236, 226, 204], s); g.restore(); }
       },
       move(v, x, y, dx, dy, down) { if (down) ot = Math.max(.12, Math.min(.995, ot + dx / (v.w * .5))); },
       up(v, x, y, tap) { if (tap) ot = ot > .5 ? .14 : .9; },
@@ -1254,10 +1513,10 @@
 </script>
 
 <script data-part="thread">
-  // 棉线：近看一撮揪起的布，左右拖动往上绕棉线，一圈圈往下排，绕得越多勒得越细；右边线轴跟着转
+  // 棉线：近看一撮揪起的布，左右拖动往上绕棉线，一圈圈往下排，绕得越多勒得越细；右边线轴上的线跟着变少
   document.querySelectorAll('.td-thread').forEach(el => TD.lazy(el, () => {
-    const { canvas, table, weave, yarn, smooth, rgb } = TD;
-    let bg, wv, n = 6.5, L = {};
+    const { deskBg, weave, fuzz, yarn, smooth, spool, h2, n2 } = TD;
+    let bg, wv, fz, n = 6.5, L = {};
     const rad = (y, nw) => {
       const { yt, th, rb, rw0 } = L, rw = rw0 * (1 - .28 * smooth(0, 12, nw)), yw = yt + nw * th;
       if (y < yt) { const q = Math.max(0, (y - L.ya) / (yt - L.ya)); return Math.max(rb * Math.pow(Math.sin(q * Math.PI * .9), .7), rw * smooth(.7, 1, q)); }
@@ -1267,38 +1526,33 @@
     TD.view(el, {
       resize(v) {
         const W = v.w, H = v.h; L.cx = W * .4; L.ya = H * .08; L.yt = H * .3; L.th = H * .036; L.rb = Math.min(W * .14, H * .2); L.rw0 = L.rb * .55; L.yb = H * 1.02; L.rB = W * .36;
-        bg = canvas(W, H); bg.getContext('2d').drawImage(table(W / 2, H / 2, v.s / 2, 21), 0, 0, W, H);
-        wv = weave(W, H, Math.max(1.6, 2.2 * v.s), 3);
+        bg = deskBg(W, H, v.s, 21); wv = weave(W, H, Math.max(2.2, 2.2 * v.s), 3); fz = fuzz(W, H, v.s, 3);
       },
       draw(v) {
         const g = v.g, s = v.s, W = v.w, H = v.h, { cx } = L;
         g.drawImage(bg, 0, 0);
         const path = new Path2D(); path.moveTo(cx, L.ya);
-        for (let y = L.ya; y <= H + 2; y += 2) path.lineTo(cx + rad(y, n), y);
-        for (let y = H + 2; y >= L.ya; y -= 2) path.lineTo(cx - rad(y, n), y);
-        g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 20 * s; g.shadowOffsetX = 8 * s; g.fillStyle = '#e8e0cf'; g.fill(path); g.restore();
+        for (let y = L.ya; y <= H + 2; y += 2) path.lineTo(cx + rad(y, n) * (1 + .03 * (n2(y * .02, 1) - .5)), y);
+        for (let y = H + 2; y >= L.ya; y -= 2) path.lineTo(cx - rad(y, n) * (1 + .03 * (n2(y * .02, 4) - .5)), y);
+        g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 20 * s; g.shadowOffsetX = 10 * s; g.shadowOffsetY = 4 * s; g.fillStyle = '#e9e2d2'; g.fill(path); g.restore();
         g.save(); g.clip(path);
-        for (let k = -14; k <= 14; k++) {
+        // 收进来的褶：宽窄不一、走得弯弯的，朝左的一面亮
+        for (let k = -16; k <= 16; k++) {
+          const ph = k / 16 * 1.45 + .04 * (h2(k, 3) - .5), w = (1.2 + 1.6 * h2(k, 7)) * s;
           g.beginPath(); g.moveTo(cx, L.ya);
-          for (let y = L.ya; y <= H; y += 4) { const r = rad(y, n), x = cx + r * Math.sin(k / 14 * 1.45 + .05 * Math.sin(y * .03 + k)); g.lineTo(x, y); }
-          g.strokeStyle = k & 1 ? 'rgba(80,65,40,.22)' : 'rgba(255,255,250,.35)'; g.lineWidth = (k & 1 ? 2.2 : 1.4) * s; g.stroke();
+          for (let y = L.ya; y <= H; y += 4) { const r = rad(y, n), x = cx + r * Math.sin(ph + .06 * Math.sin(y * .03 + k) + .05 * (n2(y * .015, k) - .5)); g.lineTo(x, y); }
+          g.strokeStyle = k & 1 ? `rgba(70,55,35,${.16 + .14 * h2(k, 5)})` : `rgba(255,255,250,${.22 + .2 * h2(k, 6)})`; g.lineWidth = w; g.stroke();
         }
-        const sh = g.createLinearGradient(cx - L.rB, 0, cx + L.rB, 0); sh.addColorStop(0, 'rgba(0,0,0,.4)'); sh.addColorStop(.42, 'rgba(255,255,255,.08)'); sh.addColorStop(.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.45)');
+        const sh = g.createLinearGradient(cx - L.rB, 0, cx + L.rB, 0); sh.addColorStop(0, 'rgba(0,0,0,.32)'); sh.addColorStop(.38, 'rgba(255,250,235,.1)'); sh.addColorStop(.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.5)');
         g.fillStyle = sh; g.fillRect(0, 0, W, H);
-        g.globalCompositeOperation = 'multiply'; g.drawImage(wv, 0, 0); g.restore();
+        g.globalCompositeOperation = 'multiply'; g.globalAlpha = .8; g.drawImage(wv, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(fz, 0, 0); g.restore();
         const full = Math.floor(n), part = n - full, col = [238, 229, 208];
-        const wrap = (i, f) => { const y = L.yt + (i + .5) * L.th, r = rad(y, n) * 1.04, pts = []; for (let q = 0; q <= 20 * f; q++) { const a = Math.PI - q / 20 * Math.PI; pts.push([cx + Math.cos(a) * r, y + Math.sin(a) * L.th * .9 - (q / 20) * L.th * .35]); } if (pts.length > 1) yarn(g, pts, L.th * .62, col, s); };
+        const wrap = (i, f) => { const y = L.yt + (i + .5) * L.th + (h2(i, 9) - .5) * L.th * .15, r = rad(y, n) * 1.04, pts = []; for (let q = 0; q <= 20 * f; q++) { const a = Math.PI - q / 20 * Math.PI; pts.push([cx + Math.cos(a) * r, y + Math.sin(a) * L.th * .9 - (q / 20) * L.th * .35]); } if (pts.length > 1) yarn(g, pts, L.th * .6, col, s, .5); };
         for (let i = 0; i < full; i++) wrap(i, 1);
         if (part > .02) wrap(full, part);
-        const ex = cx + rad(L.yt + (full + .5) * L.th, n) * 1.04, ey = L.yt + (full + .3) * L.th, sx = W * .84, sy = H * .32, sr = Math.min(W * .1, H * .18);
-        yarn(g, [[ex, ey], [sx - sr * .8, sy + sr * .2]], 1.6 * s, col, s);
-        g.save(); g.translate(sx, sy); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 12 * s; g.shadowOffsetY = 6 * s;
-        g.fillStyle = '#8d6338'; g.fillRect(-sr * .9, -sr * 1.1, sr * 1.8, sr * .22); g.fillRect(-sr * .9, sr * .88, sr * 1.8, sr * .22); g.shadowColor = 'transparent';
-        const sp = g.createLinearGradient(-sr * .8, 0, sr * .8, 0); sp.addColorStop(0, '#9b8f78'); sp.addColorStop(.4, '#fbf4e4'); sp.addColorStop(1, '#8a7e68');
-        g.fillStyle = sp; g.fillRect(-sr * .8, -sr * .88, sr * 1.6, sr * 1.76);
-        g.strokeStyle = 'rgba(110,95,70,.35)'; g.lineWidth = .9 * s;
-        for (let k = 0; k < 26; k++) { const yy = -sr * .88 + ((k * sr * 1.76 / 26 + n * 9 * s) % (sr * 1.76)); g.beginPath(); g.moveTo(-sr * .8, yy); g.lineTo(sr * .8, yy + sr * .05); g.stroke(); }
-        g.restore();
+        const ex = cx + rad(L.yt + (full + .5) * L.th, n) * 1.04, ey = L.yt + (full + .3) * L.th, sx = W * .84, sy = H * .34, sr = Math.min(W * .1, H * .18);
+        yarn(g, [[ex, ey], [(ex + sx) / 2, (ey + sy) / 2 + sr * .4], [sx - sr * .55, sy + sr * .1]], 1.6 * s, col, s);
+        spool(g, sx, sy, sr * 2.2, sr * .82, Math.PI / 2, s, col, 1 - n / 26);
         TD.tag(el, `已缠 <b>${full} 圈</b>`);
       },
       move(v, x, y, dx, dy, down) { if (down) n = Math.max(0, Math.min(13, n + dx / (26 * v.s))); },
@@ -1311,16 +1565,17 @@
   // 染液扩散：水在湿布里按“多孔介质”方程走，前沿清楚；染料跟着水往外带，在前沿积成一圈深色水迹，慢慢固在纤维上。
   // 横向沿纬纱、纵向沿经纱各有快慢，所以晕开的边是毛的。点一下滴一滴，换下一种颜色；拖动连续滴
   document.querySelectorAll('.td-bleed').forEach(el => TD.lazy(el, () => {
-    const { canvas, table, weave, sheet, ink, h2, fbm, smooth } = TD;
+    const { canvas, deskBg, sheet, drawCloth, ink, h2, fbm, rgb } = TD;
     const N = 150, NN = N * N, w = new Float32Array(NN), P = [0, 1, 2, 3].map(() => new Float32Array(NN)), F = [0, 1, 2, 3].map(() => new Float32Array(NN));
-    const kx = new Float32Array(NN), ky = new Float32Array(NN);
-    for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const f = .55 + .45 * fbm(x * .08, y * .08, 3); kx[i] = f * (.55 + .6 * h2(y, 1)); ky[i] = f * (.55 + .6 * h2(x, 2)); }
+    const kx = new Float32Array(NN), ky = new Float32Array(NN), mx = new Float32Array(NN), Tm = new Float32Array(NN);
+    for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const f = .55 + .45 * fbm(x * .08, y * .08, 3); kx[i] = f * (.55 + .6 * h2(y, 1)); ky[i] = f * (.55 + .6 * h2(x, 2)); mx[i] = .3 + 1.4 * fbm(x * .05 + 7, y * .05, 3) ** 2; }
     let D = {}, bg, sh, im, cv, cx, next = 0, last = 0;
+    const stub = { dirty: false, cv: null, ver: 0 };
     const drop = (u, v, k, amt = 1) => {
-      const r = 10;
+      const r = 10, sd = u * 31 + v * 17;
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
         const X = Math.round(u * N) + x, Y = Math.round(v * N) + y; if (X < 1 || Y < 1 || X >= N - 1 || Y >= N - 1) continue;
-        const g = Math.exp(-(x * x + y * y) / 22) * amt, i = Y * N + X; w[i] += 2.4 * g; P[k][i] += 2.6 * g;
+        const g = Math.exp(-(x * x + y * y) / (16 + 14 * fbm(x * .2 + sd, y * .2, 2))) * amt, i = Y * N + X; w[i] += 2.4 * g; P[k][i] += 2.6 * g;
       }
     };
     const step = () => {
@@ -1335,13 +1590,15 @@
         }
       }
       for (let i = 0; i < NN; i++) { w[i] *= .9993; for (let k = 0; k < 4; k++) { const m = P[k][i] * .004; P[k][i] -= m; F[k][i] += m; } }
+      // 两股湿迹碰头的地方染料互相渗一点，交界不是一刀切
+      for (const A of P) { Tm.set(A); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x, q = Math.min(1, w[i]) * .12 * mx[i]; if (q > 0) A[i] += q * ((Tm[i - 1] + Tm[i + 1] + Tm[i - N] + Tm[i + N]) * .25 - Tm[i]); } }
     };
-    [[.36, .42, 0], [.62, .38, 1], [.5, .64, 2]].forEach(([u, v, k]) => drop(u, v, k, 1.2));
-    for (let i = 0; i < 160; i++) step();
+    // 开场：先滴靛蓝，洇开一阵再滴茜红、栀黄，后来的把先到的水迹顶出一道道弯边
+    [[.38, .44, 0, 1.3, 70], [.64, .36, 1, 1, 45], [.55, .66, 2, 1.1, 35], [.27, .7, 0, .55, 30], [.7, .62, 3, .4, 20]].forEach(([u, v, k, a, n]) => { drop(u, v, k, a); for (let i = 0; i < n; i++) step(); });
     TD.view(el, {
       resize(v) {
-        D.S = Math.round(Math.min(v.w, v.h) * .88); D.X = (v.w - D.S) / 2; D.Y = (v.h - D.S) / 2;
-        bg = canvas(v.w, v.h); bg.getContext('2d').drawImage(table(v.w / 2, v.h / 2, v.s / 2, 31), 0, 0, v.w, v.h); sh = sheet(D.S, v.s, 9);
+        D.S = Math.round(Math.min(v.w, v.h) * .86); D.X = (v.w - D.S) / 2; D.Y = (v.h - D.S) / 2;
+        bg = deskBg(v.w, v.h, v.s, 31); sh = sheet(D.S, v.s, 9);
         if (!cv) { cv = canvas(N, N); cx = cv.getContext('2d'); im = cx.createImageData(N, N); }
       },
       draw(v) {
@@ -1350,16 +1607,16 @@
         if (v.ptr.down && v.t - last > .07) { last = v.t; const u = (v.ptr.x - D.X) / D.S, q = (v.ptr.y - D.Y) / D.S; if (u > 0 && u < 1 && q > 0 && q < 1) drop(u, q, next, .35); }
         for (let i = 0; i < NN; i++) {
           ink((F[0][i] + P[0][i]) * 1.6, (F[1][i] + P[1][i]) * 1.6, (F[2][i] + P[2][i]) * 1.6, (F[3][i] + P[3][i]) * 1.6, 0, out);
-          const wet = 1 - .14 * Math.min(1, w[i]), o = i * 4; d[o] = out[0] * wet; d[o + 1] = out[1] * wet; d[o + 2] = out[2] * wet; d[o + 3] = 255;
+          const wet = 1 - .16 * Math.min(1, w[i]), o = i * 4; d[o] = out[0] * wet; d[o + 1] = out[1] * wet; d[o + 2] = out[2] * wet; d[o + 3] = 255;
         }
-        cx.putImageData(im, 0, 0);
+        cx.putImageData(im, 0, 0); stub.cv = cv; stub.ver++;
         g.drawImage(bg, 0, 0);
-        g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 20 * s; g.shadowOffsetY = 8 * s; g.fillStyle = '#ddd'; g.fillRect(D.X, D.Y, D.S, D.S); g.restore();
-        g.imageSmoothingQuality = 'high'; g.drawImage(cv, D.X, D.Y, D.S, D.S);
-        g.globalCompositeOperation = 'multiply'; g.drawImage(sh.wv, D.X, D.Y); g.globalCompositeOperation = 'source-over';
-        g.drawImage(sh.fr, D.X - sh.pad, D.Y - sh.pad);
-        const c = TD.DYES[next]; g.fillStyle = c.hex; g.beginPath(); g.arc(v.w - 18 * s, 18 * s, 6 * s, 0, 7); g.fill();
-        g.strokeStyle = 'rgba(255,240,220,.5)'; g.lineWidth = s; g.stroke();
+        drawCloth(g, stub, sh, D.X, D.Y, D.S, s);
+        // 角上一只小料碟，装着下一滴要滴的颜色
+        const c = TD.DYES[next].hex, px = v.w - 22 * s, py = 22 * s, pr = 9 * s;
+        g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 4 * s; g.shadowOffsetX = 2 * s; g.shadowOffsetY = 2 * s; g.fillStyle = '#d8ccb4'; g.beginPath(); g.arc(px, py, pr, 0, 7); g.fill(); g.restore();
+        g.fillStyle = c; g.beginPath(); g.arc(px, py, pr * .68, 0, 7); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(px - pr * .25, py - pr * .25, pr * .22, pr * .12, -.6, 0, 7); g.fill();
       },
       down(v, x, y) { const u = (x - D.X) / D.S, q = (y - D.Y) / D.S; if (u > 0 && u < 1 && q > 0 && q < 1) drop(u, q, next, 1); last = v.t; },
       up() { next = (next + 1) % 4; },
@@ -1368,11 +1625,11 @@
 </script>
 
 <script data-part="vat-mix">
-  // 色缸混色：点缸沿的料罐往缸里倒，在缸里拖动搅；颜色按吸光度相乘，靛蓝加栀黄成绿。右边布条是用这缸染出来的样子
+  // 色缸混色：点缸边的料碗往缸里倒，在缸里拖动搅；颜色按吸光度相乘，靛蓝加栀黄成绿。右边布条是用这缸染出来的样子
   document.querySelectorAll('.td-vat').forEach(el => TD.lazy(el, () => {
-    const { canvas, table, weave, ink, rgb, DYES } = TD;
+    const { canvas, deskBg, weave, fuzz, ink, rgb, DYES, crock, rng, fbm } = TD;
     const M = 84, MM = M * M, C = [0, 1, 2, 3].map(() => new Float32Array(MM)), T = new Float32Array(MM), U = new Float32Array(MM), V = new Float32Array(MM);
-    let bg, wv, L = {}, cv, cx, im, pours = [];
+    let bg, wv, fz, mo, L = {}, cv, cx, im, pours = [];
     const add = (u, v, k, a, r = 6) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const X = Math.round(u * M) + x, Y = Math.round(v * M) + y; if (X < 0 || Y < 0 || X >= M || Y >= M) continue; C[k][Y * M + X] += a * Math.exp(-(x * x + y * y) / (r * r * .4)); } };
     const push = (u, v, du, dv, r = 7) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const X = Math.round(u * M) + x, Y = Math.round(v * M) + y; if (X < 0 || Y < 0 || X >= M || Y >= M) continue; const g = Math.exp(-(x * x + y * y) / (r * r * .4)), i = Y * M + X; U[i] += du * g; V[i] += dv * g; } };
     const samp = (A, x, y) => { x = Math.max(0, Math.min(M - 1.001, x)); y = Math.max(0, Math.min(M - 1.001, y)); const i = x | 0, j = y | 0, fx = x - i, fy = y - j, o = j * M + i; return A[o] * (1 - fx) * (1 - fy) + A[o + 1] * fx * (1 - fy) + A[o + M] * (1 - fx) * fy + A[o + M + 1] * fx * fy; };
@@ -1385,9 +1642,24 @@
     for (let i = 0; i < 12; i++) step(.03);
     TD.view(el, {
       resize(v) {
-        const W = v.w, H = v.h; L.r = Math.min(W * .25, H * .34); L.x = W * .36; L.y = H * .52; L.sx = W * .76; L.sw = W * .16; L.sh = H * .7;
-        bg = canvas(W, H); bg.getContext('2d').drawImage(table(W / 2, H / 2, v.s / 2, 41), 0, 0, W, H); wv = weave(L.sw, L.sh, Math.max(1.6, 2 * v.s), 2);
-        L.jars = DYES.map((d, k) => { const a = -Math.PI * .8 + k * Math.PI * .2; return { k, a, x: L.x + Math.cos(a) * L.r * 1.27, y: L.y + Math.sin(a) * L.r * 1.27, r: L.r * .16 }; });
+        const W = v.w, H = v.h, s = v.s; L.r = Math.min(W * .19, H * .26); L.x = W * .36; L.y = H * .55; L.sx = W * .76; L.sw = W * .16; L.sh = H * .7;
+        bg = deskBg(W, H, s, 41); const g = bg.getContext('2d'); wv = weave(L.sw, L.sh, Math.max(2.2, 2 * s), 2); fz = fuzz(L.sw, L.sh, s, 2);
+        const cr = crock(L.r / .78, s, 3, [64, 42, 28]); g.drawImage(cr.c, L.x - cr.o, L.y - cr.o);
+        // 四只料碗：粗瓷小碗里装着染料粉，颗粒粗细不一
+        L.jars = DYES.map((d, k) => { const a = -Math.PI * .82 + k * Math.PI * .21; return { k, a, x: L.x + Math.cos(a) * L.r * 1.95, y: L.y + Math.sin(a) * L.r * 1.95, r: L.r * .22 }; });
+        for (const j of L.jars) {
+          const R = rng(j.k + 9), col = [parseInt(DYES[j.k].hex.slice(1, 3), 16), parseInt(DYES[j.k].hex.slice(3, 5), 16), parseInt(DYES[j.k].hex.slice(5, 7), 16)];
+          g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 8 * s; g.shadowOffsetX = 5 * s; g.shadowOffsetY = 4 * s;
+          const bw = g.createRadialGradient(j.x - j.r * .4, j.y - j.r * .45, j.r * .1, j.x, j.y, j.r); bw.addColorStop(0, '#efe6d4'); bw.addColorStop(.8, '#b9aa8e'); bw.addColorStop(1, '#6e624e');
+          g.fillStyle = bw; g.beginPath(); g.arc(j.x, j.y, j.r, 0, 7); g.fill(); g.restore();
+          const pw = g.createRadialGradient(j.x - j.r * .2, j.y - j.r * .25, 0, j.x, j.y, j.r * .78); pw.addColorStop(0, rgb(col, 1.25)); pw.addColorStop(1, rgb(col, .7));
+          g.fillStyle = pw; g.beginPath(); g.arc(j.x + j.r * .04, j.y + j.r * .04, j.r * .74, 0, 7); g.fill();
+          for (let q = 0; q < 60; q++) { const a = R() * 7, d = Math.sqrt(R()) * j.r * .7; g.fillStyle = R() < .5 ? rgb(col, 1.5, .6) : rgb(col, .5, .6); g.beginPath(); g.arc(j.x + Math.cos(a) * d, j.y + Math.sin(a) * d, (.3 + R() * .8) * s, 0, 7); g.fill(); }
+        }
+        // 布条吃色不匀的底纹
+        mo = canvas(L.sw, L.sh); const m = mo.getContext('2d'), mi = m.createImageData(mo.width, mo.height);
+        for (let y = 0, o = 0; y < mo.height; y++) for (let x = 0; x < mo.width; x++, o += 4) { const q = 205 + 50 * fbm(x / s * .03, y / s * .012 + 3, 4); mi.data[o] = mi.data[o + 1] = mi.data[o + 2] = q; mi.data[o + 3] = 255; }
+        m.putImageData(mi, 0, 0);
         if (!cv) { cv = canvas(M, M); cx = cv.getContext('2d'); im = cx.createImageData(M, M); }
       },
       draw(v) {
@@ -1404,28 +1676,22 @@
         }
         cx.putImageData(im, 0, 0);
         g.drawImage(bg, 0, 0);
-        g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 20 * s; g.shadowOffsetY = 10 * s; g.fillStyle = '#3a281a'; g.beginPath(); g.arc(L.x, L.y, L.r * 1.1, 0, 7); g.fill(); g.restore();
         g.save(); g.beginPath(); g.arc(L.x, L.y, L.r, 0, 7); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(cv, L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
-        const hl = g.createRadialGradient(L.x - L.r * .4, L.y - L.r * .45, 0, L.x - L.r * .3, L.y - L.r * .3, L.r * .7); hl.addColorStop(0, 'rgba(255,250,235,.25)'); hl.addColorStop(1, 'rgba(255,250,235,0)');
+        const hl = g.createRadialGradient(L.x - L.r * .45, L.y - L.r * .3, 0, L.x - L.r * .4, L.y - L.r * .3, L.r * .6); hl.addColorStop(0, 'rgba(255,250,235,.22)'); hl.addColorStop(1, 'rgba(255,250,235,0)');
         g.fillStyle = hl; g.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
-        const ed = g.createRadialGradient(L.x, L.y, L.r * .7, L.x, L.y, L.r); ed.addColorStop(0, 'rgba(0,0,0,0)'); ed.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = ed; g.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2); g.restore();
-        g.strokeStyle = 'rgba(255,225,180,.28)'; g.lineWidth = 2 * s; g.beginPath(); g.arc(L.x, L.y, L.r * 1.05, Math.PI * .9, Math.PI * 1.6); g.stroke();
-        for (const j of L.jars) {
-          g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 8 * s; g.shadowOffsetY = 4 * s; g.fillStyle = '#c9b79a'; g.beginPath(); g.arc(j.x, j.y, j.r, 0, 7); g.fill(); g.restore();
-          g.fillStyle = DYES[j.k].hex; g.beginPath(); g.arc(j.x, j.y, j.r * .74, 0, 7); g.fill();
-          g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(j.x - j.r * .25, j.y - j.r * .3, j.r * .2, 0, 7); g.fill();
-        }
+        const ed = g.createRadialGradient(L.x, L.y, L.r * .65, L.x, L.y, L.r); ed.addColorStop(0, 'rgba(0,0,0,0)'); ed.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = ed; g.fillRect(L.x - L.r, L.y - L.r, L.r * 2, L.r * 2); g.restore();
+        for (const p of pours) { const j = L.jars[p.k]; g.strokeStyle = DYES[p.k].hex; g.globalAlpha = Math.min(1, p.t * 3); g.lineWidth = 3 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(j.x, j.y); g.quadraticCurveTo((j.x + L.x) / 2, j.y, L.x + Math.cos(p.a) * L.r * .76, L.y + Math.sin(p.a) * L.r * .76); g.stroke(); g.globalAlpha = 1; }
         for (let k = 0; k < 4; k++) avg[k] /= n;
         ink(avg[0] * 4, avg[1] * 4, avg[2] * 4, avg[3] * 4, 0, out);
         const y0 = (v.h - L.sh) / 2;
-        g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14 * s; g.shadowOffsetY = 6 * s; g.fillStyle = rgb(out); g.fillRect(L.sx, y0, L.sw, L.sh); g.restore();
-        const gr = g.createLinearGradient(0, y0, 0, y0 + L.sh); gr.addColorStop(0, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(0,0,0,.15)'); g.fillStyle = gr; g.fillRect(L.sx, y0, L.sw, L.sh);
-        g.globalCompositeOperation = 'multiply'; g.drawImage(wv, L.sx, y0); g.globalCompositeOperation = 'source-over';
+        g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14 * s; g.shadowOffsetX = 7 * s; g.shadowOffsetY = 6 * s; g.fillStyle = rgb(out); g.fillRect(L.sx, y0, L.sw, L.sh); g.restore();
+        g.globalCompositeOperation = 'multiply'; g.drawImage(mo, L.sx, y0); g.globalAlpha = .8; g.drawImage(wv, L.sx, y0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(fz, L.sx, y0);
+        const gr = g.createLinearGradient(L.sx, 0, L.sx + L.sw, 0); gr.addColorStop(0, 'rgba(255,250,235,.1)'); gr.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = gr; g.fillRect(L.sx, y0, L.sw, L.sh);
         const tot = avg.reduce((a, b) => a + b, 0) || 1;
         g.font = `500 ${Math.round(10 * s)}px ui-monospace, Consolas, monospace`; g.textAlign = 'center'; g.fillStyle = 'rgba(245,232,210,.7)';
         g.fillText(avg.map((a, k) => a / tot > .04 ? DYES[k].name[0] + Math.round(a / tot * 100) : '').filter(Boolean).join(' '), L.sx + L.sw / 2, y0 + L.sh + 16 * s);
       },
-      down(v, x, y) { const j = L.jars.find(j => Math.hypot(x - j.x, y - j.y) < j.r * 1.4); if (j) pours.push({ k: j.k, a: j.a, t: .7 }); },
+      down(v, x, y) { const j = L.jars.find(j => Math.hypot(x - j.x, y - j.y) < j.r * 1.5); if (j) pours.push({ k: j.k, a: j.a, t: .7 }); },
       move(v, x, y, dx, dy, down) { if (down && Math.hypot(x - L.x, y - L.y) < L.r) push((x - L.x + L.r) / (2 * L.r), (y - L.y + L.r) / (2 * L.r), dx / v.s * .05, dy / v.s * .05, 6); },
     });
   }));
