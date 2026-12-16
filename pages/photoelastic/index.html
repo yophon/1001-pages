@@ -1,0 +1,2009 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光弹 · 一千零一页</title>
+<meta name="description" content="桌上一块灯箱，贴着起偏膜；透明的量角器、三角板、塑料叉和夹在压具里的圆盘摆在上面，一只检偏镜压在中间。镜子外面它们只是透明的，镜子里面应力显成一圈圈白光干涉色。下面把按压显出应力的按键、检偏镜、石英楔色阶、对压圆盘、三点弯梁拆成能直接用的元素。">
+<style data-part="core">
+  /* 光弹的底子：每一处画面是一个 .pe 盒子，里面一块画布；画好第一帧才淡进来，之前是同色的底 */
+  .pe { position: relative; overflow: hidden; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; background: #08080a; outline: none; }
+  .pe > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .5s; }
+  .pe.on > canvas { opacity: 1; }
+  .pe:focus-visible { box-shadow: inset 0 0 0 1.5px #b9a37a; }
+</style>
+<style>
+  :root {
+    --ink: #e8e6e1;
+    --muted: #a3a09a;
+    --faint: #75726c;
+    --rule: #26272b;
+    --card: #17181b;
+    --paper: #101113;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    --latin: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录：主图顶上是深色桌面，字用浅色 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #ece9e2; opacity: .62; text-decoration: none; transition: opacity .2s;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .8);
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图 ---------- */
+  .hero-head { position: absolute; z-index: 5; left: 0; top: 0; padding: 18px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 21px/1 var(--serif); color: #ece9e2; letter-spacing: .02em; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+  .stage { position: relative; height: clamp(600px, 92vh, 1020px); background: #08080a; overflow: hidden; }
+  @supports (height: 1svh) { .stage { height: clamp(600px, 92svh, 1020px); } }
+  @media (max-width: 699px) {
+    .stage { height: clamp(560px, 82vh, 780px); }
+    @supports (height: 1svh) { .stage { height: clamp(560px, 82svh, 780px); } }
+  }
+  .stage > .pe { position: absolute; inset: 0; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1520px; margin: 0 auto; padding: 44px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 700 34px/1 var(--serif); }
+  @media (min-width: 1080px) { .lib-head h2 { font-size: 40px; } }
+  .grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "lens" "keys" "disk" "wedge" "beam"; }
+  @media (min-width: 560px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "lens lens" "keys disk" "wedge wedge" "beam beam"; } }
+  @media (min-width: 820px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "lens lens disk" "keys keys disk" "wedge wedge wedge" "beam beam beam"; } }
+  @media (min-width: 1080px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "lens lens keys keys" "lens lens disk disk" "wedge wedge beam beam"; } }
+  @media (min-width: 1500px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "lens lens keys keys disk disk" "wedge wedge wedge beam beam beam"; } }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #8d7a56; }
+  .spec header { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 9px; row-gap: 2px; padding: 12px 14px 0; position: relative; padding-right: 76px; }
+  .spec h3 { margin: 0; font: 700 14.5px/1.3 var(--serif); }
+  .spec header > span:not(.acts) { font: italic 13px/1.3 var(--latin); color: var(--faint); }
+  .spec header .acts { display: flex; gap: 2px; position: absolute; top: 6px; right: 8px; }
+  .demo { flex: 1; display: flex; align-items: stretch; justify-content: center; padding: 14px 14px 16px; }
+  .demo > .pe { flex: 1; height: 320px; border-radius: 10px; }
+  #lens { grid-area: lens; } #keys { grid-area: keys; } #disk { grid-area: disk; } #wedge { grid-area: wedge; } #beam { grid-area: beam; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: #25272b; }
+  .cp:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #8fbf7f; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1520px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  @media (max-width: 599px) { .demo { padding: 12px 12px 14px; } .demo > .pe { height: 300px; } }
+</style>
+<style data-part="lens">
+  /* 检偏镜：拖着镜子到处看 */
+  .pe-lens, .demo > .pe-lens { height: auto; min-height: 330px; cursor: grab; }
+</style>
+<style data-part="keys">
+  /* 受力按键：两枚透明按键，按钮本身是透明的，画面在后面的画布上 */
+  .pe-keys { min-height: 240px; display: flex; align-items: center; justify-content: center; gap: 0; }
+  .demo > .pe-keys { height: auto; }
+  .pe-key { position: absolute; z-index: 1; padding: 0; border: 0; background: transparent; color: transparent; font-size: 0; cursor: pointer; border-radius: 14px; -webkit-tap-highlight-color: transparent; }
+  .pe-key:focus-visible { outline: 1.5px solid #b9a37a; outline-offset: 3px; }
+</style>
+<style data-part="disk">
+  /* 对压圆盘：当进度或载荷指示 */
+  .pe-disk, .demo > .pe-disk { height: auto; min-height: 300px; cursor: ew-resize; }
+</style>
+<style data-part="wedge">
+  /* 石英楔色阶：一条干涉色色带，拖指针取色 */
+  .pe-wedge, .demo > .pe-wedge { height: 210px; cursor: ew-resize; }
+  @media (max-width: 599px) { .pe-wedge, .demo > .pe-wedge { height: 150px; } }
+</style>
+<style data-part="beam">
+  /* 三点弯梁：当滑杆，左右换压点，上下加减力 */
+  .pe-beam, .demo > .pe-beam { height: 210px; cursor: grab; }
+  @media (max-width: 599px) { .pe-beam, .demo > .pe-beam { height: 160px; } }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 098</a>
+
+<header class="hero-head">
+  <h1>光弹</h1>
+</header>
+
+<div class="stage" id="stage">
+  <div class="pe" id="hero" role="img" aria-label="俯拍桌上一块灯箱，发光面上贴着起偏膜；透明的塑料叉、量角器、三角板和夹在铝压具里的透明圆盘摆在上面，中间压着一只黑色铝环的检偏镜。镜子外面它们只是透明的，镜子里面底色发黑，塑料里的应力显成一圈圈干涉色。拖一件塑料就是捏它，条纹跟着手变密；左右拖压具顶上的滚花旋钮拧紧或放松圆盘；拖铝环的边转检偏片，颜色变成互补色；拖镜子里空着的地方挪动检偏镜"><canvas></canvas></div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="lens" data-part="lens">
+      <header><h3>检偏镜</h3><span>Analyzer Lens</span></header>
+      <div class="demo">
+        <div class="pe pe-lens" tabindex="0" role="img" aria-label="灯箱上一只透明齿轮、一把透明尺和一把小勺，看上去只是透明的；一只带刻度环的检偏镜压在上面，镜子里的部分显出残余应力的干涉色。拖动镜子挪到哪儿看哪儿，拖镜框边或滚轮、方向键转检偏片"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="keys" data-part="keys">
+      <header><h3>受力按键</h3><span>Stress Key</span></header>
+      <div class="demo">
+        <div class="pe pe-keys" role="group" aria-label="正交偏振光下的两枚透明亚克力按键，字是磨砂刻的；按住哪里，应力条纹就从那一点往下散开，松手弹回"><canvas></canvas>
+          <button class="pe-key" type="button" data-label="取消" data-w="42">取消</button>
+          <button class="pe-key" type="button" data-label="确认" data-w="62">确认</button>
+        </div>
+      </div>
+    </section>
+    <section class="spec" id="disk" data-part="disk">
+      <header><h3>对压圆盘</h3><span>Loaded Disk</span></header>
+      <div class="demo">
+        <div class="pe pe-disk" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="45" aria-label="夹在两块钢压头之间的透明圆盘：数值越大压得越紧，条纹从两个压点一圈圈往外长；左右拖、滚轮或方向键调，带 data-auto 时自己来回加载" data-auto><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="wedge" data-part="wedge">
+      <header><h3>石英楔色阶</h3><span>Quartz Wedge Scale</span></header>
+      <div class="demo">
+        <div class="pe pe-wedge" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="1650" aria-valuenow="550" aria-label="正交偏振下的一条石英楔，光程差从 0 到 1650 纳米，颜色按白光干涉色序排开；拖指针取一个光程差和它的颜色，上下拖转检偏片看互补色"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="beam" data-part="beam">
+      <header><h3>三点弯梁</h3><span>Three-Point Beam</span></header>
+      <div class="demo">
+        <div class="pe pe-beam" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" aria-label="一根透明亚克力梁搁在两根钢销上，上面一根钢销往下压：中间的中性层是黑的，条纹从上下两边往里一层层排；左右拖压销换位置，上下拖或方向键加减力"><canvas></canvas></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><span>098 · 光弹</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、底子和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样，不带脚本后来改过的状态
+  (() => {
+    const ICON_LINK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>';
+    const ICON_COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>';
+    const ICON_OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', ['engine', part]);
+      return `<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelector('header').insertAdjacentHTML('beforeend', `<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICON_LINK}${ICON_OK}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICON_COPY}${ICON_OK}</button></span>`);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：前一两秒页面可能还在变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="engine">
+  // 光弹的底子：灯箱发出的光先过起偏膜，再穿过透明塑料，最后过检偏片进眼睛。
+  // 塑料受力以后变成双折射：两个主应力方向上的光走得一快一慢，光程差 δ = C·t·(σ1 − σ2)。
+  // 检偏片转到和起偏片正交时，没受力的地方是黑的，受力的地方按 δ 透过一串白光干涉色（Michel-Lévy 色序）。
+  // 应力是算出来的：每件塑料剖成三角网格做平面应力有限元，捏力、残余收缩都在上面解；对压圆盘用经典解析解。
+  // 颜色按 28 个波长积分，再换成 sRGB。主图和元素库各格共用一块离屏 WebGL 画布，画完贴到自己的 2D 画布上。
+  const PE = (() => {
+    // ---------- 平面几何：形状是一圈外轮廓加若干个孔，都是 [x0, y0, x1, y1, …] 的扁平数组，单位毫米，逆时针 ----------
+    const TAU = Math.PI * 2;
+    const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+    function inRing(r, x, y) {
+      let c = false;
+      for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) {
+        const yi = r[i + 1], yj = r[j + 1];
+        if ((yi > y) !== (yj > y) && x < (r[j] - r[i]) * (y - yi) / (yj - yi) + r[i]) c = !c;
+      }
+      return c;
+    }
+    const inShape = (s, x, y) => inRing(s.outer, x, y) && !s.holes.some(h => inRing(h, x, y));
+    function distRing(r, x, y) {
+      let best = Infinity;
+      for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) {
+        const ax = r[j], ay = r[j + 1], bx = r[i] - ax, by = r[i + 1] - ay;
+        const t = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by || 1), 0, 1);
+        const dx = x - ax - bx * t, dy = y - ay - by * t, d = dx * dx + dy * dy;
+        if (d < best) best = d;
+      }
+      return Math.sqrt(best);
+    }
+    const distShape = (s, x, y) => Math.min(distRing(s.outer, x, y), ...s.holes.map(h => distRing(h, x, y)));
+    // 射线 (ox, oy) + s·(dx, dy) 和轮廓的所有交点，按 s 排好
+    function rayHits(s, ox, oy, dx, dy) {
+      const out = [];
+      for (const r of [s.outer, ...s.holes]) {
+        for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) {
+          const ax = r[j], ay = r[j + 1], ex = r[i] - ax, ey = r[i + 1] - ay;
+          const den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-12) continue;
+          const wx = ax - ox, wy = ay - oy;
+          const t = (wx * ey - wy * ex) / den, u = (wx * dy - wy * dx) / den;
+          if (u >= 0 && u < 1) out.push(t);
+        }
+      }
+      return out.sort((a, b) => a - b);
+    }
+    // 折线圆弧：圆心、半径、起止角，按弧长 step 取点（含两端）
+    function arc(cx, cy, r, a0, a1, step = .6) {
+      const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / step));
+      const p = [];
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; p.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+      return p;
+    }
+    function ringArea(r) { let a = 0; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) a += r[j] * r[i + 1] - r[i] * r[j + 1]; return a / 2; }
+    const ccw = (r, want = true) => (ringArea(r) > 0) === want ? r : rev(r);
+    function rev(r) { const o = []; for (let i = r.length - 2; i >= 0; i -= 2) o.push(r[i], r[i + 1]); return o; }
+    // 圆角多边形：每个角按半径 rad 倒成圆弧
+    function rounded(pts, rad) {
+      const n = pts.length / 2, o = [];
+      for (let i = 0; i < n; i++) {
+        const px = pts[2 * ((i + n - 1) % n)], py = pts[2 * ((i + n - 1) % n) + 1];
+        const cx = pts[2 * i], cy = pts[2 * i + 1];
+        const qx = pts[2 * ((i + 1) % n)], qy = pts[2 * ((i + 1) % n) + 1];
+        const r = Array.isArray(rad) ? rad[i] : rad;
+        let ax = px - cx, ay = py - cy, bx = qx - cx, by = qy - cy;
+        const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+        ax /= la; ay /= la; bx /= lb; by /= lb;
+        const half = Math.acos(clamp(ax * bx + ay * by, -1, 1)) / 2;
+        if (r <= 0 || half < 1e-3) { o.push(cx, cy); continue; }
+        const d = Math.min(r / Math.tan(half), la * .45, lb * .45), rr = d * Math.tan(half);
+        const mx = ax + bx, my = ay + by, ml = Math.hypot(mx, my);
+        const ox = cx + mx / ml * rr / Math.sin(half), oy = cy + my / ml * rr / Math.sin(half);
+        const s0 = Math.atan2(cy + ay * d - oy, cx + ax * d - ox);
+        let s1 = Math.atan2(cy + by * d - oy, cx + bx * d - ox);
+        let da = s1 - s0; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+        const k = Math.max(2, Math.ceil(Math.abs(da) * rr / .35));
+        for (let j = 0; j <= k; j++) { const a = s0 + da * j / k; o.push(ox + rr * Math.cos(a), oy + rr * Math.sin(a)); }
+      }
+      return o;
+    }
+    const circle = (cx, cy, r, step = .5) => { const p = arc(cx, cy, r, 0, TAU, step); p.length -= 2; return p; };
+    const rect = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1];
+
+    // ---------- 几件透明塑料的轮廓（局部坐标，毫米） ----------
+    const SHAPES = {
+      // 半圆量角器：外半径 55，底边在 y=-7；中间一个半圆窗，圆心处一个小孔
+      protractor() {
+        const R = 55, b = -7;
+        const outer = [...arc(0, 0, R, 0, Math.PI, .5), -R, b, R, b];
+        const r = 35, y0 = 7, a0 = Math.asin(y0 / r);
+        const win = rounded([...arc(0, 0, r, a0, Math.PI - a0, .5)], 0);
+        return { outer: ccw(outer), holes: [ccw(win, false), ccw(circle(0, 0, 1.6, .25), false)] };
+      },
+      // 30°–60° 三角板：直角在原点，长直角边 104 沿 x，短边 60 沿 y；中间按内切圆缩进去一个圆角三角形窗
+      setSquare() {
+        const A = [0, 0], B = [104, 0], C = [0, 60];
+        const outer = rounded([...A, ...B, ...C], [1.2, .8, .8]);
+        const a = Math.hypot(B[0] - C[0], B[1] - C[1]), b = 60, c = 104, s = (a + b + c) / 2, area = 104 * 60 / 2, ri = area / s;
+        const ix = (a * A[0] + b * B[0] + c * C[0]) / (a + b + c), iy = (a * A[1] + b * B[1] + c * C[1]) / (a + b + c);
+        const k = (ri - 13) / ri, p = [A, B, C].flatMap(([x, y]) => [ix + (x - ix) * k, iy + (y - iy) * k]);
+        return { outer: ccw(outer), holes: [ccw(rounded(p, 2.6), false)] };
+      },
+      // 一次性塑料叉：柄尾在 x=0，四个齿朝 +x
+      fork() {
+        const top = x => {                                   // 上沿 y(x)：柄、颈、叉头
+          if (x < 92) return 6.2 - 1.4 * (x / 92);
+          if (x < 108) return 4.8 - .9 * Math.sin((x - 92) / 16 * Math.PI / 2);
+          const t = (x - 108) / 24; return 3.9 + 8.1 * (1 - Math.pow(1 - t, 2.1));
+        };
+        const p = [...arc(6, 0, 6.2, Math.PI / 2, Math.PI * 1.5, .5)];
+        for (let x = 7.2; x <= 132; x += 1.2) p.push(x, -top(x));
+        // 四个齿：头宽 24（y∈[-12,12]），齿宽 4.5，缝 2；齿根在 x=139，尖在 x=166
+        const W = 12, tw = 4.5, gap = 2, xr = 139, xt = 166, rt = .9, n = 16;
+        for (let i = 0; i < 4; i++) {
+          const yb = -W + i * (tw + gap), yt = yb + tw, ym = (yb + yt) / 2;
+          for (let k = 0; k <= n; k++) { const t = k / n; p.push(xr + (xt - rt - xr) * t, yb + (ym - rt - yb) * Math.pow(t, 1.6)); }
+          p.push(...arc(xt - rt, ym, rt, -Math.PI / 2, Math.PI / 2, .25).slice(2, -2));
+          for (let k = n; k >= 0; k--) { const t = k / n; p.push(xr + (xt - rt - xr) * t, yt - (yt - ym - rt) * Math.pow(t, 1.6)); }
+          if (i < 3) p.push(...arc(xr, yt + gap / 2, gap / 2, -Math.PI / 2, -Math.PI * 1.5, .2).slice(2, -2));
+        }
+        for (let x = 132; x >= 7.2; x -= 1.2) p.push(x, top(x));
+        return { outer: ccw(dedupe(p)), holes: [] };
+      },
+      // 圆角矩形（按键、卡片）
+      key(w, h, r) { return { outer: ccw(rounded(rect(-w / 2, -h / 2, w / 2, h / 2), r)), holes: [] }; },
+      // 一截透明尺：长 L 宽 W，一端一个挂孔
+      ruler(L, W, hole = true) {
+        const holes = hole ? [ccw(circle(-L / 2 + 7, 0, 2.6, .3), false)] : [];
+        return { outer: ccw(rounded(rect(-L / 2, -W / 2, L / 2, W / 2), 1.2)), holes };
+      },
+      // 齿轮：z 个齿，外圆 ra，齿根 rf，中心孔 rh，四个减重孔
+      gear(z = 18, ra = 26, rf = 21.5, rh = 4.2) {
+        const p = [];
+        for (let i = 0; i < z; i++) {
+          const a = i / z * TAU, w = TAU / z;
+          const prof = [[-.5, rf], [-.36, rf], [-.2, ra - .6], [-.14, ra], [.14, ra], [.2, ra - .6], [.36, rf]];
+          for (const [f, r] of prof) p.push(r * Math.cos(a + f * w), r * Math.sin(a + f * w));
+        }
+        const holes = [ccw(circle(0, 0, rh, .3), false)];
+        for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + TAU / 8; holes.push(ccw(circle(12.8 * Math.cos(a), 12.8 * Math.sin(a), 3.4, .3), false)); }
+        return { outer: ccw(rounded(p, .5)), holes };
+      },
+      // 小勺：柄尾在 x=0，勺头朝 +x
+      spoon() {
+        const p = [];
+        const hw = x => x < 80 ? 4.6 - 1.2 * x / 80 : 3.4;
+        p.push(...arc(4.6, 0, 4.6, Math.PI / 2, Math.PI * 1.5, .4));
+        for (let x = 4.6; x <= 85; x += 1.2) p.push(x, -hw(x));
+        // 勺头：椭圆 a=22 b=15，中心 x=108
+        const cx = 108, a = 22, b = 15, a0 = Math.PI + Math.asin(3.4 / b);
+        for (let k = 0; k <= 80; k++) { const t = a0 + (TAU - 2 * Math.asin(3.4 / b)) * k / 80; p.push(cx + a * Math.cos(t), b * Math.sin(t)); }
+        for (let x = 85; x >= 4.6; x -= 1.2) p.push(x, hw(x));
+        return { outer: ccw(dedupe(p)), holes: [] };
+      },
+    };
+    function dedupe(p) {
+      const o = [];
+      for (let i = 0; i < p.length; i += 2) {
+        const n = o.length;
+        if (n && Math.hypot(p[i] - o[n - 2], p[i + 1] - o[n - 1]) < .05) continue;
+        o.push(p[i], p[i + 1]);
+      }
+      if (Math.hypot(o[0] - o[o.length - 2], o[1] - o[o.length - 1]) < .05) o.length -= 2;
+      return o;
+    }
+
+    // ---------- 网格：边界按 h 加密，内部铺三角点阵，Delaunay 后去掉落在形状外的三角形 ----------
+    function delaunay(P) {
+      const n = P.length / 2;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < n; i++) { const x = P[2 * i], y = P[2 * i + 1]; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+      const dm = Math.max(maxX - minX, maxY - minY) * 20, mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+      const X = new Float64Array(2 * n + 6); X.set(P);
+      X.set([mx - dm, my - dm, mx + dm, my - dm, mx, my + dm], 2 * n);
+      let cap = 4 * n + 16;
+      let V = new Int32Array(3 * cap), N = new Int32Array(3 * cap), alive = new Uint8Array(cap), cnt = 0;
+      const grow = () => {
+        cap *= 2;
+        const V2 = new Int32Array(3 * cap); V2.set(V); V = V2;
+        const N2 = new Int32Array(3 * cap); N2.set(N); N = N2;
+        const A2 = new Uint8Array(cap); A2.set(alive); alive = A2;
+      };
+      const add = (a, b, c) => { if (cnt >= cap) grow(); V[3 * cnt] = a; V[3 * cnt + 1] = b; V[3 * cnt + 2] = c; N[3 * cnt] = N[3 * cnt + 1] = N[3 * cnt + 2] = -1; alive[cnt] = 1; return cnt++; };
+      add(n, n + 1, n + 2);
+      const orient = (a, b, px, py) => (X[2 * b] - X[2 * a]) * (py - X[2 * a + 1]) - (X[2 * b + 1] - X[2 * a + 1]) * (px - X[2 * a]);
+      const inCirc = (t, px, py) => {
+        const a = V[3 * t], b = V[3 * t + 1], c = V[3 * t + 2];
+        const ax = X[2 * a] - px, ay = X[2 * a + 1] - py, bx = X[2 * b] - px, by = X[2 * b + 1] - py, cx = X[2 * c] - px, cy = X[2 * c + 1] - py;
+        return (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) + (cx * cx + cy * cy) * (ax * by - bx * ay) > 0;
+      };
+      let last = 0;
+      const bad = new Uint8Array(0x10000);
+      let badArr = bad;
+      const stack = [], badList = [], edges = [];
+      const startAt = new Int32Array(n + 3).fill(-1), endAt = new Int32Array(n + 3).fill(-1);
+      for (let p = 0; p < n; p++) {
+        const px = X[2 * p], py = X[2 * p + 1];
+        // 走到包含 p 的三角形
+        let t = alive[last] ? last : 0, guard = 0;
+        while (!alive[t]) t++;
+        walk: for (;;) {
+          if (++guard > 100000) { for (t = 0; t < cnt; t++) if (alive[t] && orient(V[3 * t], V[3 * t + 1], px, py) >= 0 && orient(V[3 * t + 1], V[3 * t + 2], px, py) >= 0 && orient(V[3 * t + 2], V[3 * t], px, py) >= 0) break; break; }
+          for (let e = 0; e < 3; e++) {
+            if (orient(V[3 * t + e], V[3 * t + (e + 1) % 3], px, py) < 0) { const nb = N[3 * t + e]; if (nb < 0) break walk; t = nb; continue walk; }
+          }
+          break;
+        }
+        // 外接圆包含 p 的三角形连成一片空腔
+        if (badArr.length < cnt) { badArr = new Uint8Array(cap); }
+        badList.length = 0; stack.length = 0; stack.push(t); badArr[t] = 1;
+        while (stack.length) {
+          const u = stack.pop(); badList.push(u);
+          for (let e = 0; e < 3; e++) { const nb = N[3 * u + e]; if (nb >= 0 && !badArr[nb] && inCirc(nb, px, py)) { badArr[nb] = 1; stack.push(nb); } }
+        }
+        edges.length = 0;
+        for (const u of badList) for (let e = 0; e < 3; e++) { const nb = N[3 * u + e]; if (nb < 0 || !badArr[nb]) edges.push(V[3 * u + e], V[3 * u + (e + 1) % 3], nb, u); }
+        for (const u of badList) { badArr[u] = 0; alive[u] = 0; }
+        const made = [];
+        for (let i = 0; i < edges.length; i += 4) {
+          const a = edges[i], b = edges[i + 1], nb = edges[i + 2], old = edges[i + 3];
+          if (cnt >= cap) { grow(); if (badArr.length < cap) { const b2 = new Uint8Array(cap); b2.set(badArr); badArr = b2; } }
+          const nt = add(a, b, p);
+          N[3 * nt] = nb;
+          if (nb >= 0) for (let e = 0; e < 3; e++) if (N[3 * nb + e] === old) N[3 * nb + e] = nt;
+          startAt[a] = nt; endAt[b] = nt; made.push(nt);
+        }
+        for (const nt of made) {
+          const a = V[3 * nt], b = V[3 * nt + 1];
+          N[3 * nt + 1] = startAt[b];          // 边 (b, p) 的对面是从 b 开始的新三角形
+          N[3 * nt + 2] = endAt[a];            // 边 (p, a) 的对面是到 a 结束的新三角形
+        }
+        for (const nt of made) { startAt[V[3 * nt]] = -1; endAt[V[3 * nt + 1]] = -1; }
+        last = made[0];
+      }
+      const tri = [];
+      for (let t = 0; t < cnt; t++) if (alive[t] && V[3 * t] < n && V[3 * t + 1] < n && V[3 * t + 2] < n) tri.push(V[3 * t], V[3 * t + 1], V[3 * t + 2]);
+      return tri;
+    }
+    function meshShape(s, h) {
+      const pts = [], bnd = [];
+      const rings = [s.outer, ...s.holes];
+      for (const r of rings) {
+        for (let i = 0, n = r.length; i < n; i += 2) {
+          const ax = r[i], ay = r[i + 1], bx = r[(i + 2) % n], by = r[(i + 3) % n];
+          const L = Math.hypot(bx - ax, by - ay), k = Math.max(1, Math.ceil(L / (h * .8)));
+          for (let j = 0; j < k; j++) { pts.push(ax + (bx - ax) * j / k, ay + (by - ay) * j / k); bnd.push(1); }
+        }
+      }
+      // 去掉挨得太近的边界点
+      const P0 = [], B0 = [];
+      {
+        const cell = h * .3, grid = new Map();
+        for (let i = 0; i < pts.length; i += 2) {
+          const x = pts[i], y = pts[i + 1], gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+          let near = false;
+          for (let dx = -1; dx <= 1 && !near; dx++) for (let dy = -1; dy <= 1 && !near; dy++) { const L = grid.get((gx + dx) + ',' + (gy + dy)); if (L) for (const j of L) if (Math.hypot(P0[j] - x, P0[j + 1] - y) < h * .25) { near = true; break; } }
+          if (near) continue;
+          const key = gx + ',' + gy; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(P0.length);
+          P0.push(x, y); B0.push(1);
+        }
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < s.outer.length; i += 2) { minX = Math.min(minX, s.outer[i]); maxX = Math.max(maxX, s.outer[i]); minY = Math.min(minY, s.outer[i + 1]); maxY = Math.max(maxY, s.outer[i + 1]); }
+      const dy = h * Math.sqrt(3) / 2;
+      let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - .5;
+      for (let j = 0, y = minY; y <= maxY; j++, y += dy) for (let x = minX + (j % 2) * h / 2; x <= maxX; x += h) {
+        const jx = x + rnd() * h * .04, jy = y + rnd() * h * .04;
+        if (inShape(s, jx, jy) && distShape(s, jx, jy) > h * .62) { P0.push(jx, jy); B0.push(0); }
+      }
+      let tri = delaunay(P0);
+      // 落在形状外面的三角形（凹处、孔里）去掉：重心和三条边靠里一点的点都要在形状里
+      const keep = [];
+      for (let i = 0; i < tri.length; i += 3) {
+        const a = tri[i], b = tri[i + 1], c = tri[i + 2];
+        const ax = P0[2 * a], ay = P0[2 * a + 1], bx = P0[2 * b], by = P0[2 * b + 1], cx = P0[2 * c], cy = P0[2 * c + 1];
+        const gx = (ax + bx + cx) / 3, gy = (ay + by + cy) / 3;
+        if (!inShape(s, gx, gy)) continue;
+        const mid = (ux, uy, vx, vy) => inShape(s, (ux + vx) / 2 * .85 + gx * .15, (uy + vy) / 2 * .85 + gy * .15);
+        if (!mid(ax, ay, bx, by) || !mid(bx, by, cx, cy) || !mid(cx, cy, ax, ay)) continue;
+        const ar = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (ar < 1e-6) continue;
+        keep.push(a, b, c);
+      }
+      // 重新编号，只留用到的点
+      const map = new Int32Array(P0.length / 2).fill(-1), X = [], B = [];
+      for (const v of keep) if (map[v] < 0) { map[v] = X.length / 2; X.push(P0[2 * v], P0[2 * v + 1]); B.push(B0[v]); }
+      const T = keep.map(v => map[v]);
+      // 内部点做几遍拉普拉斯光顺
+      const nn = X.length / 2, nb = Array.from({ length: nn }, () => new Set());
+      for (let i = 0; i < T.length; i += 3) for (let e = 0; e < 3; e++) { const a = T[i + e], b = T[i + (e + 1) % 3]; nb[a].add(b); nb[b].add(a); }
+      for (let it = 0; it < 4; it++) for (let v = 0; v < nn; v++) {
+        if (B[v]) continue;
+        let sx = 0, sy = 0; for (const w of nb[v]) { sx += X[2 * w]; sy += X[2 * w + 1]; }
+        const nx = sx / nb[v].size, ny = sy / nb[v].size;
+        if (inShape(s, nx, ny)) { X[2 * v] = X[2 * v] * .4 + nx * .6; X[2 * v + 1] = X[2 * v + 1] * .4 + ny * .6; }
+      }
+      return { x: Float64Array.from(X), tri: Int32Array.from(T), bnd: Uint8Array.from(B), nb };
+    }
+
+    // ---------- 平面应力有限元（三节点常应变单元） ----------
+    // 节点按反向 Cuthill–McKee 重新排序，刚度矩阵存成带状，Cholesky 分解一次，之后每帧只做前代回代。
+    // 没有约束：载荷都是自相平衡的（一对捏力、一圈收缩），再给每个自由度挂一根极软的弹簧免得刚体位移让矩阵奇异。
+    function Fem(mesh, E, nu, t) {
+      const n = mesh.x.length / 2, m = mesh.tri.length / 3;
+      // RCM
+      const deg = mesh.nb.map(s => s.size);
+      const order = [], seen = new Uint8Array(n);
+      const bfs = s0 => { const lv = new Int32Array(n).fill(-1); lv[s0] = 0; const q = [s0]; for (let i = 0; i < q.length; i++) for (const w of mesh.nb[q[i]]) if (lv[w] < 0) { lv[w] = lv[q[i]] + 1; q.push(w); } return { q, lv }; };
+      for (let s0 = 0; s0 < n; s0++) {
+        if (seen[s0]) continue;
+        let st = s0; for (let k = 0; k < 2; k++) { const { q } = bfs(st); st = q[q.length - 1]; }
+        const q = [st]; seen[st] = 1;
+        for (let i = 0; i < q.length; i++) {
+          const ws = [...mesh.nb[q[i]]].filter(w => !seen[w]).sort((a, b) => deg[a] - deg[b]);
+          for (const w of ws) { seen[w] = 1; q.push(w); }
+        }
+        order.push(...q);
+      }
+      order.reverse();
+      const perm = new Int32Array(n); order.forEach((v, i) => { perm[v] = i; });
+      let bw = 0;
+      for (let e = 0; e < m; e++) { const a = perm[mesh.tri[3 * e]], b = perm[mesh.tri[3 * e + 1]], c = perm[mesh.tri[3 * e + 2]]; bw = Math.max(bw, Math.abs(a - b), Math.abs(b - c), Math.abs(a - c)); }
+      bw = 2 * bw + 1;
+      const N = 2 * n, W = bw + 1;
+      const K = new Float64Array(N * W);
+      const k0 = E / (1 - nu * nu), D = [k0, k0 * nu, 0, k0 * nu, k0, 0, 0, 0, k0 * (1 - nu) / 2];
+      const DB = new Float64Array(m * 18), area = new Float64Array(m), dofs = new Int32Array(m * 6);
+      for (let e = 0; e < m; e++) {
+        const v = [mesh.tri[3 * e], mesh.tri[3 * e + 1], mesh.tri[3 * e + 2]];
+        const x = v.map(i => mesh.x[2 * i]), y = v.map(i => mesh.x[2 * i + 1]);
+        const A2 = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        area[e] = A2 / 2;
+        const b = [y[1] - y[2], y[2] - y[0], y[0] - y[1]].map(q => q / A2), c = [x[2] - x[1], x[0] - x[2], x[1] - x[0]].map(q => q / A2);
+        const Bm = [b[0], 0, b[1], 0, b[2], 0, 0, c[0], 0, c[1], 0, c[2], c[0], b[0], c[1], b[1], c[2], b[2]];
+        for (let r = 0; r < 3; r++) for (let j = 0; j < 6; j++) { let s = 0; for (let k = 0; k < 3; k++) s += D[3 * r + k] * Bm[6 * k + j]; DB[18 * e + 6 * r + j] = s; }
+        for (let k = 0; k < 3; k++) { dofs[6 * e + 2 * k] = 2 * perm[v[k]]; dofs[6 * e + 2 * k + 1] = 2 * perm[v[k]] + 1; }
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+          const gi = dofs[6 * e + i], gj = dofs[6 * e + j];
+          if (gj > gi) continue;
+          let s = 0; for (let k = 0; k < 3; k++) s += Bm[6 * k + i] * DB[18 * e + 6 * k + j];
+          K[gi * W + (gj - gi + bw)] += s * t * area[e];
+        }
+      }
+      let dmean = 0; for (let i = 0; i < N; i++) dmean += K[i * W + bw]; dmean /= N;
+      for (let i = 0; i < N; i++) K[i * W + bw] += dmean * 2e-7;
+      // 带状 Cholesky：K = L Lᵀ，L 覆盖在 K 上
+      for (let i = 0; i < N; i++) {
+        const j0 = Math.max(0, i - bw);
+        for (let j = j0; j <= i; j++) {
+          let s = K[i * W + (j - i + bw)];
+          const k0_ = Math.max(j0, j - bw), ri = i * W - i + bw, rj = j * W - j + bw;
+          for (let k = k0_; k < j; k++) s -= K[ri + k] * K[rj + k];
+          if (i === j) K[ri + i] = Math.sqrt(Math.max(s, 1e-30));
+          else K[ri + j] = s / K[rj + j];
+        }
+      }
+      const solve = f => {
+        const y = new Float64Array(N);
+        for (let i = 0; i < N; i++) { let s = f[i]; const ri = i * W - i + bw; for (let k = Math.max(0, i - bw); k < i; k++) s -= K[ri + k] * y[k]; y[i] = s / K[ri + i]; }
+        for (let i = N - 1; i >= 0; i--) { y[i] /= K[i * W + bw]; const v = y[i], ri = i * W - i + bw; for (let k = Math.max(0, i - bw); k < i; k++) y[k] -= K[ri + k] * v; }
+        return y;
+      };
+      // 节点力（原始编号）→ 位移 → 单元应力 → 按面积平均到节点；eps0 是每个单元的初应变（各向同性收缩），用来算残余应力
+      const nodal = new Float64Array(3 * n), wsum = new Float64Array(n);
+      for (let e = 0; e < m; e++) for (let k = 0; k < 3; k++) wsum[mesh.tri[3 * e + k]] += area[e];
+      function stress(fx, eps0) {
+        const f = new Float64Array(N);
+        if (fx) for (let i = 0; i < n; i++) { f[2 * perm[i]] += fx[2 * i]; f[2 * perm[i] + 1] += fx[2 * i + 1]; }
+        if (eps0) for (let e = 0; e < m; e++) {
+          // 初应变 ε0 = (e, e, 0) 的等效节点力：f += t·A·Bᵀ·(D ε0)
+          const v = [mesh.tri[3 * e], mesh.tri[3 * e + 1], mesh.tri[3 * e + 2]];
+          const x = v.map(i => mesh.x[2 * i]), y = v.map(i => mesh.x[2 * i + 1]), A2 = 2 * area[e];
+          const b = [y[1] - y[2], y[2] - y[0], y[0] - y[1]].map(q => q / A2), c = [x[2] - x[1], x[0] - x[2], x[1] - x[0]].map(q => q / A2);
+          const sx = (D[0] + D[1]) * eps0[e], sy = (D[3] + D[4]) * eps0[e];
+          for (let k = 0; k < 3; k++) { f[dofs[6 * e + 2 * k]] += t * area[e] * b[k] * sx; f[dofs[6 * e + 2 * k + 1]] += t * area[e] * c[k] * sy; }
+        }
+        const u = solve(f);
+        nodal.fill(0);
+        for (let e = 0; e < m; e++) {
+          const s = [0, 0, 0];
+          for (let r = 0; r < 3; r++) { let q = 0; for (let j = 0; j < 6; j++) q += DB[18 * e + 6 * r + j] * u[dofs[6 * e + j]]; s[r] = q; }
+          if (eps0) { s[0] -= (D[0] + D[1]) * eps0[e]; s[1] -= (D[3] + D[4]) * eps0[e]; }
+          for (let k = 0; k < 3; k++) { const v = mesh.tri[3 * e + k]; nodal[3 * v] += s[0] * area[e]; nodal[3 * v + 1] += s[1] * area[e]; nodal[3 * v + 2] += s[2] * area[e]; }
+        }
+        for (let i = 0; i < n; i++) { nodal[3 * i] /= wsum[i]; nodal[3 * i + 1] /= wsum[i]; nodal[3 * i + 2] /= wsum[i]; }
+        return nodal;
+      }
+      return { n, m, bw, stress, area };
+    }
+    // ---------- 白光干涉色：按波长积分 ----------
+    // 偏振片 P 沿 x，检偏片转到 A（相对 P），试件快轴 φ、光程差 δ：
+    //   T(λ) = cos²A − sin2φ·sin(2φ−2A)·sin²(πδ/λ)
+    // 正交时（A=90°）只剩 sin²2φ·sin²(πδ/λ)：sin²2φ 为零的地方是黑色等倾线，sin² 那一项按波长不同给出 Michel-Lévy 那串颜色。
+    // 光源按 5600 K 的白光，色匹配函数用 Wyman 等人（2013）的多高斯拟合；廉价偏振片正交时在紫和深红两头漏一点光。
+    const SPEC = (() => {
+      const g = (l, m, a, b) => { const t = (l - m) / (l < m ? a : b); return Math.exp(-.5 * t * t); };
+      const xb = l => 1.056 * g(l, 599.8, 37.9, 31) + .362 * g(l, 442, 16, 26.7) - .065 * g(l, 501.1, 20.4, 26.2);
+      const yb = l => .821 * g(l, 568.8, 46.9, 40.5) + .286 * g(l, 530.9, 16.3, 31.1);
+      const zb = l => 1.217 * g(l, 437, 11.8, 36) + .681 * g(l, 459, 26, 13.8);
+      const planck = (l, T) => { const x = l * 1e-9; return 1 / (x ** 5 * (Math.exp(1.4388e-2 / (x * T)) - 1)); };
+      const N = 28, L = [], W = [];
+      let ys = 0;
+      for (let i = 0; i < N; i++) {
+        const l = 392 + i * (716 - 392) / (N - 1), s = planck(l, 5600);
+        L.push(l); W.push([xb(l) * s, yb(l) * s, zb(l) * s, .0012 + .018 * Math.exp(-(((l - 398) / 18) ** 2)) + .012 * Math.exp(-(((l - 712) / 22) ** 2))]);
+        ys += yb(l) * s;
+      }
+      for (const w of W) { w[0] /= ys; w[1] /= ys; w[2] /= ys; }
+      const toRGB = c => [3.2406 * c[0] - 1.5372 * c[1] - .4986 * c[2], -.9689 * c[0] + 1.8758 * c[1] + .0415 * c[2], .0557 * c[0] - .204 * c[1] + 1.057 * c[2]];
+      const sum = k => W.reduce((s, w) => [s[0] + w[0] * k(w), s[1] + w[1] * k(w), s[2] + w[2] * k(w)], [0, 0, 0]);
+      const white = toRGB(sum(() => 1)), leak = toRGB(sum(w => w[3])).map((v, i) => v / white[i]);
+      // 给 JS 用的同一套颜色：δ 纳米、A 检偏角 → 线性 RGB（白=1）
+      function color(d, A = Math.PI / 2, tp = 1) {
+        const c2 = Math.cos(A) ** 2, s = Math.cos(2 * A);   // 快轴和起偏片成 45° 时，sin2φ·sin(2φ−2A) = cos2A
+        const acc = [0, 0, 0];
+        for (let i = 0; i < N; i++) {
+          const q = Math.sin(Math.PI * d * (1 + .06 * (550 / L[i] - 1)) / L[i]), T = Math.max(0, c2 - s * q * q) * tp + W[i][3];
+          acc[0] += W[i][0] * T; acc[1] += W[i][1] * T; acc[2] += W[i][2] * T;
+        }
+        return toRGB(acc).map((v, i) => v / white[i]);
+      }
+      return { N, L: Float32Array.from(L), W: Float32Array.from(W.flat()), white, leak, color };
+    })();
+
+    // ---------- WebGL ----------
+    const GLSL_HEAD = `#version 300 es
+    precision highp float;
+    precision highp int;
+    const float PI = 3.14159265, TAU = 6.28318531;
+    uniform vec4 uView;            // 视野中心 (x, y) 和半宽半高，毫米
+    uniform float uPx;             // 一个设备像素多少毫米
+    uniform vec4 uAna;             // 检偏片：圆心 x, y，半径，模式（0 没有，1 圆，2 满屏）
+    uniform float uAng;            // 检偏角，相对起偏片，弧度
+    uniform vec4 uPanel;           // 灯箱发光区：中心 x, y，半宽，半高（半宽 < 0 表示满屏都是灯箱）
+    uniform float uPanelR;         // 灯箱在桌上转了多少
+    uniform vec4 uFilm;            // 起偏膜，灯箱局部坐标 x0, y0, x1, y1
+    uniform vec4 uBub[3];          // 膜下的气泡：x, y, 半径, 强度
+    uniform vec4 uCrease;          // 膜上一道浅折痕的两端
+    uniform float uExp, uSeed;
+    uniform vec4 uW[28];
+    uniform float uL[28];
+    uniform int uN;
+    uniform vec3 uWhite, uLeak;
+    uniform vec4 uGl;              // 顶上柔光箱在反射方向上的位置 (x, y)、半宽半高
+    uniform float uGlI;            // 柔光箱亮度
+    uniform float uDesk;           // 桌面亮度
+    uniform float uFG;             // 检偏膜面上那块柔光箱反光有多亮
+    `;
+    const GLSL_COMMON = `
+    float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
+      return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+    }
+    float fbm(vec2 p) { float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
+    vec3 xyz2rgb(vec3 c) { return vec3(3.2406 * c.x - 1.5372 * c.y - .4986 * c.z, -.9689 * c.x + 1.8758 * c.y + .0415 * c.z, .0557 * c.x - .2040 * c.y + 1.0570 * c.z); }
+    float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+    vec2 pLocal(vec2 p) { vec2 q = p - uPanel.xy; float c = cos(uPanelR), s = sin(uPanelR); return vec2(c * q.x + s * q.y, -s * q.x + c * q.y); }
+    bool inPanel(vec2 p) { if (uPanel.z < 0.) return true; vec2 q = pLocal(p); return abs(q.x) < uPanel.z && abs(q.y) < uPanel.w; }
+    float filmDist(vec2 q) { return min(min(q.x - uFilm.x, uFilm.z - q.x), min(q.y - uFilm.y, uFilm.w + q.x * .004 - q.y)); }
+    bool onFilm(vec2 p) { return uPanel.z < 0. || filmDist(pLocal(p)) > 0.; }
+    float anaMask(vec2 p) {
+      if (uAna.w < .5) return 0.;
+      if (uAna.w > 1.5) return 1.;
+      return step(length(p - uAna.xy), uAna.z);
+    }
+    // 透过检偏片以后的透过率（线性 RGB，白光 = 1）；rv 是双折射向量 (δcos2φ, δsin2φ)，纳米
+    vec3 optics(vec2 rv, float A, float tp) {
+      float d = length(rv), c2 = cos(A); c2 *= c2;
+      float s = 0.;
+      if (d > .01) { float cp = rv.x / d, sp = rv.y / d; s = sp * (sp * cos(2. * A) - cp * sin(2. * A)); }
+      else return vec3(c2 * tp) + uLeak;
+      vec3 acc = vec3(0.);
+      for (int i = 0; i < uN; i++) {
+        float l = uL[i], q = sin(PI * d * (1. + .06 * (550. / l - 1.)) / l);
+        acc += uW[i].xyz * (max(c2 - s * q * q, 0.) * tp + uW[i].w);
+      }
+      return xyz2rgb(acc) / uWhite;
+    }
+    // 灯箱发出来的光（已过起偏膜）：扩散板的细颗粒，中间亮、往边上微微暗下去；起偏膜吸掉六成光、偏一点灰绿，
+    // 膜边切口一道细暗线，膜外那条没贴膜的扩散板亮得多；膜下两三个小气泡、一道浅折痕
+    vec3 panelLight(vec2 p) {
+      float grain = (hash12(floor(p * 7.5)) - .5) * .028 + (vnoise(p * 2.7) - .5) * .014 + (vnoise(p * .06 + 3.) - .5) * .026;
+      if (uPanel.z < 0.) return vec3(.965, 1., .975) * (1. + grain);
+      vec2 q = pLocal(p), h = uPanel.zw;
+      vec2 rq = q / h;
+      float ed = min(h.x - abs(q.x), h.y - abs(q.y));
+      float fall = 1. - .075 * dot(rq, rq) - .045 * (1. - smoothstep(0., 22., ed));
+      float fd = filmDist(q);
+      vec3 c0 = fd > 0. ? vec3(.965, 1., .975) : vec3(2.7, 2.75, 2.85);
+      c0 *= 1. - .3 * exp(-fd * fd / .02) + .08 * exp(-(fd - .35) * (fd - .35) / .02);
+      float m = 1.;
+      for (int i = 0; i < 3; i++) {
+        vec4 b = uBub[i];
+        if (b.z <= 0.) continue;
+        float db = length(p - b.xy) - b.z;
+        // 膜鼓起一个小包：边上一圈淡淡的暗线，里面一侧亮一侧暗（膜面斜了，折过来的光偏了一点）
+        vec2 bq = (p - b.xy) / b.z;
+        float inside = smoothstep(.02, -.25, db);
+        m *= 1. + b.w * (inside * (.025 + .05 * dot(bq, normalize(vec2(-.6, .8)))) - .16 * exp(-db * db / .02) + .07 * exp(-(db + .25) * (db + .25) / .015));
+      }
+      if (uCrease.x != uCrease.z) {
+        vec2 a = uCrease.xy, e = uCrease.zw - a;
+        float t = clamp(dot(p - a, e) / dot(e, e), 0., 1.), L = length(e);
+        float sd = (e.x * (p.y - a.y) - e.y * (p.x - a.x)) / L;
+        float fade = sin(t * PI);
+        m *= 1. + .09 * fade * (exp(-(sd - .22) * (sd - .22) / .03) - exp(-(sd + .22) * (sd + .22) / .03));
+      }
+      return c0 * (fall + grain) * m;
+    }
+    // 桌面：深色胡桃木，木纹顺着桌子；左上来的室内光
+    vec3 deskWood(vec2 p) {
+      vec2 q = vec2(p.x * .996 + p.y * .09, p.y - p.x * .09);
+      float w = fbm(vec2(q.x * .011, q.y * .32));
+      float rings = sin((q.y + w * 16.) * .95 + fbm(q * vec2(.004, .06)) * 7.);
+      float streak = vnoise(vec2(q.x * .045, q.y * 2.6)) * .6 + vnoise(vec2(q.x * .02, q.y * 7.)) * .4;
+      float pore = smoothstep(.72, 1., vnoise(vec2(q.x * .9, q.y * 16.)));
+      vec3 c = mix(vec3(.042, .027, .017), vec3(.088, .057, .034), .5 + .5 * rings);
+      c *= .82 + .36 * streak;
+      c *= 1. - .4 * pore;
+      return c * (.85 + .3 * smoothstep(260., -120., p.x - p.y * .6));
+    }
+    // 顶上那盏柔光箱的反射：r 是反射方向
+    float glare(vec3 r, float rough) {
+      vec2 q = r.xy / max(r.z, .05) - uGl.xy;
+      vec2 e = max(abs(q) - uGl.zw, 0.);
+      return uGlI * exp(-dot(e, e) / (rough * rough + .0004)) * smoothstep(0., .1, r.z);
+    }
+    vec3 viewDir(vec2 p) { return normalize(vec3(p - uView.xy * vec2(1., 1.) - vec2(0., -40.), -900.)); }
+    // 灯箱外面：一圈拉丝铝外框（外沿倒圆、内沿被发光面照亮），再往外是胡桃木桌面，贴着灯箱的地方压出一圈暗
+    vec3 surround(vec2 p) {
+      vec2 q = pLocal(p), h = uPanel.zw;
+      float e = sdBox(q, h + 9., 9.);
+      float cr = cos(uPanelR), sr = sin(uPanelR);
+      if (e < 0.) {
+        float d = -e, ip = sdBox(q, h, 1.);
+        vec2 k = vec2(.05, 0.);
+        vec2 g = normalize(vec2(sdBox(q + k, h + 9., 9.) - sdBox(q - k, h + 9., 9.), sdBox(q + k.yx, h + 9., 9.) - sdBox(q - k.yx, h + 9., 9.)) + 1e-6);
+        float rim = smoothstep(3., 0., d), lip = smoothstep(1.4, 0., ip);
+        vec2 gw = vec2(cr * g.x - sr * g.y, sr * g.x + cr * g.y);
+        vec3 n = normalize(vec3(gw * (rim * 1.8 - lip * .9), 1.));
+        vec2 tg = vec2(-g.y, g.x);
+        float brush = vnoise(vec2(dot(q, tg) * 2.5, dot(q, g) * 70.)) * .5 + vnoise(vec2(dot(q, tg) * .35, dot(q, g) * 190.)) * .5;
+        vec3 alb = vec3(.32, .325, .33) * (.86 + .28 * brush);
+        vec3 r = reflect(viewDir(p), n);
+        vec3 L = alb * (.08 + .42 * max(dot(n, normalize(vec3(-.4, .5, .77))), 0.)) + alb * glare(r, .2) * .9;
+        L += vec3(.9, .91, .93) * lip * .55;
+        L *= 1. - .35 * smoothstep(1.2, 0., d) * max(dot(gw, normalize(vec2(.55, -.6))), 0.);
+        return L;
+      }
+      vec3 L = deskWood(p) * uDesk;
+      L *= mix(.45, 1., smoothstep(0., 7., e));
+      L += vec3(.035, .03, .026) * exp(-e / 4.) * uDesk;
+      return L;
+    }
+    vec3 tonemap(vec3 c, vec2 fc) {
+      c *= uExp;
+      c = (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
+      c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+      return c + (hash12(fc + uSeed) - .5) / 255.;
+    }
+    `;
+    // 全屏：桌面、灯箱边框、灯箱面、空着的检偏区
+    const FS_BG = GLSL_HEAD + GLSL_COMMON + `
+    in vec2 vP;
+    out vec4 oC;
+    void main() {
+      vec2 p = vP;
+      vec3 L;
+      float a = anaMask(p);
+      if (inPanel(p)) {
+        L = panelLight(p);
+        if (a > .5) {
+          L *= onFilm(p) ? optics(vec2(0.), uAng, .86) : vec3(.43);
+          L *= vec3(.97, .99, .96);
+        }
+      } else {
+        L = surround(p);
+        if (a > .5) L *= .45;
+      }
+      if (a > .5) {
+        vec3 r = reflect(viewDir(p), vec3(0, 0, 1));
+        L += vec3(.92, .94, 1.) * glare(r, .04) * uFG;            // 检偏膜面上映着顶上的柔光箱
+      }
+      oC = vec4(tonemap(L, gl_FragCoord.xy), 1.);
+    }`;
+    const VS_QUAD = `#version 300 es
+    uniform vec4 uBox, uView;
+    out vec2 vP;
+    void main() {
+      vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+      vP = mix(uBox.xy, uBox.zw, c);
+      gl_Position = vec4((vP - uView.xy) / uView.zw, 0., 1.);
+    }`;
+    // 透明试件共用的着色：边缘是注塑的圆角（光被折走，发暗，迎光的一边有高光），
+    // 表面的墨（黑）、刻字和划痕（散射，正交下发白）、指纹；然后按检偏片算颜色
+    const GLSL_SPECIMEN = `
+    uniform sampler2D uInk;
+    uniform vec4 uInkR;            // 局部坐标 → 墨水贴图：x0, y0, 1/宽, 1/高
+    uniform float uT;              // 厚度
+    uniform vec3 uTint;
+    vec3 specimen(vec2 p, vec2 lp, vec2 rv, float d, vec2 gd) {
+      bool lit = inPanel(p);
+      vec3 L = lit ? panelLight(p) : surround(p) * .92;
+      float a = anaMask(p);
+      bool film = lit && onFilm(p);
+      // 注塑件的边：圆角加拔模斜度，背光穿过时被折走、全反射，透明件就靠这一圈有宽度的暗边显形。
+      // 暗边宽度随厚度，从外往里由深到浅，紧挨着里面一线被挤过来的亮；迎着室内光的一侧亮一点，背着的一侧暗一点
+      float w = uT * .55 + .35, u = clamp(d / w, 0., 1.);
+      float sl = 1. - smoothstep(0., 1., u);                      // 斜面坡度，外沿最陡
+      vec3 n = normalize(vec3(gd * sl * .95, sqrt(max(1. - sl * sl * .9, .0004))));
+      float side = dot(gd, normalize(vec2(-.6, .8)));
+      float edge = mix(.1, 1., smoothstep(.06, .92, u)) * (1. + .16 * side * (1. - u));
+      edge += .26 * exp(-(u - .8) * (u - .8) / .006) + .06 * exp(-(u - .45) * (u - .45) / .01);
+      vec3 disp = mix(vec3(1.), side > 0. ? vec3(1.05, 1., .94) : vec3(.94, 1., 1.06), .5 * (1. - u) * u * 4.);   // 斜面上一点点色散
+      vec4 ink = texture(uInk, (lp - uInkR.xy) * uInkR.zw);
+      float black = ink.r, frost = ink.g, print = ink.b;
+      vec3 T = a > .5 ? (film ? optics(rv, uAng, .86) : vec3(.43)) * vec3(.97, .99, .96) : vec3(1.);
+      float wav = 1. + .018 * (vnoise(lp * .35 + 7.) - .5) + .01 * (vnoise(lp * 1.3) - .5);   // 注塑面微微不平，透过去的光有一点起伏
+      if (!lit) edge = 1. + 1.4 * (1. - u) * (1. - u);              // 压在桌面上：没有背光，边沿反而反出室内光
+      L = L * uTint * .88 * edge * disp * wav * T;
+      // 散射：刻字、划痕、指纹油把光打散——背光下是细细的暗线，正交下反而透出一点白
+      if (a > .5) L += (lit ? panelLight(p) : vec3(.05)) * (frost * 2.2 + print * .25 + sl * sl * .06) * .16;
+      else if (lit) L *= 1. - min(frost * 3.2 + print * .1, .7);
+      else L += vec3(.03) * (frost * 2. + print * .4);
+      L *= 1. - black * .94;
+      // 顶上柔光箱在塑料面和斜面上的反射
+      vec3 r = reflect(viewDir(p), n);
+      float sp = glare(r, .05 + .12 * sl) * (.022 + .45 * sl * sl);
+      L += vec3(.95, .97, 1.) * sp * (a > .5 ? .5 : 1.);
+      if (a > .5) L += vec3(.92, .94, 1.) * glare(reflect(viewDir(p), vec3(0, 0, 1)), .04) * uFG;
+      return L;
+    }
+    `;
+    const VS_MESH = `#version 300 es
+    in vec2 aP, aL, aB;
+    in float aD;
+    uniform vec4 uView;
+    out vec2 vP, vL, vB;
+    out float vD;
+    void main() { vP = aP; vL = aL; vB = aB; vD = aD; gl_Position = vec4((aP - uView.xy) / uView.zw, 0., 1.); }`;
+    const FS_MESH = GLSL_HEAD + GLSL_COMMON + GLSL_SPECIMEN + `
+    in vec2 vP, vL, vB;
+    in float vD;
+    out vec4 oC;
+    void main() {
+      vec2 g = vec2(dFdx(vD), dFdy(vD));
+      vec2 gw = vec2(dFdx(vP.x), dFdy(vP.y));
+      vec2 gd = length(g) > 1e-6 ? normalize(g / gw) : vec2(0.);
+      vec3 L = specimen(vP, vL, vB, vD, -gd);
+      oC = vec4(tonemap(L, gl_FragCoord.xy), 1.);
+    }`;
+    // 解析出来的试件：0 对压圆盘（两点集中力的经典解，接触处按有限宽度抹开），1 石英楔（光程差沿长度线性增加）
+    const FS_ANA = GLSL_HEAD + GLSL_COMMON + GLSL_SPECIMEN + `
+    in vec2 vP;
+    out vec4 oC;
+    uniform int uKind;
+    uniform vec4 uS;               // 圆盘：圆心 x, y，半径 R，载荷 P（牛）；石英楔：中心 x, y，半长，半宽
+    uniform vec4 uS2;              // 圆盘：k（纳米/(兆帕·毫米)）、接触抹开宽度、转角、起偏角；石英楔：最大光程差（纳米）、—、转角、起偏角
+    void main() {
+      vec2 p = vP, q = p - uS.xy;
+      float cr = cos(uS2.z), sr = sin(uS2.z);
+      vec2 lp = vec2(cr * q.x + sr * q.y, -sr * q.x + cr * q.y);
+      vec2 rv; float d;
+      if (uKind == 0) {
+        float R = uS.z; d = R - length(lp);
+        if (d < -uPx) discard;
+        // 圆盘对压（Frocht）：σ 由上下两个集中力的 Flamant 解叠加，再加均匀拉应力 2P/(πDt) 抵消边界上的法向力
+        float a = uS2.y, Pt = uS.w / uT, D = 2. * R;
+        vec2 c1 = vec2(0., R + a), c2 = vec2(0., -R - a);
+        vec2 r1 = lp - c1, r2 = lp - c2;
+        float q1 = dot(r1, r1), q2 = dot(r2, r2);
+        float k1 = -2. * Pt / PI / (q1 * q1), k2 = -2. * Pt / PI / (q2 * q2);
+        // 集中力沿 -y 压在 c1、沿 +y 压在 c2：σ_ij = -2P/(π) · r_y r_i r_j / r⁴
+        float sxx = k1 * (-r1.y) * r1.x * r1.x + k2 * (r2.y) * r2.x * r2.x;
+        float syy = k1 * (-r1.y) * r1.y * r1.y + k2 * (r2.y) * r2.y * r2.y;
+        float sxy = k1 * (-r1.y) * r1.x * r1.y + k2 * (r2.y) * r2.x * r2.y;
+        float s0 = 2. * Pt / (PI * D);
+        sxx += s0; syy += s0;
+        // 局部 → 世界：应力张量按转角转回去
+        float c2r = cos(2. * (uS2.z - uS2.w)), s2r = sin(2. * (uS2.z - uS2.w));
+        float dd = sxx - syy, tt = 2. * sxy;
+        rv = uS2.x * vec2(dd * c2r - tt * s2r, dd * s2r + tt * c2r) * uT;
+        float lq = length(lp); vec2 gd = lq > 1e-4 ? lp / lq : vec2(0.);
+        vec3 L = specimen(p, lp, rv, max(d, 0.), vec2(cr * gd.x - sr * gd.y, sr * gd.x + cr * gd.y));
+        float cov = clamp(d / uPx + .5, 0., 1.);
+        oC = vec4(tonemap(L, gl_FragCoord.xy), cov);
+      } else {
+        vec2 h = uS.zw;
+        float sd = sdBox(lp, h, .6); d = -sd;
+        if (sd > uPx) discard;
+        float t = clamp((lp.x + h.x) / (2. * h.x), 0., 1.);
+        rv = uS2.x * t * vec2(cos(2. * (uS2.z - uS2.w)), sin(2. * (uS2.z - uS2.w)));   // 快轴顺着楔长，和起偏片成 45°
+        vec2 e = vec2(1e-3, 0.);
+        vec2 gd = normalize(vec2(sdBox(lp + e.xy, h, .6) - sdBox(lp - e.xy, h, .6), sdBox(lp + e.yx, h, .6) - sdBox(lp - e.yx, h, .6)) + 1e-6);
+        float cs = cr, sn = sr;
+        vec3 L = specimen(p, lp, rv, max(d, 0.), vec2(cs * gd.x - sn * gd.y, sn * gd.x + cs * gd.y));
+        float cov = clamp(d / uPx + .5, 0., 1.);
+        oC = vec4(tonemap(L, gl_FragCoord.xy), cov);
+      }
+    }`;
+    // 不透明的零件：夹具的铝框、钢压头、滚花螺钉、销子；还有捏着试件的手指（背光下只是一团虚的影子）
+    const FS_METAL = GLSL_HEAD + GLSL_COMMON + `
+    in vec2 vP;
+    out vec4 oC;
+    uniform int uKind;             // 0 圆角方块，1 圆柱销（俯看是圆），2 滚花旋钮（轴沿局部 y），3 螺杆，4 手指影子
+    uniform int uMat;              // 0 喷砂铝，1 黑色阳极氧化，2 亮钢，3 黑塑料
+    uniform vec4 uC;               // 中心 x, y，转角，圆角半径
+    uniform vec4 uH;               // 半宽、半高、倒角宽、相位
+    mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+    float sdf(vec2 q) { return uKind == 1 ? length(q) - uH.x : sdBox(q, uH.xy, uC.w); }
+    void main() {
+      vec2 p = vP, q = rot(-uC.z) * (p - uC.xy);
+      if (uKind == 4) {
+        // 手指：一段胶囊，指尖朝 +x；离灯箱有一两厘米高，背光里是一团虚的暗影
+        float h = uH.x, r = uH.y, blur = uH.z;
+        vec2 qq = q - vec2(clamp(q.x, -h, h), 0.);
+        float sd = length(qq) - r;
+        float al = (1. - smoothstep(-blur, blur, sd)) * uH.w;
+        oC = vec4(0., 0., 0., al);
+        return;
+      }
+      float sd = sdf(q);
+      if (sd > uPx) discard;
+      float cov = clamp(-sd / uPx + .5, 0., 1.);
+      vec2 e = vec2(.03, 0.);
+      vec2 g = normalize(vec2(sdf(q + e) - sdf(q - e), sdf(q + e.yx) - sdf(q - e.yx)) + 1e-6);
+      float bv = uH.z, u = clamp(1. + sd / bv, 0., 1.);
+      float sl = sqrt(max(1. - (1. - u) * (1. - u), 0.)) * .92;
+      vec3 n = vec3(g * sl, sqrt(max(1. - sl * sl, .0004)));
+      vec3 alb; float rough, f0, brush = 0.;
+      if (uKind == 2) {
+        // 滚花旋钮：圆柱面（轴沿 y），表面一道道直纹
+        float cx = clamp(q.x / uH.x, -.98, .98), an = asin(cx);
+        float ph = fract(an * 36. / TAU + uH.w), tri = abs(ph - .5) * 2. - .5;
+        float ta = an + tri * .5;
+        n = normalize(vec3(sin(ta), 0., cos(ta)));
+        if (abs(q.y) > uH.y - .9) n = normalize(vec3(n.x, sign(q.y) * .7, n.z));   // 两头倒角
+      } else if (uKind == 3) {
+        // 螺杆：圆柱面，螺纹是斜着的细纹
+        float cx = clamp(q.x / uH.x, -.98, .98);
+        float ph = fract((q.y + q.x * .18) / 1.0 + uH.w);
+        float tri = abs(ph - .5) * 2. - .5;
+        n = normalize(vec3(cx, tri * 1.1, sqrt(1. - cx * cx)));
+      }
+      // 内六角螺钉头：中间一个六角孔，孔里是黑的
+      float hole = 0.;
+      if (uKind == 1 && uH.w > 0.) {
+        vec2 hq = rot(uH.w) * q; hq = abs(hq);
+        float hx = max(hq.x * .866 + hq.y * .5, hq.y) - uH.x * .42;
+        hole = smoothstep(uPx, -uPx, hx);
+      }
+      if (uMat == 0) { alb = vec3(.36, .37, .38); rough = .42; f0 = .5; brush = 1.; }
+      else if (uMat == 1) { alb = vec3(.035, .036, .04); rough = .28; f0 = .05; }
+      else if (uMat == 2) { alb = vec3(.55, .56, .57); rough = .12; f0 = .8; }
+      else if (uMat == 4) { alb = vec3(.62, .61, .58); rough = .6; f0 = .03; }
+      else { alb = vec3(.02, .02, .022); rough = .3; f0 = .045; }
+      float gr = vnoise(q * 9.) * .4 + vnoise(q * 31. + 7.) * .3 + hash12(floor(p / max(uPx, .02))) * .3;
+      alb *= .86 + .28 * gr * (brush > 0. ? 1. : .35);
+      vec3 N = vec3(rot(uC.z) * n.xy, n.z);
+      vec3 Lk = normalize(vec3(-.4, .5, .77));
+      vec3 V = viewDir(p);
+      vec3 r = reflect(V, N);
+      vec3 L = alb * (.16 + .55 * max(dot(N, Lk), 0.)) * (1. - f0 * .6);
+      L += mix(vec3(.04), alb * 1.6 + .04, f0) * glare(r, rough) * .9;
+      L += mix(vec3(.04), alb + .02, f0) * .35 * smoothstep(.1, .9, sl) * max(-dot(N.xy, normalize(vec2(-.4, .5))), 0.) * 0.;
+      // 侧面朝下，被灯箱照到一圈暖亮的边
+      L += vec3(.5) * smoothstep(.55, .95, sl) * (uMat == 1 || uMat == 3 ? .25 : .6) * f0;
+      L *= 1. - hole * .9;
+      if (anaMask(p) > .5) L *= vec3(.44, .45, .43);
+      oC = vec4(tonemap(L, gl_FragCoord.xy), cov);
+    }`;
+    // 检偏片的黑色铝环：顶面车出来的同心纹、刻度填白漆，外圈滚花，内沿倒角；旁边一块固定的指针块
+    const FS_RING = GLSL_HEAD + GLSL_COMMON + `
+    in vec2 vP;
+    out vec4 oC;
+    uniform vec4 uR;               // 圆心 x, y，内半径，外半径
+    uniform float uRA;             // 环转到的角度
+    uniform sampler2D uRT;         // 刻度贴图（环不转时的样子，覆盖 [-外半径, 外半径]²）
+    uniform vec2 uTab;             // 指针块所在的方位角、离外圈多远
+    void main() {
+      vec2 p = vP, q = p - uR.xy;
+      float r = length(q), ri = uR.z, ro = uR.w;
+      vec3 Lk = normalize(vec3(-.4, .5, .77));
+      vec3 V = viewDir(p);
+      // 指针块
+      vec2 td = vec2(cos(uTab.x), sin(uTab.x)), tn = vec2(-td.y, td.x);
+      vec2 tq = vec2(dot(q, tn), dot(q, td) - (ro + uTab.y + 4.));
+      float tsd = sdBox(tq, vec2(6., 4.2), 1.3);
+      if (tsd < uPx && (r > ro - .2)) {
+        float cov = clamp(-tsd / uPx + .5, 0., 1.);
+        vec2 e = vec2(.03, 0.);
+        vec2 g = normalize(vec2(sdBox(tq + e, vec2(6., 4.2), 1.3) - sdBox(tq - e, vec2(6., 4.2), 1.3), sdBox(tq + e.yx, vec2(6., 4.2), 1.3) - sdBox(tq - e.yx, vec2(6., 4.2), 1.3)));
+        float u = clamp(1. + tsd / .9, 0., 1.), sl = sqrt(max(1. - (1. - u) * (1. - u), 0.)) * .9;
+        vec2 gw = g.x * tn + g.y * td;
+        vec3 N = normalize(vec3(gw * sl, sqrt(1. - sl * sl)));
+        vec3 alb = vec3(.03, .031, .034) * (.9 + .2 * vnoise(tq * 12.));
+        vec3 L = alb * (.16 + .55 * max(dot(N, Lk), 0.)) + vec3(.05) * glare(reflect(V, N), .25);
+        // 白漆三角，尖朝环
+        vec2 t3 = tq - vec2(0., -1.4);
+        float tri = max(abs(t3.x) * 1.55 + t3.y * .9 - 1.6, -t3.y - 1.8);
+        L = mix(L, vec3(.62, .6, .56), smoothstep(uPx, -uPx, tri));
+        oC = vec4(tonemap(L, gl_FragCoord.xy), cov);
+        return;
+      }
+      if (r < ri - uPx || r > ro + uPx) discard;
+      float cov = clamp(min(r - ri, ro - r) / uPx + .5, 0., 1.);
+      vec2 rd = q / r, tg = vec2(-rd.y, rd.x);
+      vec3 N = vec3(0., 0., 1.);
+      vec3 alb = vec3(.028, .029, .032);
+      float kn = 0.;
+      float ib = clamp(1. - (r - ri) / 1.1, 0., 1.);             // 内沿倒角
+      float ob = clamp(1. - (ro - r) / .7, 0., 1.);              // 外沿圆角
+      if (ro - r < 2.6) {
+        // 滚花：沿圆周一道道棱
+        float ph = fract(atan(q.y, q.x) / TAU * floor(TAU * ro / .95));
+        float tri = abs(ph - .5) * 2. - .5;
+        kn = smoothstep(2.6, 2.1, ro - r);
+        N = normalize(vec3(tg * tri * 1.2 * kn, 1.));
+      }
+      N = normalize(vec3(N.xy - rd * ib * .9 + rd * ob * 1.2, N.z));
+      // 车削纹：沿切向的各向异性高光，顶光照出两瓣
+      vec3 H = normalize(Lk + vec3(0., 0., 1.));
+      float th = dot(vec3(tg, 0.), H);
+      float aniso = pow(max(1. - th * th, 0.), 30.) * (1. - kn);
+      float grain = vnoise(vec2(r * 40., atan(q.y, q.x) * 3.)) * .5 + .5;
+      vec3 L = alb * (.18 + .5 * max(dot(N, Lk), 0.)) * (.85 + .3 * grain);
+      L += vec3(.11, .115, .125) * aniso * (.6 + .6 * grain);
+      L += vec3(.06) * glare(reflect(V, N), .2 + .2 * kn) * 1.2;
+      L += vec3(.16) * ib * max(dot(-rd, normalize(vec2(-.4, .5))), 0.) * .8;
+      // 刻度和数字：填白漆的刻线
+      float ca = cos(-uRA), sa = sin(-uRA);
+      vec2 tq2 = vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
+      float ink = texture(uRT, tq2 / (2. * ro) + .5).r;
+      L = mix(L, vec3(.58, .57, .54) * (.9 + .15 * grain), ink * .95);
+      oC = vec4(tonemap(L, gl_FragCoord.xy), cov);
+    }`;
+    // ---------- 一件透明试件：网格、有限元、残余应力、墨水贴图 ----------
+    // o: x, y, rot（世界坐标里摆在哪）、h 网格尺寸、t 厚度、C 应力光学系数（纳米 /(兆帕·毫米)）、E、nu、
+    //    gate 浇口（局部坐标）、shrink 收缩不均的程度、orient 取向双折射（纳米）、ink(ctx) 画墨水、seed
+    function Specimen(shape, o) {
+      const mesh = meshShape(shape, o.h);
+      const fem = Fem(mesh, o.E || 3200, o.nu || .35, o.t);
+      const n = mesh.x.length / 2, m = mesh.tri.length / 3;
+      const cr = Math.cos(o.rot || 0), sr = Math.sin(o.rot || 0);
+      const P = new Float32Array(2 * n), Lc = new Float32Array(2 * n), Dd = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = mesh.x[2 * i], y = mesh.x[2 * i + 1];
+        Lc[2 * i] = x; Lc[2 * i + 1] = y;
+        P[2 * i] = o.x + cr * x - sr * y; P[2 * i + 1] = o.y + sr * x + cr * y;
+        Dd[i] = mesh.bnd[i] ? 0 : distShape(shape, x, y);
+      }
+      const kt = o.C * o.t;
+      const c2 = Math.cos(2 * ((o.rot || 0) - POL)), s2 = Math.sin(2 * ((o.rot || 0) - POL));
+      // 节点应力（局部）→ 双折射向量（相对起偏片）
+      const toBir = (S, out, add) => {
+        for (let i = 0; i < n; i++) {
+          const dd = (S[3 * i] - S[3 * i + 1]) * kt, tt = 2 * S[3 * i + 2] * kt;
+          const a = dd * c2 - tt * s2, b = dd * s2 + tt * c2;
+          if (add) { out[2 * i] = add[2 * i] + a; out[2 * i + 1] = add[2 * i + 1] + b; } else { out[2 * i] = a; out[2 * i + 1] = b; }
+        }
+        return out;
+      };
+      // 残余：内部比表皮多收缩一点（浇口附近更多），再加上熔体流过时冻住的取向（顺着离开浇口的方向）
+      const res = new Float32Array(2 * n);
+      if (o.shrink || o.orient) {
+        const g = o.gate || [0, 0];
+        if (o.shrink) {
+          const e0 = new Float64Array(m);
+          for (let e = 0; e < m; e++) {
+            let gx = 0, gy = 0, gd = 0;
+            for (let k = 0; k < 3; k++) { const v = mesh.tri[3 * e + k]; gx += mesh.x[2 * v] / 3; gy += mesh.x[2 * v + 1] / 3; gd += Dd[v] / 3; }
+            const r = Math.hypot(gx - g[0], gy - g[1]);
+            e0[e] = -o.shrink * ((1 - Math.exp(-gd / 1.4)) * .7 + 1.1 * Math.exp(-r * r / 160));
+          }
+          toBir(fem.stress(null, e0), res);
+        }
+        if (o.orient) {
+          let seed = o.seed || 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+          const ph = [rnd() * 6, rnd() * 6, rnd() * 6];
+          const dmax = o.dmax || 3;
+          for (let i = 0; i < n; i++) {
+            const x = Lc[2 * i] - g[0], y = Lc[2 * i + 1] - g[1], r = Math.hypot(x, y) + 1e-6;
+            const wall = 1 - clamp(Dd[i] / dmax, 0, 1);
+            // 熔体一层层推过去留下的流动前沿：离浇口每隔十来毫米一道，前沿本身弯弯的
+            const flow = .5 + .5 * Math.sin(r * (o.band || .45) + (o.warp ?? 1.3) * Math.sin(Lc[2 * i + 1] * .35 + ph[1]) + ph[0]) * (.75 + .25 * Math.cos(r * .09 + ph[2]));
+            const mag = o.orient * (.25 + .75 * Math.exp(-r / (o.glen || 60))) * (.4 + .6 * wall * wall) * flow;
+            const th = Math.atan2(y, x) + (o.rot || 0) - POL;
+            res[2 * i] += mag * Math.cos(2 * th); res[2 * i + 1] += mag * Math.sin(2 * th);
+          }
+        }
+      }
+      const bir = Float32Array.from(res);
+      const bnodes = []; for (let i = 0; i < n; i++) if (mesh.bnd[i]) bnodes.push(i);
+      const local = (x, y) => { const dx = x - o.x, dy = y - o.y; return [cr * dx + sr * dy, -sr * dx + cr * dy]; };
+      const sp = {
+        shape, o, mesh, fem, n, P, Lc, Dd, bir, res, dirty: true, load: 0, contacts: null,
+        contains: (x, y) => { const [lx, ly] = local(x, y); return inShape(shape, lx, ly); },
+        local,
+        world: (x, y) => [o.x + cr * x - sr * y, o.y + sr * x + cr * y],
+        // 一对捏力：从 (x, y) 顺着 (dx, dy) 往前找出口、往后找入口，手指和拇指各按在一头，力 F 牛
+        pinch(x, y, dx, dy, F) {
+          const [lx, ly] = local(x, y);
+          let ux = cr * dx + sr * dy, uy = -sr * dx + cr * dy; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+          const hs = rayHits(shape, lx, ly, ux, uy);
+          let sb = -Infinity, sf = Infinity;
+          for (const s of hs) { if (s <= 0 && s > sb) sb = s; if (s > 0 && s < sf) sf = s; }
+          if (!isFinite(sb) || !isFinite(sf)) return false;
+          const A = [lx + ux * sb, ly + uy * sb], B = [lx + ux * sf, ly + uy * sf];
+          const f = new Float64Array(2 * n);
+          const put = (px, py, fx, fy) => {
+            let ws = 0; const w = [];
+            for (const i of bnodes) { const d = Math.hypot(Lc[2 * i] - px, Lc[2 * i + 1] - py); if (d < 7) { const q = Math.exp(-((d / 2.4) ** 2)); w.push(i, q); ws += q; } }
+            for (let j = 0; j < w.length; j += 2) { f[2 * w[j]] += fx * w[j + 1] / ws; f[2 * w[j] + 1] += fy * w[j + 1] / ws; }
+          };
+          put(A[0], A[1], ux * F, uy * F); put(B[0], B[1], -ux * F, -uy * F);
+          toBir(fem.stress(f), bir, res);
+          this.dirty = true; this.load = F;
+          this.contacts = [sp.world(A[0], A[1]), sp.world(B[0], B[1]), [cr * ux - sr * uy, sr * ux + cr * uy]];
+          return true;
+        },
+        // 任意几处节点力（局部坐标）：[[x, y, fx, fy], …]，力会按附近的边界点抹开
+        forces(list) {
+          const f = new Float64Array(2 * n);
+          for (const [px, py, fx, fy, rad = 2.4] of list) {
+            let ws = 0; const w = [];
+            for (const i of bnodes) { const d = Math.hypot(Lc[2 * i] - px, Lc[2 * i + 1] - py); if (d < rad * 3) { const q = Math.exp(-((d / rad) ** 2)); w.push(i, q); ws += q; } }
+            for (let j = 0; j < w.length; j += 2) { f[2 * w[j]] += fx * w[j + 1] / ws; f[2 * w[j] + 1] += fy * w[j + 1] / ws; }
+          }
+          toBir(fem.stress(f), bir, res);
+          this.dirty = true;
+        },
+        relax() { bir.set(res); this.dirty = true; this.load = 0; this.contacts = null; },
+        gl: null,
+      };
+      // 墨水贴图：r 黑墨，g 刻字/划痕（散射），b 指纹油
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < shape.outer.length; i += 2) { x0 = Math.min(x0, shape.outer[i]); x1 = Math.max(x1, shape.outer[i]); y0 = Math.min(y0, shape.outer[i + 1]); y1 = Math.max(y1, shape.outer[i + 1]); }
+      x0 -= 1; y0 -= 1; x1 += 1; y1 += 1;
+      sp.inkBox = [x0, y0, x1 - x0, y1 - y0];
+      return sp;
+    }
+    function inkCanvas(sp) {
+      const [x0, y0, w, h] = sp.inkBox, o = sp.o;
+      const s = Math.min(o.inkRes || 14, 2048 / Math.max(w, h));
+      const cv = document.createElement('canvas');
+      cv.width = Math.ceil(w * s); cv.height = Math.ceil(h * s);
+      const c = cv.getContext('2d');
+      c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
+      c.setTransform(s, 0, 0, -s, -x0 * s, (y0 + h) * s);
+      c.globalCompositeOperation = 'lighter';
+      c.lineCap = 'round';
+      // 字要正着写：局部坐标里在 (x, y) 处、转 a 写一段字
+      c.text = (str, x, y, a, size, col, weight = 500) => {
+        c.save(); c.translate(x, y); c.rotate(a); c.scale(1, -1);
+        c.font = `${weight} ${size}px "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(str, 0, 0); c.restore();
+      };
+      if (o.ink) o.ink(c);
+      // 划痕和指纹：跟形状裁在一起，划痕又细又淡
+      c.save();
+      c.beginPath();
+      for (const r of [sp.shape.outer, ...sp.shape.holes]) { c.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) c.lineTo(r[i], r[i + 1]); c.closePath(); }
+      c.clip('evenodd');
+      let seed = (o.seed || 3) * 7919 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const nS = Math.round(w * h / 700) + 3;
+      for (let i = 0; i < nS; i++) {
+        const x = x0 + rnd() * w, y = y0 + rnd() * h, a = rnd() * TAU, L = 4 + rnd() * rnd() * 40, bend = (rnd() - .5) * .3;
+        c.strokeStyle = `rgba(0,255,0,${(.025 + rnd() * .07).toFixed(3)})`; c.lineWidth = .05 + rnd() * .06;
+        c.beginPath(); c.moveTo(x, y);
+        c.quadraticCurveTo(x + Math.cos(a + bend) * L / 2, y + Math.sin(a + bend) * L / 2, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke();
+      }
+      // 一团细碎的发丝划痕
+      const hx = x0 + w * (.3 + rnd() * .4), hy = y0 + h * (.3 + rnd() * .4);
+      for (let i = 0; i < 26; i++) {
+        const x = hx + (rnd() - .5) * 12, y = hy + (rnd() - .5) * 8, a = .4 + (rnd() - .5) * .5, L = 1 + rnd() * 5;
+        c.strokeStyle = `rgba(0,255,0,${(.025 + rnd() * .05).toFixed(3)})`; c.lineWidth = .04;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke();
+      }
+      if (o.print) {
+        const [px, py, pa] = o.print;
+        c.save(); c.translate(px, py); c.rotate(pa);
+        for (let k = 0; k < 26; k++) {
+          const rx = 1.2 + k * .46, ry = .9 + k * .34;
+          c.strokeStyle = `rgba(0,0,255,${(.5 * (1 - k / 30)).toFixed(3)})`; c.lineWidth = .17;
+          const g0 = rnd() * TAU, g1 = g0 + TAU * (.55 + rnd() * .35);
+          c.beginPath(); c.ellipse(0, k * .05, rx, ry, 0, g0, g1); c.stroke();
+        }
+        c.restore();
+      }
+      c.restore();
+      return { cv, box: [x0, y0, 1 / w, 1 / h] };
+    }
+
+    // ---------- 共用的一块 WebGL 画布 ----------
+    let gl = null, progs = null, ready = false, compiling = null;
+    const canvas = document.createElement('canvas');
+    function initGL() {
+      if (gl) return gl;
+      gl = canvas.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: false });
+      if (!gl) return null;
+      const ext = gl.getExtension('KHR_parallel_shader_compile');
+      const mk = (vs, fs) => {
+        const p = gl.createProgram();
+        for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); gl.attachShader(p, sh); }
+        gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aL'); gl.bindAttribLocation(p, 2, 'aD'); gl.bindAttribLocation(p, 3, 'aB');
+        gl.linkProgram(p);
+        return p;
+      };
+      const list = { bg: mk(VS_QUAD, FS_BG), mesh: mk(VS_MESH, FS_MESH), ana: mk(VS_QUAD, FS_ANA), metal: mk(VS_QUAD, FS_METAL), ring: mk(VS_QUAD, FS_RING) };
+      compiling = { list, ext };
+      return gl;
+    }
+    function checkReady() {
+      if (ready) return true;
+      if (!initGL()) return false;
+      const { list, ext } = compiling;
+      if (ext && !Object.values(list).every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) return false;
+      progs = {};
+      for (const [k, p] of Object.entries(list)) {
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          const shs = gl.getAttachedShaders(p);
+          console.error('光弹：着色器 ' + k + ' 没编译过', gl.getProgramInfoLog(p), shs.map(s => gl.getShaderInfoLog(s)).join('\n'));
+          return false;
+        }
+        const U = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), nm = a.name.replace(/\[0\]$/, ''); U[nm] = gl.getUniformLocation(p, nm); }
+        progs[k] = { p, U };
+      }
+      ready = true;
+      return true;
+    }
+    const texCache = new WeakMap();
+    function tex(src, mips = true) {
+      let t = texCache.get(src);
+      if (t) return t;
+      t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      texCache.set(src, t);
+      return t;
+    }
+    function specGL(sp) {
+      if (sp.gl) return sp.gl;
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const st = new Float32Array(sp.n * 5);
+      for (let i = 0; i < sp.n; i++) { st[5 * i] = sp.P[2 * i]; st[5 * i + 1] = sp.P[2 * i + 1]; st[5 * i + 2] = sp.Lc[2 * i]; st[5 * i + 3] = sp.Lc[2 * i + 1]; st[5 * i + 4] = sp.Dd[i]; }
+      const b0 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, st, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 8);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 20, 16);
+      const b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, sp.bir, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 8, 0);
+      const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(sp.mesh.tri), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      const ink = inkCanvas(sp);
+      sp.gl = { vao, b1, count: sp.mesh.tri.length, ink };
+      sp.dirty = false;
+      return sp.gl;
+    }
+    // 环上的刻度：0 在指针块下面，每 2° 一根短线、10° 长线、30° 一个数
+    const ringTexCache = new Map();
+    function ringTex(ro, ri, tabA) {
+      const key = ro + ',' + ri + ',' + tabA;
+      if (ringTexCache.has(key)) return ringTexCache.get(key);
+      const S = 2048, s = S / (2 * ro), cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const c = cv.getContext('2d');
+      c.fillStyle = '#000'; c.fillRect(0, 0, S, S);
+      c.setTransform(s, 0, 0, -s, S / 2, S / 2);
+      c.strokeStyle = '#f00'; c.fillStyle = '#f00'; c.lineCap = 'butt';
+      const rt = ro - 2.9;
+      for (let v = 0; v < 360; v += 2) {
+        const a = tabA - v * Math.PI / 180, L = v % 30 === 0 ? 3.4 : v % 10 === 0 ? 2.5 : 1.4;
+        c.lineWidth = v % 10 === 0 ? .26 : .17;
+        c.beginPath(); c.moveTo(rt * Math.cos(a), rt * Math.sin(a)); c.lineTo((rt - L) * Math.cos(a), (rt - L) * Math.sin(a)); c.stroke();
+      }
+      for (let v = 0; v < 360; v += 30) {
+        const a = tabA - v * Math.PI / 180, rr = rt - 5.6;
+        c.save(); c.translate(rr * Math.cos(a), rr * Math.sin(a)); c.rotate(a - Math.PI / 2); c.scale(1, -1);
+        c.font = '600 2.5px "Helvetica Neue", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(String(v), 0, 0); c.restore();
+      }
+      ringTexCache.set(key, cv);
+      return cv;
+    }
+
+    // ---------- 画一帧 ----------
+    // sc: cx, cy, mm（每 CSS 像素多少毫米）、panel、film、ana、ang、ring、specs、disks、wedges、prims、fingers、glare、exp
+    function draw(sc, W, H, dpr) {
+      if (!checkReady()) return null;
+      if (canvas.width < W || canvas.height < H) { canvas.width = Math.max(canvas.width, W); canvas.height = Math.max(canvas.height, H); }
+      gl.viewport(0, 0, W, H);
+      gl.disable(gl.DEPTH_TEST);
+      const px = sc.mm / dpr, hw = W * px / 2, hh = H * px / 2;
+      const PB = sc.panel && !Array.isArray(sc.panel) ? sc.panel : null;
+      const film = PB && PB.film || [-1e5, -1e5, 1e5, 1e5];
+      const bub = new Float32Array(12); (sc.bubbles || []).slice(0, 3).forEach((b, i) => bub.set(b, 4 * i));
+      const crease = sc.crease || [0, 0, 0, 0];
+      const ana = sc.ana || [0, 0, 0, 0];
+      const gli = sc.glare || [-.09, .1, .05, .035, 1];
+      const common = U => {
+        gl.uniform4f(U.uView, sc.cx, sc.cy, hw, hh);
+        gl.uniform1f(U.uPx, px);
+        gl.uniform4f(U.uAna, ana[0], ana[1], ana[2], ana[3]);
+        gl.uniform1f(U.uAng, sc.ang ?? Math.PI / 2);
+        gl.uniform4f(U.uPanel, PB ? PB.x : 0, PB ? PB.y : 0, PB ? PB.hx : -1, PB ? PB.hy : -1);
+        gl.uniform1f(U.uPanelR, PB ? PB.rot || 0 : 0);
+        gl.uniform4f(U.uFilm, film[0], film[1], film[2], film[3]);
+        if (U.uBub) gl.uniform4fv(U.uBub, bub);
+        gl.uniform4f(U.uCrease, crease[0], crease[1], crease[2], crease[3]);
+        gl.uniform1f(U.uExp, sc.exp ?? .82);
+        gl.uniform1f(U.uSeed, (sc.seed || 0) % 97);
+        if (U.uW) { gl.uniform4fv(U.uW, SPEC.W); gl.uniform1fv(U.uL, SPEC.L); gl.uniform1i(U.uN, SPEC.N); gl.uniform3f(U.uWhite, SPEC.white[0], SPEC.white[1], SPEC.white[2]); gl.uniform3f(U.uLeak, SPEC.leak[0], SPEC.leak[1], SPEC.leak[2]); }
+        gl.uniform4f(U.uGl, gli[0], gli[1], gli[2], gli[3]);
+        gl.uniform1f(U.uGlI, gli[4] ?? 1);
+        gl.uniform1f(U.uDesk, sc.desk ?? 1);
+        gl.uniform1f(U.uFG, sc.filmGlare ?? .05);
+      };
+      const box = (U, x0, y0, x1, y1) => gl.uniform4f(U.uBox, x0, y0, x1, y1);
+      gl.disable(gl.BLEND);
+      // 1. 底
+      let P = progs.bg; gl.useProgram(P.p); common(P.U);
+      box(P.U, sc.cx - hw, sc.cy - hh, sc.cx + hw, sc.cy + hh);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // 2. 有限元试件
+      P = progs.mesh; gl.useProgram(P.p); common(P.U);
+      gl.activeTexture(gl.TEXTURE0); gl.uniform1i(P.U.uInk, 0);
+      for (const sp of sc.specs || []) {
+        const g = specGL(sp);
+        if (sp.dirty) { gl.bindBuffer(gl.ARRAY_BUFFER, g.b1); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sp.bir); sp.dirty = false; }
+        gl.bindTexture(gl.TEXTURE_2D, tex(g.ink.cv));
+        gl.uniform4f(P.U.uInkR, g.ink.box[0], g.ink.box[1], g.ink.box[2], g.ink.box[3]);
+        gl.uniform1f(P.U.uT, sp.o.t);
+        const tn = sp.o.tint || [1, 1, 1]; gl.uniform3f(P.U.uTint, tn[0], tn[1], tn[2]);
+        gl.bindVertexArray(g.vao);
+        gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
+      }
+      gl.bindVertexArray(null);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      // 3. 解析试件：对压圆盘、石英楔
+      if ((sc.disks && sc.disks.length) || (sc.wedges && sc.wedges.length)) {
+        P = progs.ana; gl.useProgram(P.p); common(P.U);
+        gl.activeTexture(gl.TEXTURE0); gl.uniform1i(P.U.uInk, 0);
+        for (const d of sc.disks || []) {
+          gl.bindTexture(gl.TEXTURE_2D, tex(blankInk(d)));
+          gl.uniform4f(P.U.uInkR, -d.R - 1, -d.R - 1, 1 / (2 * d.R + 2), 1 / (2 * d.R + 2));
+          gl.uniform1i(P.U.uKind, 0); gl.uniform1f(P.U.uT, d.t); gl.uniform3f(P.U.uTint, 1, 1, 1);
+          gl.uniform4f(P.U.uS, d.x, d.y, d.R, d.P); gl.uniform4f(P.U.uS2, d.C, d.a ?? 1.2, d.rot || 0, POL);
+          box(P.U, d.x - d.R - 1, d.y - d.R - 1, d.x + d.R + 1, d.y + d.R + 1);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        for (const w of sc.wedges || []) {
+          gl.bindTexture(gl.TEXTURE_2D, tex(blankInk(w)));
+          gl.uniform4f(P.U.uInkR, -w.hx - 1, -w.hy - 1, 1 / (2 * w.hx + 2), 1 / (2 * w.hy + 2));
+          gl.uniform1i(P.U.uKind, 1); gl.uniform1f(P.U.uT, w.t || 1.5); gl.uniform3f(P.U.uTint, 1, 1, 1);
+          gl.uniform4f(P.U.uS, w.x, w.y, w.hx, w.hy); gl.uniform4f(P.U.uS2, w.d, 0, w.rot || 0, POL);
+          const R = Math.hypot(w.hx, w.hy) + 1;
+          box(P.U, w.x - R, w.y - R, w.x + R, w.y + R);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+      // 4. 不透明零件
+      if (sc.prims && sc.prims.length) {
+        P = progs.metal; gl.useProgram(P.p); common(P.U);
+        for (const m of sc.prims) {
+          gl.uniform1i(P.U.uKind, m.k || 0); gl.uniform1i(P.U.uMat, m.mat || 0);
+          gl.uniform4f(P.U.uC, m.x, m.y, m.rot || 0, m.r || 0);
+          gl.uniform4f(P.U.uH, m.hx, m.hy ?? m.hx, m.bv ?? .8, m.ph || 0);
+          const R = Math.hypot(m.hx, m.hy ?? m.hx) + (m.k === 4 ? (m.bv || 0) * 2 + m.hy : 1);
+          box(P.U, m.x - R, m.y - R, m.x + R, m.y + R);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+      // 5. 检偏环
+      if (sc.ring) {
+        const r = sc.ring;
+        P = progs.ring; gl.useProgram(P.p); common(P.U);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex(ringTex(r.ro, r.ri, r.tab))); gl.uniform1i(P.U.uRT, 0);
+        gl.uniform4f(P.U.uR, r.x, r.y, r.ri, r.ro); gl.uniform1f(P.U.uRA, r.a || 0); gl.uniform2f(P.U.uTab, r.tab, .2);
+        const R = r.ro + 12;
+        box(P.U, r.x - R, r.y - R, r.x + R, r.y + R);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.disable(gl.BLEND);
+      return canvas;
+    }
+    const blankCache = new Map();
+    function blankInk(d) {
+      const k = d.inkKey || 'blank';
+      if (blankCache.has(k)) return blankCache.get(k);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256);
+      c.globalCompositeOperation = 'lighter';
+      let seed = 911; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 9; i++) { c.strokeStyle = `rgba(0,255,0,${(.06 + rnd() * .12).toFixed(3)})`; c.lineWidth = .6; c.beginPath(); const x = rnd() * 256, y = rnd() * 256, a = rnd() * TAU, L = 20 + rnd() * 90; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }
+      blankCache.set(k, cv);
+      return cv;
+    }
+
+    // ---------- 挂到页面上 ----------
+    // def: frame(w, h) → { cx, cy, mm }；scene() → 场景；tick(dt) → 还在动吗；down/move/up(p, e)（p 是毫米坐标）；cursor(p)；key(e)；
+    //      build() → 第一次可见时做的重活（网格、有限元），做完才画
+    const mounts = new Set();
+    // 一帧只跑一个 loop：loop 里面谁要重画只记一笔（want），由 loop 末尾统一排下一帧，免得一帧排出好几个 loop、越滚越多
+    let raf = 0, last = 0, inLoop = false, want = false;
+    const loop = t => {
+      raf = 0; inLoop = true; want = false;
+      const dt = Math.min(.05, last ? (t - last) / 1000 : .016); last = t;
+      let again = false, builtOne = false;
+      try {
+        for (const m of mounts) {
+          if (!m.vis) continue;
+          // 网格和有限元是重活：一帧只做一个画面的
+          if (!m.built) { again = true; if (builtOne) continue; builtOne = true; if (m.def.build) m.def.build(); m.built = true; m.dirty = true; continue; }
+          if (!m.drawn) { m.dirty = true; again = true; }
+          if (m.def.tick && m.def.tick(dt)) { m.dirty = true; again = true; }
+          if (m.dirty) { m.dirty = false; m.render(); }
+        }
+      } finally {
+        inLoop = false;
+        if (again || want) raf = requestAnimationFrame(loop); else last = 0;
+      }
+    };
+    const kick = () => { if (inLoop) want = true; else if (!raf) raf = requestAnimationFrame(loop); };
+    function mount(el, def) {
+      const cv = el.querySelector('canvas');
+      const ctx = cv.getContext('2d');
+      const m = { el, def, vis: false, dirty: true, w: 0, h: 0, dpr: 1, fr: null, drawn: false, built: false };
+      m.render = () => {
+        if (!m.w || !m.h || !m.fr) return;
+        const sc = m.sc = Object.assign({}, m.fr, def.scene());
+        sc.seed = (sc.seed || 0) + Math.random() * 50;
+        const src = draw(sc, m.cw, m.ch, m.dpr);
+        if (!src) { m.dirty = true; return; }   // 着色器还在编译：loop 看到 drawn 还是 false 会接着排下一帧
+        ctx.clearRect(0, 0, m.cw, m.ch);
+        ctx.drawImage(src, 0, src.height - m.ch, m.cw, m.ch, 0, 0, m.cw, m.ch);
+        if (!m.drawn) { m.drawn = true; el.classList.add('on'); def.shown && def.shown(); }
+      };
+      const resize = () => {
+        const r = el.getBoundingClientRect();
+        m.dpr = Math.min(devicePixelRatio || 1, 2);
+        m.w = r.width; m.h = r.height;
+        m.cw = Math.max(1, Math.round(r.width * m.dpr)); m.ch = Math.max(1, Math.round(r.height * m.dpr));
+        if (cv.width !== m.cw || cv.height !== m.ch) { cv.width = m.cw; cv.height = m.ch; }
+        m.fr = def.frame(m.w, m.h);
+        m.dirty = true; kick();
+      };
+      new ResizeObserver(resize).observe(el);
+      new IntersectionObserver(es => { for (const e of es) m.vis = e.isIntersecting; if (m.vis) { m.dirty = true; kick(); } }, { rootMargin: '300px' }).observe(el);
+      const toMM = e => {
+        const r = el.getBoundingClientRect(), f = m.fr;
+        return { x: f.cx + (e.clientX - r.left - r.width / 2) * f.mm, y: f.cy - (e.clientY - r.top - r.height / 2) * f.mm };
+      };
+      let dragging = false;
+      el.addEventListener('pointerdown', e => {
+        if (e.button > 0 || !def.down || !m.fr || !m.built) return;
+        if (def.down(toMM(e), e) === false) return;
+        dragging = true; el.setPointerCapture(e.pointerId);
+        if (def.cursor) el.style.cursor = def.cursor(toMM(e), true) || '';
+        m.dirty = true; kick();
+      });
+      el.addEventListener('pointermove', e => {
+        if (!m.fr || !m.built) return;
+        const p = toMM(e);
+        if (dragging) { def.move && def.move(p, e); m.dirty = true; kick(); }
+        else if (def.cursor && e.pointerType === 'mouse') el.style.cursor = def.cursor(p, false) || '';
+      });
+      const end = e => {
+        if (!dragging) return;
+        dragging = false;
+        def.up && def.up(toMM(e), e);
+        if (def.cursor) el.style.cursor = def.cursor(toMM(e), false) || '';
+        m.dirty = true; kick();
+      };
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      if (def.key) el.addEventListener('keydown', e => { if (def.key(e) !== false) { e.preventDefault(); m.dirty = true; kick(); } });
+      if (def.wheel) el.addEventListener('wheel', e => { if (def.wheel(toMM(e), e) !== false) { e.preventDefault(); m.dirty = true; kick(); } }, { passive: false });
+      mounts.add(m);
+      resize();
+      return { invalidate() { m.dirty = true; kick(); }, get mm() { return m.fr ? m.fr.mm : 1; }, get built() { return m.built; } };
+    }
+
+    // ---------- 对压夹具：U 形铝框、上下钢压头、滚花螺钉；圆盘在框里 ----------
+    // 原点在圆盘圆心，载荷沿局部 y；gap 是压头到圆盘的空隙（拧紧以后为 0），turn 是螺钉转了多少圈（滚花跟着走）
+    function jig(x, y, R, rot, turn, o = {}) {
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+      const at = (lx, ly) => [x + cr * lx - sr * ly, y + sr * lx + cr * ly];
+      const W = R + 9, top = R + 8, bot = -R - 7, fm = o.frame ?? 1;
+      const P = (lx, ly, hx, hy, more) => { const [px, py] = at(lx, ly); return Object.assign({ x: px, y: py, rot, hx, hy }, more); };
+      const ps = [
+        P(0, bot - 4, W + 6, 4, { r: 1.6, bv: 1, mat: fm }),                                    // 底座横梁
+        P(-W - 2, (bot + top) / 2 + 1, 4, (top - bot) / 2 + 9, { r: 1.6, bv: 1, mat: fm }),
+        P(W + 2, (bot + top) / 2 + 1, 4, (top - bot) / 2 + 9, { r: 1.6, bv: 1, mat: fm }),
+        P(0, top + 9.5, W + 6, 4.2, { r: 1.6, bv: 1, mat: fm }),                                // 上横梁，螺钉从中间穿过
+        P(0, bot + 1.2, 6, 2.2, { r: .7, bv: .55, mat: 2 }),                                    // 下压头
+        P(0, R + 2.6, 5.5, 2.6, { r: .7, bv: .55, mat: 2 }),                                    // 上压头
+        P(0, (R + 5.2 + top + 5.3) / 2, 2.4, Math.max(.5, (top + 5.3 - R - 5.2) / 2), { k: 3, bv: .45, mat: 2, ph: turn }),
+        P(0, top + 15.2, 2.4, 1.6, { k: 3, bv: .45, mat: 2, ph: turn }),                       // 穿出上横梁的一小截螺杆
+        P(0, top + 22.7, 10, 6, { k: 2, r: 1.3, bv: 1.1, mat: o.knob ?? 2, ph: turn * 2.1 }),  // 滚花旋钮
+      ];
+      // 四角的内六角螺钉，把立柱和上下横梁锁在一起
+      for (const [sx, sy] of [[-1, bot - 4], [1, bot - 4], [-1, top + 9.5], [1, top + 9.5]]) ps.push(P(sx * (W + 2), sy, 2.5, 2.5, { k: 1, bv: .8, mat: 2, ph: 1 + (sx + 2) * .7 + sy * .01 }));
+      ps.knob = at(0, top + 22.7);
+      return ps;
+    }
+
+    const POL = Math.PI / 4;   // 起偏片沿 45°（屏幕对角线），检偏片默认和它正交
+    // Michel-Lévy 色：给页面里别的元素当色阶用；返回 sRGB 0–255
+    function michelLevy(nm, crossed = true) {
+      const c = SPEC.color(nm, crossed ? Math.PI / 2 : 0, .86);
+      return c.map(v => Math.round(255 * Math.pow(clamp(v * .98, 0, 1), 1 / 2.2)));
+    }
+    return { mount, Specimen, SHAPES, jig, michelLevy, SPEC, clamp, TAU, POL, rounded, rect, circle, arc, ccw, reduced: matchMedia('(prefers-reduced-motion: reduce)') };
+  })();
+</script>
+
+<script>
+  // 主图：一块灯箱上摆着透明塑料叉、量角器、三角板，和夹在铝压具里的透明圆盘；一只检偏镜（黑铝环）压在中间。
+  // 拖一件塑料 = 捏它（手指按在拖动方向的后面，拇指在前面），条纹跟着力变密，松手回弹，只剩注塑留下的残余应力；
+  // 左右拖压具顶上的滚花旋钮拧紧/放松圆盘；拖铝环的边转检偏片；拖镜子里空着的地方挪检偏镜。
+  (() => {
+    const { mount, Specimen, SHAPES, jig, clamp, TAU, reduced } = PE;
+    const el = document.getElementById('hero');
+    // 两套摆法：宽屏和竖屏；坐标都是毫米，y 朝上
+    // 灯箱（A3 描图板，发光区 430×300）：给出发光区左上角在哪、转了多少，算出中心；起偏膜四周留 4–5 毫米没贴
+    const box = (x0, y0, rot, hx = 215, hy = 150) => {
+      const c = Math.cos(rot), s = Math.sin(rot);
+      return { x: x0 - (c * -hx - s * hy), y: y0 - (s * -hx + c * hy), hx, hy, rot, film: [-hx + 4, -hy + 4, hx - 4, hy - 5] };
+    };
+    const LAY = {
+      wide: {
+        mm: w => clamp(316 / w, .17, .27), cx: 4, cy: 0,
+        panel: box(-140, 74, -.02),
+        bubbles: [[-128, 50, 3.1, 1], [140, -22, 2.3, .9]], crease: [96, -74, 132, -61],
+        cable: [104, 77, .38], btn: 84,
+        ring: { x: 8, y: -14, ri: 74, ro: 83, tab: Math.PI * .12 },
+        disk: { x: 38, y: -28, R: 16 },
+        fork: { x: -172, y: 40.8, rot: -.15 },
+        prot: { x: -62, y: -64, rot: -.1 },
+        sq: { x: 125.9, y: 64.7, rot: Math.PI + .2 },
+        glare: [-.085, .09, .045, .03, 1],
+      },
+      narrow: {
+        mm: w => clamp(129 / w, .26, .42), cx: 0, cy: 0, top: true,
+        panel: box(-60, 92, -.03),
+        bubbles: [[40, 66, 2.6, 1], [-50, -60, 2, .8]], crease: [22, -100, 52, -92],
+        cable: [44, 97.5, .32], btn: 24,
+        ring: { x: 0, y: -4, ri: 56, ro: 64, tab: Math.PI * .08 },
+        disk: { x: 12, y: -16, R: 14 },
+        fork: { x: -166.6, y: 79, rot: -.3 },
+        prot: { x: -40, y: -94, rot: .05 },
+        sq: { x: 117.7, y: 81, rot: Math.PI + .35 },
+        glare: [-.05, .07, .04, .03, 1],
+      },
+    };
+    const built = {};
+    function make(key) {
+      if (built[key]) return built[key];
+      const L = LAY[key];
+      const fork = Specimen(SHAPES.fork(), { ...L.fork, h: .72, t: 1.6, C: 85, E: 3200, nu: .34, gate: [0, 0], orient: 3000, glen: 80, dmax: 2.6, shrink: .0012, seed: 11, print: [118, 2, .3], tint: [.985, .99, .995] });
+      const prot = Specimen(SHAPES.protractor(), {
+        ...L.prot, h: 1.05, t: 2, C: 62, E: 3300, nu: .35, gate: [0, -7], orient: 1100, glen: 40, dmax: 5, shrink: .0024, seed: 5, tint: [.99, .995, 1],
+        ink: c => {
+          // 量角器的刻度：外圈每度一根，5° 中、10° 长，两圈数字，底线和中心十字
+          c.strokeStyle = '#f00'; c.lineCap = 'butt';
+          for (let k = 0; k <= 180; k++) {
+            const a = k * Math.PI / 180, L0 = k % 10 === 0 ? 6 : k % 5 === 0 ? 4.2 : 2.6, r0 = 54.2;
+            c.lineWidth = k % 10 === 0 ? .2 : .14;
+            c.beginPath(); c.moveTo(r0 * Math.cos(a), r0 * Math.sin(a)); c.lineTo((r0 - L0) * Math.cos(a), (r0 - L0) * Math.sin(a)); c.stroke();
+          }
+          for (let k = 0; k <= 180; k += 10) {
+            const a = k * Math.PI / 180;
+            c.text(String(k), 45.4 * Math.cos(a), 45.4 * Math.sin(a), a - Math.PI / 2, 2.5, '#f00', 500);
+            c.text(String(180 - k), 40.6 * Math.cos(a), 40.6 * Math.sin(a), a - Math.PI / 2, 1.9, '#f00', 400);
+          }
+          c.lineWidth = .16; c.beginPath(); c.moveTo(-53, 0); c.lineTo(-3, 0); c.moveTo(3, 0); c.lineTo(53, 0); c.stroke();
+          c.beginPath(); c.moveTo(0, 2.2); c.lineTo(0, 6.5); c.stroke();
+          c.lineWidth = .14; c.beginPath(); c.arc(0, 0, 2.4, 0, Math.PI); c.stroke();
+        },
+      });
+      const sq = Specimen(SHAPES.setSquare(), {
+        ...L.sq, h: 1.05, t: 2, C: 55, E: 3200, nu: .36, gate: [0, 24], orient: 950, glen: 45, dmax: 4, shrink: .0022, seed: 19, print: [70, 9, -.4], tint: [.99, .995, 1],
+        ink: c => {
+          c.strokeStyle = '#f00'; c.lineCap = 'butt';
+          for (let k = 0; k <= 90; k++) {
+            const x = 6 + k, L0 = k % 10 === 0 ? 4.4 : k % 5 === 0 ? 3.2 : 2;
+            c.lineWidth = k % 10 === 0 ? .18 : .13;
+            c.beginPath(); c.moveTo(x, .8); c.lineTo(x, .8 + L0); c.stroke();
+            if (k % 10 === 0 && k) c.text(String(k / 10), x, 7.4, 0, 2.3, '#f00', 500);
+          }
+          for (let k = 0; k <= 45; k++) {
+            const y = 6 + k, L0 = k % 10 === 0 ? 4.4 : k % 5 === 0 ? 3.2 : 2;
+            c.lineWidth = k % 10 === 0 ? .18 : .13;
+            c.beginPath(); c.moveTo(.8, y); c.lineTo(.8 + L0, y); c.stroke();
+          }
+        },
+      });
+      return (built[key] = { L, specs: [prot, sq, fork], fork, prot, sq });
+    }
+    const st = {
+      key: null, psi: -Math.PI / 2, open: reduced.matches ? 1 : 0, opened: false, ringX: null, ringY: null,
+      P: 150, turn: 0, mode: null, sp: null, a: null, dir: [0, 0], F: 0, rel: 0, ang0: 0, off: null,
+    };
+    let O = null;
+    const ringOf = () => { const r = O.L.ring; return { ...r, x: st.ringX ?? r.x, y: st.ringY ?? r.y }; };
+    const def = {
+      frame(w) {
+        const key = w >= 700 ? 'wide' : 'narrow';
+        if (key !== st.key) { st.key = key; st.ringX = st.ringY = null; if (this._ready) O = make(key); }
+        const L = LAY[key];
+        return { cx: L.cx, cy: L.cy, mm: L.mm(w) };
+      },
+      build() { this._ready = true; O = make(st.key); },
+      scene() {
+        const L = O.L, r = ringOf(), d = L.disk;
+        const prims = jig(d.x, d.y, d.R, 0, st.turn, {});
+        // 灯箱上沿插着的 USB 线：插头、线、线在桌上的影子；旁边一个电源键
+        const [cx, cy, ca] = L.cable, ux = Math.sin(ca), uy = Math.cos(ca);
+        prims.push({ k: 4, x: cx + ux * 46 + 2.2, y: cy + uy * 46 - 2.6, rot: Math.atan2(uy, ux), hx: 40, hy: 2.6, bv: 2.2, ph: .55 });
+        prims.push({ x: cx + ux * 46, y: cy + uy * 46, rot: Math.atan2(uy, ux), hx: 40, hy: 1.9, r: 1.9, bv: 1.9, mat: 3 });
+        prims.push({ k: 4, x: cx + ux * 9 + 1.6, y: cy + uy * 9 - 2, rot: Math.atan2(uy, ux), hx: 7, hy: 4.2, bv: 1.6, ph: .6 });
+        prims.push({ x: cx + ux * 9, y: cy + uy * 9, rot: Math.atan2(uy, ux), hx: 7.5, hy: 3.4, r: 1.6, bv: 1.4, mat: 3 });
+        const pb = L.panel, pc = Math.cos(pb.rot), ps = Math.sin(pb.rot), bx = (L.btn - pb.x) / pc, by = pb.hy + 4.5;
+        prims.push({ k: 1, x: pb.x + pc * bx - ps * by, y: pb.y + ps * bx + pc * by, hx: 2.4, bv: 1.1, mat: 3 });
+        return {
+          panel: L.panel, bubbles: L.bubbles, crease: L.crease, glare: L.glare,
+          ana: [r.x, r.y, r.ri + .2, 1], ang: Math.PI / 2 + st.psi,
+          ring: { x: r.x, y: r.y, ri: r.ri, ro: r.ro, a: st.psi, tab: r.tab },
+          specs: O.specs,
+          disks: [{ x: d.x, y: d.y, R: d.R, P: st.P, t: 6, C: 70, a: .9 }],
+          prims,
+        };
+      },
+      shown() { st.t0 = performance.now(); },
+      tick(dt) {
+        let busy = false;
+        // 开场：检偏片从平行慢慢转到正交，底色由亮变黑，颜色换成正交下的那套
+        if (!st.opened && st.t0 !== undefined) {
+          const t = (performance.now() - st.t0) / 1000 - .35;
+          if (reduced.matches || t > 1.5) { st.psi = 0; st.opened = true; }
+          else if (t > 0) { const u = t / 1.5, e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; st.psi = -Math.PI / 2 * (1 - e); }
+          busy = true;
+        }
+        // 松手以后力慢慢卸掉
+        if (st.mode === null && st.sp && st.F > 0) {
+          st.F = Math.max(0, st.F - dt * Math.max(60, st.F * 9));
+          if (st.F < .4) { st.sp.relax(); st.sp = null; st.F = 0; }
+          else st.sp.pinch(st.a[0], st.a[1], st.dir[0], st.dir[1], st.F);
+          busy = true;
+        }
+        return busy;
+      },
+      down(p, e) {
+        if (!O) return false;
+        const r = ringOf(), d = O.L.disk;
+        const rr = Math.hypot(p.x - r.x, p.y - r.y);
+        // 旋钮
+        const [kx, ky] = jig(d.x, d.y, d.R, 0, 0).knob;
+        if (Math.abs(p.x - kx) < 12 && Math.abs(p.y - ky) < 8) { st.mode = 'knob'; st.x0 = e.clientX; st.turn0 = st.turn; return; }
+        if (rr > r.ri - 1.5 && rr < r.ro + 2) { st.mode = 'ring'; st.ang0 = Math.atan2(p.y - r.y, p.x - r.x) - st.psi; st.opened = true; return; }
+        for (const sp of O.specs) if (sp.contains(p.x, p.y)) {
+          if (st.sp && st.sp !== sp) st.sp.relax();
+          st.mode = 'pinch'; st.sp = sp; st.a = [p.x, p.y]; st.F = 0; return;
+        }
+        if (rr < r.ri - 1.5) { st.mode = 'move'; st.off = [p.x - r.x, p.y - r.y]; return; }
+        return false;
+      },
+      move(p, e) {
+        if (st.mode === 'knob') { st.turn = st.turn0 + (e.clientX - st.x0) / 60; st.P = clamp(150 + st.turn * 55, 0, 440); if (st.P === 0 || st.P === 440) st.turn = (st.P - 150) / 55; }
+        else if (st.mode === 'ring') { st.psi = Math.atan2(p.y - ringOf().y, p.x - ringOf().x) - st.ang0; }
+        else if (st.mode === 'move') {
+          const L = LAY[st.key], f = this._f || { w: 1000, h: 800 };
+          st.ringX = clamp(p.x - st.off[0], L.cx - 140, L.cx + 140); st.ringY = clamp(p.y - st.off[1], -120, 90);
+          void f;
+        } else if (st.mode === 'pinch') {
+          const dx = p.x - st.a[0], dy = p.y - st.a[1], L = Math.hypot(dx, dy);
+          if (L < .5) return;
+          st.dir = [dx / L, dy / L];
+          st.F = Math.min(70, L * 4.2);
+          if (!st.sp.pinch(st.a[0], st.a[1], st.dir[0], st.dir[1], st.F)) st.F = 0;
+        }
+      },
+      up() { st.mode = null; },
+      cursor(p, down) {
+        if (!O) return '';
+        if (down) return st.mode === 'knob' ? 'ew-resize' : 'grabbing';
+        const r = ringOf(), d = O.L.disk, rr = Math.hypot(p.x - r.x, p.y - r.y);
+        const [kx, ky] = jig(d.x, d.y, d.R, 0, 0).knob;
+        if (Math.abs(p.x - kx) < 12 && Math.abs(p.y - ky) < 8) return 'ew-resize';
+        if (rr > r.ri - 1.5 && rr < r.ro + 2) return 'grab';
+        if (O.specs.some(sp => sp.contains(p.x, p.y))) return 'grab';
+        if (rr < r.ri - 1.5) return 'move';
+        return '';
+      },
+    };
+    mount(el, def);
+  })();
+</script>
+
+<script data-part="lens">
+  // 检偏镜：灯箱上几件透明塑料，只有镜子底下的那块显出应力的颜色。拖镜子挪；拖镜框边、滚轮或方向键转检偏片。
+  // 想拿去用：把要"透视"的东西放在灯箱层，镜子当成一个跟着指针走的揭示窗口；值变了发 input 事件，e.detail = { x, y, angle }。
+  (() => {
+    const { mount, Specimen, SHAPES, clamp } = PE;
+    document.querySelectorAll('.pe-lens').forEach(el => {
+      const st = { x: -26, y: 4, psi: 0, mode: null, off: null, a0: 0 };
+      let specs = null, mm = .32;
+      const RI = 27, RO = 32;
+      const def = {
+        frame(w, h) { mm = clamp(Math.max(150 / w, 118 / h), .2, .5); return { cx: 0, cy: 0, mm }; },
+        build() {
+          specs = [
+            Specimen(SHAPES.gear(), { x: -40, y: 10, rot: .1, h: .75, t: 3, C: 55, gate: [0, 0], orient: 900, glen: 30, band: .8, warp: 0, dmax: 4, shrink: .0026, seed: 31 }),
+            Specimen(SHAPES.ruler(100, 15), {
+              x: -8, y: -38, rot: .04, h: .95, t: 2, C: 50, gate: [-50, 0], orient: 700, glen: 70, band: .3, dmax: 5, shrink: .002, seed: 41, print: [30, 1, .5],
+              ink: c => { c.strokeStyle = '#f00'; for (let k = 0; k <= 84; k++) { const x = -42 + k, L = k % 10 === 0 ? 4.2 : k % 5 === 0 ? 3 : 1.9; c.lineWidth = k % 10 === 0 ? .17 : .12; c.beginPath(); c.moveTo(x, 7.2); c.lineTo(x, 7.2 - L); c.stroke(); if (k % 10 === 0 && k) c.text(String(k / 10), x, 1.2, 0, 2.2, '#f00', 500); } },
+            }),
+            Specimen(SHAPES.spoon(), { x: 72, y: -56, rot: 2.0, h: .8, t: 1.5, C: 85, gate: [0, 0], orient: 2600, glen: 70, dmax: 2.4, shrink: .001, seed: 53 }),
+          ];
+        },
+        scene() {
+          return {
+            panel: [1, 0, 0, 0], film: [-1e5, -1e5, 1e5, 1e5], glare: [-.07, .09, .035, .02, .45], filmGlare: .015,
+            ana: [st.x, st.y, RI + .2, 1], ang: Math.PI / 2 + st.psi,
+            ring: { x: st.x, y: st.y, ri: RI, ro: RO, a: st.psi, tab: Math.PI * .25 },
+            specs,
+          };
+        },
+        down(p) {
+          const r = Math.hypot(p.x - st.x, p.y - st.y);
+          if (r > RI - 1 && r < RO + 2) { st.mode = 'rot'; st.a0 = Math.atan2(p.y - st.y, p.x - st.x) - st.psi; }
+          else { st.mode = 'move'; st.off = r < RI ? [p.x - st.x, p.y - st.y] : [0, 0]; if (r >= RI) { st.x = p.x; st.y = p.y; } }
+          el.focus({ preventScroll: true });
+        },
+        move(p) {
+          if (st.mode === 'rot') st.psi = Math.atan2(p.y - st.y, p.x - st.x) - st.a0;
+          else { st.x = clamp(p.x - st.off[0], -80, 80); st.y = clamp(p.y - st.off[1], -60, 60); }
+          emit();
+        },
+        up() { st.mode = null; },
+        cursor(p, down) { if (down) return 'grabbing'; const r = Math.hypot(p.x - st.x, p.y - st.y); return r > RI - 1 && r < RO + 2 ? 'grab' : r < RI ? 'move' : 'pointer'; },
+        wheel(p, e) { st.psi += Math.sign(e.deltaY) * .06; emit(); },
+        key(e) {
+          const k = { ArrowLeft: -.05, ArrowRight: .05, ArrowUp: .05, ArrowDown: -.05 }[e.key];
+          if (k === undefined) return false;
+          if (e.shiftKey) { st.x += (e.key === 'ArrowLeft' ? -3 : e.key === 'ArrowRight' ? 3 : 0); st.y += (e.key === 'ArrowUp' ? 3 : e.key === 'ArrowDown' ? -3 : 0); } else st.psi += k;
+          emit();
+        },
+      };
+      const emit = () => el.dispatchEvent(new CustomEvent('input', { detail: { x: st.x, y: st.y, angle: st.psi } }));
+      mount(el, def);
+    });
+  })();
+</script>
+
+<script data-part="keys">
+  // 受力按键：正交偏振光下的透明亚克力按键。按住哪里，就在按键上沿那一点往下压，底边整条托着；
+  // 条纹从压点散开，按得越久越密，松手弹回、只剩注塑留下的一点残余。松手发 press 事件，e.detail 是按键上的字。
+  (() => {
+    const { mount, Specimen, SHAPES, clamp } = PE;
+    document.querySelectorAll('.pe-keys').forEach(el => {
+      const btns = [...el.querySelectorAll('.pe-key')];
+      const H = 21, GAP = 9;
+      let keys = null, mm = .3, lay = [], act = null;
+      const layout = () => {
+        const ws = btns.map(b => +b.dataset.w || 50), tot = ws.reduce((a, b) => a + b, 0) + GAP * (ws.length - 1);
+        let x = -tot / 2; lay = ws.map(w => { const c = x + w / 2; x += w + GAP; return { x: c, w }; });
+      };
+      layout();
+      const place = () => {
+        const r = el.getBoundingClientRect();
+        btns.forEach((b, i) => {
+          const L = lay[i];
+          Object.assign(b.style, { left: (r.width / 2 + (L.x - L.w / 2) / mm) + 'px', top: (r.height / 2 - H / 2 / mm) + 'px', width: L.w / mm + 'px', height: H / mm + 'px', borderRadius: 5 / mm + 'px' });
+        });
+      };
+      const def = {
+        frame(w, h) { mm = clamp(150 / w, .17, .4); requestAnimationFrame(place); return { cx: 0, cy: 0, mm }; },
+        build() {
+          keys = btns.map((b, i) => {
+            const L = lay[i], label = b.dataset.label || b.textContent.trim();
+            const sp = Specimen(SHAPES.key(L.w, H, 5), {
+              x: L.x, y: 0, h: .7, t: 3, C: 60, gate: [-L.w / 2, 0], orient: 120, glen: 18, band: .6, dmax: 4, shrink: .0006, seed: 61 + i,
+              ink: c => { c.text(label, 0, -.3, 0, 7.2, 'rgba(0,150,0,1)', 600); c.lineWidth = .14; c.strokeStyle = 'rgba(0,70,0,1)'; c.beginPath(); c.roundRect ? c.roundRect(-L.w / 2 + 2.2, -H / 2 + 2.2, L.w - 4.4, H - 4.4, 3.2) : c.rect(-L.w / 2 + 2.2, -H / 2 + 2.2, L.w - 4.4, H - 4.4); c.stroke(); },
+            });
+            return { sp, L, label, F: 0, tgt: 0, px: 0 };
+          });
+        },
+        scene() { return { panel: [1, 0, 0, 0], film: [-1e5, -1e5, 1e5, 1e5], glare: [-.08, .1, .03, .015, .35], filmGlare: .012, ana: [0, 0, 0, 2], ang: Math.PI / 2, specs: keys.map(k => k.sp) }; },
+        tick(dt) {
+          let busy = false;
+          for (const k of keys) {
+            const d = k.tgt - k.F;
+            if (Math.abs(d) < .05 && k.F === k.tgt) continue;
+            k.F = Math.abs(d) < .3 ? k.tgt : k.F + d * Math.min(1, dt * (k.tgt > k.F ? 7 : 11));
+            if (k.F < .3 && k.tgt === 0) { k.F = 0; k.sp.relax(); continue; }
+            press(k);
+            busy = true;
+          }
+          return busy;
+        },
+        down(p) {
+          for (const k of keys) {
+            if (Math.abs(p.x - k.L.x) < k.L.w / 2 && Math.abs(p.y) < H / 2) { act = k; k.px = clamp(p.x - k.L.x, -k.L.w / 2 + 6, k.L.w / 2 - 6); k.tgt = 85; return; }
+          }
+          return false;
+        },
+        move(p) { if (act) act.px = clamp(p.x - act.L.x, -act.L.w / 2 + 6, act.L.w / 2 - 6); },
+        up() { if (act) { act.tgt = 0; el.dispatchEvent(new CustomEvent('press', { detail: act.label })); } act = null; },
+      };
+      // 上沿在 px 处一个向下的集中力，底边五个点一起往上托
+      function press(k) {
+        const w = k.L.w, f = [[k.px, H / 2, 0, -k.F, 2.2]];
+        for (let i = 0; i < 5; i++) f.push([-w / 2 + 6 + (w - 12) * i / 4, -H / 2, 0, k.F / 5, 3]);
+        k.sp.forces(f);
+      }
+      const m = mount(el, def);
+      btns.forEach((b, i) => b.addEventListener('keydown', e => {
+        if ((e.key === ' ' || e.key === 'Enter') && keys && !e.repeat) { e.preventDefault(); keys[i].px = 0; keys[i].tgt = 85; m.invalidate(); }
+      }));
+      btns.forEach((b, i) => b.addEventListener('keyup', e => {
+        if ((e.key === ' ' || e.key === 'Enter') && keys) { keys[i].tgt = 0; el.dispatchEvent(new CustomEvent('press', { detail: keys[i].label })); m.invalidate(); }
+      }));
+    });
+  })();
+</script>
+
+<script data-part="disk">
+  // 对压圆盘：一块透明圆盘夹在上下两块钢压头之间，数值 0–100 对应压力；条纹从两个压点一圈圈往外长，数一数就知道压了多少。
+  // 可以当进度或载荷指示：el.value = 0–100；拖、滚轮、方向键都能调，值变了发 input 事件；带 data-auto 时没人动就自己来回加载。
+  (() => {
+    const { mount, jig, clamp, reduced } = PE;
+    document.querySelectorAll('.pe-disk').forEach(el => {
+      const st = { v: +(el.getAttribute('aria-valuenow') || 45), shown: 45, auto: el.hasAttribute('data-auto'), idle: 0, t: 0, x0: 0, v0: 0 };
+      const R = 16;
+      const set = v => {
+        st.v = clamp(v, 0, 100);
+        const r = String(Math.round(st.v));
+        if (el.getAttribute('aria-valuenow') !== r) { el.setAttribute('aria-valuenow', r); el.dispatchEvent(new CustomEvent('input', { detail: +r })); }
+      };
+      Object.defineProperty(el, 'value', { get: () => st.v, set: v => { set(+v); m.invalidate(); } });
+      const def = {
+        frame(w, h) { const mm = clamp(Math.max(62 / w, 60 / h), .1, .4); return { cx: 0, cy: 3, mm }; },
+        scene() {
+          const P = 12 + st.shown * 3.2;
+          return {
+            panel: [1, 0, 0, 0], film: [-1e5, -1e5, 1e5, 1e5], glare: [-.06, .08, .025, .015, .35], filmGlare: .012, ana: [0, 0, 0, 2], ang: Math.PI / 2,
+            disks: [{ x: 0, y: 0, R, P, t: 6, C: 70, a: .8 }],
+            prims: jig(0, 0, R, 0, st.shown / 30, {}),
+          };
+        },
+        tick(dt) {
+          let busy = false;
+          if (st.auto && !reduced.matches) {
+            st.idle += dt;
+            if (st.idle > 2.5) { st.t += dt; set(50 - 46 * Math.cos(st.t * .7)); busy = true; }
+          }
+          const d = st.v - st.shown;
+          if (Math.abs(d) > .05) { st.shown += d * Math.min(1, dt * 10); busy = true; } else st.shown = st.v;
+          return busy;
+        },
+        down(p, e) { st.x0 = e.clientX; st.v0 = st.v; st.idle = 0; st.t = Math.acos(clamp((50 - st.v) / 46, -1, 1)) / .7; el.focus({ preventScroll: true }); },
+        move(p, e) { st.idle = 0; set(st.v0 + (e.clientX - st.x0) / 2.2); },
+        up() { st.idle = 0; },
+        wheel(p, e) { st.idle = 0; set(st.v - Math.sign(e.deltaY) * 4); st.t = Math.acos(clamp((50 - st.v) / 46, -1, 1)) / .7; },
+        key(e) {
+          const k = { ArrowRight: 2, ArrowUp: 2, ArrowLeft: -2, ArrowDown: -2, PageUp: 10, PageDown: -10 }[e.key];
+          if (k === undefined) return false;
+          st.idle = 0; set(st.v + k); st.t = Math.acos(clamp((50 - st.v) / 46, -1, 1)) / .7;
+        },
+      };
+      const m = mount(el, def);
+    });
+  })();
+</script>
+
+<script data-part="wedge">
+  // 石英楔色阶：一条光程差从 0 线性涨到 1650 纳米的楔子，夹在正交偏振片之间，就是一整条 Michel-Lévy 干涉色。
+  // 拖钢指针取光程差（aria-valuenow，纳米），发 input 事件，e.detail = { nm, rgb }；上下拖转检偏片，正交变平行时整条换成互补色。
+  // 颜色函数 PE.michelLevy(nm, crossed) 也能单独拿去当色阶用。
+  (() => {
+    const { mount, michelLevy, clamp } = PE;
+    document.querySelectorAll('.pe-wedge').forEach(el => {
+      const st = { v: +(el.getAttribute('aria-valuenow') || 550), psi: 0, mode: null, y0: 0, p0: 0 };
+      const MAX = 1650, HX = 66, HY = 6.5;
+      let mm = .2;
+      const set = v => {
+        st.v = clamp(v, 0, MAX);
+        const r = String(Math.round(st.v));
+        if (el.getAttribute('aria-valuenow') !== r) { el.setAttribute('aria-valuenow', r); el.dispatchEvent(new CustomEvent('input', { detail: { nm: +r, rgb: michelLevy(+r, Math.cos(st.psi) > .7) } })); }
+      };
+      const xOf = v => -HX + 2 * HX * v / MAX;
+      const def = {
+        frame(w, h) { mm = clamp(152 / w, .1, .45); return { cx: 0, cy: 0, mm }; },
+        scene() {
+          const x = xOf(st.v), prims = [];
+          // 楔子的黑色铝托：上下两条压板、两头端块
+          prims.push({ x: 0, y: HY + 2.6, hx: HX + 5, hy: 2.6, r: .8, bv: .7, mat: 1 }, { x: 0, y: -HY - 2.6, hx: HX + 5, hy: 2.6, r: .8, bv: .7, mat: 1 });
+          prims.push({ x: -HX - 3, y: 0, hx: 3, hy: HY + 5.2, r: .8, bv: .7, mat: 1 }, { x: HX + 3, y: 0, hx: 3, hy: HY + 5.2, r: .8, bv: .7, mat: 1 });
+          // 下压板上每一级（551 纳米）刻一道白漆线
+          for (let k = 0; k <= 3; k++) prims.push({ x: xOf(551 * k), y: -HY - 2.2, hx: .18, hy: 1.4, r: .1, bv: .05, mat: 4 });
+          // 钢指针：一根细针压在上面，尾巴是滚花的小柄
+          prims.push({ x, y: 0, hx: .28, hy: HY + 1.2, r: .2, bv: .25, mat: 2 }, { x, y: HY + 7.6, hx: 3.2, hy: 2.6, k: 2, r: .6, bv: .8, mat: 2, ph: st.v / 300 });
+          return {
+            panel: [1, 0, 0, 0], film: [-1e5, -1e5, 1e5, 1e5], glare: [-.07, .06, .03, .012, .35], filmGlare: .012, ana: [0, 0, 0, 2], ang: Math.PI / 2 + st.psi,
+            wedges: [{ x: 0, y: 0, hx: HX, hy: HY, d: MAX, rot: 0, t: 1.5 }], prims,
+          };
+        },
+        down(p, e) { st.mode = Math.abs(p.x - xOf(st.v)) < 6 || Math.abs(p.y) < HY ? 'v' : 'a'; st.y0 = e.clientY; st.p0 = st.psi; if (st.mode === 'v') set((p.x + HX) / (2 * HX) * MAX); el.focus({ preventScroll: true }); },
+        move(p, e) { if (st.mode === 'v') set((p.x + HX) / (2 * HX) * MAX); else st.psi = clamp(st.p0 + (e.clientY - st.y0) / 120, -Math.PI / 2, Math.PI / 2); },
+        up() { st.mode = null; },
+        key(e) {
+          const k = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10, PageUp: 100, PageDown: -100 }[e.key];
+          if (k === undefined) return false;
+          set(st.v + (e.shiftKey ? k * 5 : k));
+        },
+      };
+      mount(el, def);
+    });
+  })();
+</script>
+
+<script data-part="beam">
+  // 三点弯梁：一根透明亚克力梁搁在两根钢销上，第三根钢销从上面往下压。梁中间那层（中性层）不受力，是黑的；
+  // 越往上下两边应力越大，条纹一层层排过去，压点和支点底下挤成一团。可以当滑杆：左右拖压销换位置，上下拖加减力；
+  // aria-valuenow 是力（0–100），值变了发 input 事件，e.detail = { force, at }。
+  (() => {
+    const { mount, Specimen, SHAPES, clamp } = PE;
+    document.querySelectorAll('.pe-beam').forEach(el => {
+      const L = 150, Hh = 9, S = 62, PIN = 3;
+      const st = { v: +(el.getAttribute('aria-valuenow') || 40), at: 0, shown: -1, y0: 0, v0: 0, x0: 0, a0: 0 };
+      let beam = null, mm = .25;
+      const set = (v, at = st.at) => {
+        st.v = clamp(v, 0, 100); st.at = clamp(at, -S + 8, S - 8);
+        const r = String(Math.round(st.v));
+        if (el.getAttribute('aria-valuenow') !== r) el.setAttribute('aria-valuenow', r);
+        el.dispatchEvent(new CustomEvent('input', { detail: { force: +r, at: +st.at.toFixed(1) } }));
+      };
+      const solve = () => {
+        const F = st.v * 2.4, x = st.at;
+        beam.forces([[x, Hh, 0, -F, 1.6], [-S, -Hh, 0, F * (S - x) / (2 * S), 1.6], [S, -Hh, 0, F * (S + x) / (2 * S), 1.6]]);
+        st.shown = st.v * 1000 + st.at;
+      };
+      const def = {
+        frame(w, h) { mm = clamp(168 / w, .1, .5); return { cx: 0, cy: 0, mm }; },
+        build() {
+          beam = Specimen(SHAPES.ruler(L, 2 * Hh, false), {
+            x: 0, y: 0, h: .62, t: 5, C: 16, E: 3100, gate: [-L / 2, 0], orient: 30, glen: 60, dmax: 5, shrink: .0004, seed: 77,
+            ink: c => { c.strokeStyle = '#f00'; for (let k = 0; k <= 140; k++) { const x = -70 + k, Ln = k % 10 === 0 ? 3.4 : k % 5 === 0 ? 2.4 : 1.5; c.lineWidth = k % 10 === 0 ? .16 : .11; c.beginPath(); c.moveTo(x, Hh - .6); c.lineTo(x, Hh - .6 - Ln); c.stroke(); } },
+          });
+          solve();
+        },
+        scene() {
+          if (st.shown !== st.v * 1000 + st.at) solve();
+          const sag = st.v * .012;
+          return {
+            panel: [1, 0, 0, 0], film: [-1e5, -1e5, 1e5, 1e5], glare: [-.08, .06, .03, .012, .35], filmGlare: .012, ana: [0, 0, 0, 2], ang: Math.PI / 2,
+            specs: [beam],
+            prims: [
+              { k: 1, x: -S, y: -Hh - PIN, hx: PIN, bv: 1.4, mat: 2 }, { k: 1, x: S, y: -Hh - PIN, hx: PIN, bv: 1.4, mat: 2 },
+              { k: 1, x: st.at, y: Hh + PIN - sag, hx: PIN, bv: 1.4, mat: 2 },
+            ],
+          };
+        },
+        down(p, e) { st.x0 = e.clientX; st.y0 = e.clientY; st.v0 = st.v; st.a0 = Math.abs(p.x - st.at) < 10 ? st.at : p.x; set(st.v, st.a0); el.focus({ preventScroll: true }); },
+        move(p, e) { set(st.v0 + (e.clientY - st.y0) * .45, st.a0 + (e.clientX - st.x0) * mm); },
+        cursor(p, down) { return down ? 'grabbing' : 'grab'; },
+        key(e) {
+          const k = { ArrowUp: 4, ArrowDown: -4, PageUp: 15, PageDown: -15 }[e.key];
+          if (k !== undefined) set(st.v + k);
+          else if (e.key === 'ArrowLeft') set(st.v, st.at - 3);
+          else if (e.key === 'ArrowRight') set(st.v, st.at + 3);
+          else return false;
+        },
+      };
+      mount(el, def);
+    });
+  })();
+</script>
+</body>
+</html>

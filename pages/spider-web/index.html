@@ -1,0 +1,2065 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蛛网 · 一千零一页</title>
+<meta name="description" content="清晨逆光里一根斜着的干草秆和一根垂下来的细枝之间，挂着一张挂满露珠的园蛛圆网：丝本身几乎看不见，只有几道亮弧；一圈圈捕虫螺旋上的珠子大小不一，每颗都是一枚小透镜，映着倒过来的背景和一颗小太阳。按住丝拉一下再松手，振动沿丝传到网心，蜘蛛转身朝着来的方向；也能看它从桥丝开始按真实顺序结一张网。下面是珠串分隔线、珠串进度条、结网入场、振动传感、蛛网雷达图和垂丝下拉。">
+<style data-part="core">
+  /* 蛛网的底子：每一处画面是一个 .sw 盒子，里面一块画布铺满盒子 */
+  .sw { position: relative; width: 100%; overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  .sw > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+<style>
+  :root {
+    --ink: #efe4d2;
+    --muted: #b6a68e;
+    --faint: #85776a;
+    --rule: #33291f;
+    --card: #1c1610;
+    --paper: #130f0b;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    --latin: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #f8ead2; opacity: .82; text-decoration: none; transition: opacity .2s;
+    text-shadow: 0 1px 3px rgba(30, 14, 2, .7);
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图 ---------- */
+  .hero-head { position: absolute; z-index: 5; left: 0; top: 0; padding: 20px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 21px/1 var(--serif); color: #f8ecd6; letter-spacing: .02em; text-shadow: 0 1px 6px rgba(40, 18, 2, .6); }
+  .stage {
+    position: relative; height: clamp(600px, 92vh, 1020px); overflow: hidden;
+    background: radial-gradient(110% 85% at 80% 10%, #b87a3e 0%, #7a4c24 24%, #3a2512 55%, #150e08 100%);
+  }
+  @supports (height: 1svh) { .stage { height: clamp(600px, 92svh, 1020px); } }
+  @media (max-width: 699px) {
+    .stage { height: clamp(560px, 84vh, 860px); }
+    @supports (height: 1svh) { .stage { height: clamp(560px, 84svh, 860px); } }
+  }
+  .stage > .sw { position: absolute; inset: 0; touch-action: pan-y; }
+  .stage > .sw > canvas { opacity: 0; transition: opacity .7s; }
+  .stage > .sw.ready > canvas { opacity: 1; }
+  .stage > .sw.over > canvas { cursor: pointer; }
+  .stage > .sw.grab > canvas { cursor: grabbing; }
+  .rebuild {
+    position: absolute; z-index: 6; right: clamp(14px, 3vw, 30px); bottom: clamp(14px, 3vw, 30px);
+    width: 42px; height: 42px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    color: #f7e7cc; background: rgba(28, 17, 8, .36); border: 1px solid rgba(255, 228, 192, .3);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background-color .2s, border-color .2s;
+  }
+  .rebuild:hover { background: rgba(44, 27, 12, .56); border-color: rgba(255, 228, 192, .55); }
+  .rebuild:focus-visible { outline: 2px solid #f2c98e; outline-offset: 2px; }
+  .rebuild svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 2000px; margin: 0 auto; padding: 44px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 700 34px/1 var(--serif); }
+  @media (min-width: 1080px) { .lib-head h2 { font-size: 40px; } }
+  .grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "sense" "build" "radar" "beads" "progress" "drag"; }
+  @media (min-width: 560px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "sense sense" "build radar" "beads beads" "progress progress" "drag drag"; } }
+  @media (min-width: 820px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "sense sense drag" "build radar drag" "beads beads beads" "progress progress progress"; } }
+  @media (min-width: 1080px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "sense sense radar radar" "build beads beads drag" "progress progress progress drag"; } }
+  @media (min-width: 1500px) { .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-areas: "sense sense build build radar drag" "beads beads beads progress progress drag"; } }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #a07a46; }
+  .spec header { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 9px; row-gap: 2px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 700 14.5px/1.3 var(--serif); white-space: nowrap; }
+  .spec header > span:not(.acts) { font: italic 13px/1.3 var(--latin); color: var(--faint); white-space: nowrap; }
+  .spec header .acts { display: flex; gap: 2px; margin: -6px -6px 0 auto; }
+  .demo { flex: 1; display: flex; align-items: stretch; justify-content: center; padding: 14px 14px 16px; }
+  .demo > .sw { flex: 1; height: 300px; border-radius: 10px; }
+  #sense { grid-area: sense; } #build { grid-area: build; } #radar { grid-area: radar; } #beads { grid-area: beads; } #progress { grid-area: progress; } #drag { grid-area: drag; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: #2a2119; }
+  .cp:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #a8c58a; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 2000px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  @media (max-width: 599px) { .demo { padding: 12px 12px 14px; } }
+</style>
+<style data-part="sense">
+  /* 振动传感：一张完整的小网，点哪根丝振动就从哪儿传开；盒子多大网就多大 */
+  .sw-sense { min-height: 240px; cursor: pointer; background: #1a120b; }
+</style>
+<style data-part="build">
+  /* 结网入场：盒子里按园蛛的顺序结一张网，结完歇一会儿再来；点一下从头结 */
+  .sw-build { min-height: 220px; cursor: pointer; background: #1a120b; }
+</style>
+<style data-part="radar">
+  /* 蛛网雷达图：data-values 写各轴的值（0–1，逗号分开，几个值就几根轴）；顶点能拖，方向键也行 */
+  .sw-radar { min-height: 240px; background: #1a120b; outline: none; }
+  .sw-radar:focus-visible { box-shadow: inset 0 0 0 1.5px #d9a866; }
+  .sw-radar.over { cursor: grab; }
+  .sw-radar.grab { cursor: grabbing; }
+</style>
+<style data-part="beads">
+  /* 珠串分隔线：一行一条，高 50px 左右；data-coat 是胶层半径（px），越厚珠子越大、隔得越开；浅色底加 sw-light */
+  .sw-beads { min-height: 44px; cursor: pointer; background: #1d1510; border-radius: 8px; }
+  .sw-beads.sw-light { background: #efe9df; }
+  #beads .demo { flex-direction: column; gap: 8px; }
+  #beads .demo > .sw { height: auto; flex: 1; min-height: 52px; }
+</style>
+<style data-part="progress">
+  /* 珠串进度条：el.progress = 0–1；带 data-auto 自己演 */
+  .sw-progress { min-height: 84px; background: #1d1510; border-radius: 8px; }
+  #progress .demo > .sw { height: auto; min-height: 110px; }
+</style>
+<style data-part="drag">
+  /* 垂丝下拉：盒子上沿一根细枝，蜘蛛吊在丝上；往下拉、松手 */
+  .sw-drag { min-height: 260px; background: #1a120b; touch-action: none; outline: none; }
+  .sw-drag:focus-visible { box-shadow: inset 0 0 0 1.5px #d9a866; }
+  .sw-drag.over { cursor: grab; }
+  .sw-drag.grab { cursor: grabbing; }
+  #drag .demo > .sw { height: auto; min-height: 300px; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 100</a>
+
+<header class="hero-head">
+  <h1>蛛网</h1>
+</header>
+
+<div class="stage" id="stage">
+  <div class="sw" id="hero" role="img" aria-label="清晨逆光，一根斜着带叶的干草秆和右上垂下来的细枝之间挂着一张园蛛圆网，背景是虚成一片暖色的叶丛和太阳；丝本身暗到几乎看不见，只有几段落在指向太阳那道弧上的发亮带彩；一圈圈螺旋上挂满大小不一的露珠，每颗都映着倒过来的背景和一颗小太阳，网被珠子压得微微下兜，有几处断丝垂下来，粘着一颗带冠毛的草籽和一小片枯叶；一只小园蛛头朝下停在网心。按住丝拉一下再松手，振动沿丝传开，蜘蛛转向振动来的方向"><canvas></canvas></div>
+  <button class="rebuild" id="rebuild" type="button" aria-label="从头结一张网" title="从头结一张网"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.2c.6-.5 1.4-.1 1.4.7 0 1.3-1.6 2-2.8 1.5-1.7-.7-1.9-3-.8-4.3 1.5-1.8 4.4-1.6 5.8.2 1.7 2.2 1 5.6-1.4 7-2.8 1.6-6.6.5-8-2.4C4.6 11.6 6.1 7.3 9.6 6c3.9-1.5 8.4.5 9.6 4.5"/><path d="M12 3v1.6M12 19.4V21M3 12h1.6M19.4 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg></button>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="sense" data-part="sense">
+      <header><h3>振动传感</h3><span>Vibration Sensing</span></header>
+      <div class="demo">
+        <div class="sw sw-sense" role="img" aria-label="一张挂满露珠的小圆网，蜘蛛停在网心。点任意一根丝，振动从那一点沿丝传开：辐射丝上传得快，螺旋丝上传得慢，每过一个交点分一次、越传越弱；传到网心，蜘蛛转身朝着振动来的方向"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="build" data-part="build">
+      <header><h3>结网入场</h3><span>Web Build</span></header>
+      <div class="demo">
+        <div class="sw sw-build" role="img" aria-label="一张小网按园蛛的顺序结出来：桥丝、Y 字、框丝、辐射丝、从里往外的辅助螺旋，再从外往里铺带胶的捕虫螺旋，边铺边拆辅助螺旋，胶随后断成珠子；结完歇一会儿再从头结"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="radar" data-part="radar">
+      <header><h3>蛛网雷达图</h3><span>Web Radar</span></header>
+      <div class="demo">
+        <div class="sw sw-radar" data-values="0.82,0.56,0.9,0.42,0.7,0.62" tabindex="0" role="group" aria-label="蛛网雷达图，六根轴；拖顶点或用方向键改值"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="beads" data-part="beads">
+      <header><h3>珠串分隔线</h3><span>Bead Divider</span></header>
+      <div class="demo">
+        <div class="sw sw-beads" data-coat="1.2" role="separator"><canvas></canvas></div>
+        <div class="sw sw-beads" data-coat="2.2" role="separator"><canvas></canvas></div>
+        <div class="sw sw-beads sw-light" data-coat="1.6" role="separator"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="progress" data-part="progress">
+      <header><h3>珠串进度条</h3><span>Bead Progress</span></header>
+      <div class="demo">
+        <div class="sw sw-progress" data-auto role="progressbar" aria-label="进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="drag" data-part="drag">
+      <header><h3>垂丝下拉</h3><span>Dragline Pull</span></header>
+      <div class="demo">
+        <div class="sw sw-drag" tabindex="0" role="button" aria-label="垂丝下拉：把吊在丝上的蜘蛛往下拉，拉够了松手它会收丝爬回去"><canvas></canvas></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><span>100 · 蛛网</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、底子和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样，不带脚本后来改过的状态
+  (() => {
+    const ICON_LINK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>';
+    const ICON_COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>';
+    const ICON_OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', ['engine', part]);
+      return `<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelector('header').insertAdjacentHTML('beforeend', `<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICON_LINK}${ICON_OK}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICON_COPY}${ICON_OK}</button></span>`);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：前一两秒页面可能还在变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="engine">
+  // 蛛网的底子：一张圆网怎么按园蛛的顺序结出来、胶怎么断成珠子、露珠怎么当透镜、振动怎么沿丝传，下面每一格都靠它。
+  (() => {
+    if (window.SW) return;
+    const SW = window.SW = {};
+    const TAU = Math.PI * 2;
+    const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+    const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    Object.assign(SW, { TAU, clamp, lerp, smooth, angDiff });
+    SW.rng = seed => {
+      let s = (seed >>> 0) || 1;
+      return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    };
+    const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+
+    // ---------- 露珠：一颗水珠就是一个球透镜 ----------
+    // 从镜头这边看过去的光在前、后两个面各折一次，所以珠子里是背后倒过来的景；贴边那一圈光出不去（全反射），发暗；正面再反一点前面的光。
+    // env 描述水珠四周：top/bot 背后上、下的颜色；glow 背后一团亮（朝它的方向、颜色、集中程度）；key 正面的灯，给一个高光；front 正面的环境；rim 全反射那圈
+    let envN = 0;
+    SW.env = o => Object.assign({ top: [60, 40, 24], bot: [14, 10, 6], glow: null, key: null, keyI: 0, front: [20, 16, 12], rim: [6, 5, 4] }, o, { id: 'e' + envN++ });
+    const ETA = 1 / 1.333;
+    const look = (env, x, y, z, c) => {           // 光线朝 (x, y, z) 走（z < 0 是朝背后）看到的颜色
+      if (z > -.02) { c[0] = env.front[0]; c[1] = env.front[1]; c[2] = env.front[2]; return; }
+      // 背后的景在珠子里被缩小、倒过来，虚的也变清楚了：亮的上方和暗的下方之间是一道清楚的分界（暗底是树梢线，浅底近乎平直）
+      const ox = x / -z, oy = y / -z, wv = env.wave == null ? 1 : env.wave;
+      const hz = .06 + wv * (.07 * Math.sin(ox * 4.5 + 1.3) + .035 * Math.sin(ox * 11 + 4) + .015 * Math.sin(ox * 29));
+      const k = clamp((hz - oy) / .035 + .5, 0, 1), sk = .8 + .2 * clamp(-oy, 0, 1);
+      c[0] = lerp(env.bot[0], env.top[0] * sk, k); c[1] = lerp(env.bot[1], env.top[1] * sk, k); c[2] = lerp(env.bot[2], env.top[2] * sk, k);
+      const G = env.glow;
+      if (G) { const k = Math.exp((x * G.dir[0] + y * G.dir[1] + z * G.dir[2] - 1) * G.k); c[0] += G.col[0] * k; c[1] += G.col[1] * k; c[2] += G.col[2] * k; }
+    };
+    // 镜头垂直看向透镜面上 (qx, qy) 那一点（单位圆内），算出颜色 0–255
+    SW.lens = (env, qx, qy, c) => {
+      const nz = Math.sqrt(Math.max(1e-6, 1 - qx * qx - qy * qy));
+      const m = ETA * nz - Math.sqrt(1 - ETA * ETA * (1 - nz * nz));   // 进水那一折
+      const tx = m * qx, ty = m * qy, tz = m * nz - ETA;
+      const s = -2 * (qx * tx + qy * ty + nz * tz);                     // 穿过水珠到后表面
+      const px = qx + s * tx, py = qy + s * ty, pz = nz + s * tz;
+      const dn = -(px * tx + py * ty + pz * tz), k2 = 1 - 1.777 * (1 - dn * dn);
+      if (k2 < 0) { c[0] = env.rim[0]; c[1] = env.rim[1]; c[2] = env.rim[2]; }   // 出不去，全反射
+      else {
+        const mm = 1.333 * dn + Math.sqrt(k2), oz = 1.333 * tz + mm * pz;
+        look(env, 1.333 * tx + mm * px, 1.333 * ty + mm * py, oz, c);
+        // 斜着出去的光看到的是四周暗处，不是正后方：越靠边越暗，所以水珠总有一圈深色的边
+        const E = env.edge || [.2, .6], k = smooth(clamp((-oz - E[0]) / E[1], 0, 1));
+        c[0] = lerp(env.rim[0], c[0], k); c[1] = lerp(env.rim[1], c[1], k); c[2] = lerp(env.rim[2], c[2], k);
+      }
+      const F = .02 + .98 * Math.pow(1 - nz, 5);
+      c[0] = c[0] * (1 - F) + env.front[0] * F; c[1] = c[1] * (1 - F) + env.front[1] * F; c[2] = c[2] * (1 - F) + env.front[2] * F;
+      if (env.key) {
+        const K = env.key, sp = Math.pow(Math.max(0, 2 * nz * qx * K[0] + 2 * nz * qy * K[1] + (2 * nz * nz - 1) * K[2]), 90) * env.keyI;
+        c[0] += sp; c[1] += sp; c[2] += sp;
+      }
+      return c;
+    };
+    const tmp = [0, 0, 0], drops = new Map(), tubes = new Map();
+    // 一颗珠子的小图（半径按设备像素），按大小和四周缓存
+    SW.drop = (r, env) => {
+      const rq = Math.max(.75, Math.round(r * 4) / 4), key = env.id + ':' + rq;
+      let cv = drops.get(key);
+      if (cv) return cv;
+      const size = Math.ceil(rq * 2 + 3), c = size / 2, S = 3;
+      cv = document.createElement('canvas'); cv.width = cv.height = size;
+      const g = cv.getContext('2d'), im = g.createImageData(size, size), d = im.data;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        let R = 0, G = 0, B = 0, A = 0;
+        for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+          const qx = (x + (i + .5) / S - c) / rq, qy = (y + (j + .5) / S - c) / rq;
+          if (qx * qx + qy * qy >= 1) continue;
+          SW.lens(env, qx, qy, tmp); R += tmp[0]; G += tmp[1]; B += tmp[2]; A++;
+        }
+        if (A) { const o = (y * size + x) * 4; d[o] = R / A; d[o + 1] = G / A; d[o + 2] = B / A; d[o + 3] = 255 * A / (S * S); }
+      }
+      g.putImageData(im, 0, 0);
+      drops.set(key, cv);
+      return cv;
+    };
+    // 横着的一段胶柱的截面（上到下一条），胶还没断开时一列列铺
+    SW.tube = env => {
+      let cv = tubes.get(env.id);
+      if (cv) return cv;
+      const n = 48;
+      cv = document.createElement('canvas'); cv.width = 1; cv.height = n;
+      const g = cv.getContext('2d'), im = g.createImageData(1, n);
+      for (let y = 0; y < n; y++) { SW.lens(env, 0, ((y + .5) / n * 2 - 1) * .985, tmp); im.data.set([tmp[0], tmp[1], tmp[2], 255], y * 4); }
+      g.putImageData(im, 0, 0);
+      tubes.set(env.id, cv);
+      return cv;
+    };
+    SW.dot = (g, spr, x, y, dpr, a) => {
+      const s = spr.width / dpr;
+      if (a != null && a < 1) { g.globalAlpha = a; g.drawImage(spr, x - s / 2, y - s / 2, s, s); g.globalAlpha = 1; }
+      else g.drawImage(spr, x - s / 2, y - s / 2, s, s);
+    };
+    // 两种现成的四周：暗的是清晨逆光（背后右上方一团太阳），浅的是白天的浅色界面（左上一盏灯）
+    SW.ENV = {
+      dark: SW.env({ top: [96, 62, 32], bot: [16, 11, 7], glow: { dir: unit([.48, -.62, -.62]), col: [255, 206, 140], k: 30 }, front: [30, 22, 15], rim: [10, 7, 4] }),
+      light: SW.env({ top: [255, 254, 250], bot: [150, 139, 124], key: unit([-.45, -.55, .7]), keyI: 320, front: [226, 219, 207], rim: [74, 65, 54], edge: [.38, .5], wave: .12 }),
+      // 暗色界面上：背后暗，右上方一团暖光从后面透过来，左上方前面再有一盏灯，珠子才亮得起来
+      night: SW.env({ top: [120, 82, 46], bot: [10, 7, 5], glow: { dir: unit([.4, -.55, -.73]), col: [255, 196, 128], k: 9 }, key: unit([-.42, -.62, .66]), keyI: 255, front: [34, 27, 20], rim: [6, 4, 3] }),
+    };
+
+    // ---------- 瑞利–普拉托：涂了胶的丝自己断成珠子 ----------
+    // 胶刚铺上是均匀的圆柱，表面张力让它这里鼓、那里缩，长得最快的那种起伏，波长约是胶层半径的 9 倍；
+    // 体积不变，一个波长的胶收成一颗珠，半径约是胶层的 1.9 倍；两颗大珠之间的细颈断开时，常留下一颗小卫星珠。
+    SW.beadRow = (len, r0, rnd, margin) => {
+      const lam = 9 * r0 * (1 + (rnd() - .5) * .08), rd = Math.cbrt(.75 * r0 * r0 * lam);
+      const m = margin == null ? lam * .45 : margin, ph = rnd() * lam, beads = [];
+      for (let s = ph; s < len; s += lam) if (s >= m && s <= len - m) beads.push({ s, r: rd * (.9 + rnd() * .2), sat: 0 });
+      const n = beads.length;
+      for (let i = 0; i < n - 1; i++) if (rnd() < .82) beads.push({ s: (beads[i].s + beads[i + 1].s) / 2 + (rnd() - .5) * lam * .08, r: rd * (.25 + rnd() * .1), sat: 1 });
+      return { lam, rd, ph, r0, beads };
+    };
+    // 胶层在 s 处的半径；a 是起伏长到多大（0 均匀，1 刚好掐断）
+    SW.coatR = (row, s, a) => row.r0 * Math.sqrt(Math.max(0, 1 + a * Math.cos(TAU * (s - row.ph) / row.lam)));
+
+    // ---------- 圆网：照园蛛结网的顺序排出一整张网 ----------
+    // 桥丝 → 拉成 Y 字（网心和头三根辐射丝）→ 框丝 → 其余辐射丝（哪儿空得多先补哪儿）→ 网心几圈 → 从里往外的辅助螺旋（脚手架）
+    // → 从外往里铺带胶的捕虫螺旋，边铺边拆辅助螺旋 → 回网心。园蛛的网心偏上、下半边大，捕虫螺旋先在下半边来回折返几趟，够整圈了再绕整圈。
+    // o：cx, cy, R, N（辐射丝根数）, seed, d（螺旋圈距）, r0（胶层半径）, anchor(x, y, 角度, 第几个角) → 锚点, speed（快几倍）, sag（下垂）
+    // 时间都按秒；pieces 是一小段一小段的丝，nA/nB/s0/s1 说明它在哪两个节点之间（振动用）；beads 是珠子；keys 是蜘蛛走的路线
+    SW.web = o => {
+      const rnd = SW.rng(o.seed || 11), cx = o.cx, cy = o.cy, R = o.R, N = o.N || 30;
+      const d = o.d || R * .034, rf = o.rf || R * .15, rh = R * .055, sagK = o.sag == null ? .0022 : o.sag;
+      const r0 = o.r0 || 1.2, sp = 1 / (o.speed || 1);
+      const nodes = [{ x: cx, y: cy }], node = (x, y) => (nodes.push({ x, y }), nodes.length - 1);
+      const pieces = [], edges = [], beads = [], coats = [];
+      // 框：七个角
+      const FA = [-122, -57, 4, 52, 95, 141, 186].map(a => (a + (rnd() - .5) * 12) * Math.PI / 180);
+      const FK = [.93, .96, 1, 1.08, 1.15, 1.07, .99];
+      const F = FA.map((a, i) => { const k = FK[i] * R * (.95 + rnd() * .1); return { x: cx + Math.cos(a) * k, y: cy + Math.sin(a) * k }; });
+      const fN = F.map(p => node(p.x, p.y));
+      const A = F.map((p, i) => o.anchor(p.x, p.y, FA[i], i));
+      const aN = A.map(p => node(p.x, p.y));
+      const hit = th => {
+        const dx = Math.cos(th), dy = Math.sin(th);
+        let best = Infinity, edge = 0, u = 0;
+        for (let i = 0; i < F.length; i++) {
+          const p = F[i], q = F[(i + 1) % F.length], ex = q.x - p.x, ey = q.y - p.y, den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const wx = p.x - cx, wy = p.y - cy, t = (wx * ey - wy * ex) / den, s = (wx * dy - wy * dx) / den;
+          if (t > 0 && s >= -1e-6 && s <= 1 + 1e-6 && t < best) { best = t; edge = i; u = s; }
+        }
+        return { L: best, edge, u };
+      };
+      // 辐射丝：对着左上、右上、下三个角的三根是 Y 字留下的，其余大致均匀
+      const stepA = TAU / N;
+      let angs = [];
+      for (let i = 0; i < N; i++) angs.push(-Math.PI / 2 + i * stepA + (rnd() - .5) * stepA * .7);
+      const spec = [FA[0], FA[1], FA[4]];
+      for (const s of spec) { let bi = 0, bd = 9; angs.forEach((a, i) => { const q = Math.abs(angDiff(a, s)); if (q < bd) { bd = q; bi = i; } }); angs[bi] = s; }
+      angs = angs.map(a => Math.atan2(Math.sin(a), Math.cos(a))).sort((a, b) => a - b);
+      const RAD = angs.map(a => { const h = hit(a); return { a, c: Math.cos(a), s: Math.sin(a), L: h.L, edge: h.edge, u: h.u, cross: [] }; });
+      const jOf = a => RAD.findIndex(r => Math.abs(angDiff(r.a, a)) < 1e-9);
+      const jTL = jOf(FA[0]), jTR = jOf(FA[1]), jB = jOf(FA[4]);
+      RAD.forEach(r => { r.end = r.u < .003 ? fN[r.edge] : r.u > .997 ? fN[(r.edge + 1) % F.length] : node(cx + r.c * r.L, cy + r.s * r.L); });
+      // 捕虫螺旋经过每根辐射丝的位置：下面长的那几根圈距略宽；整圈的地方边绕边往里收，不够整圈的外圈来回折返
+      // 圈距里密外疏（gr 越大外圈越疏）；irr 是每圈、每个交点的抖动
+      const dj = RAD.map(r => d * (1 + .2 * (r.L / R - 1))), gr = o.grow || 0, irr = o.irreg || .22;
+      const rhoOf = (j, x) => rf + dj[j] * (x + gr * x * x / 2);
+      const K = RAD.map((r, j) => { const Y = (r.L * .95 - rf) / dj[j]; return Math.max(0, Math.floor(gr ? (Math.sqrt(1 + 2 * gr * Y) - 1) / gr : Y)); });
+      const Kmax = Math.max(0, ...K), visits = [], ringJ = [];
+      for (let k = 0; k <= Kmax + 1; k++) ringJ.push((rnd() - .5) * irr);
+      const cyc = (a, b) => Math.min((a - b + N) % N, (b - a + N) % N);
+      let jcur = -1, dirc = 1;
+      for (let k = Kmax; k >= 1; k--) {
+        const ok = K.map(v => v >= k), cnt = ok.reduce((s, v) => s + v, 0);
+        if (!cnt) continue;
+        let seq = [], full = cnt === N;
+        if (full) {
+          const j0 = jcur < 0 ? 0 : (jcur + dirc + N) % N;
+          for (let i = 0; i < N; i++) seq.push(((j0 + dirc * i) % N + N) % N);
+        } else {
+          let best = null;
+          for (let s = 0; s < N; s++) if (ok[s] && !ok[(s + N - 1) % N]) { let n = 1; while (n < N && ok[(s + n) % N]) n++; if (!best || n > best.n) best = { s, n }; }
+          if (!best) continue;
+          for (let i = 0; i < best.n; i++) seq.push((best.s + i) % N);
+          if (jcur >= 0 && cyc(seq[seq.length - 1], jcur) < cyc(seq[0], jcur)) seq.reverse();
+          if (seq.length > 1) dirc = (seq[1] - seq[0] + N) % N === 1 ? -1 : 1;
+        }
+        seq.forEach((j, i) => {
+          if (full && i > 0 && i < N - 1 && rnd() < (o.skip || 0)) return;      // 偶尔漏掉一根，直接跨过去
+          const rho = rhoOf(j, k - (full ? i / N : 0) + ringJ[k]) + (rnd() - .5) * dj[j] * irr * .75;
+          const n = node(cx + RAD[j].c * rho, cy + RAD[j].s * rho);
+          visits.push({ j, rho, n });
+          RAD[j].cross.push({ rho, n });
+        });
+        jcur = seq[seq.length - 1];
+      }
+      // 整张网被珠子压得微微往下兜：网心最多、越靠框越少，框和锚不动
+      const G = o.droop || 0, sagAt = (j, rho) => G * Math.max(0, 1 - (rho / RAD[j].L) ** 2);
+      if (G) { nodes[0].y += G; visits.forEach(v => { nodes[v.n].y += sagAt(v.j, v.rho); }); }
+      const HX = nodes[0].x, HY = nodes[0].y;
+      // 一条边拆成几小段丝；捕虫丝挂着珠子，按跨度略往下坠
+      const polyAt = (pts, s) => {            // s 是弧长
+        for (let i = 1; i < pts.length; i++) if (s <= pts[i][2] || i === pts.length - 1) {
+          const a = pts[i - 1], b = pts[i], k = clamp((s - a[2]) / Math.max(1e-6, b[2] - a[2]), 0, 1);
+          return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), Math.atan2(b[1] - a[1], b[0] - a[0]), lerp(a[3], b[3], k)];
+        }
+      };
+      const mk = (a, b, kind, opt = {}) => {
+        const P = opt.pa || nodes[a], Q = opt.pb || nodes[b], len = Math.hypot(Q.x - P.x, Q.y - P.y);
+        const sag = opt.sag ? opt.sag * Math.abs(Q.x - P.x) * Math.min(len, 60) / 60 * 18 : 0;
+        const n = opt.sag ? clamp(Math.ceil(len / 7), 2, 8) : 1, pts = [];
+        let acc = 0;
+        for (let i = 0; i <= n; i++) {
+          const s = i / n, x = lerp(P.x, Q.x, s), y = lerp(P.y, Q.y, s) + sag * 4 * s * (1 - s);
+          if (i) acc += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]);
+          pts.push([x, y, acc, s]);
+        }
+        const e = { a, b, kind, len: acc, ids: [], pts, graph: opt.graph !== false };
+        for (let i = 0; i < n; i++) {
+          pieces.push({ ax: pts[i][0], ay: pts[i][1], bx: pts[i + 1][0], by: pts[i + 1][1], nA: opt.graph === false ? (opt.nA ?? -1) : a, nB: opt.graph === false ? (opt.nB ?? -1) : b, s0: pts[i][3], s1: pts[i + 1][3], kind, t0: 0, t1: 0, tRem: 1e9, sa: pts[i][2], sb: pts[i + 1][2] });
+          e.ids.push(pieces.length - 1);
+        }
+        edges.push(e);
+        return e;
+      };
+      // 辐射丝：网心 → 各个交点 → 框
+      const radE = RAD.map(r => {
+        const pts = r.cross.slice().sort((p, q) => p.rho - q.rho).map(c => c.n);
+        const ch = [0, ...pts, r.end], es = [];
+        for (let i = 0; i < ch.length - 1; i++) es.push(mk(ch[i], ch[i + 1], 0));
+        return es;
+      });
+      // 框丝：每条边被落在上面的辐射丝分成几段
+      const frE = F.map((p, i) => {
+        const ends = RAD.filter(r => r.edge === i && r.u >= .003 && r.u <= .997).sort((p, q) => p.u - q.u).map(r => r.end);
+        const ch = [fN[i], ...ends, fN[(i + 1) % F.length]], es = [];
+        for (let k = 0; k < ch.length - 1; k++) es.push(mk(ch[k], ch[k + 1], 1));
+        return es;
+      });
+      const anE = F.map((p, i) => mk(fN[i], aN[i], 2));
+      // 捕虫螺旋：相邻两次经过是相邻两根辐射丝时挂珠子；同一根上的是折返，贴着辐射丝
+      const capE = [];
+      for (let i = 0; i < visits.length - 1; i++) {
+        const v = visits[i], w = visits[i + 1];
+        if (v.j === w.j) { capE.push(mk(v.n, w.n, 7, { graph: false, nA: v.n, nB: w.n })); continue; }
+        const e = mk(v.n, w.n, 3, { sag: sagK });
+        const rv = o.r0var == null ? .28 : o.r0var;
+        e.r0 = r0 * (1 - rv / 2 + rv * rnd());
+        if (o.radGrad) e.r0 *= lerp(o.radGrad, 1.1, clamp((v.rho + w.rho) / (RAD[v.j].L + RAD[w.j].L), 0, 1));   // 内圈的胶少一点
+        e.row = SW.beadRow(e.len, e.r0, rnd, e.r0 * 3.2);
+        capE.push(e);
+      }
+      // 网心几圈（不挂珠子），和辅助螺旋（脚手架，结完拆掉）
+      const hubIds = [], auxIds = [], auxInfo = [];
+      {
+        let prev = null;
+        for (let i = 0; i <= N * 4; i++) {
+          const j = i % N, rho = rh * (.25 + .75 * i / (N * 4)), p = { x: cx + RAD[j].c * rho, y: cy + RAD[j].s * rho + sagAt(j, rho) };
+          if (prev) { const e = mk(0, 0, 5, { pa: prev, pb: p, graph: false, nA: 0, nB: 0 }); hubIds.push(...e.ids); }
+          prev = p;
+        }
+      }
+      {
+        const da = d * 3.4;
+        let prev = null, pj = 0, prho = 0;
+        for (let i = 0; ; i++) {
+          const j = i % N, rho = rh * 1.3 + da * (i / N);
+          if (rho > RAD[j].L * .86) break;
+          const p = { x: cx + RAD[j].c * rho, y: cy + RAD[j].s * rho + sagAt(j, rho) };
+          if (prev) { const e = mk(0, 0, 4, { pa: prev, pb: p, graph: false }); e.ids.forEach(id => { auxIds.push(id); auxInfo.push({ j1: pj, j2: j, rho: Math.max(rho, prho) }); }); }
+          prev = p; pj = j; prho = rho;
+        }
+      }
+      // ---- 排时间：蜘蛛走到哪、哪段丝什么时候铺上 ----
+      let T = 0;
+      const keys = [];
+      const key = (t, x, y) => keys.push([t * sp, x, y]);
+      const layIds = (ids, dur, rev) => {
+        let L = 0;
+        ids.forEach(id => { const p = pieces[id]; L += Math.hypot(p.bx - p.ax, p.by - p.ay); });
+        let acc = 0;
+        for (const id of ids) {
+          const p = pieces[id];
+          if (rev) { [p.ax, p.bx] = [p.bx, p.ax]; [p.ay, p.by] = [p.by, p.ay]; [p.s0, p.s1] = [p.s1, p.s0]; [p.sa, p.sb] = [p.sb, p.sa]; }
+          const l = Math.hypot(p.bx - p.ax, p.by - p.ay);
+          p.t0 = (T + dur * acc / (L || 1)) * sp; acc += l; p.t1 = (T + dur * acc / (L || 1)) * sp;
+          key(T + dur * acc / (L || 1), p.bx, p.by);
+        }
+        T += dur;
+        return T * sp;
+      };
+      const lay = (chain, dur) => {          // chain：[[边, 反着铺]...]
+        const ids = [], rv = [];
+        chain.forEach(([e, r]) => (r ? e.ids.slice().reverse() : e.ids).forEach(id => { ids.push(id); rv.push(r); }));
+        let L = 0;
+        ids.forEach(id => { const p = pieces[id]; L += Math.hypot(p.bx - p.ax, p.by - p.ay); });
+        let acc = 0;
+        ids.forEach((id, i) => {
+          const p = pieces[id];
+          if (rv[i]) { [p.ax, p.bx] = [p.bx, p.ax]; [p.ay, p.by] = [p.by, p.ay]; [p.s0, p.s1] = [p.s1, p.s0]; [p.sa, p.sb] = [p.sb, p.sa]; }
+          const l = Math.hypot(p.bx - p.ax, p.by - p.ay);
+          p.t0 = (T + dur * acc / (L || 1)) * sp; acc += l; p.t1 = (T + dur * acc / (L || 1)) * sp;
+          key(T + dur * acc / (L || 1), p.bx, p.by);
+        });
+        chain.forEach(([e]) => { e.t1 = Math.max(...e.ids.map(id => pieces[id].t1)); });
+        T += dur;
+      };
+      const travel = (x, y, dur) => { T += dur; key(T, x, y); };
+      const radChain = (j, out) => out ? radE[j].map(e => [e, false]) : radE[j].slice().reverse().map(e => [e, true]);
+      key(0, A[0].x, A[0].y);
+      // 1 桥丝：左边支撑 → 左上角 → 右上角 → 右边支撑
+      lay([[anE[0], true], ...frE[0].map(e => [e, false]), [anE[1], false]], 1.3);
+      travel(F[1].x, F[1].y, .22);
+      // 2 Y 字：从右上角拉到网心，再到左上角；回到网心往下拉到下角，下角拴住
+      lay(radChain(jTR, false), .45);
+      lay(radChain(jTL, true), .45);
+      travel(HX, HY, .25);
+      lay(radChain(jB, true), .5);
+      lay([[anE[4], false]], .2);
+      // 3 框丝：从右上角顺着绕一圈，路过的角拴到支撑上
+      travel(F[1].x, F[1].y, .35);
+      for (const i of [1, 2, 3, 4, 5, 6]) {
+        lay(frE[i].map(e => [e, false]), .3);
+        const ni = (i + 1) % F.length;
+        if (ni !== 0 && ni !== 1 && ni !== 4) { lay([[anE[ni], false]], .12); travel(F[ni].x, F[ni].y, .08); }
+      }
+      // 4 其余辐射丝：每次补现在空得最大的那块；走到框上，拖着新丝回网心
+      travel(HX, HY, .3);
+      const done = [jTL, jTR, jB], left = RAD.map((_, j) => j).filter(j => !done.includes(j));
+      while (left.length) {
+        let bi = 0, bv = -1;
+        left.forEach((j, i) => { let m = 9; done.forEach(k => { m = Math.min(m, Math.abs(angDiff(RAD[j].a, RAD[k].a))); }); if (m > bv) { bv = m; bi = i; } });
+        const j = left.splice(bi, 1)[0];
+        done.push(j);
+        const E = nodes[RAD[j].end];
+        travel(E.x, E.y, .07);
+        lay(radChain(j, false), .1);
+      }
+      // 5 网心几圈  6 辅助螺旋
+      layIds(hubIds, .7);
+      layIds(auxIds, 1.5);
+      // 7 捕虫螺旋：从外往里
+      let capL = 0;
+      capE.forEach(e => capL += e.len);
+      const vcap = capL / (o.capDur || 9.5);
+      travel(nodes[visits[0] ? visits[0].n : 0].x, nodes[visits[0] ? visits[0].n : 0].y, .3);
+      const crossT = RAD.map(() => []);
+      if (visits.length) crossT[visits[0].j].push([T * sp, visits[0].rho]);
+      capE.forEach((e, i) => {
+        lay([[e, false]], Math.max(.01, e.len / vcap));
+        const v = visits[i + 1];
+        crossT[v.j].push([T * sp, v.rho]);
+      });
+      const capEnd = T * sp;
+      // 辅助螺旋：捕虫螺旋铺到它那儿时拆掉；落在空心区里的最后回网心时一起拆
+      auxIds.forEach((id, i) => {
+        const inf = auxInfo[i];
+        let tr = Infinity;
+        for (const j of [inf.j1, inf.j2]) for (const [t, rho] of crossT[j]) if (rho <= inf.rho + d * .6) { tr = Math.min(tr, t); break; }
+        pieces[id].tRem = tr === Infinity ? capEnd + .3 * sp : tr;
+      });
+      // 8 回网心，头朝下
+      travel(HX, HY, .6);
+      const end = T * sp;
+      // 珠子：每段捕虫丝铺上以后，胶在约一秒半里断成珠子
+      for (const e of capE) {
+        if (e.kind !== 3) continue;
+        const tF = e.t1 + .15 * sp;
+        for (const b of e.row.beads) {
+          const [x, y, ang, s] = polyAt(e.pts, b.s);
+          const sw = o.swell ? o.swell[0] + rnd() * (o.swell[1] - o.swell[0]) : 1;     // 露水凝上去，珠子再胀大一些，大小不一
+          beads.push({ x, y, r: b.r * sw, ang, nA: e.a, nB: e.b, s, tF, sat: b.sat, r0: e.r0 });
+        }
+        for (const id of e.ids) {
+          const p = pieces[id];
+          coats.push({ ax: p.ax, ay: p.ay, bx: p.bx, by: p.by, s0: p.sa, len: p.sb - p.sa, r0: e.r0, lam: e.row.lam, ph: e.row.ph, tF, t0: p.t0, t1: p.t1 });
+        }
+      }
+      // 几段捕虫丝后来被碰断了：结完以后才断，断了的那段连珠子一起没了，振动也不从这儿过
+      const brk = new Set();
+      const tBrk = end + 1e3;
+      capE.forEach(e => {
+        if (e.kind !== 3 || rnd() >= (o.broken ?? .012)) return;
+        brk.add(e); e.graph = false; e.ids.forEach(id => { pieces[id].tRem = tBrk; });
+        if (!o.dangle || rnd() > .65) return;
+        // 断头留一截，挂着几颗珠子往下垂
+        const from = rnd() < .5 ? e.a : e.b, to = from === e.a ? e.b : e.a, P = nodes[from], Q = nodes[to];
+        const L = e.len * (.3 + rnd() * .3), dx = (Q.x - P.x) / e.len, dy = (Q.y - P.y) / e.len, dr = L * (.5 + rnd() * .4);
+        let prev = [P.x, P.y];
+        const sw = o.swell ? o.swell[1] : 1;
+        for (let i = 1; i <= 6; i++) {
+          const k = i / 6, q = [P.x + dx * L * k, P.y + dy * L * k + dr * k * k];
+          pieces.push({ ax: prev[0], ay: prev[1], bx: q[0], by: q[1], nA: from, nB: from, s0: 0, s1: 0, kind: 3, t0: tBrk, t1: tBrk, tRem: 1e9, sa: 0, sb: 0 });
+          prev = q;
+        }
+        const ang = Math.atan2(dy * L + dr * 2, dx * L);
+        [[.45, .8], [1, 1.25]].forEach(([k, m]) => beads.push({ x: P.x + dx * L * k, y: P.y + dy * L * k + dr * k * k, r: e.row.rd * sw * m, ang, nA: from, nB: from, s: 0, tF: tBrk - 6, sat: 0, r0: e.r0 }));
+      });
+      const gone = new Set([...brk].map(e => e.a + ':' + e.b));
+      for (let i = beads.length - 1; i >= 0; i--) if (gone.has(beads[i].nA + ':' + beads[i].nB)) beads.splice(i, 1);
+      // 振动走的图：辐射丝、框丝、锚丝和捕虫丝
+      const adj = nodes.map(() => []);
+      for (const e of edges) if (e.graph && e.kind <= 3) { adj[e.a].push([e.b, e.len, e.kind]); adj[e.b].push([e.a, e.len, e.kind]); }
+      const W = { nodes, pieces, beads, coats, edges, adj, keys, T: end, capEnd, R, cx: HX, cy: HY, sp, tau: 1.3 * sp, round: .32 * sp };
+      // 蜘蛛在 t 秒时在哪、头朝哪
+      W.spiderAt = t => {
+        if (t >= end || !keys.length) return { x: HX, y: HY, ang: Math.PI / 2, moving: false };
+        let lo = 0, hi = keys.length - 1;
+        while (hi - lo > 1) { const m = (lo + hi) >> 1; if (keys[m][0] <= t) lo = m; else hi = m; }
+        const a = keys[lo], b = keys[hi], k = clamp((t - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1);
+        const dx = b[1] - a[1], dy = b[2] - a[2];
+        return { x: lerp(a[1], b[1], k), y: lerp(a[2], b[2], k), ang: Math.hypot(dx, dy) > .5 ? Math.atan2(dy, dx) : null, moving: Math.hypot(dx, dy) > .5 };
+      };
+      return W;
+    };
+    // 锚点落在盒子边上：从角往外沿着角度方向一直到盒子边
+    SW.boxAnchor = (w, h) => (x, y, ang) => {
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      const tx = dx > 0 ? (w + 2 - x) / dx : dx < 0 ? (-2 - x) / dx : Infinity, ty = dy > 0 ? (h + 2 - y) / dy : dy < 0 ? (-2 - y) / dy : Infinity;
+      const t = Math.min(tx, ty);
+      return { x: x + dx * t, y: y + dy * t };
+    };
+
+    // ---------- 振动：从碰到的那一点沿丝传开 ----------
+    // 辐射丝绷得紧、传得快，螺旋丝松、传得慢；顺着同一种丝往前损失小，拐到另一种丝上要分走一大半；传得越远越弱。
+    const SPEED = [400, 480, 480, 150];      // px/秒；真丝上快得多，这里放慢到看得清
+    SW.wave = (web, src, amp) => {
+      const n = web.nodes.length, T = new Float64Array(n).fill(Infinity), Am = new Float64Array(n), P = new Int32Array(n).fill(-1), K = new Int8Array(n).fill(-1);
+      const heap = [];
+      const push = (t, i) => { heap.push([t, i]); let c = heap.length - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+      T[src] = 0; Am[src] = amp; push(0, src);
+      while (heap.length) {
+        const [t, u] = pop();
+        if (t > T[u]) continue;
+        for (const [v, len, kind] of web.adj[u]) {
+          const tt = t + len / SPEED[kind];
+          if (tt < T[v]) { T[v] = tt; P[v] = u; K[v] = kind; Am[v] = Am[u] * Math.exp(-len / 420) * (K[u] < 0 || K[u] === kind ? .975 : .5); push(tt, v); }
+        }
+      }
+      let from = null;
+      if (P[0] >= 0) { const p = web.nodes[P[0]]; from = Math.atan2(p.y - web.nodes[0].y, p.x - web.nodes[0].x); }
+      return { T, A: Am, hubT: T[0], from };
+    };
+    // 节点 i 在振动开始 dt 秒后的离面位移（px）和亮起来的程度
+    SW.waveZ = (w, i, dt) => { const t = dt - w.T[i]; return t < 0 ? 0 : w.A[i] * Math.sin(TAU * 7 * t) * Math.exp(-t / .45) * smooth(t / .04); };
+    SW.waveE = (w, i, dt) => { const t = dt - w.T[i]; return t < 0 ? 0 : w.A[i] * Math.exp(-t / .16) * smooth(t / .025); };
+
+    // ---------- 园蛛 ----------
+    // 头朝 ang，s 是比例（1 时身长约 20px）。walk 有值时腿按交替四足步态摆；lit 'back' 是逆光（身子暗、边上透暖光、刚毛发亮），'front' 是顺光
+    const LEGS = [[34, [7.2, 2.1, 6.3, 6.1, 2.6], .52], [64, [6.6, 2, 5.7, 5.4, 2.4], .36], [106, [4.6, 1.5, 3.7, 3.7, 1.9], -.3], [146, [6.6, 2, 5.6, 6, 2.4], -.42]];
+    SW.spider = (g, x, y, ang, s, o = {}) => {
+      const back = o.lit !== 'front', walk = o.walk;
+      g.save(); g.translate(x, y); g.rotate(ang); g.scale(s, s);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const legC = back ? '#26170c' : '#5b3c22', bandC = back ? '#7a5130' : '#d2b083', hairC = back ? 'rgba(255,190,120,.6)' : 'rgba(40,24,12,.55)';
+      const LW = [1.3, 1.12, 1, .78, .55];
+      for (const side of [-1, 1]) LEGS.forEach(([a0, L, bend], i) => {
+        let a = a0 * Math.PI / 180;
+        if (walk != null) a += .17 * Math.sin(walk + (i % 2 ? Math.PI : 0) + (side > 0 ? 0 : Math.PI));
+        let px = 2.4 + Math.cos(a) * 2.1, py = side * Math.sin(a) * 2.2;
+        const pts = [[px, py]], an = [a - bend * .1, a, a - bend * .55, a - bend * .78, a - bend * .92];
+        L.forEach((l, k) => { px += Math.cos(an[k]) * l; py += side * Math.sin(an[k]) * l; pts.push([px, py]); });
+        for (let k = 0; k < 5; k++) {
+          g.strokeStyle = legC; g.lineWidth = LW[k];
+          g.beginPath(); g.moveTo(pts[k][0], pts[k][1]); g.lineTo(pts[k + 1][0], pts[k + 1][1]); g.stroke();
+          if (k >= 2) {           // 腿节根上一圈浅色，园蛛的腿是一段一段花的
+            g.strokeStyle = bandC; g.lineWidth = LW[k] * .92;
+            g.beginPath(); g.moveTo(pts[k][0], pts[k][1]); g.lineTo(lerp(pts[k][0], pts[k + 1][0], .24), lerp(pts[k][1], pts[k + 1][1], .24)); g.stroke();
+          }
+          if (k === 2 || k === 3) {   // 刚毛
+            const dx = pts[k + 1][0] - pts[k][0], dy = pts[k + 1][1] - pts[k][1], l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l;
+            g.strokeStyle = hairC; g.lineWidth = .16;
+            g.beginPath();
+            for (let h = 1; h <= 4; h++) {
+              const t = h / 5, hx = lerp(pts[k][0], pts[k + 1][0], t), hy = lerp(pts[k][1], pts[k + 1][1], t), sd = h % 2 ? 1 : -1;
+              g.moveTo(hx, hy); g.lineTo(hx + (ux * .6 - uy * sd) * .95, hy + (uy * .6 + ux * sd) * .95);
+            }
+            g.stroke();
+          }
+        }
+      });
+      // 触肢
+      g.strokeStyle = legC; g.lineWidth = .7;
+      for (const side of [-1, 1]) { g.beginPath(); g.moveTo(5.2, side * 1.2); g.lineTo(6.6, side * 2.1); g.lineTo(8, side * 2.2); g.stroke(); }
+      // 腹部：前面带两个肩突，逆光时整个发暗、边上透出暖色
+      const abd = () => { g.beginPath(); g.ellipse(-5.6, 0, 6.2, 5, 0, 0, TAU); g.moveTo(-1.6, 3.4); g.arc(-2.1, 3.3, 1.25, 0, TAU); g.moveTo(-1.6, -3.4); g.arc(-2.1, -3.3, 1.25, 0, TAU); };
+      let gr = g.createRadialGradient(-6.2, -.4, .5, -5.6, 0, 6.8);
+      if (back) { gr.addColorStop(0, '#2a170a'); gr.addColorStop(.68, '#462711'); gr.addColorStop(1, '#94511c'); }
+      else { gr.addColorStop(0, '#a87644'); gr.addColorStop(.7, '#865628'); gr.addColorStop(1, '#5e3a1b'); }
+      g.fillStyle = gr; abd(); g.fill();
+      // 叶状斑和十字白点
+      g.fillStyle = back ? 'rgba(18,9,3,.5)' : 'rgba(58,32,14,.62)';
+      g.beginPath(); g.moveTo(-1.2, 0);
+      for (let i = 0; i <= 6; i++) { const t = i / 6, xx = lerp(-1.2, -11, t), ww = 2.7 * Math.sin(Math.PI * Math.pow(t, .8)) * (1 + .18 * Math.sin(t * 20)); g.lineTo(xx, ww); }
+      for (let i = 6; i >= 0; i--) { const t = i / 6, xx = lerp(-1.2, -11, t), ww = 2.7 * Math.sin(Math.PI * Math.pow(t, .8)) * (1 + .18 * Math.sin(t * 20)); g.lineTo(xx, -ww); }
+      g.fill();
+      g.fillStyle = back ? 'rgba(248,226,196,.42)' : 'rgba(246,236,218,.9)';
+      for (const [px, py, r] of [[-2.7, 0, .5], [-4.1, 0, .55], [-5.6, 0, .5], [-4.1, 1.5, .45], [-4.1, -1.5, .45], [-7.2, 0, .35]]) { g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill(); }
+      if (back) { g.strokeStyle = 'rgba(255,168,84,.65)'; g.lineWidth = .65; abd(); g.stroke(); g.strokeStyle = 'rgba(255,150,70,.16)'; g.lineWidth = 2; g.beginPath(); g.ellipse(-5.6, 0, 6.4, 5.2, 0, 0, TAU); g.stroke(); }
+      // 吐丝器
+      g.fillStyle = back ? '#1d1007' : '#4a2c14'; g.beginPath(); g.ellipse(-11.5, 0, .9, .7, 0, 0, TAU); g.fill();
+      // 头胸部
+      gr = g.createRadialGradient(2.2, -.3, .3, 2.5, 0, 3.6);
+      if (back) { gr.addColorStop(0, '#2c190b'); gr.addColorStop(1, '#6a3c18'); } else { gr.addColorStop(0, '#8c5f36'); gr.addColorStop(1, '#5c3a1d'); }
+      g.fillStyle = gr; g.beginPath(); g.ellipse(2.5, 0, 3.4, 2.9, 0, 0, TAU); g.fill();
+      if (back) { g.strokeStyle = 'rgba(255,168,84,.5)'; g.lineWidth = .45; g.stroke(); }
+      g.fillStyle = back ? '#1b0f06' : '#3b2412';
+      for (const side of [-1, 1]) { g.beginPath(); g.ellipse(5.5, side * .75, .95, .7, 0, 0, TAU); g.fill(); }
+      if (!back) { g.fillStyle = '#140a04'; for (const [px, py] of [[5, .5], [5, -.5], [4.5, 1.1], [4.5, -1.1]]) { g.beginPath(); g.arc(px, py, .28, 0, TAU); g.fill(); } }
+      g.restore();
+    };
+
+    // ---------- 清晨逆光的虚背景 ----------
+    // 暖色渐变，右上一团太阳的光，几个光圈：圆里匀、边上一圈略亮，靠画面边的被切成猫眼
+    SW.dawn = (w, h, dpr, seed) => {
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      const g = cv.getContext('2d');
+      g.scale(dpr, dpr);
+      let gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#4b3119'); gr.addColorStop(.55, '#29190c'); gr.addColorStop(1, '#100a06');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const sx = w * .9, sy = -h * .08, M = Math.max(w, h);
+      gr = g.createRadialGradient(sx, sy, 0, sx, sy, M * .95);
+      gr.addColorStop(0, 'rgba(255,198,122,.6)'); gr.addColorStop(.3, 'rgba(226,138,58,.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const rnd = SW.rng(seed || 3), n = Math.round(w * h / 7000) + 6;
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < n; i++) {
+        const x = w * (.25 + rnd() * .85), y = h * (rnd() * rnd() * .9 - .05), r = 6 + rnd() * Math.min(w, h) * .09;
+        const near = Math.exp(-Math.hypot(x - sx, y - sy) / M * 2.2), a = (.05 + .16 * near) * (.6 + rnd() * .6);
+        const col = rnd() < .7 ? [255, 196, 118] : [214, 200, 110];
+        const c = `${col[0]},${col[1]},${col[2]}`, rg = g.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, `rgba(${c},${a * .7})`); rg.addColorStop(.82, `rgba(${c},${a * .85})`); rg.addColorStop(.94, `rgba(${c},${a * 1.15})`); rg.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+      return cv;
+    };
+
+    // ---------- 丝在逆光下亮在哪儿 ----------
+    // 细圆柱把光散成一个圆锥：光线和丝的夹角多大，散出去的光和丝的夹角就多大。镜头刚好落在锥面上的那一小段就亮，
+    // 所以亮点连起来是一道穿过网心、指向太阳的弧；丝细到微米级，不同颜色的锥略错开一点，亮点边上带彩。
+    SW.cam = (w, h) => {
+      const D = 2.2 * Math.max(w, h), sx = w * .9, sy = -h * .08, S = unit([sx - w / 2, sy - h / 2, -D]);
+      return { x: w / 2, y: h / 2, D, S, sx, sy, M: Math.max(w, h) };
+    };
+    SW.glint = (cam, ax, ay, bx, by, gw) => {
+      const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, tx = dx / l, ty = dy / l, mx = (ax + bx) / 2, my = (ay + by) / 2;
+      let vx = cam.x - mx, vy = cam.y - my;
+      const vl = Math.hypot(vx, vy, cam.D);
+      vx /= vl; vy /= vl;
+      const del = tx * (vx + cam.S[0]) + ty * (vy + cam.S[1]);
+      return [Math.exp(-(((del - .0024) / gw) ** 2)), Math.exp(-((del / gw) ** 2)), Math.exp(-(((del + .0024) / gw) ** 2))];
+    };
+    const KW = [.72, 1.05, .95, .62, .55, .6, .8, .62];       // 各种丝在盒子里的粗细（px）：辐射、框、锚、捕虫、辅助、网心、—、折返
+    const KB = [1, 1.25, 1.15, .82, .7, .9, 1, .82];
+    // 把一张网到 t 秒为止铺上的丝画出来（暗底，用加亮叠上去）；o.alpha 整体淡入淡出，o.e 给每段一个额外亮度（振动用）
+    SW.drawSilk = (g, web, t, cam, o = {}) => {
+      const al = o.alpha == null ? 1 : o.alpha;
+      g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+      for (const p of web.pieces) {
+        if (t < p.t0) continue;
+        const rem = t > p.tRem ? 1 - smooth((t - p.tRem) / (.3 * web.sp)) : 1;
+        if (rem <= 0) continue;
+        const k = clamp((t - p.t0) / Math.max(1e-4, p.t1 - p.t0), 0, 1);
+        if (!p.gl) { p.gl = SW.glint(cam, p.ax, p.ay, p.bx, p.by, o.gw || .012); p.near = Math.exp(-Math.hypot((p.ax + p.bx) / 2 - cam.sx, (p.ay + p.by) / 2 - cam.sy) / cam.M * 1.6); }
+        const b = KB[p.kind] * rem * al, base = .13 + .3 * p.near, gk = 1.15 + .9 * p.near;
+        const r = Math.min(1, (base + p.gl[0] * gk) * b), gg = Math.min(1, (base * .88 + p.gl[1] * gk * .95) * b), bb = Math.min(1, (base * .72 + p.gl[2] * gk * .85) * b);
+        g.strokeStyle = `rgb(${r * 255 | 0},${gg * 255 | 0},${bb * 255 | 0})`;
+        g.lineWidth = KW[p.kind];
+        g.beginPath(); g.moveTo(p.ax, p.ay); g.lineTo(lerp(p.ax, p.bx, k), lerp(p.ay, p.by, k)); g.stroke();
+      }
+      g.restore();
+    };
+    // 画到 t 秒为止已经断出来的珠子
+    SW.drawBeads = (g, web, t, env, dpr, alpha, scale) => {
+      const sc = scale || 1;
+      for (const b of web.beads) {
+        const k = (t - b.tF - web.tau) / web.round;
+        if (k < 0) continue;
+        const kk = smooth(k), r = (b.sat ? b.r * kk : lerp(b.r0 * 1.41, b.r, kk)) * sc;
+        if (r < .25) continue;
+        SW.dot(g, SW.drop(r * dpr, env), b.x, b.y, dpr, alpha);
+      }
+    };
+
+    // ---------- 盒子：画布跟着盒子大小，只在看得见时动 ----------
+    // make(st) 返回 { resize(w, h, dpr), frame(秒, w, h, dpr) → 还要不要接着动, seen(秒)（第一次看到） }
+    SW.mount = (el, make) => {
+      const cv = el.querySelector('canvas'), g = cv.getContext('2d');
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let w = 0, h = 0, dpr = 1, raf = 0, vis = false, seen = false;
+      const st = { el, cv, g, reduce };
+      const draw = now => { g.setTransform(dpr, 0, 0, dpr, 0, 0); return api.frame(now / 1000, w, h, dpr); };
+      const loop = now => { raf = 0; if (draw(now) && vis && !document.hidden) raf = requestAnimationFrame(loop); };
+      st.kick = () => { if (!raf && vis && w) raf = requestAnimationFrame(loop); };
+      st.redraw = () => { if (w) draw(performance.now()); };
+      const api = make(st);
+      const size = () => {
+        const r = el.getBoundingClientRect(), nw = Math.round(r.width), nh = Math.round(r.height), nd = Math.min(2, devicePixelRatio || 1);
+        if (!nw || !nh || (nw === w && nh === h && nd === dpr)) return;
+        w = nw; h = nh; dpr = nd;
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+        api.resize(w, h, dpr);
+        draw(performance.now());
+        st.kick();
+      };
+      new ResizeObserver(size).observe(el);
+      new IntersectionObserver(es => {
+        vis = es[es.length - 1].isIntersecting;
+        if (vis && !seen) { seen = true; if (api.seen) api.seen(performance.now() / 1000); }
+        if (vis) st.kick();
+      }, { threshold: .2 }).observe(el);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) st.kick(); });
+      size();
+      return st;
+    };
+  })();
+</script>
+
+<script data-part="sense">
+  // 振动传感：碰一根丝，振动从那一点沿丝往外传——辐射丝上快、螺旋丝上慢，每过一个交点分一次、越传越弱；
+  // 传到网心，蜘蛛转身朝着来的方向。拿来做通知、关系图里"从这一点传开"的高亮。点丝；闲着时隔几秒有只小虫撞一下。
+  // 会发 sw:sense 事件，detail.angle 是振动从哪个方向传到网心的（弧度，0 朝右、顺时针）
+  (() => {
+    document.querySelectorAll('.sw-sense').forEach(el => SW.mount(el, st => {
+      const env = SW.ENV.night;
+      let web, cam, layer, W = 0, H = 0, D = 1, waves = [], user = -99, nextAuto = 2.2, spin = { ang: Math.PI / 2, to: Math.PI / 2, until: 0 }, flashes = [];
+      const rnd = SW.rng(91);
+      const nearest = (x, y, lim) => {
+        let best = -1, bd = lim * lim;
+        web.pieces.forEach((p, i) => {
+          if (p.nA < 0 || p.kind > 3) return;
+          const dx = p.bx - p.ax, dy = p.by - p.ay, l2 = dx * dx + dy * dy || 1, k = SW.clamp(((x - p.ax) * dx + (y - p.ay) * dy) / l2, 0, 1);
+          const qx = p.ax + dx * k - x, qy = p.ay + dy * k - y, d2 = qx * qx + qy * qy;
+          if (d2 < bd) { bd = d2; best = i; }
+        });
+        if (best < 0) return null;
+        const p = web.pieces[best];
+        const da = Math.hypot(web.nodes[p.nA].x - x, web.nodes[p.nA].y - y), db = Math.hypot(web.nodes[p.nB].x - x, web.nodes[p.nB].y - y);
+        return da < db ? p.nA : p.nB;
+      };
+      const pluck = (n, now, amp) => {
+        const w = SW.wave(web, n, amp);
+        w.t0 = now; w.done = false; waves.push(w);
+        flashes.push({ x: web.nodes[n].x, y: web.nodes[n].y, t: now });
+        st.kick();
+      };
+      el.addEventListener('pointerdown', ev => {
+        const r = el.getBoundingClientRect(), n = nearest(ev.clientX - r.left, ev.clientY - r.top, 26);
+        if (n == null) return;
+        user = performance.now() / 1000;
+        pluck(n, user, 1.6);
+      });
+      return {
+        resize(w, h, dpr) {
+          W = w; H = h; D = dpr;
+          const R = Math.min(w * .45, h * .47);
+          web = SW.web({ cx: w * .5, cy: h * .48, R, N: Math.round(SW.clamp(R / 6.5, 18, 28)), seed: 17, d: R * .058, r0: SW.clamp(R / 95, .9, 1.6), anchor: SW.boxAnchor(w, h) });
+          cam = SW.cam(w, h);
+          layer = SW.dawn(w, h, dpr, 8);
+          const g = layer.getContext('2d');
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          SW.drawSilk(g, web, 1e6, cam);
+          SW.drawBeads(g, web, 1e6, env, dpr, 1);
+        },
+        seen(now) { nextAuto = now + 1.2; },
+        frame(now, w, h, dpr) {
+          const g = st.g;
+          g.drawImage(layer, 0, 0, w, h);
+          // 自己演：没人碰时隔几秒撞一下外圈
+          if (!st.reduce && now - user > 8 && now > nextAuto) {
+            nextAuto = now + 5.5 + rnd() * 2;
+            const outer = web.pieces.filter(p => p.kind === 3 && Math.hypot(p.ax - web.cx, p.ay - web.cy) > web.R * .45);
+            if (outer.length) pluck(outer[Math.floor(rnd() * outer.length)].nA, now, 1.3);
+          }
+          // 亮起来的丝：按两端节点的振动，抖着、发暖光
+          let busy = false;
+          if (waves.length) {
+            const n = web.nodes.length, E = new Float32Array(n), Z = new Float32Array(n);
+            for (const wv of waves) {
+              const dt = now - wv.t0;
+              if (dt > 3.2) { wv.done = true; continue; }
+              busy = true;
+              for (let i = 0; i < n; i++) if (wv.T[i] < dt) { E[i] += SW.waveE(wv, i, dt); Z[i] += SW.waveZ(wv, i, dt); }
+              if (!wv.turned && dt >= wv.hubT && wv.from != null) { wv.turned = true; spin.to = wv.from; spin.until = now + 3.4; el.dispatchEvent(new CustomEvent('sw:sense', { detail: { angle: wv.from } })); }
+            }
+            waves = waves.filter(wv => !wv.done);
+            g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+            for (const p of web.pieces) {
+              if (p.nA < 0 || p.kind > 3) continue;
+              const e = Math.max(E[p.nA] * (1 - p.s0) + E[p.nB] * p.s0, E[p.nA] * (1 - p.s1) + E[p.nB] * p.s1);
+              if (e < .03) continue;
+              const z0 = Z[p.nA] * (1 - p.s0) + Z[p.nB] * p.s0 + Math.sin(Math.PI * p.s0) * (Z[p.nA] + Z[p.nB]) * .3;
+              const z1 = Z[p.nA] * (1 - p.s1) + Z[p.nB] * p.s1 + Math.sin(Math.PI * p.s1) * (Z[p.nA] + Z[p.nB]) * .3;
+              const dx = p.bx - p.ax, dy = p.by - p.ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+              g.strokeStyle = `rgba(255,${200 + 40 * Math.min(1, e) | 0},${130 + 70 * Math.min(1, e) | 0},${Math.min(1, e * .95)})`;
+              g.lineWidth = .9 + Math.min(1.2, e * .7);
+              g.beginPath(); g.moveTo(p.ax + nx * z0 * .9, p.ay + ny * z0 * .9); g.lineTo(p.bx + nx * z1 * .9, p.by + ny * z1 * .9); g.stroke();
+            }
+            g.restore();
+          }
+          // 撞上的那一点闪一圈
+          flashes = flashes.filter(f => now - f.t < .6);
+          for (const f of flashes) {
+            const k = (now - f.t) / .6;
+            g.strokeStyle = `rgba(255,222,170,${(1 - k) * .7})`; g.lineWidth = 1;
+            g.beginPath(); g.arc(f.x, f.y, 3 + k * 16, 0, SW.TAU); g.stroke();
+          }
+          // 蜘蛛：振动到了网心就转过去朝着来向，过一会儿转回头朝下
+          if (now > spin.until) spin.to = Math.PI / 2;
+          spin.ang += SW.angDiff(spin.to, spin.ang) * Math.min(1, .16);
+          const settling = Math.abs(SW.angDiff(spin.to, spin.ang)) > .01;
+          SW.spider(g, web.cx, web.cy, spin.ang, SW.clamp(web.R / 120, .55, 1), { lit: 'back' });
+          return !st.reduce || busy || settling || flashes.length > 0;
+        },
+      };
+    }));
+  })();
+</script>
+
+<script data-part="build">
+  // 结网入场：一张小网按园蛛的顺序结出来——桥丝、Y 字、框丝、辐射丝、从里往外的辅助螺旋，再从外往里铺带胶的捕虫螺旋，
+  // 边铺边拆辅助螺旋，胶随后断成珠子。拿来做径向图表、加载页的入场：先骨架、再脚手架、最后细节。结完歇一会儿再来，点一下从头结。
+  (() => {
+    document.querySelectorAll('.sw-build').forEach(el => SW.mount(el, st => {
+      const env = SW.ENV.night;
+      let web, cam, bg, t0 = null;
+      el.addEventListener('click', () => { t0 = performance.now() / 1000; st.kick(); });
+      return {
+        resize(w, h, dpr) {
+          const R = Math.min(w * .42, h * .41);
+          web = SW.web({ cx: w * .5, cy: h * .47, R, N: Math.round(SW.clamp(R / 6.5, 16, 26)), seed: 5, d: R * .062, r0: SW.clamp(R / 100, .85, 1.5), anchor: SW.boxAnchor(w, h), speed: 1.9, capDur: 8 });
+          cam = SW.cam(w, h);
+          bg = SW.dawn(w, h, dpr, 4);
+        },
+        frame(now, w, h, dpr) {
+          const g = st.g, HOLD = 2.6, FADE = .7, cyc = web.T + HOLD + FADE;
+          if (t0 == null) t0 = now - web.T * .7;            // 一打开就停在螺旋铺到一半的样子
+          let t = st.reduce ? 1e6 : (now - t0) % cyc, al = 1;
+          if (!st.reduce && t > web.T + HOLD) al = 1 - SW.smooth((t - web.T - HOLD) / FADE);
+          g.drawImage(bg, 0, 0, w, h);
+          SW.drawSilk(g, web, t, cam, { alpha: al });
+          SW.drawBeads(g, web, t, env, dpr, al);
+          const s = web.spiderAt(t);
+          g.globalAlpha = al;
+          SW.spider(g, s.x, s.y, s.ang == null ? Math.PI / 2 : s.ang, SW.clamp(web.R / 125, .5, .95), { lit: 'back', walk: s.moving ? now * 26 : null });
+          g.globalAlpha = 1;
+          return !st.reduce;
+        },
+      };
+    }));
+  })();
+</script>
+
+<script data-part="radar">
+  // 蛛网雷达图：辐射丝当坐标轴，捕虫螺旋那样的几圈当刻度，数据是一根挂着露珠的丝。拖顶点沿轴改数值；
+  // 聚焦后 ←/→ 换轴、↑/↓ 改值。改了会发 input 事件，el.values 读写一组 0–1 的数。
+  (() => {
+    document.querySelectorAll('.sw-radar').forEach(el => SW.mount(el, st => {
+      const env = SW.ENV.night;
+      let vals = (el.dataset.values || '0.8,0.6,0.9,0.4,0.7,0.6').split(',').map(v => SW.clamp(+v || 0, 0, 1));
+      let bg, cam, W = 0, H = 0, cx = 0, cy = 0, R = 0, sel = 0, drag = -1, focus = false;
+      const n = () => vals.length, ax = i => -Math.PI / 2 + i * SW.TAU / n();
+      const pt = (i, v) => [cx + Math.cos(ax(i)) * R * v, cy + Math.sin(ax(i)) * R * v];
+      const emit = () => { el.setAttribute('aria-label', `蛛网雷达图：${vals.map(v => Math.round(v * 100)).join('，')}`); el.dispatchEvent(new Event('input', { bubbles: true })); };
+      Object.defineProperty(el, 'values', { get: () => vals.slice(), set: v => { vals = v.map(x => SW.clamp(+x || 0, 0, 1)); st.redraw(); } });
+      // 一根挂珠子的丝：珠子按丝长等距排，长短变了重新排
+      const strand = (g, x0, y0, x1, y1, r0, dpr, bright) => {
+        const gl = SW.glint(cam, x0, y0, x1, y1, .014), b = bright;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        g.strokeStyle = `rgb(${Math.min(255, (.2 + gl[0] * 1.3) * 255 * b) | 0},${Math.min(255, (.17 + gl[1] * 1.2) * 255 * b) | 0},${Math.min(255, (.14 + gl[2] * 1.1) * 255 * b) | 0})`;
+        g.lineWidth = .8 * Math.sqrt(b); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.restore();
+        if (!r0) return;
+        const L = Math.hypot(x1 - x0, y1 - y0), lam = 9 * r0, rd = Math.cbrt(.75 * r0 * r0 * lam), m = Math.max(1, Math.floor(L / lam - .4));
+        const off = (L - (m - 1) * lam) / 2;
+        for (let k = 0; k < m; k++) {
+          const s = (off + k * lam) / L;
+          SW.dot(g, SW.drop(rd * dpr, env), x0 + (x1 - x0) * s, y0 + (y1 - y0) * s, dpr);
+          if (k < m - 1) { const s2 = (off + (k + .5) * lam) / L; SW.dot(g, SW.drop(rd * .3 * dpr, env), x0 + (x1 - x0) * s2, y0 + (y1 - y0) * s2, dpr); }
+        }
+      };
+      const hitV = (x, y) => { for (let i = 0; i < n(); i++) { const [px, py] = pt(i, vals[i]); if (Math.hypot(px - x, py - y) < 18) return i; } return -1; };
+      const setFrom = (i, x, y) => { const c = Math.cos(ax(i)), s = Math.sin(ax(i)); vals[i] = SW.clamp(((x - cx) * c + (y - cy) * s) / R, .04, 1); emit(); st.redraw(); };
+      el.addEventListener('pointermove', ev => {
+        const r = el.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+        if (drag >= 0) setFrom(drag, x, y); else el.classList.toggle('over', hitV(x, y) >= 0);
+      });
+      el.addEventListener('pointerdown', ev => {
+        const r = el.getBoundingClientRect(), i = hitV(ev.clientX - r.left, ev.clientY - r.top);
+        if (i < 0) return;
+        drag = sel = i; el.setPointerCapture(ev.pointerId); el.classList.add('grab'); ev.preventDefault();
+      });
+      const up = () => { drag = -1; el.classList.remove('grab'); };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('focus', () => { focus = true; st.redraw(); });
+      el.addEventListener('blur', () => { focus = false; st.redraw(); });
+      el.addEventListener('keydown', ev => {
+        const k = ev.key;
+        if (k === 'ArrowLeft' || k === 'ArrowRight') { sel = (sel + (k === 'ArrowRight' ? 1 : n() - 1)) % n(); }
+        else if (k === 'ArrowUp' || k === 'ArrowDown') { vals[sel] = SW.clamp(vals[sel] + (k === 'ArrowUp' ? .05 : -.05), .04, 1); emit(); }
+        else return;
+        ev.preventDefault(); st.redraw();
+      });
+      return {
+        resize(w, h, dpr) {
+          W = w; H = h; cx = w / 2; cy = h * .52; R = Math.min(w, h) * .37;
+          cam = SW.cam(w, h); bg = SW.dawn(w, h, dpr, 12);
+          // 外框和拴到盒子边的锚丝画进底图
+          const g = bg.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const fr = [];
+          for (let i = 0; i < n(); i++) fr.push(pt(i, 1.16));
+          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,226,190,.32)'; g.lineWidth = .9;
+          fr.forEach((p, i) => { const q = fr[(i + 1) % fr.length]; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); const a = SW.boxAnchor(w, h)(p[0], p[1], ax(i)); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(a.x, a.y); g.stroke(); });
+          g.restore();
+        },
+        frame(now, w, h, dpr) {
+          const g = st.g, N = n();
+          g.drawImage(bg, 0, 0, w, h);
+          // 轴（辐射丝）和四圈刻度（细珠子）
+          for (let i = 0; i < N; i++) { const [x, y] = pt(i, 1.16); strand(g, cx, cy, x, y, 0, dpr, .95); }
+          for (const lv of [.25, .5, .75, 1]) for (let i = 0; i < N; i++) { const [x0, y0] = pt(i, lv), [x1, y1] = pt((i + 1) % N, lv); strand(g, x0, y0, x1, y1, .62 + lv * .16, dpr, .75); }
+          // 数据：粗一点的胶丝
+          for (let i = 0; i < N; i++) { const [x0, y0] = pt(i, vals[i]), [x1, y1] = pt((i + 1) % N, vals[(i + 1) % N]); strand(g, x0, y0, x1, y1, 1.5, dpr, 1.6); }
+          for (let i = 0; i < N; i++) {
+            const [x, y] = pt(i, vals[i]);
+            SW.dot(g, SW.drop((i === drag ? 6.2 : 5.2) * dpr, env), x, y, dpr);
+            if (focus && i === sel) { g.strokeStyle = 'rgba(255,214,160,.85)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 10.5, 0, SW.TAU); g.stroke(); }
+          }
+          return false;
+        },
+      };
+    }));
+  })();
+</script>
+
+<script data-part="beads">
+  // 珠串分隔线：盒子里横着一根丝，刚涂上的胶是均匀的一层，一两秒内自己断成等距的珠子，两颗大珠之间夹着小卫星珠。
+  // data-coat 是胶层半径（px）：越厚，珠子越大、隔得越开（珠距约是胶层半径的 9 倍）。看到时演一遍，点一下再涂一遍。浅色底加 sw-light。
+  (() => {
+    document.querySelectorAll('.sw-beads').forEach(el => SW.mount(el, st => {
+      const env = el.classList.contains('sw-light') ? SW.ENV.light : SW.ENV.night, light = env === SW.ENV.light;
+      const r0 = +el.dataset.coat || 1.6, LAY = .8, GROW = 1, ROUND = .28;
+      let row, L = 0, t0 = null, go = false;
+      const again = () => { go = true; t0 = null; st.kick(); };
+      el.addEventListener('click', again);
+      return {
+        resize(w) { L = w - 12; row = SW.beadRow(L, r0, SW.rng(Math.round(r0 * 977) + 3), r0 * 3.5); },
+        seen() { if (!st.reduce) again(); },
+        frame(now, w, h, dpr) {
+          if (go && t0 == null) t0 = now;
+          const t = go ? now - t0 : 1e6, g = st.g, x0 = 6, y0 = h / 2, sg = Math.min(2.5, L * .003);
+          const Y = s => y0 + sg * 4 * (s / L) * (1 - s / L);
+          g.clearRect(0, 0, w, h);
+          g.strokeStyle = light ? 'rgba(112,100,84,.5)' : 'rgba(255,230,196,.3)'; g.lineWidth = .7;
+          g.beginPath(); g.moveTo(0, y0); for (let s = 0; s <= L; s += 6) g.lineTo(x0 + s, Y(s)); g.lineTo(w, y0); g.stroke();
+          // 胶柱：一列一列铺，越往后起伏越大，到掐断时退场
+          const front = L * SW.clamp(t / LAY, 0, 1), tube = SW.tube(env), step = 1 / dpr;
+          for (let s = 0; s < front; s += step) {
+            const tl = s / L * LAY, fade = 1 - SW.smooth((t - tl - GROW) / (ROUND * .7));
+            if (fade <= 0) continue;
+            const r = SW.coatR(row, s, SW.smooth(SW.clamp((t - tl) / GROW, 0, 1)));
+            if (r < .12) continue;
+            g.globalAlpha = fade; g.drawImage(tube, x0 + s - step / 2, Y(s) - r, step, r * 2);
+          }
+          g.globalAlpha = 1;
+          for (const b of row.beads) {
+            const k = (t - b.s / L * LAY - GROW) / ROUND;
+            if (k < 0) continue;
+            const kk = SW.smooth(k), r = b.sat ? b.r * kk : SW.lerp(r0 * 1.41, b.r, kk);
+            if (r <= .2) continue;
+            if (light) { g.fillStyle = 'rgba(70,56,40,.1)'; g.beginPath(); g.ellipse(x0 + b.s + r * .35, Y(b.s) + r * .75, r * 1.05, r * .8, 0, 0, SW.TAU); g.fill(); }
+            SW.dot(g, SW.drop(r * dpr, env), x0 + b.s, Y(b.s), dpr);
+          }
+          return go && t < LAY + GROW + ROUND + .1;
+        },
+      };
+    }));
+  })();
+</script>
+
+<script data-part="progress">
+  // 珠串进度条：一只小园蛛沿丝往右走，边走边铺胶，走过的地方胶断成一串珠子；蜘蛛走到哪就是进度到哪。
+  // el.progress = 0–1 设进度（设了就不再自己演）；带 data-auto 时自己从头走到尾，停一下，珠子褪掉再来。
+  (() => {
+    document.querySelectorAll('.sw-progress').forEach(el => SW.mount(el, st => {
+      const env = SW.ENV.night, r0 = +el.dataset.coat || 1.9, GROW = 1, ROUND = .28;
+      let row, L = 0, pass = null, p = .62, target = .62, auto = el.hasAttribute('data-auto') && !st.reduce, clock = .62 * 7, last = null, walk = 0, fade = 1, shown = -1;
+      Object.defineProperty(el, 'progress', { get: () => target, set: v => { auto = false; target = SW.clamp(+v || 0, 0, 1); st.kick(); } });
+      return {
+        resize(w) {
+          L = w - 40; row = SW.beadRow(L, r0, SW.rng(57), r0 * 3);
+          pass = new Float64Array(Math.ceil(L) + 2).fill(-1);
+          for (let i = 0; i <= p * L; i++) pass[i] = -1e6;      // 已经走过的那段一开始就是珠子
+        },
+        frame(now, w, h, dpr) {
+          const dt = last == null ? 0 : Math.min(.05, now - last);
+          last = now;
+          if (auto) {      // 7 秒走完，停 1.5 秒，0.8 秒褪掉，从头再来
+            clock += dt;
+            if (clock > 9.3) { clock = 0; p = 0; pass.fill(-1); }
+            target = Math.min(1, clock / 7);
+            fade = clock > 8.5 ? 1 - SW.smooth((clock - 8.5) / .8) : 1;
+          }
+          const dp = target - p;
+          p += Math.sign(dp) * Math.min(Math.abs(dp), dt * (auto ? 1 : .9));
+          if (Math.abs(dp) > 1e-4) walk += dt * 22;
+          const front = p * L;
+          for (let i = 0; i < pass.length; i++) { if (i <= front) { if (pass[i] === -1) pass[i] = now; } else pass[i] = -1; }
+          const pct = Math.round(p * 100);
+          if (pct !== shown) { shown = pct; el.setAttribute('aria-valuenow', pct); }
+          const g = st.g, x0 = 20, y0 = h * .5;
+          g.clearRect(0, 0, w, h);
+          g.strokeStyle = 'rgba(255,230,196,.22)'; g.lineWidth = .7;
+          g.beginPath(); g.moveTo(0, y0); g.lineTo(w, y0); g.stroke();
+          g.strokeStyle = `rgba(255,232,200,${.5 * fade})`;
+          g.beginPath(); g.moveTo(0, y0); g.lineTo(x0 + front, y0); g.stroke();
+          const tube = SW.tube(env), step = 1 / dpr;
+          for (let s = 0; s < front; s += step) {
+            const t = now - pass[Math.floor(s)];
+            const f = 1 - SW.smooth((t - GROW) / (ROUND * .7));
+            if (f <= 0) continue;
+            const r = SW.coatR(row, s, SW.smooth(SW.clamp(t / GROW, 0, 1)));
+            if (r < .12) continue;
+            g.globalAlpha = f * fade; g.drawImage(tube, x0 + s - step / 2, y0 - r, step, r * 2);
+          }
+          g.globalAlpha = 1;
+          for (const b of row.beads) {
+            if (b.s > front) continue;
+            const k = (now - pass[Math.floor(b.s)] - GROW) / ROUND;
+            if (k < 0) continue;
+            const kk = SW.smooth(k), r = b.sat ? b.r * kk : SW.lerp(r0 * 1.41, b.r, kk);
+            if (r > .2) SW.dot(g, SW.drop(r * dpr, env), x0 + b.s, y0, dpr, fade);
+          }
+          // 蜘蛛吊在丝下面往右走
+          g.globalAlpha = fade;
+          SW.spider(g, x0 + front + 3, y0 + 4.5, 0, .72, { lit: 'back', walk: Math.abs(dp) > 1e-4 ? walk : null });
+          g.globalAlpha = 1;
+          const fresh = front > 0 && now - pass[Math.floor(front)] < GROW + ROUND + .3;     // 刚铺上的胶还在断
+          return auto || Math.abs(target - p) > 1e-4 || fresh;
+        },
+      };
+    }));
+  })();
+</script>
+
+<script data-part="drag">
+  // 垂丝下拉：一只园蛛吊在丝上。往下拉，丝跟着放长；拉过一截松手，它把丝收回去爬上来，并发 sw:pull 事件（当下拉刷新、回到顶部）；
+  // 拉得不够就像橡皮筋一样弹回去。聚焦后回车或空格也算拉一下。
+  (() => {
+    document.querySelectorAll('.sw-drag').forEach(el => SW.mount(el, st => {
+      const env = SW.ENV.night;
+      let bg, W = 0, H = 0, top = 26, rest = 0, len = 0, vel = 0, mode = 'rest', grabY = 0, climb = null, twig = null;
+      const spiderPos = now => { const sway = st.reduce ? 0 : Math.sin(now * 1.7) * Math.min(14, len * .04); return [W / 2 + sway, top + len]; };
+      const pull = now => { mode = 'climb'; climb = { t: now, from: len }; el.dispatchEvent(new CustomEvent('sw:pull')); st.kick(); };
+      el.addEventListener('pointerdown', ev => {
+        const r = el.getBoundingClientRect(), [sx, sy] = spiderPos(performance.now() / 1000);
+        if (Math.hypot(ev.clientX - r.left - sx, ev.clientY - r.top - sy) > 34 || mode === 'climb') return;
+        mode = 'grab'; grabY = ev.clientY - r.top - len; el.setPointerCapture(ev.pointerId); el.classList.add('grab'); st.kick(); ev.preventDefault();
+      });
+      el.addEventListener('pointermove', ev => {
+        const r = el.getBoundingClientRect(), y = ev.clientY - r.top;
+        if (mode === 'grab') { len = SW.clamp(y - grabY, rest * .7, H - top - 30); return; }
+        const [sx, sy] = spiderPos(performance.now() / 1000);
+        el.classList.toggle('over', Math.hypot(ev.clientX - r.left - sx, y - sy) < 34);
+      });
+      const up = () => {
+        if (mode !== 'grab') return;
+        el.classList.remove('grab');
+        const now = performance.now() / 1000;
+        if (len > rest + (H - top - 30 - rest) * .45) pull(now); else { mode = 'spring'; vel = 0; }
+        st.kick();
+      };
+      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && mode !== 'climb') { ev.preventDefault(); len = Math.min(H - top - 30, rest * 1.9); pull(performance.now() / 1000); } });
+      return {
+        resize(w, h, dpr) {
+          W = w; H = h; rest = Math.min(h * .36, 150); if (mode === 'rest') len = rest;
+          bg = SW.dawn(w, h, dpr, 21);
+          // 上沿一根逆光的细枝
+          const g = bg.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const y0 = 18, y1 = 30;
+          g.lineCap = 'round';
+          g.strokeStyle = '#1c1108'; g.lineWidth = 5; g.beginPath(); g.moveTo(-10, y0); g.quadraticCurveTo(w * .5, y0 + 10, w + 10, y1); g.stroke();
+          g.strokeStyle = 'rgba(255,170,90,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-10, y0 - 2.2); g.quadraticCurveTo(w * .5, y0 + 7.8, w + 10, y1 - 2.2); g.stroke();
+          g.strokeStyle = '#1c1108'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(w * .78, y0 + 8.5); g.quadraticCurveTo(w * .84, y0 + 20, w * .93, y0 + 30); g.stroke();
+          top = (y0 + y1) / 2 + 4.5;
+        },
+        frame(now, w, h, dpr) {
+          const g = st.g;
+          if (mode === 'spring') {                    // 丝有弹性：欠阻尼地弹回去
+            const k = 80, c = 5, dt = 1 / 60;
+            vel += (-(len - rest) * k - vel * c) * dt; len += vel * dt;
+            if (Math.abs(len - rest) < .2 && Math.abs(vel) < 2) { len = rest; mode = 'rest'; }
+          } else if (mode === 'climb') {              // 收丝往上爬，爬到顶附近再放回原长
+            const t = now - climb.t;
+            if (t < .9) len = SW.lerp(climb.from, 18, SW.smooth(t / .9));
+            else if (t < 1.7) len = SW.lerp(18, rest, SW.smooth((t - .9) / .8));
+            else { len = rest; mode = 'rest'; }
+          }
+          g.drawImage(bg, 0, 0, w, h);
+          const [sx, sy] = spiderPos(now);
+          g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,228,190,.55)'; g.lineWidth = .7;
+          g.beginPath(); g.moveTo(w / 2, top); g.lineTo(sx, sy - 3); g.stroke(); g.restore();
+          // 丝上几颗露水
+          for (const [f, r] of [[.27, 2], [.52, 2.8], [.74, 1.7]]) SW.dot(g, SW.drop(r * dpr, env), SW.lerp(w / 2, sx, f), SW.lerp(top, sy - 3, f), dpr);
+          const climbing = mode === 'climb' && now - climb.t < .9;
+          SW.spider(g, sx, sy + 9, climbing ? -Math.PI / 2 : Math.PI / 2, .95, { lit: 'back', walk: climbing ? now * 30 : null });
+          return !st.reduce || mode !== 'rest';
+        },
+      };
+    }));
+  })();
+</script>
+
+<script>
+  // 主图：清晨逆光的一张圆网。背景是虚掉的叶丛和太阳；丝按细圆柱的散射算亮在哪儿（亮点连成一道穿过网心、指向太阳的弧，边上带彩），
+  // 每颗胶珠按球透镜折射背景，里面是倒过来的景和一颗小太阳。按住丝拉一下再松手，振动沿丝传到网心，蜘蛛转身；右下角按钮从头结一张。
+  (() => {
+    const box = document.getElementById('hero'), cv = box.querySelector('canvas'), btn = document.getElementById('rebuild');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const gl = cv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
+
+    let W = 0, H = 0, DPR = 1, web = null, stems = [], sun = [0, 0], dew = [];
+    const PI = Math.PI;
+
+    // 支撑物：左边一根斜着、带弯的干草秆，下部抽出一片草叶；右上角垂下来一根细枝，带分叉和两片逆光的叶子；右下一片草叶。
+    // 网的锚丝就近拴在上面，够不着的就拉出画面外
+    const bez = (a, b, c, s) => [(1 - s) * (1 - s) * a[0] + 2 * (1 - s) * s * b[0] + s * s * c[0], (1 - s) * (1 - s) * a[1] + 2 * (1 - s) * s * b[1] + s * s * c[1]];
+    const makeStems = (cx, cy, R) => {
+      const rnd = SW.rng(5), out = [];
+      // 一根茎：沿二次曲线走，带一点自然的抖动，粗细从 w0 收到 w1
+      const stem = (a, b, c, w0, w1, gap, leaf) => {
+        const pts = [], ph = rnd() * 6, n = 64;
+        for (let i = 0; i <= n; i++) {
+          const s = i / n, [x, y] = bez(a, b, c, s);
+          const wob = leaf ? 0 : 2.6 * Math.sin(s * 9 + ph) + 1 * Math.sin(s * 23 + ph * 2);
+          const w = leaf ? Math.max(.35, w0 * Math.pow(Math.sin(PI * Math.min(1, s * 1.08)), .7) * (1 - .25 * s)) : SW.lerp(w0, w1, s) * (.9 + .1 * Math.sin(s * 17 + ph));
+          pts.push({ x: x + wob, y, w });
+        }
+        const o = { pts, nodeGap: gap, seed: rnd() * 100, leaf: !!leaf };
+        out.push(o);
+        return o;
+      };
+      const at = (st, k) => { const p = st.pts[Math.round(k * (st.pts.length - 1))]; return [p.x, p.y]; };
+      const grass = stem([cx - R * 1.62, H + 30], [cx - R * 1.66, H * .32], [cx - R * .86, -40], 4.4, 2.1, 160);
+      const twig = stem([cx + R * 1.8, -40], [cx + R * 1.5, cy - R * .2], [cx + R * 1.1, cy + R * .34], 5.2, 2, 95);
+      const p1 = at(twig, .78);
+      stem(p1, [p1[0] + R * .12, p1[1] + R * .2], [cx + R * 1.38, cy + R * .7], 2.6, 1, 70);
+      const blade = stem([cx + R * .95, H + 30], [cx + R * 1.02, cy + R * .9], [cx + R * 1.3, cy + R * .52], 6, 1, 4000, true);
+      // 叶子：从茎上长出去，逆光透亮
+      const g0 = at(grass, .2); stem(g0, [g0[0] - R * .32, g0[1] - R * .38], [g0[0] - R * .52, g0[1] - R * .08], 8, 1, 4000, true);
+      const t0 = at(twig, .36); stem(t0, [t0[0] + R * .2, t0[1] + R * .02], [t0[0] + R * .26, t0[1] + R * .3], 13, 1, 4000, true);
+      const t1 = at(twig, .97); stem(t1, [t1[0] - R * .1, t1[1] + R * .12], [t1[0] - R * .04, t1[1] + R * .3], 11, 1, 4000, true);
+      void blade;
+      return out;
+    };
+    // 锚点：在支撑物上找离这个角最近、又大致在它外侧的一点；都够不着就拉到画面外
+    const anchorOn = (R) => (x, y, ang) => {
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      let best = null, bs = Infinity;
+      for (const st of stems) {
+        if (st.leaf) continue;
+        for (const p of st.pts) {
+          const vx = p.x - x, vy = p.y - y, d = Math.hypot(vx, vy);
+          if (d < R * .06) continue;
+          const c = (vx * dx + vy * dy) / d, sc = d * (1 + 3 * Math.max(0, .55 - c));
+          if (sc < bs) { bs = sc; best = { x: p.x, y: p.y }; }
+        }
+      }
+      const bx = SW.boxAnchor(W + 60, H + 60)(x + 30, y + 30, ang), bd = Math.hypot(bx.x - 30 - x, bx.y - 30 - y) * 1.35;
+      return bd < bs || !best ? { x: bx.x - 30, y: bx.y - 30 } : best;
+    };
+
+    const layout = () => {
+      const r = box.getBoundingClientRect();
+      W = Math.round(r.width); H = Math.round(r.height); DPR = Math.min(2, devicePixelRatio || 1);
+      const narrow = W < 700;
+      const R = narrow ? Math.min(W * .47, H * .36) : Math.min(H * .43, W * .33);
+      const cx = narrow ? W * .5 : W * .52, cy = narrow ? H * .5 : H * .45;
+      sun = narrow ? [W * .78, H * .17] : [W * .8, H * .12];
+      stems = makeStems(cx, cy, R);
+      const sc = SW.clamp(R / 360, .55, 1.15);
+      web = SW.web({
+        cx, cy, R, N: narrow ? 26 : 32, seed: 7, d: R * .042, r0: 2.3 * sc, sag: .0028, anchor: anchorOn(R),
+        grow: .03, irreg: .36, skip: .025, broken: .035, dangle: true, droop: R * .03, r0var: .8, swell: [1.1, 1.7], radGrad: .7,
+      });
+      // 草茎和细枝上的露水（叶子上不挂）
+      dew = [];
+      const rnd = SW.rng(77);
+      for (const st of stems) {
+        if (st.leaf) continue;
+        const p = st.pts;
+        let next = 10 + rnd() * 30, acc = 0;
+        for (let i = 1; i < p.length; i++) {
+          const l = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+          acc += l;
+          while (acc > next) {
+            const k = 1 - (acc - next) / l, x = SW.lerp(p[i - 1].x, p[i].x, k), y = SW.lerp(p[i - 1].y, p[i].y, k), w = SW.lerp(p[i - 1].w, p[i].w, k);
+            const nx = -(p[i].y - p[i - 1].y) / l, ny = (p[i].x - p[i - 1].x) / l, sd = rnd() < .5 ? -1 : 1;
+            if (y > 6 && y < H - 6 && x > -10 && x < W + 10) dew.push({ x: x + nx * sd * w * (.4 + rnd() * .5), y: y + ny * sd * w * .5, r: (2 + rnd() * 3.4) * sc * Math.min(1, w / 2.4 + .3) });
+            next += 18 + rnd() * 44;
+          }
+        }
+      }
+      // 网上粘着的几样碎东西：一颗带冠毛的草籽、一小片枯叶、一点碎壳
+      const rd2 = SW.rng(19), caps = web.pieces.filter(q => q.kind === 3 && q.tRem > 1e8 && q.nA >= 0);
+      const pickAt = (fr, ang) => {
+        let best = null, bd = Infinity;
+        for (const q of caps) {
+          const mx = (q.ax + q.bx) / 2, my = (q.ay + q.by) / 2, rr = Math.hypot(mx - web.cx, my - web.cy) / R, aa = Math.atan2(my - web.cy, mx - web.cx);
+          const dd = Math.abs(rr - fr) * 3 + Math.abs(SW.angDiff(aa, ang));
+          if (dd < bd) { bd = dd; best = [mx, my, Math.atan2(q.by - q.ay, q.bx - q.ax)]; }
+        }
+        return best;
+      };
+      debris = [['seed', .62, 2.5, 46], ['leaf', .78, -.35, 22], ['husk', .45, 1.2, 14]].map(([k, fr, ang, size]) => { const p = pickAt(fr, ang); return { k, x: p[0], y: p[1], ang: p[2] + (rd2() - .5) * .8, size: size * sc }; });
+    };
+    let debris = [];
+
+    if (!gl) { fallback(); return; }
+
+    // ---------- 着色器 ----------
+    const HDR = !!gl.getExtension('EXT_color_buffer_float');
+    const PAR = gl.getExtension('KHR_parallel_shader_compile');
+    const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+const float ENC = ${HDR ? '1.0' : '0.25'};
+`;
+    const VS_FULL = HEAD + `void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    // 背景：虚掉的叶丛、远处的天色、太阳那一大团暖光
+    const FS_BG = HEAD + `
+uniform vec2 uView, uTex, uSun; uniform float uSeed; out vec4 o;
+float hs(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x + uSeed); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int i = 0; i < 5; i++){ s += a * vn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(3.1, 1.7); a *= .5; } return s; }
+void main(){
+  vec2 css = vec2(gl_FragCoord.x / uTex.x * uView.x, (1. - gl_FragCoord.y / uTex.y) * uView.y);
+  float Hh = uView.y; vec2 p = css / Hh, sp = uSun / Hh; float ds = length(p - sp), y = css.y / Hh;
+  vec3 col = mix(vec3(.15, .088, .034), vec3(.052, .032, .014), smoothstep(.05, .62, y));
+  col = mix(col, vec3(.012, .01, .006), smoothstep(.45, 1.05, y));
+  col = mix(col, vec3(.16, .15, .14), .28 * smoothstep(.9, 0., length(p - vec2(.12, .04))) * (1. - smoothstep(0., .55, y)));
+  vec2 w = vec2(fbm(p * 1.6 + 7.3), fbm(p * 1.6 + 1.9));
+  float f = fbm(p * 2.1 + w * 1.3), f2 = fbm(p * 5.3 + w * 2.);
+  float m = smoothstep(.4, .64, f + .22 * y - .2 * exp(-ds * 2.2));
+  vec3 leaf = mix(vec3(.006, .008, .004), vec3(.05, .058, .022), f2) * (.4 + 1.7 * exp(-ds * 2.));
+  col = mix(col, leaf, m * .92);
+  col += vec3(1., .6, .26) * (1.9 * exp(-ds * 5.5) + .09 * exp(-ds * 1.8)) * (1. - .6 * m);
+  col += vec3(.9, .55, .25) * .05 * smoothstep(.5, 0., y) * (1. - m);
+  // 上面的颜色是按显示值配的，换到线性光里要压暗很多，阴影才沉得下去；太阳本身另加
+  col *= .4;
+  col += vec3(1., .9, .72) * 2.6 * exp(-ds * ds * 900.);
+  o = vec4(col, 1.);
+}`;
+    // 背景里的光圈：七片光圈叶片略带棱角，边上一圈略亮，靠画面边的被切成猫眼
+    const VS_BOKEH = HEAD + `
+layout(location=0) in vec4 aD; layout(location=1) in vec4 aC; uniform vec2 uView;
+out vec2 vQ; out vec3 vC; out vec2 vCat; out float vR; out float vRot;
+void main(){
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2. - 1.;
+  float s = aD.z + 3.; vec2 p = aD.xy + c * s;
+  vQ = c * s / aD.z; vC = aC.rgb; vR = aD.z; vRot = aD.w; vCat = -(aD.xy / uView - .5) * aC.a;
+  gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
+}`;
+    const FS_BOKEH = HEAD + `
+in vec2 vQ; in vec3 vC; in vec2 vCat; in float vR; in float vRot; out vec4 o;
+void main(){
+  float a = atan(vQ.y, vQ.x) + vRot, n = 7.;
+  float poly = cos(3.14159 / n) / cos(mod(a, 6.28318 / n) - 3.14159 / n);
+  float r = length(vQ) * mix(1., poly, .22), aa = 5. / vR + .06;
+  float m = smoothstep(1., 1. - aa, r) * smoothstep(1.05, 1.05 - aa * 1.5, length(vQ - vCat * 1.1));
+  float rim = .85 + .45 * smoothstep(.6, .97, r), onion = 1. + .015 * sin(r * 17.);
+  o = vec4(vC * m * rim * onion, 1.);
+}`;
+    const FS_BLIT = HEAD + `uniform sampler2D uTex; uniform vec2 uRes; out vec4 o; void main(){ o = vec4(texture(uTex, gl_FragCoord.xy / uRes).rgb * ENC, 1.); }`;
+    // 草茎：逆光下两边轮廓亮、朝太阳那边更亮，薄的地方透一点暖光；顺着长出纵纹，隔一段一个节
+    const VS_STEM = HEAD + `
+layout(location=0) in vec2 aP; layout(location=1) in vec3 aU; layout(location=2) in vec2 aN; uniform vec2 uView;
+out vec3 vU; out vec2 vCss; out vec2 vN;
+void main(){ vU = aU; vCss = aP; vN = aN; gl_Position = vec4(aP.x / uView.x * 2. - 1., 1. - aP.y / uView.y * 2., 0., 1.); }`;
+    const FS_STEM = HEAD + `
+uniform vec2 uSun; uniform float uH, uDpr, uGap, uSeed, uLeaf; in vec3 vU; in vec2 vCss; in vec2 vN; out vec4 o;
+float hs(float x){ return fract(sin(x * 91.7 + uSeed) * 43758.55); }
+float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(hs(i), hs(i + 1.), f); }
+void main(){
+  float v = vU.y, hw = vU.z;
+  float edge = clamp((1. - abs(v)) * hw * uDpr + .5, 0., 1.);
+  if (edge <= 0.) discard;
+  float vv = clamp(v, -1., 1.), nz = sqrt(max(0., 1. - vv * vv)), u = vU.x;
+  float st = n1(u * .03 + vv * 2.3) * .5 + n1(u * .11 - vv * 4.1) * .3 + n1(vv * 9. + u * .006) * .2;
+  vec3 alb = mix(vec3(.17, .10, .04), vec3(.44, .30, .13), st);
+  float nd = 1. - smoothstep(0., .035, abs(fract(u / uGap + .37) - .5) - .465);
+  alb *= 1. - .35 * nd;
+  float ds = length(vCss - uSun) / uH, near = exp(-ds * 2.3);
+  vec2 sd = normalize(uSun - vCss);
+  float face = max(0., sign(vv) * dot(sd, vN));
+  float rim = pow(1. - nz, 2.2) * (.45 + 1.1 * face);
+  vec3 c = alb * (.16 + .1 * nz) + vec3(1., .62, .28) * rim * (.7 + 3.2 * near) + alb * (.35 + 1.1 * near) * (1. - nz * .55);
+  if (uLeaf > .5) {
+    // 叶子是薄片：逆光整片透亮，叶脉挡光发暗，边缘一线亮
+    float vein = smoothstep(.09, 0., abs(vv)) * .55 + smoothstep(.06, 0., abs(fract(u * .045 - abs(vv) * .9) - .5) - .44) * .3;
+    float mot = n1(u * .07 + vv * 2.5) * .6 + n1(u * .23 - vv * 6.) * .4;
+    vec3 tr = mix(vec3(.07, .06, .012), vec3(.23, .17, .035), mot) * (.35 + 2.4 * near);
+    c = tr * (1. - vein) + vec3(1., .66, .28) * pow(abs(vv), 10.) * (.12 + 1.2 * near);
+  }
+  o = vec4(c * edge * ENC, edge);
+}`;
+    const VS_COMMON = `
+uniform vec2 uView; uniform float uDpr, uT; uniform mat3 uTilt; uniform vec3 uCtr, uCam; uniform sampler2D uNodes;
+vec4 nodeAt(float i){ if (i < -.5) return vec4(0.); int k = int(i + .5); return texelFetch(uNodes, ivec2(k & 255, k >> 8), 0); }
+vec3 proj(vec3 P){ float k = uCam.z / (uCam.z - P.z); return vec3(uCam.xy + (P.xy - uCam.xy) * k, P.z); }
+vec4 clip(vec2 p){ return vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.); }
+vec4 disp(vec4 A, vec4 B, float s){ vec4 d = mix(A, B, s); d.x += sin(3.14159265 * s) * .3 * (A.x + B.x); return d; }
+`;
+    // 丝：一段一段画；还没铺到的不画，拆掉的淡出；节点的离面振动让它歪一点，亮点就跟着在丝上滑
+    const VS_SILK = HEAD + VS_COMMON + `
+layout(location=0) in vec4 aAB; layout(location=1) in vec4 aSp; layout(location=2) in vec4 aTm;
+uniform float uW[8]; uniform float uB[8];
+out vec3 vP3; out vec3 vT3; out float vSide; out float vHalf; out float vAlive; out float vE; out float vBr;
+void main(){
+  float qx = float(gl_VertexID & 1), qy = float((gl_VertexID >> 1) & 1) * 2. - 1.;
+  float lay = clamp((uT - aTm.x) / max(aTm.y - aTm.x, 1e-4), 0., 1.);
+  float alive = step(aTm.x, uT) * (1. - smoothstep(aTm.z, aTm.z + .3, uT));
+  int kind = int(aTm.w + .5);
+  vec2 a = aAB.xy, b = mix(aAB.xy, aAB.zw, lay);
+  vec4 NA = nodeAt(aSp.x), NB = nodeAt(aSp.y);
+  vec4 da = disp(NA, NB, aSp.z), db = disp(NA, NB, mix(aSp.z, aSp.w, lay));
+  vec2 d0 = aAB.zw - aAB.xy; float l0 = length(d0); vec2 t0 = l0 > 1e-4 ? d0 / l0 : vec2(1., 0.), n0 = vec2(-t0.y, t0.x);
+  vec3 A = vec3(a + da.zw + n0 * da.x * .35, da.x), B = vec3(b + db.zw + n0 * db.x * .35, db.x);
+  A = uTilt * (A - uCtr) + uCtr; B = uTilt * (B - uCtr) + uCtr;
+  vec3 pa = proj(A), pb = proj(B);
+  vec2 d = pb.xy - pa.xy; float L = length(d); vec2 t = L > 1e-4 ? d / L : t0, n = vec2(-t.y, t.x);
+  float wpx = uW[kind] * uDpr, hw = (wpx * .5 + 1.8) / uDpr;
+  vec2 p = mix(pa.xy, pb.xy, qx) + t * (qx * 2. - 1.) * hw * .6 + n * qy * hw;
+  vSide = qy * hw * uDpr; vHalf = max(.55, wpx * .5);
+  vP3 = mix(A, B, qx); vT3 = B - A + vec3(t0, 0.) * 1e-4;
+  vAlive = alive * step(.02, L); vE = mix(da.y, db.y, qx); vBr = uB[kind];
+  gl_Position = clip(p);
+}`;
+    const FS_SILK = HEAD + `
+uniform vec3 uCam, uSunDir; uniform vec2 uSun; uniform float uH, uGW, uBaseK;
+in vec3 vP3; in vec3 vT3; in float vSide; in float vHalf; in float vAlive; in float vE; in float vBr; out vec4 o;
+void main(){
+  if (vAlive <= 0.) discard;
+  float prof = exp(-.5 * vSide * vSide / (vHalf * vHalf));
+  vec3 V = normalize(uCam - vP3);
+  float del = dot(normalize(vT3), V + uSunDir);
+  vec3 g = vec3(exp(-pow((del - .0032) / uGW, 2.)), exp(-pow(del / uGW, 2.)), exp(-pow((del + .0032) / uGW, 2.)));
+  float near = exp(-length(vP3.xy - uSun) / uH * 1.8);
+  // 逆光里丝本身几乎看不见，只有落在那道弧上的几段亮；结网时 uBaseK 调高，好看清一根根怎么铺
+  vec3 c = vec3(1., .84, .62) * (.022 + .13 * near) * uBaseK + g * vec3(1., .92, .8) * (1.5 + 3.8 * near) + vE * vec3(1., .78, .45) * 1.3;
+  o = vec4(c * vBr * prof * vAlive * ENC, 0.);
+}`;
+    // 刚铺上的胶柱：鼓一段缩一段，长到掐断时让位给珠子；截面也是透镜，把背后的景倒过来压扁
+    const VS_COAT = HEAD + VS_COMMON + `
+layout(location=0) in vec4 aAB; layout(location=1) in vec4 aC0; layout(location=2) in vec4 aC1;
+out vec2 vC; out vec2 vN; out float vS; out float vSide; out float vR0; out float vLam; out float vPh; out float vTF; out float vAlive;
+void main(){
+  float qx = float(gl_VertexID & 1), qy = float((gl_VertexID >> 1) & 1) * 2. - 1.;
+  float lay = clamp((uT - aC1.z) / max(aC1.w - aC1.z, 1e-4), 0., 1.);
+  vec2 a = aAB.xy, b = mix(aAB.xy, aAB.zw, lay);
+  vec3 A = uTilt * (vec3(a, 0.) - uCtr) + uCtr, B = uTilt * (vec3(b, 0.) - uCtr) + uCtr;
+  vec2 pa = proj(A).xy, pb = proj(B).xy, d = pb - pa; float L = length(d);
+  vec2 t = L > 1e-4 ? d / L : vec2(1., 0.), n = vec2(-t.y, t.x);
+  float hw = aC0.z * 1.55 + 1.5 / uDpr;
+  vec2 p = mix(pa, pb, qx) + t * (qx * 2. - 1.) * .3 + n * qy * hw;
+  vS = aC0.x + qx * aC0.y * lay; vSide = qy * hw; vR0 = aC0.z; vLam = aC0.w; vPh = aC1.x; vTF = aC1.y; vC = p; vN = n;
+  vAlive = step(aC1.z, uT) * step(.02, L);
+  gl_Position = clip(p);
+}`;
+    const FS_COAT = HEAD + `
+uniform sampler2D uBg; uniform vec2 uView; uniform float uT, uTau, uRound, uDpr; out vec4 o;
+in vec2 vC; in vec2 vN; in float vS; in float vSide; in float vR0; in float vLam; in float vPh; in float vTF; in float vAlive;
+void main(){
+  if (vAlive <= 0.) discard;
+  float f = clamp((uT - vTF) / uTau, 0., 1.), a = f * f * (3. - 2. * f);
+  float r = vR0 * sqrt(max(0., 1. + a * cos(6.2831853 * (vS - vPh) / vLam)));
+  float fade = 1. - smoothstep(0., uRound * .7, uT - vTF - uTau);
+  float aa = .8 / uDpr, al = smoothstep(r + aa, r - aa, abs(vSide)) * fade;
+  if (al <= 0.) discard;
+  float v = clamp(vSide / max(r, 1e-3), -1., 1.), nz = sqrt(1. - v * v);
+  vec2 sp = vC - vN * v * 240.;
+  vec2 uv = vec2(sp.x / uView.x, 1. - sp.y / uView.y); uv = abs(mod(uv + 1., 2.) - 1.);
+  // 逆光穿过胶柱会在中线聚成一道亮线；两边按菲涅尔反一点暗处
+  vec3 col = texture(uBg, uv).rgb * 1.1 * smoothstep(1., .5, abs(v));
+  col += vec3(1., .86, .62) * exp(-v * v / .06) * 1.4;
+  float F = .02 + .98 * pow(1. - nz, 5.);
+  col = col * (1. - F) + vec3(.05, .04, .035) * F;
+  o = vec4(col * al * ENC, al);
+}`;
+    // 珠子：球透镜。进水折一次、出水再折一次，按出去的方向到背景上取色；出不去的那圈发暗；对着太阳的方向是一颗小太阳
+    const VS_BEAD = HEAD + VS_COMMON + `
+layout(location=0) in vec4 aB0; layout(location=1) in vec4 aB1; layout(location=2) in vec4 aB2;
+uniform float uTau, uRound;
+out vec2 vQ; out vec2 vC; out float vR; out vec2 vTan; out float vVis; out float vE; out float vKind;
+void main(){
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2. - 1.;
+  int kind = int(aB2.x + .5);
+  float ft = uT - aB1.w - uTau, k = smoothstep(0., uRound, ft);
+  float r = kind == 2 ? aB0.z : kind == 1 ? aB0.z * smoothstep(.05, uRound * 1.6, ft) : mix(aB2.y * 1.41, aB0.z, k);
+  float vis = kind == 2 ? 1. : step(0., ft);
+  vec4 D = disp(nodeAt(aB1.x), nodeAt(aB1.y), aB1.z);
+  vec2 tn = vec2(cos(aB0.w), sin(aB0.w)), nn = vec2(-tn.y, tn.x);
+  vec3 P = vec3(aB0.xy + D.zw + nn * D.x * .35, D.x);
+  P = uTilt * (P - uCtr) + uCtr;
+  vec3 pp = proj(P);
+  float s = r * 1.15 + 1.6 / uDpr;
+  vec2 p = pp.xy + c * s;
+  vQ = c * s / max(r, 1e-3); vC = pp.xy; vR = r; vTan = tn; vVis = vis * step(.05, r); vE = D.y; vKind = float(kind);
+  gl_Position = clip(p);
+}`;
+    const FS_BEAD = HEAD + `
+uniform sampler2D uBg; uniform vec2 uView, uSun; uniform vec3 uSunDir; uniform float uBgDist, uSunI, uDpr;
+in vec2 vQ; in vec2 vC; in float vR; in vec2 vTan; in float vVis; in float vE; in float vKind; out vec4 o;
+void main(){
+  if (vVis <= 0.) discard;
+  vec2 nn = vec2(-vTan.y, vTan.x);
+  float el = vKind == 1. ? 1.22 : vKind == 2. ? 1.06 : 1. + .14 * smoothstep(4., 1.6, vR);
+  vec2 lq = vec2(dot(vQ, vTan) / el, dot(vQ, nn));
+  vec2 q = lq.x * vTan + lq.y * nn;
+  float rr = length(q), aa = 1. / (vR * uDpr);
+  float al = smoothstep(1. + aa, 1. - aa, rr);
+  if (al <= 0.) discard;
+  q *= min(1., .999 / max(rr, 1e-4));
+  float nz = sqrt(max(1e-4, 1. - dot(q, q)));
+  vec3 N = vec3(q, nz), I = vec3(0., 0., -1.);
+  vec3 T = refract(I, N, 1. / 1.333);
+  vec3 P2 = N + (-2. * dot(N, T)) * T;
+  vec3 T2 = refract(T, -normalize(P2), 1.333);
+  vec3 col;
+  float near = exp(-length(vC - uSun) / uView.y * 1.7);
+  if (dot(T2, T2) < .5 || T2.z > -.02) col = vec3(.012, .008, .005);
+  else {
+    // 透过水珠看到的是背后倒过来的景：近处取背景贴图，远处按方向估——往上看是亮的晨雾和太阳那团光，往下看是暗的地面
+    vec3 d = normalize(T2);
+    vec2 sp = vC + T2.xy / -T2.z * uBgDist;
+    vec2 uv = clamp(vec2(sp.x / uView.x, 1. - sp.y / uView.y), 0., 1.);
+    vec3 loc = texture(uBg, uv).rgb;
+    // 正中看穿过去就是背后的景（所以是透明的）；越靠边光拐得越厉害：从下沿出去的光往上看到亮的晨雾和太阳那团光，
+    // 于是下半部一弯暖金；从上沿出去的光往下看到暗的地面，上半部发暗
+    float sg = dot(d, uSunDir);
+    // 水珠是个广角小透镜：背后虚掉的景在珠子里被缩小、倒过来，反而是清楚的——
+    // 上面亮的晨空和下面暗的叶丛之间有一道清楚的树梢线，倒过来落在珠子里，所以亮的晨空在下半部、上半部暗。
+    // 这道清楚的分界和透出来的背景色，是看出"这是水"的关键；亮处压在暖金的范围里，不能过曝成灰白
+    vec2 scn = (vC + T2.xy / -T2.z * uBgDist) / uView.y;
+    float hz = .34 + .05 * sin(scn.x * 9. + 1.3) + .025 * sin(scn.x * 23. + 4.) + .012 * sin(scn.x * 61.);
+    float sky = smoothstep(hz + .006, hz - .006, scn.y);
+    vec2 sunN = uSun / uView.y;
+    vec3 skyC = mix(vec3(.2, .11, .04), vec3(.72, .42, .15), exp(-length(scn - sunN) * 2.));
+    vec3 tr = mix(loc * vec3(.8, .7, .55), skyC, sky * .9);
+    col = tr / (1. + .5 * tr) * (1. + .9 * near) + vec3(1., .62, .26) * (.7 * exp((sg - 1.) * 120.)) * (.4 + near);
+    col *= smoothstep(.18, .75, -T2.z);       // 斜着出去的光看到的是四周暗处：边上一圈暗环
+    col += vec3(1., .86, .62) * uSunI * smoothstep(.9972, .9994, sg);
+  }
+  float F = .02 + .98 * pow(1. - nz, 5.);
+  vec3 R = reflect(I, N);
+  // 正面是背光的暗处，只反一点暖暗的颜色，不能发灰
+  col = col * (1. - F) + mix(vec3(.008, .006, .004), vec3(.05, .035, .02), smoothstep(.2, -.7, R.y)) * F;
+  col += vE * vec3(1., .8, .5) * .5;
+  o = vec4(col * al * ENC, al);
+}`;
+    const VS_SPIDER = HEAD + `
+uniform vec2 uView, uPos; uniform float uAng, uSize; out vec2 vUV;
+void main(){
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
+  vec2 q = (c - .5) * uSize, r = vec2(q.x * cos(uAng) - q.y * sin(uAng), q.x * sin(uAng) + q.y * cos(uAng));
+  vec2 p = uPos + r; vUV = vec2(c.x, c.y);
+  gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
+}`;
+    const FS_SPIDER = HEAD + `
+uniform sampler2D uTex; in vec2 vUV; out vec4 o;
+void main(){ vec4 t = texture(uTex, vUV); if (t.a <= .002) discard; vec3 c = pow(t.rgb / t.a, vec3(2.2)) * 1.25; o = vec4(c * t.a * ENC, t.a); }`;
+    const FS_BRIGHT = HEAD + `uniform sampler2D uTex; uniform vec2 uRes; out vec4 o;
+void main(){ vec3 c = texture(uTex, gl_FragCoord.xy / uRes).rgb / ENC; float l = max(c.r, max(c.g, c.b)); o = vec4(c * smoothstep(.85, 2.4, l) * ENC, 1.); }`;
+    const FS_BLUR = HEAD + `uniform sampler2D uTex; uniform vec2 uRes, uDir; out vec4 o;
+void main(){ vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 c = texture(uTex, uv).rgb * .227027 + (texture(uTex, uv + uDir * 1.3846).rgb + texture(uTex, uv - uDir * 1.3846).rgb) * .316216 + (texture(uTex, uv + uDir * 3.2308).rgb + texture(uTex, uv - uDir * 3.2308).rgb) * .07027;
+  o = vec4(c, 1.); }`;
+    const FS_COMP = HEAD + `uniform sampler2D uScene, uB1, uB2, uB3; uniform vec2 uRes; out vec4 o;
+vec3 aces(vec3 x){ return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 c = texture(uScene, uv).rgb / ENC;
+  c += (texture(uB1, uv).rgb * .55 + texture(uB2, uv).rgb * .5 + texture(uB3, uv).rgb * .35) / ENC * .42;
+  vec2 q = uv - .5; q.x *= uRes.x / uRes.y;
+  c *= 1. - .42 * smoothstep(.3, 1.1, length(q));
+  c = pow(aces(c * 1.08), vec3(1. / 2.2));
+  float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  o = vec4(c + (n - .5) * .018, 1.);
+}`;
+
+    const progs = {};
+    const mkProg = (name, vs, fs) => {
+      const p = gl.createProgram();
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; };
+      const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+      gl.linkProgram(p);
+      progs[name] = { p, v, f, u: {} };
+    };
+    mkProg('bg', VS_FULL, FS_BG); mkProg('bokeh', VS_BOKEH, FS_BOKEH); mkProg('blit', VS_FULL, FS_BLIT); mkProg('stem', VS_STEM, FS_STEM);
+    mkProg('silk', VS_SILK, FS_SILK); mkProg('coat', VS_COAT, FS_COAT); mkProg('bead', VS_BEAD, FS_BEAD); mkProg('spider', VS_SPIDER, FS_SPIDER);
+    mkProg('bright', VS_FULL, FS_BRIGHT); mkProg('blur', VS_FULL, FS_BLUR); mkProg('comp', VS_FULL, FS_COMP);
+    const compiled = () => !PAR || Object.values(progs).every(o => gl.getProgramParameter(o.p, PAR.COMPLETION_STATUS_KHR));
+    const finishProgs = () => {
+      for (const [name, o] of Object.entries(progs)) {
+        if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(o.v) + gl.getShaderInfoLog(o.f) + gl.getProgramInfoLog(o.p));
+        const n = gl.getProgramParameter(o.p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(o.p, i), nm = info.name.replace(/\[0\]$/, ''); o.u[nm] = gl.getUniformLocation(o.p, info.name); }
+      }
+    };
+    let cur = null;
+    const use = name => { cur = progs[name]; gl.useProgram(cur.p); return cur; };
+    const U = (n, ...v) => {
+      const l = cur.u[n];
+      if (l == null) return;
+      const x = v[0];
+      if (Array.isArray(x) || x instanceof Float32Array) { if (x.length === 9 && n === 'uTilt') gl.uniformMatrix3fv(l, false, x); else if (n === 'uW' || n === 'uB') gl.uniform1fv(l, x); else [, , gl.uniform2fv, gl.uniform3fv][x.length].call(gl, l, x); }
+      else if (v.length === 1) gl.uniform1f(l, x); else if (v.length === 2) gl.uniform2f(l, ...v); else gl.uniform3f(l, ...v);
+    };
+    const tex = (n, t, unit) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); if (cur.u[n] != null) gl.uniform1i(cur.u[n], unit); };
+
+    // ---------- 缓冲 ----------
+    const instVAO = (data, stride, locs) => {
+      const vao = gl.createVertexArray(), buf = gl.createBuffer();
+      gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      locs.forEach(([loc, size, off]) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, off * 4); gl.vertexAttribDivisor(loc, 1); });
+      gl.bindVertexArray(null);
+      return { vao, buf, n: data.length / stride };
+    };
+    const mkTarget = (w, h, hdr) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, hdr && HDR ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr && HDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, f, w, h };
+    };
+    const freeTarget = o => { if (o) { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); } };
+    const freeVAO = o => { if (o) { gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.buf); } };
+
+    let G = {};                 // 跟尺寸有关的 GPU 东西
+    const spCv = document.createElement('canvas'), spG = spCv.getContext('2d');
+    const spTex = gl.createTexture();
+    let nodeTex = null, nodeData = null, nodeRows = 1;
+
+    const buildGPU = () => {
+      ['scene', 'bg', 'h1', 'h2', 'q1', 'q2', 'e1', 'e2'].forEach(k => freeTarget(G[k]));
+      ['silk', 'bead', 'coat', 'bokeh'].forEach(k => freeVAO(G[k]));
+      (G.stems || []).forEach(s => { gl.deleteVertexArray(s.vao); gl.deleteBuffer(s.buf); });
+      const DW = Math.round(W * DPR), DH = Math.round(H * DPR);
+      cv.width = DW; cv.height = DH;
+      (G.deb || []).forEach(d => gl.deleteTexture(d.tex));
+      G = { DW, DH };
+      G.scene = mkTarget(DW, DH, true);
+      G.bg = mkTarget(Math.max(2, Math.round(W * .5)), Math.max(2, Math.round(H * .5)), true);
+      const hw = Math.max(2, DW >> 1), hh = Math.max(2, DH >> 1);
+      G.h1 = mkTarget(hw, hh, true); G.h2 = mkTarget(hw, hh, true);
+      G.q1 = mkTarget(hw >> 1, hh >> 1, true); G.q2 = mkTarget(hw >> 1, hh >> 1, true);
+      G.e1 = mkTarget(hw >> 2, hh >> 2, true); G.e2 = mkTarget(hw >> 2, hh >> 2, true);
+      // 丝
+      const P = web.pieces, sd = new Float32Array(P.length * 12);
+      P.forEach((p, i) => sd.set([p.ax, p.ay, p.bx, p.by, p.nA, p.nB, p.s0, p.s1, p.t0, p.t1, p.tRem, p.kind], i * 12));
+      G.silk = instVAO(sd, 12, [[0, 4, 0], [1, 4, 4], [2, 4, 8]]);
+      // 珠子和草茎上的露水
+      const B = web.beads, bd = new Float32Array((B.length + dew.length) * 12);
+      B.forEach((b, i) => bd.set([b.x, b.y, b.r, b.ang, b.nA, b.nB, b.s, b.tF, b.sat, b.r0, 0, 0], i * 12));
+      dew.forEach((b, i) => bd.set([b.x, b.y, b.r, PI / 2, -1, -1, 0, -10, 2, b.r, 0, 0], (B.length + i) * 12));
+      G.bead = instVAO(bd, 12, [[0, 4, 0], [1, 4, 4], [2, 4, 8]]);
+      const C = web.coats, cd = new Float32Array(C.length * 12);
+      C.forEach((c, i) => cd.set([c.ax, c.ay, c.bx, c.by, c.s0, c.len, c.r0, c.lam, c.ph, c.tF, c.t0, c.t1], i * 12));
+      G.coat = instVAO(cd, 12, [[0, 4, 0], [1, 4, 4], [2, 4, 8]]);
+      // 光圈：叶缝里漏下来的太阳，越靠近太阳越密、越亮、越小；远处稀、大、淡。正对着网的那块很少，免得像贴在网前面
+      const rnd = SW.rng(41), disc = [], M = Math.max(W, H), nb = Math.round(SW.clamp(W * H / 30000, 20, 46));
+      for (let i = 0, tries = 0; i < nb && tries < nb * 40; tries++) {
+        const x = rnd() * W, y = rnd() * H, ds = Math.hypot(x - sun[0], y - sun[1]) / M, dw = Math.hypot(x - web.cx, y - web.cy) / web.R;
+        const pr = (.02 + .98 * Math.exp(-ds * 3.8) * (1 - .6 * y / H)) * (dw < .65 ? 0 : dw < 1.05 ? .12 : 1);
+        if (rnd() > pr) continue;
+        i++;
+        const near = Math.exp(-ds * 3.2), r = SW.lerp(34 + rnd() * 40, 7 + rnd() * 18, near);
+        const k = SW.lerp(.012, .3, near * near) * (.45 + rnd() * .75) * (dw < 1.05 ? .45 : 1), hue = rnd();
+        const col = hue < .55 ? [1, .62, .24] : hue < .82 ? [1, .72, .34] : hue < .94 ? [.66, .64, .2] : [1, .48, .16];
+        disc.push(x, y, r, rnd() * 6.28, col[0] * k, col[1] * k, col[2] * k, .35);
+      }
+      G.bokeh = instVAO(new Float32Array(disc), 8, [[0, 4, 0], [1, 4, 4]]);
+      // 草茎：沿着折线铺一条三角带
+      G.stems = stems.map(st => {
+        const pts = st.pts, v = [];
+        let u = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+          const tx = b.x - a.x, ty = b.y - a.y, l = Math.hypot(tx, ty) || 1, nx = -ty / l, ny = tx / l;
+          if (i) u += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          const w = pts[i].w, e = w + 2;
+          v.push(pts[i].x - nx * e, pts[i].y - ny * e, u, -e / w, w, nx, ny, pts[i].x + nx * e, pts[i].y + ny * e, u, e / w, w, nx, ny);
+        }
+        const vao = gl.createVertexArray(), buf = gl.createBuffer();
+        gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 28, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 8);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 28, 20);
+        gl.bindVertexArray(null);
+        return { vao, buf, n: v.length / 7, gap: st.nodeGap, seed: st.seed, leaf: st.leaf };
+      });
+      // 节点振动表
+      nodeRows = Math.ceil(web.nodes.length / 256);
+      nodeData = new Float32Array(256 * nodeRows * 4);
+      if (nodeTex) gl.deleteTexture(nodeTex);
+      nodeTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, nodeTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 256, nodeRows, 0, gl.RGBA, gl.FLOAT, nodeData);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      // 蜘蛛的小图
+      spCv.width = spCv.height = Math.round(96 * DPR);
+      drawSpiderSprite(null);
+      buildDebris();
+      renderBg();
+    };
+
+    const spScale = () => SW.clamp(web.R / 330, .6, 1.15);
+    // 网上粘着的碎东西，各画成一张小图
+    const drawDebris = (g, k, S) => {
+      const rnd = SW.rng(k.length * 31 + 7);
+      g.save(); g.translate(S / 2, S / 2); g.lineCap = 'round';
+      if (k === 'seed') {
+        // 带冠毛的草籽：瘦长的籽、一根细喙，喙顶上一伞细毛，逆光下毛发亮
+        g.strokeStyle = 'rgba(70,42,18,.95)'; g.lineWidth = S * .018; g.beginPath(); g.moveTo(0, 0); g.lineTo(-S * .26, 0); g.stroke();
+        g.fillStyle = '#4a2c12'; g.beginPath(); g.ellipse(-S * .34, 0, S * .09, S * .026, 0, 0, SW.TAU); g.fill();
+        for (let i = 0; i < 46; i++) {
+          const a = (rnd() - .5) * 2.7, L = S * (.36 + rnd() * .1), ex = Math.cos(a) * L, ey = Math.sin(a) * L;
+          g.strokeStyle = `rgba(250,${210 + rnd() * 24 | 0},${160 + rnd() * 40 | 0},${.16 + rnd() * .22})`; g.lineWidth = S * .006;
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(ex, ey); g.stroke();
+          for (let j = 0; j < 4; j++) { const t = .45 + j * .14, bx = ex * t, by = ey * t, ba = a + (j % 2 ? .5 : -.5); g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(ba) * S * .05, by + Math.sin(ba) * S * .05); g.stroke(); }
+        }
+      } else if (k === 'leaf') {
+        // 一小片枯叶：边缘不齐，逆光透出琥珀色，叶脉发暗，边上一线亮
+        const pts = [];
+        for (let i = 0; i < 14; i++) { const a = i / 14 * SW.TAU, r = S * (.28 + rnd() * .16) * (1 + .35 * Math.cos(a)); pts.push([Math.cos(a) * r, Math.sin(a) * r * .62]); }
+        g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+        const gr = g.createRadialGradient(0, 0, 0, 0, 0, S * .45); gr.addColorStop(0, 'rgba(214,138,46,.88)'); gr.addColorStop(1, 'rgba(120,62,18,.9)');
+        g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(255,190,110,.7)'; g.lineWidth = S * .025; g.stroke();
+        g.strokeStyle = 'rgba(70,34,8,.6)'; g.lineWidth = S * .02; g.beginPath(); g.moveTo(-S * .3, 0); g.lineTo(S * .4, 0); g.stroke();
+        for (let i = 0; i < 4; i++) { const x0 = -S * .2 + i * S * .14; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + S * .1, -S * .12); g.moveTo(x0, 0); g.lineTo(x0 + S * .1, S * .12); g.stroke(); }
+      } else {
+        // 一点碎壳：浅色、半透明、中间一道棱
+        g.fillStyle = 'rgba(232,196,140,.85)'; g.beginPath(); g.ellipse(0, 0, S * .42, S * .14, 0, 0, SW.TAU); g.fill();
+        g.strokeStyle = 'rgba(120,80,40,.6)'; g.lineWidth = S * .03; g.beginPath(); g.moveTo(-S * .38, 0); g.lineTo(S * .38, 0); g.stroke();
+        g.strokeStyle = 'rgba(255,220,170,.6)'; g.lineWidth = S * .025; g.beginPath(); g.ellipse(0, 0, S * .42, S * .14, 0, 0, SW.TAU); g.stroke();
+      }
+      g.restore();
+    };
+    const buildDebris = () => {
+      (G.deb || []).forEach(d => gl.deleteTexture(d.tex));
+      G.deb = debris.map(d => {
+        const cv2 = document.createElement('canvas'), S = Math.round(d.size * 1.25 * DPR);
+        cv2.width = cv2.height = S;
+        drawDebris(cv2.getContext('2d'), d.k, S);
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv2);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return { tex: t, x: d.x, y: d.y, ang: d.ang, size: d.size * 1.25 };
+      });
+    };
+    const drawSpiderSprite = walk => {
+      const s = spCv.width;
+      spG.setTransform(1, 0, 0, 1, 0, 0); spG.clearRect(0, 0, s, s);
+      spG.setTransform(DPR, 0, 0, DPR, 0, 0);
+      SW.spider(spG, 48 + 1.5 * spScale(), 48, 0, spScale(), { lit: 'back', walk });
+      gl.bindTexture(gl.TEXTURE_2D, spTex);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, spCv);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    };
+
+    const renderBg = () => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, G.bg.f); gl.viewport(0, 0, G.bg.w, G.bg.h);
+      gl.disable(gl.BLEND);
+      use('bg'); U('uView', W, H); U('uTex', G.bg.w, G.bg.h); U('uSun', sun[0], sun[1]); U('uSeed', .37);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      use('bokeh'); U('uView', W, H);
+      gl.bindVertexArray(G.bokeh.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.bokeh.n); gl.bindVertexArray(null);
+      gl.disable(gl.BLEND);
+    };
+
+    // ---------- 状态 ----------
+    const S = { build: -1, buildEnd: -99, waves: [], pull: null, spin: { ang: PI / 2, to: PI / 2, until: 0 }, walkSprite: false, lastWalk: 0, dirty: true };
+    let grid = null;
+    const buildGrid = () => {          // 找最近的丝用的格子
+      const cs = 24, cols = Math.ceil(W / cs) + 1, rows = Math.ceil(H / cs) + 1, cells = Array.from({ length: cols * rows }, () => []);
+      web.pieces.forEach((p, i) => {
+        if (p.nA < 0 || p.kind > 3) return;
+        const x0 = Math.floor(Math.min(p.ax, p.bx) / cs), x1 = Math.floor(Math.max(p.ax, p.bx) / cs), y0 = Math.floor(Math.min(p.ay, p.by) / cs), y1 = Math.floor(Math.max(p.ay, p.by) / cs);
+        for (let y = Math.max(0, y0); y <= Math.min(rows - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(cols - 1, x1); x++) cells[y * cols + x].push(i);
+      });
+      grid = { cs, cols, rows, cells };
+    };
+    const nearest = (x, y, lim) => {
+      const { cs, cols, rows, cells } = grid, cx = Math.floor(x / cs), cy = Math.floor(y / cs);
+      let best = -1, bd = lim * lim;
+      for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+        if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
+        for (const id of cells[j * cols + i]) {
+          const p = web.pieces[id], dx = p.bx - p.ax, dy = p.by - p.ay, l2 = dx * dx + dy * dy || 1, k = SW.clamp(((x - p.ax) * dx + (y - p.ay) * dy) / l2, 0, 1);
+          const qx = p.ax + dx * k - x, qy = p.ay + dy * k - y, d2 = qx * qx + qy * qy;
+          if (d2 < bd) { bd = d2; best = id; }
+        }
+      }
+      if (best < 0) return null;
+      const p = web.pieces[best], A = web.nodes[p.nA], B = web.nodes[p.nB];
+      return Math.hypot(A.x - x, A.y - y) < Math.hypot(B.x - x, B.y - y) ? p.nA : p.nB;
+    };
+
+    // ---------- 一帧 ----------
+    const tilt = t => {
+      if (reduce) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      const ax = .011 * Math.sin(t * .37) + .005 * Math.sin(t * 1.13 + 1), ay = .013 * Math.sin(t * .29 + 2) + .005 * Math.sin(t * .93);
+      const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay);
+      // 先绕 x 再绕 y，按列存
+      return [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+    };
+    let ready = false, failed = false;
+    const frame = nowMs => {
+      raf = 0;
+      if (!ready || failed) return;
+      const now = nowMs / 1000;
+      let uT = 1e4, building = false;
+      if (S.build >= 0) {
+        uT = now - S.build;
+        if (uT > web.T + 2.6) { S.build = -1; S.buildEnd = now; uT = 1e4; btn.setAttribute('aria-label', '从头结一张网'); btn.title = '从头结一张网'; }
+        else building = true;
+      }
+      const baseK = building ? 1 : SW.lerp(1, .14, SW.smooth((now - S.buildEnd) / 2.5));
+      // 节点：振动 + 拉扯
+      let active = false;
+      const n = web.nodes.length;
+      if (S.waves.length || S.pull) {
+        nodeData.fill(0);
+        for (const w of S.waves) {
+          const dt = now - w.t0;
+          if (dt > 3.4) { w.done = true; continue; }
+          active = true;
+          for (let i = 0; i < n; i++) if (w.T[i] < dt) { nodeData[i * 4] += SW.waveZ(w, i, dt) * 2; nodeData[i * 4 + 1] += SW.waveE(w, i, dt) * .8; }
+          if (!w.turned && dt >= w.hubT && w.from != null) { w.turned = true; S.spin.to = w.from; S.spin.until = now + 3.6; }
+        }
+        S.waves = S.waves.filter(w => !w.done);
+        if (S.pull) {
+          const pl = S.pull;
+          if (pl.release != null) { const k = Math.exp(-(now - pl.release) / .06); pl.cx = pl.dx * k; pl.cy = pl.dy * k; if (k < .01) S.pull = null; }
+          else { pl.cx = pl.dx; pl.cy = pl.dy; }
+          if (S.pull) { active = true; for (const [i, wgt] of pl.list) { nodeData[i * 4 + 2] += pl.cx * wgt; nodeData[i * 4 + 3] += pl.cy * wgt; } }
+        }
+        gl.bindTexture(gl.TEXTURE_2D, nodeTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, nodeRows, gl.RGBA, gl.FLOAT, nodeData);
+        S.dirty = true;
+      } else if (S.dirty) {
+        nodeData.fill(0);
+        gl.bindTexture(gl.TEXTURE_2D, nodeTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, nodeRows, gl.RGBA, gl.FLOAT, nodeData);
+        S.dirty = false;
+      }
+      // 蜘蛛
+      let spx = web.cx, spy = web.cy, walking = false;
+      if (building) {
+        const s = web.spiderAt(uT);
+        spx = s.x; spy = s.y; walking = s.moving;
+        S.spin.to = s.ang == null ? PI / 2 : s.ang;
+        S.spin.ang += SW.angDiff(S.spin.to, S.spin.ang) * .3;
+      } else {
+        if (now > S.spin.until) S.spin.to = PI / 2;
+        S.spin.ang += SW.angDiff(S.spin.to, S.spin.ang) * .14;
+      }
+      if (walking) { drawSpiderSprite(now * 26); S.walkSprite = true; }
+      else if (S.walkSprite) { drawSpiderSprite(null); S.walkSprite = false; }
+      const settling = Math.abs(SW.angDiff(S.spin.to, S.spin.ang)) > .004;
+
+      const DW = G.DW, DH = G.DH, Tm = tilt(now), Dcam = 2.2 * Math.max(W, H);
+      const sd = [sun[0] - W / 2, sun[1] - H / 2, -Dcam], sl = Math.hypot(...sd), sunDir = [sd[0] / sl, sd[1] / sl, sd[2] / sl];
+      // 珠子里的小太阳：微距镜头离得近，太阳相对每颗珠子偏得更多，小太阳落在珠子朝外的一侧
+      const sb = [sun[0] - W / 2, sun[1] - H / 2, -Math.max(W, H) * .7], sbl = Math.hypot(...sb), sunDirB = [sb[0] / sbl, sb[1] / sbl, sb[2] / sbl];
+      // 场景
+      gl.bindFramebuffer(gl.FRAMEBUFFER, G.scene.f); gl.viewport(0, 0, DW, DH);
+      gl.disable(gl.BLEND);
+      use('blit'); tex('uTex', G.bg.t, 0); U('uRes', DW, DH); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      use('stem'); U('uView', W, H); U('uSun', sun[0], sun[1]); U('uH', H); U('uDpr', DPR);
+      for (const s of G.stems) { U('uGap', s.gap); U('uSeed', s.seed); U('uLeaf', s.leaf ? 1 : 0); gl.bindVertexArray(s.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, s.n); }
+      const common = () => { U('uView', W, H); U('uDpr', DPR); U('uT', uT); U('uTilt', Tm); U('uCtr', web.cx, web.cy, 0); U('uCam', W / 2, H / 2, Dcam); tex('uNodes', nodeTex, 1); };
+      gl.blendFunc(gl.ONE, gl.ONE);
+      use('silk'); common();
+      U('uW', new Float32Array([.55, .85, .75, .45, .42, .5, .55, .45])); U('uB', new Float32Array([1, 3.4, 3.2, .9, .7, .9, 1, .9]));
+      U('uSunDir', sunDir); U('uSun', sun[0], sun[1]); U('uH', H); U('uGW', .0075); U('uBaseK', baseK);
+      gl.bindVertexArray(G.silk.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.silk.n);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      if (building) {
+        use('coat'); common(); tex('uBg', G.bg.t, 0); U('uTau', web.tau); U('uRound', web.round);
+        gl.bindVertexArray(G.coat.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.coat.n);
+      }
+      use('bead'); common(); tex('uBg', G.bg.t, 0); U('uTau', web.tau); U('uRound', web.round); U('uSunDir', sunDirB); U('uBgDist', H * .9); U('uSunI', 26); U('uSun', sun[0], sun[1]);
+      gl.bindVertexArray(G.bead.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.bead.n);
+      gl.bindVertexArray(null);
+      use('spider'); U('uView', W, H);
+      if (!building) for (const d of G.deb) { U('uPos', d.x, d.y); U('uAng', d.ang); U('uSize', d.size); tex('uTex', d.tex, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      U('uPos', spx, spy); U('uAng', S.spin.ang); U('uSize', 96); tex('uTex', spTex, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      // 泛光
+      gl.disable(gl.BLEND);
+      const pass = (prog, src, dst, dir) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); use(prog); tex('uTex', src.t, 0); U('uRes', dst.w, dst.h); if (dir) U('uDir', dir[0], dir[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+      pass('bright', G.scene, G.h1);
+      pass('blur', G.h1, G.h2, [1 / G.h1.w, 0]); pass('blur', G.h2, G.h1, [0, 1 / G.h2.h]);
+      pass('blur', G.h1, G.q1, [0, 0]); pass('blur', G.q1, G.q2, [1 / G.q1.w, 0]); pass('blur', G.q2, G.q1, [0, 1 / G.q2.h]);
+      pass('blur', G.q1, G.e1, [0, 0]); pass('blur', G.e1, G.e2, [1 / G.e1.w, 0]); pass('blur', G.e2, G.e1, [0, 1 / G.e2.h]);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, DW, DH);
+      use('comp'); tex('uScene', G.scene.t, 0); tex('uB1', G.h1.t, 1); tex('uB2', G.q1.t, 2); tex('uB3', G.e1.t, 3); U('uRes', DW, DH);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!box.classList.contains('ready')) box.classList.add('ready');
+      const fading = now - S.buildEnd < 2.6;
+      if ((!reduce || building || active || settling || fading) && visible && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+    let raf = 0, visible = true;
+    const kick = () => { if (!raf && ready) raf = requestAnimationFrame(frame); };
+
+    // ---------- 交互 ----------
+    const pt = ev => { const r = box.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    let grab = null;
+    box.addEventListener('pointermove', ev => {
+      if (!ready || S.build >= 0) return;
+      const [x, y] = pt(ev);
+      if (grab) {
+        let dx = x - grab.x, dy = y - grab.y;
+        const l = Math.hypot(dx, dy), m = 26;
+        if (l > m) { dx *= m / l; dy *= m / l; }
+        if (l > 3) grab.moved = true;
+        S.pull.dx = dx; S.pull.dy = dy;
+        kick();
+        return;
+      }
+      box.classList.toggle('over', nearest(x, y, 12) != null);
+    });
+    box.addEventListener('pointerdown', ev => {
+      if (!ready || S.build >= 0) return;
+      const [x, y] = pt(ev), n = nearest(x, y, 14);
+      if (n == null) return;
+      grab = { n, x, y, moved: false };
+      const P = web.nodes[n], list = [];
+      web.nodes.forEach((q, i) => { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < 80 && i > 0) list.push([i, Math.exp(-(d * d) / (2 * 26 * 26))]); });
+      S.pull = { dx: 0, dy: 0, list, release: null };
+      box.setPointerCapture(ev.pointerId); box.classList.add('grab');
+      ev.preventDefault();
+      kick();
+    });
+    const release = () => {
+      if (!grab) return;
+      const now = performance.now() / 1000, amp = 1 + Math.hypot(S.pull.dx, S.pull.dy) * .05;
+      S.pull.release = now;
+      const w = SW.wave(web, grab.n, amp);
+      w.t0 = now; S.waves.push(w);
+      grab = null; box.classList.remove('grab');
+      kick();
+    };
+    box.addEventListener('pointerup', release); box.addEventListener('pointercancel', release);
+    btn.addEventListener('click', () => {
+      if (!ready) return;
+      if (S.build >= 0) { S.build = -1; S.buildEnd = performance.now() / 1000; btn.setAttribute('aria-label', '从头结一张网'); btn.title = '从头结一张网'; }
+      else { S.build = performance.now() / 1000; S.waves = []; S.pull = null; btn.setAttribute('aria-label', '直接结完'); btn.title = '直接结完'; }
+      kick();
+    });
+
+    // ---------- 尺寸和开场 ----------
+    let lastW = 0, lastH = 0;
+    const resize = () => {
+      const r = box.getBoundingClientRect(), nd = Math.min(2, devicePixelRatio || 1);
+      // 手机上地址栏伸缩只改一点高度，不值得重排整张网
+      if (Math.round(r.width) === lastW && Math.abs(Math.round(r.height) - lastH) < 80 && nd === DPR && web) return;
+      lastW = Math.round(r.width); lastH = Math.round(r.height);
+      layout(); buildGrid();
+      if (ready) { buildGPU(); kick(); }
+    };
+    new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; if (visible) kick(); }).observe(box);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    new ResizeObserver(() => resize()).observe(box);
+    resize();
+    const waitCompile = () => {
+      if (!compiled()) { requestAnimationFrame(waitCompile); return; }
+      try { finishProgs(); } catch (e) { console.error(e); failed = true; fallback(); return; }
+      ready = true; buildGPU(); kick();
+    };
+    waitCompile();
+
+    // 没有 WebGL2 时退成画布：同样的网和珠子，背景用渐变
+    function fallback() {
+      if (!W) { const r = box.getBoundingClientRect(); W = Math.round(r.width); H = Math.round(r.height); DPR = Math.min(2, devicePixelRatio || 1); layout(); }
+      const c2 = document.createElement('canvas');
+      cv.replaceWith(c2);
+      c2.width = Math.round(W * DPR); c2.height = Math.round(H * DPR);
+      const g = c2.getContext('2d');
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      g.drawImage(SW.dawn(W, H, DPR, 2), 0, 0, W, H);
+      g.lineCap = 'round';
+      for (const st of stems) { g.strokeStyle = '#2a1a0c'; g.beginPath(); st.pts.forEach((p, i) => { g.lineWidth = p.w * 2; if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }); g.stroke(); }
+      SW.drawSilk(g, web, 1e6, SW.cam(W, H), { gw: .006 });
+      SW.drawBeads(g, web, 1e6, SW.ENV.dark, DPR, 1);
+      SW.spider(g, web.cx, web.cy, PI / 2, spScaleF(), { lit: 'back' });
+      box.classList.add('ready');
+      btn.hidden = true;
+    }
+    function spScaleF() { return SW.clamp(web.R / 330, .6, 1.15); }
+  })();
+</script>
+</body>
+</html>
