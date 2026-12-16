@@ -1,0 +1,2353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>气球 · 一千零一页</title>
+<meta name="description" content="窗边一张白桌上的扭气球：按住打气筒，长条气球不是整根变粗，而是鼓起一段往前推；点一下拧出一节，拿起针一扎就爆。下面是鼓包进度、铝箔数字、扎破删除、按住充气、漏气倒计时、拧节分段和气球串。">
+<style data-part="core">
+  /* 气球的底子：每一处画面是一个 .bl 盒子，里面一块画布，铺满盒子 */
+  .bl { position: relative; display: block; width: 100%; overflow: hidden; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; background: #dedad3; }
+  .bl > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+<style>
+  :root {
+    --ink: #29262a;
+    --muted: #6b6468;
+    --faint: #a39ba0;
+    --rule: #dcd6d2;
+    --card: #f4f1ee;
+    --paper: #e9e5e1;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    --latin: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #29262a; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图 ---------- */
+  .hero-head { position: absolute; z-index: 5; left: 0; top: 0; padding: 20px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 21px/1 var(--serif); color: #29262a; letter-spacing: .02em; }
+  .stage { position: relative; height: clamp(600px, 92vh, 1020px); background: #d9d4cc; overflow: hidden; }
+  @supports (height: 1svh) { .stage { height: clamp(600px, 92svh, 1020px); } }
+  @media (max-width: 699px) {
+    .stage { height: clamp(540px, 80vh, 720px); }
+    @supports (height: 1svh) { .stage { height: clamp(540px, 80svh, 720px); } }
+  }
+  .stage > .bl { position: absolute; inset: 0; background: #d9d4cc; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1440px; margin: 0 auto; padding: 44px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 700 34px/1 var(--serif); }
+  @media (min-width: 1080px) { .lib-head h2 { font-size: 40px; } }
+  .grid {
+    display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas: "bulge bulge bulge bulge foil foil" "pop pop hold hold leak leak" "twist twist twist garland garland garland";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #b4849a; }
+  .spec header { display: flex; align-items: baseline; gap: 9px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 700 14.5px/1.3 var(--serif); }
+  .spec header > span:not(.acts) { font: italic 13px/1 var(--latin); color: var(--faint); }
+  .spec header .acts { display: flex; gap: 2px; margin: -6px -6px 0 auto; }
+  .demo { flex: 1; display: flex; align-items: stretch; justify-content: center; padding: 14px 14px 16px; }
+  .demo > .bl { flex: 1; height: 320px; border-radius: 10px; }
+  #bulge { grid-area: bulge; } #hold { grid-area: hold; } #pop { grid-area: pop; } #leak { grid-area: leak; }
+  #foil { grid-area: foil; } #twist { grid-area: twist; } #garland { grid-area: garland; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: #e9e3df; }
+  .cp:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #5f8a52; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  @media (max-width: 1379px) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "bulge bulge bulge foil" "pop pop hold leak" "twist twist garland garland"; }
+  }
+  @media (max-width: 1099px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "bulge bulge bulge" "foil foil hold" "pop pop leak" "twist twist twist" "garland garland garland"; }
+  }
+  @media (max-width: 859px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "bulge bulge" "foil hold" "pop leak" "twist twist" "garland garland"; }
+  }
+  @media (max-width: 599px) {
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bulge" "foil" "pop" "hold" "leak" "twist" "garland"; }
+    .demo { padding: 12px 12px 14px; }
+    .demo > .bl { height: 300px; }
+  }
+</style>
+<style data-part="bulge">
+  /* 鼓包进度：进度就是鼓包的前沿走到哪 */
+  .bl-bulge { min-height: 200px; cursor: ew-resize; }
+</style>
+<style data-part="foil">
+  /* 铝箔数字：data-value 是显示的数，最多四位 */
+  .bl-foil { min-height: 240px; cursor: pointer; outline: none; }
+  .bl-foil:focus-visible { box-shadow: 0 0 0 2px #29262a; }
+</style>
+<style data-part="pop">
+  /* 扎破删除：每只小气球是一个标签，字印在气球上 */
+  .bl-pop { min-height: 220px; cursor: pointer; }
+</style>
+<style data-part="hold">
+  /* 按住充气：长按确认。按住时 .is-holding，打上结后 .is-done */
+  .bl-hold { min-height: 260px; cursor: pointer; outline: none; }
+  .bl-hold:focus-visible { box-shadow: 0 0 0 2px #29262a; }
+</style>
+<style data-part="leak">
+  /* 漏气倒计时：data-ttl 秒数。瘪到底加 .is-expired */
+  .bl-leak { min-height: 260px; cursor: pointer; }
+</style>
+<style data-part="twist">
+  /* 拧节分段：data-parts 是各段占的比例；拖着拧结时 .is-dragging */
+  .bl-twist { min-height: 200px; cursor: pointer; }
+  .bl-twist.is-dragging { cursor: grabbing; }
+</style>
+<style data-part="garland">
+  /* 气球串：当页头或分隔的装饰，data-colors 换配色 */
+  .bl-garland { min-height: 200px; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 092</a>
+
+<header class="hero-head">
+  <h1>气球</h1>
+</header>
+
+<div class="stage" id="stage">
+  <div class="bl" id="hero" role="img" aria-label="窗边一张白桌：前面一只打气筒套着一根蓝色长条气球，靠气嘴那半截鼓起来、后半截还是瘪的；后面立着一只红气球扭的小狗，两边躺着橙色、米白和粉色的圆气球，桌前一根没吹的黄气球和一根红头大头针。按住打气筒打气，点吹起来的地方拧一节，拿起针点哪节就扎爆哪节"><canvas></canvas></div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="bulge" data-part="bulge">
+      <header><h3>鼓包进度</h3><span>Bulge Progress</span></header>
+      <div class="demo">
+        <div class="bl bl-bulge" data-auto role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="一根长条气球当进度条：开头一小段在吹口憋压、微微鼓起，过了那一下鼓包才出来，之后前沿顺着气球往前推，后面没吹的尾巴越来越短；按住左右拖可以拨到任意进度"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="foil" data-part="foil">
+      <header><h3>铝箔数字</h3><span>Foil Numerals</span></header>
+      <div class="demo">
+        <div class="bl bl-foil" data-value="24" role="button" tabindex="0" aria-label="平放在桌上的金色铝箔数字气球：镀铝薄膜热封，封边一圈压花，鼓起来靠边起褶；移动指针，窗光的反光跟着滑；点一下加一，换掉的那位从皱巴巴的一张重新鼓起来"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="pop" data-part="pop">
+      <header><h3>扎破删除</h3><span>Pop to Delete</span></header>
+      <div class="demo">
+        <div class="bl bl-pop" data-auto data-labels="旅行 周末 胶片 咖啡 猫" role="list" aria-label="一排印着白字的小圆气球当标签，点哪只就扎破哪只，碎片落在桌上，剩下的滚过来把空位补上"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="hold" data-part="hold">
+      <header><h3>按住充气</h3><span>Hold to Inflate</span></header>
+      <div class="demo">
+        <div class="bl bl-hold" data-auto role="button" tabindex="0" aria-label="长按确认：一只没吹的圆气球，按住就往里打气，头一下最费劲、几乎不动，过了那一下猛地鼓起来，快满时又变慢；吹满自己打上结就算确认，中途松手气就跑掉"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="leak" data-part="leak">
+      <header><h3>漏气倒计时</h3><span>Slow Leak</span></header>
+      <div class="demo">
+        <div class="bl bl-leak" data-auto data-ttl="30" role="timer" aria-label="一只打了结的圆气球慢慢漏气：越来越小、越来越软，表面氧化得发乌，吹口那头起皱；点一下补满气，重新计时"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="twist" data-part="twist">
+      <header><h3>拧节分段</h3><span>Twist Split</span></header>
+      <div class="demo">
+        <div class="bl bl-twist" data-parts="0.3 0.45 0.25" role="group" aria-label="一根吹好的长条气球拧成几节当分段条：拖动拧结改各段的长短，点一节在那儿再拧一个，双击拧结把它松开"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="garland" data-part="garland">
+      <header><h3>气球串</h3><span>Garland</span></header>
+      <div class="demo">
+        <div class="bl bl-garland" data-colors="sage cream blush terra white" role="img" aria-label="一串大小不一的圆气球顺着一道弧挤在一起，鼠尾草绿、奶油白、浅粉和陶土色；指针扫过去会把气球拨开，挤一挤又弹回原位"><canvas></canvas></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><span>092 · 气球</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、底子和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样，不带脚本后来改过的状态
+  (() => {
+    const ICON_LINK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>';
+    const ICON_COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>';
+    const ICON_OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', ['engine', part]);
+      return `<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelector('header').insertAdjacentHTML('beforeend', `<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICON_LINK}${ICON_OK}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICON_COPY}${ICON_OK}</button></span>`);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：前一两秒页面可能还在变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="engine">
+  // 气球的底子：WebGL2 逐像素算乳胶。乳胶是一层带颜色的薄膜：吹得越鼓膜越薄、颜色越浅越透，
+  // 吹口、拧结和没吹的地方膜厚，颜色深、几乎不透。看到的一点 = 前壁反射 + 透过前后两层膜的窗光
+  // + 透过去看见的桌面（膜会散光，所以是糊的）。阴影按“替身球”算：光穿过两层膜，中间透、边上深，带颜色。
+  // 主图自己一块画布；元素库各格共用一块离屏画布，画完贴到自己的 2D 画布上。
+  const BL = (() => {
+    const TAU = Math.PI * 2;
+    const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    // 颜色按 sRGB 写，算的时候换成线性
+    const lin = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map(c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }); };
+
+    // ---------- 向量、矩阵（列主序） ----------
+    const v3 = {
+      add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+      sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+      mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+      dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      len: a => Math.hypot(a[0], a[1], a[2]),
+      norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+      lerp: (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
+    };
+    const m4 = {
+      id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      mul(a, b) {
+        const o = new Float32Array(16);
+        for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+        return o;
+      },
+      // 由三根轴和原点拼一个变换：局部 x→X，y→Y，z→Z
+      basis: (X, Y, Z, o) => new Float32Array([X[0], X[1], X[2], 0, Y[0], Y[1], Y[2], 0, Z[0], Z[1], Z[2], 0, o[0], o[1], o[2], 1]),
+      persp(fy, asp, n, f) {
+        const t = 1 / Math.tan(fy / 2), m = new Float32Array(16);
+        m[0] = t / asp; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1; m[14] = 2 * f * n / (n - f);
+        return m;
+      },
+      look(eye, at, up = [0, 1, 0]) {
+        const z = v3.norm(v3.sub(eye, at)), x = v3.norm(v3.cross(up, z)), y = v3.cross(z, x);
+        return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -v3.dot(x, eye), -v3.dot(y, eye), -v3.dot(z, eye), 1]);
+      },
+      inv(m) {
+        const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+        const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+        const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+        const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+        let d = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+        if (!d) return m4.id();
+        d = 1 / d;
+        return new Float32Array([
+          (a11 * b11 - a12 * b10 + a13 * b09) * d, (a02 * b10 - a01 * b11 - a03 * b09) * d, (a31 * b05 - a32 * b04 + a33 * b03) * d, (a22 * b04 - a21 * b05 - a23 * b03) * d,
+          (a12 * b08 - a10 * b11 - a13 * b07) * d, (a00 * b11 - a02 * b08 + a03 * b07) * d, (a32 * b02 - a30 * b05 - a33 * b01) * d, (a20 * b05 - a22 * b02 + a23 * b01) * d,
+          (a10 * b10 - a11 * b08 + a13 * b06) * d, (a01 * b08 - a00 * b10 - a03 * b06) * d, (a30 * b04 - a31 * b02 + a33 * b00) * d, (a21 * b02 - a20 * b04 - a23 * b00) * d,
+          (a11 * b07 - a10 * b09 - a12 * b06) * d, (a00 * b09 - a01 * b07 + a02 * b06) * d, (a31 * b01 - a30 * b03 - a32 * b00) * d, (a20 * b03 - a21 * b01 + a22 * b00) * d]);
+      },
+      pt: (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]],
+      dir: (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2], m[1] * p[0] + m[5] * p[1] + m[9] * p[2], m[2] * p[0] + m[6] * p[1] + m[10] * p[2]],
+      pt4: (m, p) => [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]),
+    };
+    // 绕任意轴转（右手）
+    const rotAxis = (ax, a) => {
+      const [x, y, z] = v3.norm(ax), c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+      return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]);
+    };
+    const rng = seed => () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const hash = i => { let h = Math.imul(i | 0, 0x27d4eb2d) ^ 0x165667b1; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+    const noise1 = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(hash(i), hash(i + 1), u); };
+
+    // ---------- 网格：每个顶点 17 个数 = 位置 3 + 法线 3 + 切线 3 + a 4 + b 4 ----------
+    // a = (沿长方向的坐标, 绕一圈的角度, 膜厚, 拧结的皱)；b = (段号, 破口毛边, 0, 0)
+    const ST = 17;
+    let MBver = 1;
+    class MB {
+      constructor(nv = 1024, ni = 4096) { this.f = new Float32Array(nv * ST); this.x = new Uint32Array(ni); this.n = 0; this.m = 0; this.ver = 0; }
+      clear() { this.n = 0; this.m = 0; return this; }
+      // 改完调一下：版本号加一（好让 GPU 那边重传），顺便记下包围盒中心（乳胶按远近排序要用）
+      done() {
+        this.ver = MBver++;
+        const f = this.f, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+        for (let i = 0; i < this.n; i++) for (let k = 0; k < 3; k++) { const x = f[i * ST + k]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+        this.c = this.n ? [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2] : [0, 0, 0];
+        return this;
+      }
+      v(p, n, t, a, b) {
+        if ((this.n + 1) * ST > this.f.length) { const g = new Float32Array(this.f.length * 2); g.set(this.f); this.f = g; }
+        const f = this.f, o = this.n * ST;
+        f[o] = p[0]; f[o + 1] = p[1]; f[o + 2] = p[2]; f[o + 3] = n[0]; f[o + 4] = n[1]; f[o + 5] = n[2];
+        f[o + 6] = t[0]; f[o + 7] = t[1]; f[o + 8] = t[2];
+        f[o + 9] = a[0]; f[o + 10] = a[1]; f[o + 11] = a[2]; f[o + 12] = a[3];
+        f[o + 13] = b[0]; f[o + 14] = b[1]; f[o + 15] = b[2]; f[o + 16] = b[3];
+        return this.n++;
+      }
+      t(a, b, c) {
+        if (this.m + 3 > this.x.length) { const g = new Uint32Array(this.x.length * 2); g.set(this.x); this.x = g; }
+        this.x[this.m++] = a; this.x[this.m++] = b; this.x[this.m++] = c;
+      }
+    }
+
+    // 管子：一串截面圈（椭圆，ra 横、rb 竖），相邻两圈连成四边形；两头可以封口
+    // ring = { c 圆心, T 切线, S 横轴, U 竖轴, ra, rb, dr 半径沿长方向的变化率, a: [m, 0, 厚, 皱], b: [段, 毛边, 0, 0] }
+    const tube = (mb, rings, N = 40, caps = [true, true]) => {
+      if (rings.length < 2) return;
+      const base = mb.n;
+      for (const r of rings) {
+        for (let j = 0; j <= N; j++) {
+          const th = j / N * TAU, c = Math.cos(th), s = Math.sin(th);
+          const p = [r.c[0] + r.S[0] * r.ra * c + r.U[0] * r.rb * s, r.c[1] + r.S[1] * r.ra * c + r.U[1] * r.rb * s, r.c[2] + r.S[2] * r.ra * c + r.U[2] * r.rb * s];
+          const ex = c / Math.max(r.ra, 1e-3), ey = s / Math.max(r.rb, 1e-3), el = Math.hypot(ex, ey) || 1;
+          const dr = r.dr || 0;
+          const n = v3.norm([(r.S[0] * ex + r.U[0] * ey) / el - r.T[0] * dr, (r.S[1] * ex + r.U[1] * ey) / el - r.T[1] * dr, (r.S[2] * ex + r.U[2] * ey) / el - r.T[2] * dr]);
+          mb.v(p, n, r.T, [r.a[0], th, r.a[2], r.a[3]], r.b);
+        }
+      }
+      const W = N + 1;
+      for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < N; j++) {
+        const a = base + i * W + j, b = a + W;
+        mb.t(a, b, a + 1); mb.t(a + 1, b, b + 1);
+      }
+      const cap = (k, sgn) => {
+        const r = rings[k], ci = mb.v(v3.add(r.c, v3.mul(r.T, sgn * Math.min(r.ra, r.rb) * .5)), v3.mul(r.T, sgn), r.S, [r.a[0], 0, r.a[2], r.a[3]], r.b);
+        for (let j = 0; j < N; j++) { const a = base + k * W + j; sgn > 0 ? mb.t(a, ci, a + 1) : mb.t(a, a + 1, ci); }
+      };
+      if (caps[0]) cap(0, -1);
+      if (caps[1]) cap(rings.length - 1, 1);
+    };
+
+    // 中心线：给几个点，Catmull-Rom 插成密点，按弧长取位置和切线；两头外推
+    const path = (pts, step = .4) => {
+      const n = pts.length, g = i => pts[clamp(i, 0, n - 1)], P = [];
+      const cr = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return [0, 1, 2].map(k => .5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)); };
+      for (let i = 0; i < n - 1; i++) {
+        const k = Math.max(2, Math.ceil(v3.len(v3.sub(g(i + 1), g(i))) / step));
+        for (let j = 0; j < k; j++) P.push(cr(g(i - 1), g(i), g(i + 1), g(i + 2), j / k));
+      }
+      P.push(pts[n - 1].slice());
+      const S = [0];
+      for (let i = 1; i < P.length; i++) S.push(S[i - 1] + v3.len(v3.sub(P[i], P[i - 1])));
+      const Tn = P.map((p, i) => v3.norm(v3.sub(P[Math.min(i + 1, P.length - 1)], P[Math.max(i - 1, 0)])));
+      const L = S[S.length - 1];
+      return {
+        P, S, L,
+        at(s) {
+          if (s <= 0) return { p: v3.add(P[0], v3.mul(Tn[0], s)), t: Tn[0] };
+          if (s >= L) return { p: v3.add(P[P.length - 1], v3.mul(Tn[P.length - 1], s - L)), t: Tn[P.length - 1] };
+          let lo = 0, hi = S.length - 1;
+          while (hi - lo > 1) { const md = (lo + hi) >> 1; S[md] <= s ? lo = md : hi = md; }
+          const f = (s - S[lo]) / (S[hi] - S[lo] || 1);
+          return { p: v3.lerp(P[lo], P[hi], f), t: v3.norm(v3.lerp(Tn[lo], Tn[hi], f)) };
+        },
+      };
+    };
+
+    // ---------- 长条气球（260）：状态按“料长”记，也就是没吹时从吹口量起的长度（厘米） ----------
+    // 充气不是整根均匀变粗：先在吹口附近憋压、微微鼓一点（这时最费劲），压力过了峰值就鼓出一段，
+    // 之后压力降到一个差不多不变的“传播压力”，鼓包的前沿顺着管子往前推，前后两段之间是一个短锥。
+    // 吹起来的那段纵向也被拉长 lam 倍；拧一个结，结两头收成圆头，挤出来的空气推着前沿再往前走一点。
+    const cs = x => x >= 1 ? 1 : x <= 0 ? 0 : Math.sqrt(1 - (1 - x) * (1 - x));
+    const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
+    class Long {
+      constructor(o = {}) {
+        Object.assign(this, {
+          M0: 34, lam: 2.6, R: 2.4, r0: .42, mouth: 1.4, rMouth: .55, rTw: .3, A: 0, A1: 1, Ag: .55,
+          cap: .34, disp: .5, tw: [], gone: new Set(), liveGone: false,
+        }, o);
+      }
+      get pre() { return clamp(this.A / this.A1, 0, 1); }
+      get give() { return clamp((this.A - this.A1) / this.Ag, 0, 1); }
+      // 鼓包里吹满那段的料长；还在憋压时是 0
+      get Lb() { const A = this.A - this.A1; return A <= 0 ? 0 : A < this.Ag ? lerp(.45, 1.15, A / this.Ag) : 1.15 + (A - this.Ag); }
+      get Rl() { return this.A <= this.A1 ? 0 : lerp(1.6 * this.r0, this.R, 1 - Math.pow(1 - this.give, 2.2)); }
+      get twd() { let d = 0; for (const t of this.tw) d += t.k * (this.cap + this.disp); return d; }
+      get front() { return this.A <= this.A1 ? this.mouth : this.mouth + this.Lb + this.twd; }
+      // 前沿顶到尾巴尖时的 A
+      get maxA() { return this.A1 + this.Ag + (this.M0 - .4 - this.mouth - this.twd - 1.15); }
+      // 一段段：吹口到第一个结、结到结、最后一个结到前沿（活的那段，后面连着没吹的尾巴）
+      bubbles() {
+        const out = [], f = this.front;
+        let a = this.mouth;
+        this.tw.forEach((t, i) => { out.push({ a, b: t.m - this.cap / 2 * t.k, i, live: false }); a = t.m + this.cap / 2 * t.k; });
+        out.push({ a, b: f, i: this.tw.length, live: true });
+        return out;
+      }
+      // 在料长 m 处的半径、纵向拉伸、膜厚、拧结的皱、段号
+      at(m) {
+        const { R, r0, lam, mouth } = this, f = this.front;
+        if (m < mouth) return { r: this.rMouth, l: 1, t: 9, tw: 0, seg: 0 };
+        if (this.A <= this.A1) {
+          const x = (m - mouth) / 4.2, bump = x > 0 && x < 1 ? Math.sin(Math.PI * Math.pow(x, .8)) : 0;
+          const r = r0 * (1 + .55 * this.pre * bump);
+          return { r, l: 1 + .25 * this.pre * bump, t: lerp(13, 9, this.pre * bump), tw: 0, seg: 0 };
+        }
+        const Rl = this.Rl, cR = Rl * .98;
+        if (m <= f + .02) {
+          let r = Rl, l = lam, tw = 0, seg = 0, neck = false;
+          // 吹口那头：一小截厚的细颈，再圆过来
+          const nk = .55, um = m - mouth;
+          if (um < nk) { r = this.rMouth * (1 + .35 * um / nk); l = 1.2; neck = true; }
+          else r = Math.min(r, Math.max(this.rMouth * 1.35, Rl * Math.pow(cs((um - nk) * lam / (cR * 1.3)), .85)));
+          for (let i = 0; i < this.tw.length; i++) {
+            const t = this.tw[i], d = Math.abs(m - t.m), h = this.cap / 2;
+            if (m > t.m) seg = i + 1;
+            if (d < h * Math.max(t.k, .05)) { r = Math.min(r, lerp(Rl, this.rTw, t.k)); l = lerp(lam, 1, t.k); neck = true; }
+            else r = Math.min(r, lerp(Rl, Math.max(this.rTw, Rl * cs((d - h * t.k) * lam / cR)), t.k));
+            tw = Math.max(tw, t.k * clamp(1 - (d * lam) / 1.7, 0, 1));
+          }
+          // 前沿：圆肩收到四成多粗，后面接一段内凹的短锥（在尾巴那段算），再慢慢压扁成没吹的尾巴
+          const cS = .9 * Rl, uf = (f - m) * lam;
+          if (uf < cS) { const x = clamp(uf / cS, 0, 1), rf = Rl * (.44 + .56 * Math.sqrt(1 - (1 - x) * (1 - x))); r = Math.min(r, rf); if (!neck) l = 1 + (lam - 1) * ss(r0, Rl, r); }
+          const t = clamp((R / Math.max(r, .05)) * (lam / l) * (neck ? 1.6 : 1), 1, 16);
+          return { r, l, t, tw, seg };
+        }
+        // 尾巴：没吹的，扁的；尖上收口
+        const e = this.M0 - m, d = m - f, cm = 1.5;
+        let r = r0, l = 1, t = 13;
+        if (d < cm) { const w = Math.pow(1 - d / cm, 1.8); r = Math.max(r0, r0 + (.44 * Rl - r0) * w); l = 1 + (lam - 1) * .45 * w; t = lerp(13, 2.2, w); }
+        if (e < .45) r *= cs(e / .45 + .02);
+        return { r, l, t, tw: 0, seg: this.tw.length + 1 };
+      }
+      // 采样成截面圈。pathAt(s) 给中心线（桌面上），o.hn(s) 给中心离桌面高度的下限（比如吹口套在气嘴上）
+      rings(pathAt, o = {}) {
+        const dm = .02, n = Math.ceil(this.M0 / dm), M = [], Sw = [], Pr = [];
+        let s = -this.mouth;
+        for (let k = 0; k <= n; k++) {
+          const m = Math.min(this.M0, k * dm), q = this.at(m);
+          if (k) s += q.l * dm;
+          M.push(m); Sw.push(s); Pr.push(q);
+        }
+        this.len = s;
+        const bubbles = this.bubbles();
+        const segOf = m => { for (const b of bubbles) if (m <= b.b + this.cap * .5) return b; return null; };
+        const out = [];
+        let acc = 1e9, lastR = 0;
+        const step = o.step || .42;
+        for (let k = 0; k <= n; k++) {
+          const q = Pr[k], m = M[k];
+          if (k) acc += (Sw[k] - Sw[k - 1]) + Math.abs(q.r - lastR) * 2.4;
+          lastR = q.r;
+          if (acc < step && k !== n) continue;
+          acc = 0;
+          // 爆掉的段不画（位置留着，剩下的不挪动），两头留一点毛边
+          const b = m >= this.mouth ? segOf(m) : null;
+          let gone = false, rag = 0;
+          if (b) {
+            if (b.live ? this.liveGone : this.gone.has(b.i)) {
+              const da = m - b.a, db = b.b - m;
+              if (da > .3 && (b.live || db > .3)) gone = true; else rag = 1;
+            }
+          } else if (m >= this.mouth && this.liveGone) gone = true;
+          if (gone) { if (out.length && out[out.length - 1]) out.push(null); continue; }
+          // 套在气嘴上、或者刚出吹口的那一小截是圆的，不压扁也不扭
+          const fl = m < this.mouth + .5 ? 0 : 1 - ss(this.r0 * 1.1, this.r0 * 2.6, q.r);
+          let ra = q.r * (1 + .62 * fl), rb = q.r * (1 - .6 * fl);
+          if (rag) { ra = rb = Math.max(this.rTw * 1.8, Math.min(q.r, .75)); }
+          const P = pathAt(Sw[k]), T = P.t;
+          let S = v3.norm(v3.cross(T, [0, 1, 0])), U = v3.cross(S, T), hv = rb;
+          // 压扁的管不是平平地躺着：顺着长度有一点扭转，有的地方侧过来
+          if (fl > .05 && !rag) {
+            const ph = (noise1(m * .3 + (this.seed || 0) * 7.1) - .5) * 1.7 * fl, c = Math.cos(ph), sn = Math.sin(ph);
+            const S2 = v3.add(v3.mul(S, c), v3.mul(U, sn)); U = v3.sub(v3.mul(U, c), v3.mul(S, sn)); S = S2;
+            hv = Math.sqrt((ra * sn) ** 2 + (rb * c) ** 2);
+          }
+          const h = Math.max(hv, o.hn ? o.hn(Sw[k]) : 0);
+          out.push({ c: [P.p[0], P.p[1] + h, P.p[2]], T, S, U, ra, rb, s: Sw[k], m, r: q.r, a: [m, 0, rag ? 15 : q.t, q.tw], b: [q.seg, rag, 0, 0] });
+        }
+        for (let i = 0; i < out.length; i++) {
+          const r = out[i]; if (!r) continue;
+          const p = out[i - 1] || r, nx = out[i + 1] || r;
+          const ds = nx.s - p.s; r.dr = ds > 1e-4 ? ((nx.ra + nx.rb) - (p.ra + p.rb)) / 2 / ds : 0;
+        }
+        return out;
+      }
+      // 网格：rings 里的 null 是断开处
+      mesh(mb, rings, N = 40) {
+        let run = [];
+        const flush = () => { if (run.length > 1) tube(mb, run, N); run = []; };
+        for (const r of rings) { if (!r) flush(); else run.push(r); }
+        flush();
+      }
+      // 替身球：吹起来的地方沿中心线每隔一点放一个
+      proxies(rings, id, Tc) {
+        const out = [];
+        let lastS = -1e9;
+        for (const r of rings) {
+          if (!r) { lastS = -1e9; continue; }
+          const big = r.rb > .9;
+          const gap = big ? r.rb * .75 : 2.4;
+          if (r.s - lastS < gap) continue;
+          // 没吹的细段离开桌面（比如套在气嘴上那头）就不投影了：太细，影子只会是几个脏点
+          // 没吹的扁管几乎不挡光：不放替身球（放了反而在桌上留一串小黑点）
+          if (!big) continue;
+          lastS = r.s;
+          out.push(big ? [r.c[0], r.c[1], r.c[2], r.rb * .97, ...Tc, 0, id, 1, .3] : [r.c[0], r.c[1] * .5, r.c[2], Math.max(r.rb, .2), ...Tc, 0, id, 9, .3]);
+        }
+        return out;
+      }
+    }
+
+    // ---------- 其他形状 ----------
+    // 一个泡：沿一条（二次贝塞尔）中心线的香肠，两头收成拧结的细颈
+    const bubble = (mb, A, B, bow, R, o = {}) => {
+      const C = v3.add(v3.lerp(A, B, .5), v3.mul(bow, 2));
+      const bz = t => { const u = 1 - t; return [0, 1, 2].map(k => u * u * A[k] + 2 * u * t * C[k] + t * t * B[k]); };
+      const n = 260, pts = [], S = [0];
+      for (let i = 0; i <= n; i++) { pts.push(bz(i / n)); if (i) S.push(S[i - 1] + v3.len(v3.sub(pts[i], pts[i - 1]))); }
+      const L = S[n], cR = R * (o.cap || .98), rTw = o.rTw || .3, rEnd = o.rEnd ?? rTw, rStart = o.rStart ?? rTw;
+      // 手吹的泡不是机器做的：粗细沿着长度有一点起伏
+      const wob = u => 1 + .028 * (noise1(u * .45 + (o.m0 || 0) * .37) - .5) * 2;
+      const rad = u => Math.min(R * wob(u), Math.max(rStart, R * wob(u) * cs(u / cR)), Math.max(rEnd, R * wob(u) * cs((L - u) / cR)));
+      const K = Math.max(24, Math.ceil(L / .34)), rings = [];
+      const T0 = v3.norm(v3.sub(pts[1], pts[0]));
+      let prevT = T0, side = v3.norm(v3.cross(T0, Math.abs(T0[1]) > .9 ? [1, 0, 0] : [0, 1, 0]));
+      for (let k = 0; k <= K; k++) {
+        const w = k / K, u = (w - Math.sin(w * TAU) * .085) * L;
+        let lo = 0; while (lo < n - 1 && S[lo + 1] < u) lo++;
+        const f = (u - S[lo]) / (S[lo + 1] - S[lo] || 1), c = v3.lerp(pts[lo], pts[lo + 1], f);
+        const T = v3.norm(v3.sub(pts[Math.min(lo + 1, n)], pts[lo]));
+        const ax = v3.cross(prevT, T), sa = v3.len(ax);
+        if (sa > 1e-6) side = m4.dir(rotAxis(ax, Math.asin(Math.min(1, sa))), side);
+        side = v3.norm(v3.sub(side, v3.mul(T, v3.dot(side, T))));
+        prevT = T;
+        const r = rad(u), U = v3.cross(T, side);
+        const t = clamp(Math.pow(R / Math.max(r, .05), 1.25), 1, 14) * (o.tk || 1);
+        const tw = Math.max(clamp(1 - u / 1.5, 0, 1) * (rStart < R * .5 && o.twS !== false ? 1 : 0), clamp(1 - (L - u) / 1.5, 0, 1) * (rEnd < R * .5 && o.twE !== false ? 1 : 0));
+        rings.push({ c, T, S: side, U, ra: r, rb: r, s: u, a: [u + (o.m0 || 0), 0, t, tw], b: [o.seg || 0, 0, 0, 0] });
+      }
+      for (let i = 0; i < rings.length; i++) { const p = rings[i - 1] || rings[i], q = rings[i + 1] || rings[i], ds = q.s - p.s; rings[i].dr = ds > 1e-5 ? (q.ra - p.ra) / ds : 0; }
+      tube(mb, rings, o.N || 44);
+      return { L, pts, rings, mid: bz(.5) };
+    };
+
+    // 一团疙瘩：拧结、打的结。球面加噪声
+    const lump = (mb, c, r, seed, o = {}) => {
+      const R = rng(seed), nu = 22, nv = 14, base = mb.n, ph = [R() * 9, R() * 9, R() * 9];
+      const sq = o.sq || [1, 1, 1];
+      const P = (u, v) => {
+        const th = u / nu * TAU, p2 = v / nv * Math.PI;
+        const d = [Math.sin(p2) * Math.cos(th), Math.cos(p2), Math.sin(p2) * Math.sin(th)];
+        const k = 1 + .22 * Math.sin(3 * th + ph[0]) * Math.sin(2 * p2 + ph[1]) + .12 * Math.sin(5 * th + 2 * p2 + ph[2]);
+        return [c[0] + d[0] * r * k * sq[0], c[1] + d[1] * r * k * sq[1], c[2] + d[2] * r * k * sq[2]];
+      };
+      for (let v = 0; v <= nv; v++) for (let u = 0; u <= nu; u++) {
+        const p = P(u, v), e = .05;
+        const a = v3.sub(P(u + e, v), P(u - e, v)), b = v3.sub(P(u, Math.min(nv, v + e)), P(u, Math.max(0, v - e)));
+        let n = v3.norm(v3.cross(b, a));
+        if (v3.dot(n, v3.sub(p, c)) < 0) n = v3.mul(n, -1);
+        if (v === 0 || v === nv) n = v3.norm(v3.sub(p, c));
+        mb.v(p, n, [1, 0, 0], [u * .6 + v * .3, u / nu * TAU, o.t || 10, o.tw ?? .8], [o.seg || 0, 0, 0, 0]);
+      }
+      for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { const a = base + v * (nu + 1) + u, b = a + nu + 1; mb.t(a, a + 1, b); mb.t(a + 1, b + 1, b); }
+    };
+
+    // 吹口的卷边：一个小圆环，轴朝 ax（没打结的气球口子往外翻卷着）
+    const lip = (mb, c, ax, R, r, o = {}) => {
+      const Y = v3.norm(ax), X = v3.norm(v3.cross(Y, Math.abs(Y[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), Z = v3.cross(X, Y);
+      const prof = []; for (let i = 0; i <= 18; i++) { const a = Math.PI / 2 - i / 18 * TAU; prof.push([R + r * Math.cos(a), r * Math.sin(a), o.t || 15, 0, i * .3]); }
+      revolve(mb, prof, m4.basis(X, Y, Z, c), { N: 30, seg: o.seg || 0 });
+    };
+
+    // 旋转体：轮廓 [[半径, 高, 膜厚, 皱, 弧长], …] 绕局部 y 轴转一圈，再用 M 摆到位；sq 把截面压扁
+    const revolve = (mb, prof, M, o = {}) => {
+      const N = o.N || 48, base = mb.n, n = prof.length;
+      const sq = o.sq || [1, 1];
+      for (let i = 0; i < n; i++) {
+        const [r, y, t, tw] = prof[i];
+        const p0 = prof[Math.max(0, i - 1)], p1 = prof[Math.min(n - 1, i + 1)];
+        let dr = p1[0] - p0[0], dy = p1[1] - p0[1];
+        const dl = Math.hypot(dr, dy) || 1; dr /= dl; dy /= dl;
+        // 轮廓从上往下走：往外的法线
+        let nr = -dy, ny = dr;
+        if (o.flip) { nr = -nr; ny = -ny; }
+        for (let j = 0; j <= N; j++) {
+          const th = j / N * TAU, c = Math.cos(th), s = Math.sin(th);
+          const lp = [r * c * sq[0], y, r * s * sq[1]], ln = [nr * c / sq[0], ny, nr * s / sq[1]];
+          const p = m4.pt(M, lp), nn = v3.norm(m4.dir(M, ln)), tt = v3.norm(m4.dir(M, [dr * c, dy, dr * s]));
+          mb.v(p, nn, tt, [prof[i][4] ?? i * .35, th, t, tw || 0], [o.seg || 0, 0, 0, 0]);
+        }
+      }
+      const W = N + 1;
+      for (let i = 0; i + 1 < n; i++) for (let j = 0; j < N; j++) { const a = base + i * W + j, b = a + W; mb.t(a, a + 1, b); mb.t(a + 1, b + 1, b); }
+    };
+
+    // 圆气球的轮廓：p = 吹到几成（0 瘪、1 满）。顶在 +y，吹口朝 -y。tied 打了结（结另画）
+    const roundProf = (o = {}) => {
+      const p = o.p ?? 1, Rf = o.R || 13, tied = !!o.tied;
+      const ease = 1 - Math.pow(1 - p, 1.7);
+      const Rb = lerp(o.R0 || Rf * .19, Rf, ease);
+      const elong = lerp(.55, .2, ease) + (o.elong || 0);
+      const tb = clamp(Math.pow(Rf / Rb, 1.85) * .9, 1, 15) * (o.thick || 1);
+      const rn = o.rn || .62, neckL = tied ? lerp(1.4, 1.0, ease) : lerp(2.8, 2.2, ease);
+      const prof = [];
+      const K = 56;
+      let arc = 0, last = null;
+      for (let i = 0; i <= K; i++) {
+        const ph = i / K * Math.PI * .94;
+        const lower = Math.cos(ph) < 0;
+        const r = Rb * Math.sin(ph) * (1 - .06 * Math.sin(ph) * ss(.45 * Math.PI, .8 * Math.PI, ph));
+        const y = Rb * Math.cos(ph) * (lower ? 1 + elong * Math.pow(-Math.cos(ph), 1.3) : 1);
+        if (i && r < rn * 1.25 && lower) break;
+        const t = tb * (1 + 3.2 * ss(.62 * Math.PI, .95 * Math.PI, ph));
+        if (last) arc += Math.hypot(r - last[0], y - last[1]);
+        prof.push([r, y, t, 0, arc]); last = [r, y];
+      }
+      const [r1, y1] = last;
+      for (let i = 1; i <= 6; i++) { const f = i / 6, r = lerp(r1, rn, ss(0, 1, f)), y = y1 - f * rn * 1.3; arc += Math.hypot(r - last[0], y - last[1]); prof.push([r, y, lerp(tb * 4, 10, f), 0, arc]); last = [r, y]; }
+      const yN = last[1];
+      for (let i = 1; i <= 5; i++) { const f = i / 5, y = yN - f * neckL, r = rn * (1 + .12 * f * f); arc += Math.hypot(r - last[0], y - last[1]); prof.push([r, y, 10, tied ? .6 * f : 0, arc]); last = [r, y]; }
+      // 吹口的卷边：往外翻的一个小圈
+      const yL = last[1], tl = .24;
+      if (!tied) for (let i = 1; i <= 10; i++) { const a = Math.PI / 2 + i / 10 * Math.PI * 1.25, r = rn * 1.12 + tl + tl * Math.cos(a), y = yL - tl - tl * Math.sin(a); arc += Math.hypot(r - last[0], y - last[1]); prof.push([r, y, 16, 0, arc]); last = [r, y]; }
+      return { prof, Rb, bottom: last[1], neckY: yL };
+    };
+
+    // 躺在桌上的圆气球。o = { x, z, yaw 顶朝哪, tilt 顶抬多少, R 吹满的半径, inf 吹到几成, tied, squash 竖着压扁, knot 结的大小 }
+    // 返回摆放矩阵、轮廓、球心、替身球
+    const roundOn = (mb, o) => {
+      const pr = roundProf({ p: o.inf ?? 1, R: o.R, tied: o.tied, R0: o.R0, thick: o.thick });
+      const yaw = o.yaw || 0, tilt = o.tilt ?? .18, sqz = o.squash ?? 1;
+      const Y = v3.norm([Math.cos(yaw) * Math.cos(tilt), Math.sin(tilt), Math.sin(yaw) * Math.cos(tilt)]);
+      const X = v3.norm(v3.cross(Y, [0, 1, 0])), Z = v3.cross(X, Y);
+      const B0 = m4.basis(X, Y, Z, [0, 0, 0]);
+      let lo = 1e9;
+      for (const q of pr.prof) for (let j = 0; j < 24; j++) { const th = j / 24 * TAU; lo = Math.min(lo, m4.pt(B0, [q[0] * Math.cos(th), q[1], q[0] * Math.sin(th) * sqz])[1]); }
+      const M = m4.basis(X, Y, Z, [o.x || 0, -lo - (o.sink ?? .2) + (o.lift || 0), o.z || 0]);
+      revolve(mb, pr.prof, M, { N: o.N || 56, sq: [1, sqz], seg: o.seg || 0 });
+      let knot = null;
+      if (o.tied) { knot = m4.pt(M, [0, pr.bottom - .4 * (o.knot || 1), 0]); lump(mb, knot, .78 * (o.knot || 1), o.seed || 3, { t: 13, tw: .7, sq: [1, 1.15, 1], seg: o.seg || 0 }); }
+      const c = m4.pt(M, [0, 0, 0]), c2 = m4.pt(M, [0, -pr.Rb * .85, 0]);
+      return { M, pr, c, knot, Rb: pr.Rb, prox: (id, mat) => [[...c, pr.Rb * .97 * Math.max(sqz, .35), ...mat.c, 0, id, 1, mat.m1[0]], [...c2, pr.Rb * .58 * Math.max(sqz, .35), ...mat.c, 0, id, 1, mat.m1[0]]] };
+    };
+
+    // 碎片：扎破后缩回来的一小块乳胶，皱巴巴的
+    const shred = (mb, seed, size) => {
+      const R = rng(seed), lobes = 4 + Math.floor(R() * 4), ph = R() * 9, nr = 4, na = 18, base = mb.n;
+      const rad = a => size * (.55 + .45 * Math.abs(Math.sin(a * lobes * .5 + ph)) * (.7 + .3 * Math.sin(a * 3 + ph * 2)));
+      const H = (x, z) => .12 * size * (Math.sin(x * 4.1 / size + ph) * Math.cos(z * 3.3 / size - ph) + .5 * Math.sin((x + z) * 7 / size));
+      const P = (i, j) => { const a = j / na * TAU, rr = rad(a) * i / nr, x = Math.cos(a) * rr, z = Math.sin(a) * rr; return [x, H(x, z) + .3 * size * Math.pow(i / nr, 3) * (.5 + .5 * Math.sin(a * 2 + ph)), z]; };
+      for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) {
+        const p = P(i, j), a = v3.sub(P(i, j + .05), P(i, j - .05)), b = v3.sub(P(Math.min(nr, i + .05), j), P(Math.max(0, i - .05), j));
+        let n = v3.norm(v3.cross(a, b)); if (n[1] < 0) n = v3.mul(n, -1); if (i === 0) n = [0, 1, 0];
+        mb.v(p, n, [1, 0, 0], [p[0] * 2 + seed, j / na * TAU, 12, 0], [0, i === nr ? 1 : 0, 0, 0]);
+      }
+      for (let i = 0; i < nr; i++) for (let j = 0; j < na; j++) { const a = base + i * (na + 1) + j, b = a + na + 1; mb.t(a, b, a + 1); mb.t(a + 1, b, b + 1); }
+    };
+
+    // ---------- 着色器 ----------
+    // 画面先按线性亮度画进一块高精度的多重采样缓冲，最后统一做色调映射。
+    // 乳胶按从远到近一只只画，每只画两遍：第一遍把身后已经画好的东西乘上“透过两层膜还剩多少”，
+    // 第二遍加上自己的光。所以叠在一起的几节能互相透见，透过去的桌面和别的气球都带着膜的颜色。
+    const LIB = `
+      precision highp float;
+      precision highp sampler2D;
+      uniform vec3 uEye;
+      uniform vec3 uWinC; uniform vec3 uWinU; uniform vec3 uWinV; uniform vec3 uWinN; uniform vec3 uWinL;
+      uniform vec3 uAmbT; uniform vec3 uAmbB;
+      uniform vec4 uRoom;
+      uniform vec3 uTabC; uniform vec3 uWallC;
+      uniform sampler2D uPX;
+      uniform int uNP;
+      uniform float uExpo; uniform float uOut;
+      const float PI = 3.14159265;
+      float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
+      // 输出线性亮度（乘曝光；8 位缓冲时缩一下免得溢出）
+      vec4 lin(vec3 c, float a) { return vec4(max(c, 0.) * uExpo * uOut, a); }
+      // 窗：一块面光源。L 朝窗，E 是照度（没乘表面余弦），ang 是窗在这一点看过去的半张角
+      vec3 winL(vec3 P, out float E, out float ang) {
+        vec3 d = uWinC - P; float l2 = dot(d, d), l = sqrt(l2); vec3 L = d / l;
+        float A = 4. * length(uWinU) * length(uWinV);
+        E = A * max(dot(uWinN, -L), 0.) / (l2 + A * .35);
+        ang = .5 * sqrt(A) / l;
+        return L;
+      }
+      // 反射里的窗：带十字窗棂，边按粗糙度虚掉；k < 1 时只取窗中间最亮的那一块（倒影更小）
+      vec3 winSpec(vec3 P, vec3 R, float rough, float k) {
+        float dn = dot(R, uWinN); if (dn >= -1e-4) return vec3(0.);
+        float t = dot(uWinC - P, uWinN) / dn; if (t <= 0.) return vec3(0.);
+        vec3 H = P + R * t - uWinC;
+        float lu = length(uWinU) * k, lv = length(uWinV) * k;
+        float u = dot(H, normalize(uWinU)) / lu, v = dot(H, normalize(uWinV)) / lv;
+        float bl = (.003 + rough * rough * 1.1) * t / lu + .008;
+        float m = smoothstep(1. + bl, 1. - bl, abs(u)) * smoothstep(1. + bl, 1. - bl, abs(v));
+        float mw = .03 / k;
+        float mu = smoothstep(mw - bl, mw + bl, abs(u)) * smoothstep(mw - bl, mw + bl, abs(v - .12));
+        m *= mix(1., mu, .8 / (1. + bl * 6.));
+        return uWinL * m * (.78 + .32 * v) / (1. + bl * 1.5);
+      }
+      // 屋里别的地方：天花板亮，靠窗那边的墙亮，背后暗，地平线一圈有家具的暗带，下面是桌面
+      vec3 roomRefl(vec3 R) {
+        vec3 toWin = normalize(uWinC - uEye);
+        float side = dot(normalize(vec3(R.x, 0., R.z) + 1e-5), normalize(vec3(toWin.x, 0., toWin.z) + 1e-5));
+        vec3 wall = uWallC * (.28 + .5 * smoothstep(-.3, .9, side));
+        vec3 c = mix(wall, uAmbT * 1.2, smoothstep(.2, .95, R.y));
+        c *= 1. - .45 * smoothstep(.3, -.6, side) * smoothstep(.28, .02, abs(R.y - .06));
+        c = mix(c, uTabC * .78, smoothstep(-.02, -.3, R.y));
+        return c;
+      }
+      // 替身球：每个占一列三格 (心, 半径) (单程透光色, 不透明) (编号, 膜厚, 乳白, 0)
+      vec3 shadowT(vec3 P, vec3 L, float ang, float id) {
+        vec3 tr = vec3(1.);
+        for (int i = 0; i < 512; i++) {
+          if (i >= uNP) break;
+          vec4 s = texelFetch(uPX, ivec2(i, 0), 0);
+          vec3 oc = s.xyz - P; float tc = dot(oc, L);
+          if (tc <= -s.w * .2) continue;
+          float d2 = dot(oc, oc) - tc * tc;
+          float pen = .05 + max(tc, 0.) * ang * .8;
+          float rr = s.w + pen; if (d2 >= rr * rr) continue;
+          vec4 e = texelFetch(uPX, ivec2(i, 2), 0); if (abs(e.x - id) < .5) continue;
+          vec4 m = texelFetch(uPX, ivec2(i, 1), 0);
+          float d = sqrt(max(d2, 0.));
+          float cov = smoothstep(s.w + pen, s.w - pen, d) * smoothstep(-s.w * .2, s.w * .3, tc);
+          vec3 T = vec3(0.);
+          // 乳胶会散光，只有一部分光直着穿过去：影子带颜色、中间亮一点、边上深
+          if (m.w < .5) { float q = clamp(d / s.w, 0., .985); float path = 2. * e.y / sqrt(1. - q * q); T = pow(m.rgb, vec3(path)) * (.36 + .72 * pow(1. - q * q, 2.)) * (1. - .3 * e.z) + m.rgb * m.rgb * .06 * e.z; T = mix(T, vec3(dot(T, vec3(.3))), .25); }
+          tr *= mix(vec3(1.), T, cov);
+        }
+        return tr;
+      }
+      vec3 aoT(vec3 P, vec3 N, float id) {
+        vec3 a = vec3(1.);
+        for (int i = 0; i < 512; i++) {
+          if (i >= uNP) break;
+          vec4 s = texelFetch(uPX, ivec2(i, 0), 0);
+          vec3 di = s.xyz - P; float l2 = dot(di, di), r2 = s.w * s.w;
+          if (l2 > r2 * 36.) continue;
+          vec4 e = texelFetch(uPX, ivec2(i, 2), 0); if (abs(e.x - id) < .5) continue;
+          float l = sqrt(l2), nl = dot(N, di) / l;
+          float occ = clamp((nl * .85 + .15) * r2 / l2, 0., 1.);
+          vec4 m = texelFetch(uPX, ivec2(i, 1), 0);
+          vec3 tint = m.w > .5 ? vec3(0.) : pow(m.rgb, vec3(e.y * 1.4)) * .4;
+          a *= mix(vec3(1.), tint, occ * .92);
+        }
+        return a;
+      }
+      vec3 surfShade(vec3 P, vec3 N, vec3 V, vec3 alb, float gloss) {
+        float E, ang; vec3 L = winL(P, E, ang);
+        float ndl = max(dot(N, L), 0.);
+        vec3 dir = ndl > 0. ? uWinL * E * ndl * shadowT(P + N * .02, L, ang, -9.) : vec3(0.);
+        vec3 ao = aoT(P + N * .01, N, -9.);
+        vec3 amb = mix(uAmbB, uAmbT, .5 + .5 * N.y) * ao;
+        vec3 c = alb * (dir + amb);
+        if (gloss > 0.) { vec3 R = reflect(-V, N); float F = .04 + .96 * pow(1. - max(dot(N, V), 0.), 5.); c += gloss * F * winSpec(P, R, .55, 1.) * mix(vec3(1.), ao, .7); }
+        return c;
+      }
+      vec3 envAt(vec3 ro, vec3 rd) {
+        float tT = rd.y < -1e-5 ? -ro.y / rd.y : 1e9;
+        float tW = rd.z < -1e-5 ? (uRoom.x - ro.z) / rd.z : 1e9;
+        if (tT < tW) return surfShade(ro + rd * tT, vec3(0., 1., 0.), -rd, uTabC, uRoom.y);
+        // 墙：窗光斜着扫过来，屋里反射的光多，靠窗一侧更亮
+        vec3 P = ro + rd * tW;
+        return surfShade(P, vec3(0., 0., 1.), -rd, uWallC, 0.) * 1.25 + uWallC * uAmbT * .55 * smoothstep(60., -80., P.x - uWinC.x * .2);
+      }
+    `;
+    const VS_FS = `#version 300 es
+      out vec2 vUV;
+      void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUV = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+    const ENC = half => half ? `vec3 enc(vec3 c) { return c; } vec3 dec(vec3 c) { return c; }`
+      : `vec3 enc(vec3 c) { return sqrt(clamp(c / 6., 0., 1.)); } vec3 dec(vec3 c) { return c * c * 6.; }`;
+    const FS_ENV = half => `#version 300 es
+      ${LIB}
+      ${ENC(half)}
+      uniform mat4 uInvVP;
+      in vec2 vUV; out vec4 o;
+      void main() {
+        vec2 ndc = vUV * 2. - 1.;
+        vec4 a = uInvVP * vec4(ndc, -1., 1.), b = uInvVP * vec4(ndc, 1., 1.);
+        vec3 ro = a.xyz / a.w, rd = normalize(b.xyz / b.w - ro);
+        o = vec4(enc(envAt(ro, rd)), 1.);
+      }`;
+    // 合成：环境图（可能是低分辨率）放大，桌面和墙的细纹按全分辨率另算
+    const FS_COMP = half => `#version 300 es
+      ${LIB}
+      ${ENC(half)}
+      uniform mat4 uInvVP; uniform sampler2D uEnv;
+      in vec2 vUV; out vec4 o;
+      void main() {
+        vec3 c = dec(texture(uEnv, vUV).rgb);
+        vec2 ndc = vUV * 2. - 1.;
+        vec4 a = uInvVP * vec4(ndc, -1., 1.), b = uInvVP * vec4(ndc, 1., 1.);
+        vec3 ro = a.xyz / a.w, rd = normalize(b.xyz / b.w - ro);
+        float tT = rd.y < -1e-5 ? -ro.y / rd.y : 1e9, tW = rd.z < -1e-5 ? (uRoom.x - ro.z) / rd.z : 1e9;
+        float g;
+        if (tT < tW) {
+          vec3 P = ro + rd * tT; vec2 q = P.xz + uRoom.w;
+          // 白漆木桌：顺着 x 的木纹透过漆面，很淡；再加细的漆面颗粒
+          g = (fbm(vec2(q.x * .06, q.y * .9)) - .5) * .45 + (fbm(vec2(q.x * .6, q.y * 4.)) - .5) * .14 + (vn(q * 31.) - .5) * .05;
+        } else {
+          vec3 P = ro + rd * tW; g = (fbm(P.xy * .22 + uRoom.w) - .5) * .35 + (vn(P.xy * 6.) - .5) * .08;
+        }
+        o = lin(c * (1. + g * uRoom.z), 1.);
+      }`;
+    // 收尾：线性亮度做色调映射（ACES 近似），再加一点抖动免得出色带
+    const FS_FINAL = `#version 300 es
+      precision highp float;
+      uniform sampler2D uHdr; uniform float uOut;
+      in vec2 vUV; out vec4 o;
+      float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      void main() {
+        vec3 c = max(texture(uHdr, vUV).rgb / uOut, 0.);
+        vec3 a = c * (2.51 * c + .03), b = c * (2.43 * c + .59) + .14;
+        o = vec4(pow(clamp(a / b, 0., 1.), vec3(1. / 2.2)) + (h21(gl_FragCoord.xy) - .5) / 255., 1.);
+      }`;
+    const VS_OBJ = `#version 300 es
+      layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 2) in vec3 aT; layout(location = 3) in vec4 aA; layout(location = 4) in vec4 aB;
+      uniform mat4 uVP; uniform mat4 uM;
+      out vec3 vP; out vec3 vN; out vec3 vT; out vec4 vA; out vec4 vB;
+      void main() { vec4 w = uM * vec4(aP, 1.); vP = w.xyz; vN = mat3(uM) * aN; vT = mat3(uM) * aT; vA = aA; vB = aB; gl_Position = uVP * w; }`;
+    const FS_OBJ = `#version 300 es
+      ${LIB}
+      uniform int uKind; uniform int uPass; uniform vec3 uC; uniform vec4 uM1; uniform vec4 uM2; uniform vec4 uPop; uniform float uPopSeg; uniform float uId;
+      uniform sampler2D uLab; uniform vec4 uLabP; uniform mat4 uLabM;
+      in vec3 vP; in vec3 vN; in vec3 vT; in vec4 vA; in vec4 vB;
+      out vec4 o;
+      vec3 seeT; // 乳胶第一遍要的：透过这一点还剩多少（带颜色）
+      // 乳胶：uC = 膜厚为 1 时垂直穿过一层的透光色；uM1 = (乳白, 粗糙, 氧化发乌, 两面)；uM2.x = 没吹的圆气球的褶
+      vec3 latex(vec3 P, vec3 N, vec3 V) {
+        vec3 T = vT - N * dot(vT, N); T = dot(T, T) > 1e-6 ? normalize(T) : normalize(cross(N, vec3(.3, 1., .2)));
+        vec3 B = cross(N, T);
+        float t = max(vA.z, .5), tw = vA.w, rim = 0.;
+        // 背面不画（法线朝外，背对视线的就是背面）
+        if (uM1.w < .5 && dot(N, V) < -.12) discard;
+        // 扎破：uPopSeg ≥ 1000 时是活的那段连同后面的尾巴，否则只是这一节
+        bool inSeg = uPopSeg >= 999. ? vB.x > uPopSeg - 1000.5 : abs(vB.x - uPopSeg) < .5;
+        if (uPop.w > 0. && inSeg) {
+          float d = length(P - uPop.xyz) + (vn(vA.xy * vec2(1.9, 2.6) + uId) - .5) * 1.8 + (vn(vA.xy * vec2(7., 9.)) - .5) * .5;
+          if (d < uPop.w) discard;
+          rim = smoothstep(uPop.w + .8, uPop.w, d);
+          t *= 1. + rim * 6.;
+        }
+        if (vB.y > .5) { N = normalize(N + (vec3(vn(P.xy * 5.), vn(P.yz * 5.), vn(P.zx * 5.)) - .5) * 1.4); t = 15.; }
+        if (tw > 0.) { float ph = vA.y * 5. - vA.x * 19.; N = normalize(N + (B * sin(ph) * .85 + T * cos(ph) * .3) * tw); }
+        float fl = clamp((t - 2.4) / 7., 0., 1.);
+        if (fl > 0.) {
+          // 没吹的乳胶（压扁的管）：顺着长方向的细皱，偶尔一道软折
+          float c1 = vn(vec2(vA.x * .45, vA.y * 1.6)) - .5;
+          float fine = vn(vec2(vA.x * .55, vA.y * 15.)) - .5, fine2 = vn(vec2(vA.x * 1.6, vA.y * 31.)) - .5;
+          N = normalize(N + B * (c1 * .16 + fine * .28 + fine2 * .14) * fl);
+          // 没吹的圆气球：从吹口散开的软褶，再叠一层细皱
+          if (uM2.x > 0.) {
+            float w = sin(vA.y * 6. + vn(vA.xy * vec2(.5, 1.2)) * 5. + vA.x * .35);
+            float f2 = vn(vec2(vA.x * 2.4, vA.y * 4.)) - .5;
+            N = normalize(N + (B * (w * .55 + f2 * .5) + T * f2 * .3) * uM2.x);
+          }
+        }
+        // 吹出来的面不是正圆管：有很轻的起伏
+        N = normalize(N + (B * (vn(vA.xy * vec2(.35, .9) + uId * 3.1) - .5) + T * (vn(vA.xy * vec2(.5, .7) + 9. + uId) - .5)) * .08 * (1. - fl));
+        // 膜厚不匀：吹的时候各处拉得不一样，颜色有极淡的斑
+        t *= 1. + (vn(vA.xy * vec2(.55, 1.2) + uId * 7.3) - .5) * .24 + (vn(vA.xy * vec2(3., 5.)) - .5) * .06;
+        float haze = uM1.z;
+        float s = clamp(uM1.x + haze * .3, 0., 1.);
+        float mu = max(dot(N, V), .045);
+        vec3 Tc = uC;
+        vec3 Tf = pow(Tc, vec3(t / mu));
+        // 印的字（白墨）挡光
+        float ink = 0.;
+        if (uLabP.w > 0.) {
+          vec3 lp = (uLabM * vec4(P, 1.)).xyz;
+          vec2 lu = lp.xz / uLabP.z * .5 + .5;
+          if (all(greaterThan(lu, vec2(0.))) && all(lessThan(lu, vec2(1.)))) ink = texture(uLab, lu).a * smoothstep(.15, .55, dot(N, V));
+        }
+        // 第一遍：身后的东西透过前后两层膜还剩多少。膜会散光，只透一部分；越乳白越不透
+        float clr = (1. - s) * (1. - s) * .82 * (1. - fl) * (1. - ink * .9);
+        seeT = Tf * Tf * clr;
+        if (uPass == 0) return vec3(0.);
+        float rough = uM1.y + haze * .3 + fl * .26;
+        float E, ang; vec3 L = winL(P, E, ang);
+        vec3 sh = shadowT(P + N * .03, L, ang, uId);
+        vec3 ao = aoT(P + N * .02, N, uId);
+        vec3 Ew = uWinL * E;
+        vec3 nb = normalize(N - 2. * dot(N, V) * V);
+        vec3 ambN = mix(uAmbB, uAmbT, .5 + .5 * N.y), ambB = mix(uAmbB, uAmbT, .5 + .5 * nb.y);
+        // 颜料的漫反射：膜越厚颜色越沉、越饱和；没吹的乳胶近乎不透明、偏哑光
+        vec3 pig = pow(Tc, vec3(1.35 + fl * .85));
+        float k = 1. - exp(-t * .9);
+        vec3 A = pig * k * mix(.16 + .5 * s, .3, fl) + vec3(haze * .16);
+        vec3 dif = Ew * max(dot(N, L), 0.) * sh + ambN * ao;
+        vec3 col = A * dif;
+        // 顺光一侧：光钻进膜里散开，那一片透亮发光，颜色比漫反射饱和
+        float wrap = pow(clamp(dot(N, L) * .55 + .45, 0., 1.), 1.5);
+        col += pow(Tc, vec3(.8 + t * .5)) * Tf * Ew * wrap * sh * (.62 - .3 * s) * (1. - fl);
+        // 背光一侧（光穿过后壁进来）+ 腔里来回漫射的光，再透过前壁出来
+        vec3 back = Ew * max(dot(nb, L), 0.) * sh + ambB * ao;
+        vec3 cav = pow(Tc, vec3(t * 1.3)) * (Ew * .45 + (uAmbT + uAmbB) * .5) * .55;
+        col += Tf * (Tf * back * (.48 - .2 * s) + cav * (.12 + .4 * s)) * (1. - fl * .9);
+        col = mix(col, vec3(.8, .79, .77) * dif * .9, ink * .92);
+        // 边上：光程长，颜色沉、更饱和
+        float rk = pow(1. - mu, 2.) * (1. - fl);
+        col *= mix(vec3(1.), pow(Tc, vec3(1.8)) * .8, rk * .72);
+        // 高光：一层薄雾似的缎面光。窗的倒影只取中间一小块、而且是糊的；再罩一层很宽很淡的光
+        vec3 R = reflect(-V, N);
+        float F = min(.03 + .97 * pow(1. - mu, 5.), .22) * (1. - .5 * fl);
+        col += F * (winSpec(P, R, rough + .06, .55) * 1.9 + roomRefl(R) * .34) * mix(vec3(1.), ao, .6);
+        vec3 Hh = normalize(L + V);
+        col += Ew * sh * .07 * (1. - fl) * pow(max(dot(N, Hh), 0.), 4.);
+        // 没吹的乳胶表面一层滑石粉似的灰白哑光
+        col += dif * .018 * fl;
+        col *= 1. - rim * .3;
+        return col;
+      }
+      // 哑光塑料：uM2 = (防滑纹起点, 终点, 合模线, 0)，沿轴坐标在 vA.x，绕轴角度在 vA.y
+      vec3 plastic(vec3 P, vec3 N, vec3 V, float rough, float spec) {
+        vec3 T = vT - N * dot(vT, N); T = dot(T, T) > 1e-6 ? normalize(T) : normalize(cross(N, vec3(.3, 1., .2)));
+        vec3 B = cross(N, T);
+        float y = vA.x, th = vA.y, dark = 0.;
+        if (uM2.y > uM2.x && y > uM2.x && y < uM2.y) {
+          // 握把：菱形滚花，两组反向的螺旋细槽交叉
+          float e = smoothstep(uM2.x, uM2.x + .25, y) * smoothstep(uM2.y, uM2.y - .25, y);
+          float a = th * 42. + y * 9., b = th * 42. - y * 9.;
+          N = normalize(N + (B * (cos(a) + cos(b)) * .16 + T * (cos(a) - cos(b)) * .16) * e);
+          dark = e * .12 * (1. - (sin(a) + sin(b) + 2.) * .25);
+        }
+        if (uM2.z > 0.) {
+          // 合模线：两侧各一道很细的凸棱
+          float d = abs(sin(th));
+          float ln = smoothstep(.035, .0, d);
+          N = normalize(N + B * sign(cos(th) * sin(th)) * ln * .5);
+          dark += ln * .1;
+        }
+        // 注塑件的细麻面
+        N = normalize(N + (vec3(vn(P.xy * 9.), vn(P.yz * 9.), vn(P.zx * 9.)) - .5) * .07);
+        float E, ang; vec3 L = winL(P, E, ang);
+        vec3 sh = shadowT(P + N * .03, L, ang, uId), ao = aoT(P + N * .02, N, uId);
+        vec3 amb = mix(uAmbB, uAmbT, .5 + .5 * N.y);
+        vec3 col = uC * (uWinL * E * max(dot(N, L), 0.) * sh + amb * ao) * (1. - dark);
+        float mu = max(dot(N, V), 0.), F = .04 + .96 * pow(1. - mu, 5.);
+        vec3 R = reflect(-V, N);
+        col += spec * F * (winSpec(P, R, rough, 1.) + roomRefl(R) * .55) * mix(vec3(1.), ao, .7);
+        return col;
+      }
+      // 金属杆：拉丝，反光顺着轴拉长成一道道细纹
+      vec3 metal(vec3 P, vec3 N, vec3 V, float rough) {
+        vec3 T = vT - N * dot(vT, N); T = dot(T, T) > 1e-6 ? normalize(T) : normalize(cross(N, vec3(.3, 1., .2)));
+        vec3 B = cross(N, T);
+        float br = vn(vec2(vA.y * 70., vA.x * .4)) - .5 + (vn(vec2(vA.y * 190., vA.x * .9)) - .5) * .5;
+        N = normalize(N + B * br * uM2.w * .18);
+        float E, ang; vec3 L = winL(P, E, ang);
+        vec3 ao = aoT(P + N * .02, N, uId), sh = shadowT(P + N * .03, L, ang, uId);
+        vec3 R = reflect(-V, N);
+        return uC * (winSpec(P, R, rough + abs(br) * uM2.w * .1, 1.) * (.4 + .6 * sh) + roomRefl(R) * (1. + br * uM2.w * .4)) * mix(vec3(1.), ao, .8) + uC * .03 * uWinL * E;
+      }
+      void main() {
+        vec3 V = normalize(uEye - vP);
+        // 法线一律用网格给的朝外方向（不看三角形绕向）；碎片这种薄片两面都能看见，翻向视线
+        vec3 N = normalize(vN); if (uM1.w > .5 && dot(N, V) < 0.) N = -N;
+        vec3 c;
+        if (uKind == 0) {
+          c = latex(vP, N, V);
+          if (uPass == 0) { o = vec4(seeT, 1.); return; }
+        }
+        else if (uKind == 1) c = plastic(vP, N, V, uM1.y, uM1.x);
+        else if (uKind == 2) c = metal(vP, N, V, uM1.y);
+        else { float mu = max(dot(N, V), 0.); c = plastic(vP, N, V, .2, .9) + uC * vec3(.07, .03, .06) * pow(1. - mu, 2.); }
+        o = lin(c, 1.);
+      }`;
+    // 铝箔数字：四边形上按字形的“骨架”算距离，鼓成枕头；封边一圈压花，靠边有垂直于边的褶
+    const VS_FOIL = `#version 300 es
+      layout(location = 0) in vec2 aQ;
+      uniform mat4 uVP; uniform vec3 uQC; uniform vec3 uQX; uniform vec3 uQY;
+      out vec3 vP; out vec2 vL;
+      void main() { vec3 w = uQC + uQX * aQ.x + uQY * aQ.y; vP = w; vL = aQ * vec2(length(uQX), length(uQY)); gl_Position = uVP * vec4(w, 1.); }`;
+    const FS_FOIL = `#version 300 es
+      ${LIB}
+      uniform vec3 uQX; uniform vec3 uQY; uniform float uUnit; uniform vec3 uC; uniform float uId;
+      uniform vec4 uDg[4]; uniform ivec4 uDk;
+      in vec3 vP; in vec2 vL; out vec4 o;
+      float gD; vec2 gG; float gE;
+      void sg(vec2 p, vec2 a, vec2 b, float id) {
+        vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+        vec2 q = pa - ba * h; float l = length(q);
+        if (l < gD) { gD = l; gG = l > 1e-5 ? q / l : vec2(0.); gE = h * length(ba) + id * 3.7; }
+      }
+      void ar(vec2 p, vec2 c, float r, float a0, float a1, float id) {
+        vec2 q = p - c; float a = atan(q.y, q.x);
+        float md = (a0 + a1) * .5, hf = (a1 - a0) * .5;
+        float da = mod(a - md + PI, 2. * PI) - PI;
+        float ca = clamp(da, -hf, hf) + md;
+        vec2 dq = p - (c + r * vec2(cos(ca), sin(ca))); float l = length(dq);
+        if (l < gD) { gD = l; gG = l > 1e-5 ? dq / l : vec2(0.); gE = (ca - a0) * r + id * 3.7; }
+      }
+      void glyph(int k, vec2 p) {
+        if (k == 0) { sg(p, vec2(-.19, -.15), vec2(-.19, .15), 0.); sg(p, vec2(.19, -.15), vec2(.19, .15), 1.); ar(p, vec2(0., .15), .19, 0., PI, 2.); ar(p, vec2(0., -.15), .19, PI, 2. * PI, 3.); }
+        else if (k == 1) { sg(p, vec2(.04, -.37), vec2(.04, .37), 0.); sg(p, vec2(.04, .37), vec2(-.15, .23), 1.); }
+        else if (k == 2) { ar(p, vec2(0., .18), .18, -.62, 2.95, 0.); sg(p, vec2(.146, .074), vec2(-.2, -.37), 1.); sg(p, vec2(-.2, -.37), vec2(.22, -.37), 2.); }
+        else if (k == 3) { ar(p, vec2(0., .2), .165, -1.57, 2.55, 0.); ar(p, vec2(0., -.17), .2, -2.55, 1.57, 1.); }
+        else if (k == 4) { sg(p, vec2(.1, -.37), vec2(.1, .37), 0.); sg(p, vec2(.1, .37), vec2(-.22, -.11), 1.); sg(p, vec2(-.22, -.11), vec2(.24, -.11), 2.); }
+        else if (k == 5) { sg(p, vec2(.2, .37), vec2(-.14, .37), 0.); sg(p, vec2(-.14, .37), vec2(-.17, .07), 1.); ar(p, vec2(0., -.13), .21, -2.5, 2.25, 2.); }
+        else if (k == 6) { ar(p, vec2(0., -.15), .19, 0., 2. * PI, 0.); ar(p, vec2(.35, -.15), .54, 1.9, PI, 1.); }
+        else if (k == 7) { sg(p, vec2(-.2, .37), vec2(.22, .37), 0.); sg(p, vec2(.22, .37), vec2(-.06, -.37), 1.); }
+        else if (k == 8) { ar(p, vec2(0., .205), .172, 0., 2. * PI, 0.); ar(p, vec2(0., -.17), .205, 0., 2. * PI, 1.); }
+        else { ar(p, vec2(0., .15), .19, 0., 2. * PI, 0.); ar(p, vec2(-.35, .15), .54, -1.24, 0., 1.); }
+      }
+      void main() {
+        vec2 p = vL / uUnit;
+        float bd = 1e9, inf = 1.; vec2 bg = vec2(0.); float be = 0.;
+        for (int i = 0; i < 4; i++) {
+          if (uDk[i] < 0) continue;
+          vec4 g = uDg[i];
+          gD = 1e9; glyph(uDk[i], (p - g.xy) / g.z);
+          float d = gD * g.z;
+          if (d < bd) { bd = d; bg = gG; be = gE * g.z + float(i) * 11.; inf = g.w; }
+        }
+        float w = .108, seam = .017;
+        float aa = fwidth(bd) * 1.2;
+        float alpha = smoothstep(w + seam + aa, w + seam - aa, bd);
+        if (alpha <= .002) discard;
+        float x = clamp(bd / w, 0., 1.);
+        float crumple = 1. - inf;
+        float slope = .75 * inf * x / sqrt(max(1. - x * x, .03));
+        vec2 tg = vec2(-bg.y, bg.x);
+        float wk = smoothstep(.45, .97, x) * (.55 + .45 * inf);
+        float ph = be * 62. + vn(vec2(be * 7., 1.3)) * 6.;
+        float wr = sin(ph) * wk * .55 + sin(be * 141. + 2.) * wk * .18;
+        vec2 cr = (vec2(vn(p * 60.), vn(p * 60. + 7.3)) - .5) * (.07 + crumple * 1.2) + (vec2(vn(p * 23.), vn(p * 23. + 3.1)) - .5) * crumple * 1.4;
+        vec3 nl = normalize(vec3(bg * slope + tg * wr + cr, 1.));
+        if (bd > w) { float k = sin(be * 230.) * .06; nl = normalize(vec3(bg * .25 + tg * k, 1.)); }
+        vec3 qx = normalize(uQX), qy = normalize(uQY), qz = cross(qx, qy);
+        vec3 N = normalize(qx * nl.x + qy * nl.y + qz * nl.z);
+        vec3 V = normalize(uEye - vP);
+        if (dot(N, V) < 0.) N = normalize(N + V * (-dot(N, V) + .05));
+        vec3 R = reflect(-V, N);
+        float E, ang; vec3 L = winL(vP, E, ang);
+        vec3 ao = aoT(vP + qz * .3, qz, uId);
+        float rough = .05 + crumple * .25 + (bd > w ? .25 : 0.);
+        vec3 c = uC * (winSpec(vP, R, rough, 1.) * 1.15 + roomRefl(R) * 1.1) * mix(vec3(1.), ao, .7);
+        c += uC * .05 * uWinL * E * max(dot(N, L), 0.);
+        c *= bd > w ? .8 : 1.;
+        o = lin(c, alpha);
+      }`;
+
+    // ---------- 上下文 ----------
+    const makeCtx = canvas => {
+      const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: !canvas.isConnected, powerPreference: 'high-performance' });
+      if (!gl) return null;
+      const half = !!gl.getExtension('EXT_color_buffer_float');
+      const sh = (type, src) => {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const prog = (vs, fs) => {
+        const p = gl.createProgram();
+        gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        const U = {};
+        p.u = n => n in U ? U[n] : (U[n] = gl.getUniformLocation(p, n));
+        return p;
+      };
+      // 没有浮点颜色缓冲时退回 8 位：线性亮度缩到四分之一存
+      const X = { gl, half, canvas, out: half ? 1 : .25, samples: Math.max(1, Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 1)) };
+      X.env = prog(VS_FS, FS_ENV(half));
+      X.comp = prog(VS_FS, FS_COMP(half));
+      X.obj = prog(VS_OBJ, FS_OBJ);
+      X.foil = prog(VS_FOIL, FS_FOIL);
+      X.fin = prog(VS_FS, FS_FINAL);
+      X.empty = gl.createVertexArray();
+      X.px = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, X.px);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 512, 3, 0, gl.RGBA, gl.FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      X.pxBuf = new Float32Array(512 * 4 * 3);
+      X.blank = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, X.blank);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      X.quad = gl.createVertexArray(); gl.bindVertexArray(X.quad);
+      const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      // 网格上传：同一个 MB 改过（ver 变了）就重传
+      X.meshes = new WeakMap();
+      X.vao = mb => {
+        let r = X.meshes.get(mb);
+        if (!r) {
+          r = { va: gl.createVertexArray(), vb: gl.createBuffer(), ib: gl.createBuffer(), ver: -1, n: 0 };
+          gl.bindVertexArray(r.va);
+          gl.bindBuffer(gl.ARRAY_BUFFER, r.vb);
+          const sz = [3, 3, 3, 4, 4]; let off = 0;
+          sz.forEach((k, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, gl.FLOAT, false, ST * 4, off * 4); off += k; });
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, r.ib);
+          gl.bindVertexArray(null);
+          X.meshes.set(mb, r);
+        }
+        if (r.ver !== mb.ver) {
+          gl.bindVertexArray(null);
+          gl.bindBuffer(gl.ARRAY_BUFFER, r.vb); gl.bufferData(gl.ARRAY_BUFFER, mb.f.subarray(0, mb.n * ST), gl.DYNAMIC_DRAW);
+          gl.bindVertexArray(r.va);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, r.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mb.x.subarray(0, mb.m), gl.DYNAMIC_DRAW);
+          gl.bindVertexArray(null);
+          r.ver = mb.ver; r.n = mb.m;
+        }
+        return r;
+      };
+      X.tex = new WeakMap();
+      return X;
+    };
+
+    // 每处画面一张环境图（桌面、墙和它们上面的影子），只在替身球或相机变了时重算
+    const envTarget = (X, res, w, h) => {
+      const gl = X.gl;
+      if (res.env && res.w === w && res.h === h) return res;
+      if (res.env) { gl.deleteTexture(res.env); gl.deleteFramebuffer(res.fb); }
+      res.env = gl.createTexture(); res.w = w; res.h = h;
+      gl.bindTexture(gl.TEXTURE_2D, res.env);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, X.half ? gl.RGBA16F : gl.RGBA8, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      res.fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, res.env, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      res.key = '';
+      return res;
+    };
+    // 主画面的缓冲：多重采样（抗锯齿）+ 深度，画完解析到一张纹理再做色调映射
+    const hdrTarget = (X, res, w, h) => {
+      const gl = X.gl;
+      if (res.ms && res.hw === w && res.hh === h) return res;
+      if (res.ms) { gl.deleteFramebuffer(res.ms); gl.deleteRenderbuffer(res.cb); gl.deleteRenderbuffer(res.db); gl.deleteFramebuffer(res.rf); gl.deleteTexture(res.rt); }
+      const fmt = X.half ? gl.RGBA16F : gl.RGBA8;
+      res.hw = w; res.hh = h;
+      res.ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, res.ms);
+      res.cb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, res.cb);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, X.samples, fmt, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, res.cb);
+      res.db = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, res.db);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, X.samples, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, res.db);
+      res.rt = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, res.rt);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      res.rf = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, res.rf);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, res.rt, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return res;
+    };
+
+    const setLib = (X, P, s, cam) => {
+      const gl = X.gl, w = s.win;
+      gl.uniform3fv(P.u('uEye'), cam.eye);
+      gl.uniform3fv(P.u('uWinC'), w.c); gl.uniform3fv(P.u('uWinU'), w.u); gl.uniform3fv(P.u('uWinV'), w.v); gl.uniform3fv(P.u('uWinN'), w.n); gl.uniform3fv(P.u('uWinL'), w.L);
+      gl.uniform3fv(P.u('uAmbT'), s.amb[0]); gl.uniform3fv(P.u('uAmbB'), s.amb[1]);
+      gl.uniform4fv(P.u('uRoom'), s.room);
+      gl.uniform3fv(P.u('uTabC'), s.tab); gl.uniform3fv(P.u('uWallC'), s.wall);
+      gl.uniform1i(P.u('uNP'), Math.min(512, s.prox.length));
+      gl.uniform1f(P.u('uExpo'), s.expo || 1); gl.uniform1f(P.u('uOut'), X.out);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, X.px); gl.uniform1i(P.u('uPX'), 0);
+    };
+    // 窗：给中心、朝向（指向屋里）、宽高，算出两根半轴
+    const windowAt = (c, n, w, h, L) => {
+      n = v3.norm(n);
+      const up = Math.abs(n[1]) > .95 ? [0, 0, -1] : [0, 1, 0];
+      const u = v3.norm(v3.cross(up, n)), v = v3.cross(n, u);
+      return { c, n, u: v3.mul(u, w / 2), v: v3.mul(v, h / 2), L };
+    };
+
+    const render = (X, s, W, H, res) => {
+      const gl = X.gl, cam = s.cam;
+      const VP = m4.mul(m4.persp(cam.fov, W / H, cam.near || 5, cam.far || 2000), m4.look(cam.eye, cam.at, cam.up || [0, 1, 0])), IVP = m4.inv(VP);
+      s.VP = VP; s.IVP = IVP;
+      const np = Math.min(512, s.prox.length), B = X.pxBuf;
+      for (let i = 0; i < np; i++) {
+        const q = s.prox[i];
+        B[i * 4] = q[0]; B[i * 4 + 1] = q[1]; B[i * 4 + 2] = q[2]; B[i * 4 + 3] = q[3];
+        B[(512 + i) * 4] = q[4]; B[(512 + i) * 4 + 1] = q[5]; B[(512 + i) * 4 + 2] = q[6]; B[(512 + i) * 4 + 3] = q[7];
+        B[(1024 + i) * 4] = q[8]; B[(1024 + i) * 4 + 1] = q[9]; B[(1024 + i) * 4 + 2] = q[10]; B[(1024 + i) * 4 + 3] = 0;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, X.px);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 3, gl.RGBA, gl.FLOAT, B);
+      // 环境图：替身球或相机变了才重算
+      const es = s.envScale || 1, ew = Math.max(8, Math.round(W * es)), eh = Math.max(8, Math.round(H * es));
+      envTarget(X, res, ew, eh);
+      const key = s.envVer + ':' + ew + 'x' + eh + ':' + cam.eye.join(',') + cam.at.join(',') + cam.fov + ':' + s.win.c.join(',');
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
+      if (res.key !== key) {
+        res.key = key;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
+        gl.viewport(0, 0, ew, eh);
+        gl.useProgram(X.env); setLib(X, X.env, s, cam);
+        gl.uniformMatrix4fv(X.env.u('uInvVP'), false, IVP);
+        gl.bindVertexArray(X.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      hdrTarget(X, res, W, H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, res.ms);
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(X.comp); setLib(X, X.comp, s, cam);
+      gl.uniformMatrix4fv(X.comp.u('uInvVP'), false, IVP);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, res.env); gl.uniform1i(X.comp.u('uEnv'), 1);
+      gl.bindVertexArray(X.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      // 先画不透明的（打气筒、针），再画铝箔，最后乳胶从远到近
+      const P = X.obj, I = m4.id();
+      const bindObj = () => {
+        gl.useProgram(P); setLib(X, P, s, cam);
+        gl.uniformMatrix4fv(P.u('uVP'), false, VP);
+        gl.uniform1i(P.u('uLab'), 2);
+      };
+      const drawItem = (it, pass) => {
+        const v = X.vao(it.mesh), m = it.mat;
+        gl.uniform1i(P.u('uKind'), m.kind || 0); gl.uniform1i(P.u('uPass'), pass);
+        gl.uniform3fv(P.u('uC'), m.c); gl.uniform4fv(P.u('uM1'), m.m1 || [.3, .3, 0, 0]); gl.uniform4fv(P.u('uM2'), m.m2 || [0, 0, 0, 0]);
+        gl.uniform4fv(P.u('uPop'), it.pop || [0, 0, 0, -1]); gl.uniform1f(P.u('uPopSeg'), it.popSeg ?? -1);
+        gl.uniform1f(P.u('uId'), it.id ?? -1);
+        gl.activeTexture(gl.TEXTURE2);
+        if (it.lab) {
+          let t = X.tex.get(it.lab.cv);
+          if (!t) {
+            t = gl.createTexture(); X.tex.set(it.lab.cv, t); gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, it.lab.cv); gl.generateMipmap(gl.TEXTURE_2D);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          }
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.uniform4fv(P.u('uLabP'), [0, 0, it.lab.size, 1]);
+          gl.uniformMatrix4fv(P.u('uLabM'), false, it.lab.inv);
+        } else {
+          gl.bindTexture(gl.TEXTURE_2D, X.blank);
+          gl.uniform4f(P.u('uLabP'), 0, 0, 1, 0);
+        }
+        gl.uniformMatrix4fv(P.u('uM'), false, it.M || I);
+        gl.bindVertexArray(v.va); gl.drawElements(gl.TRIANGLES, v.n, gl.UNSIGNED_INT, 0);
+      };
+      const live = s.items.filter(it => !it.hide && it.mesh && it.mesh.m);
+      bindObj();
+      for (const it of live) if ((it.mat.kind || 0) !== 0) drawItem(it, 1);
+      if (s.foils && s.foils.length) {
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.useProgram(X.foil); setLib(X, X.foil, s, cam);
+        gl.uniformMatrix4fv(X.foil.u('uVP'), false, VP);
+        gl.bindVertexArray(X.quad);
+        for (const f of s.foils) {
+          if (f.hide) continue;
+          gl.uniform3fv(X.foil.u('uQC'), f.c); gl.uniform3fv(X.foil.u('uQX'), f.x); gl.uniform3fv(X.foil.u('uQY'), f.y);
+          gl.uniform1f(X.foil.u('uUnit'), f.unit); gl.uniform3fv(X.foil.u('uC'), f.col); gl.uniform1f(X.foil.u('uId'), f.id ?? -1);
+          const dk = [-1, -1, -1, -1], dg = new Float32Array(16);
+          f.digits.forEach((d, i) => { if (i < 4) { dk[i] = d.k; dg.set([d.x, d.y, d.s || 1, d.inf ?? 1], i * 4); } });
+          gl.uniform4iv(X.foil.u('uDk'), dk); gl.uniform4fv(X.foil.u('uDg'), dg);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+        gl.disable(gl.BLEND);
+        bindObj();
+      }
+      // 乳胶：按到相机的距离从远到近
+      const lx = live.filter(it => (it.mat.kind || 0) === 0).map(it => { const c = it.mesh.c || [0, 0, 0], w = it.M ? m4.pt(it.M, c) : c; return { it, d: v3.len(v3.sub(w, cam.eye)) }; }).sort((a, b) => b.d - a.d);
+      gl.enable(gl.BLEND);
+      for (const { it } of lx) {
+        gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(true); drawItem(it, 0);
+        gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); drawItem(it, 1);
+      }
+      gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(null);
+      // 解析多重采样 → 纹理 → 色调映射到屏幕
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, res.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, res.rf);
+      gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+      gl.useProgram(X.fin);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, res.rt); gl.uniform1i(X.fin.u('uHdr'), 0); gl.uniform1f(X.fin.u('uOut'), X.out);
+      gl.bindVertexArray(X.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+    };
+
+    // ---------- 画布：铺满盒子，按像素比画，看不见就不画 ----------
+    const views = [];
+    let shared = null;
+    const sharedCtx = () => shared || (shared = makeCtx(document.createElement('canvas')));
+    const view = (el, o) => {
+      const cv = el.querySelector('canvas');
+      const v = { el, cv, o, W: 0, H: 0, dpr: 1, t: 0, on: false, own: !!o.own, res: {}, need: true };
+      try {
+        if (v.own) v.X = makeCtx(cv);
+        else { v.X = sharedCtx(); v.g = cv.getContext('2d', { alpha: false }); }
+      } catch (e) { console.error(e); v.X = null; }
+      if (!v.X) return v;
+      const fit = () => {
+        const W = Math.max(1, el.clientWidth), H = Math.max(1, el.clientHeight);
+        let dpr = Math.min(window.devicePixelRatio || 1, o.dpr || 2);
+        const cap = o.px || 1.4e6;
+        if (W * H * dpr * dpr > cap) dpr = Math.max(.75, Math.sqrt(cap / (W * H)));
+        if (W === v.W && H === v.H && dpr === v.dpr) return;
+        Object.assign(v, { W, H, dpr });
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        if (!v.own) {
+          const sc = v.X.canvas;
+          if (sc.width < cv.width || sc.height < cv.height) { sc.width = Math.max(sc.width, cv.width); sc.height = Math.max(sc.height, cv.height); }
+        }
+        if (o.resize) o.resize(v);
+        draw(v);
+      };
+      v.scene = o.init(v);
+      new ResizeObserver(fit).observe(el); fit();
+      new IntersectionObserver(es => { v.on = es[es.length - 1].isIntersecting; }, { rootMargin: '200px' }).observe(el);
+      views.push(v);
+      return v;
+    };
+    const draw = v => {
+      if (!v.X || !v.scene || !v.cv.width) return;
+      render(v.X, v.scene, v.cv.width, v.cv.height, v.res);
+      if (!v.own) {
+        v.g.setTransform(1, 0, 0, 1, 0, 0);
+        v.g.drawImage(v.X.canvas, 0, v.X.canvas.height - v.cv.height, v.cv.width, v.cv.height, 0, 0, v.cv.width, v.cv.height);
+      }
+      v.need = false;
+    };
+    let last = 0;
+    const loop = now => {
+      const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
+      if (!document.hidden) for (const v of views) if (v.on && v.X) { v.t += dt; if (v.o.frame(v, dt) || v.need) draw(v); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+
+    // 屏幕上一点 → 世界里一条射线
+    const ray = (v, cx, cy) => {
+      const r = v.el.getBoundingClientRect(), s = v.scene;
+      if (!s.IVP) return null;
+      const x = (cx - r.left) / r.width * 2 - 1, y = 1 - (cy - r.top) / r.height * 2;
+      const a = m4.pt4(s.IVP, [x, y, -1, 1]), b = m4.pt4(s.IVP, [x, y, 1, 1]);
+      const o = [a[0] / a[3], a[1] / a[3], a[2] / a[3]], e = [b[0] / b[3], b[1] / b[3], b[2] / b[3]];
+      return { o, d: v3.norm(v3.sub(e, o)) };
+    };
+    const hitSphere = (ry, c, r) => {
+      const oc = v3.sub(ry.o, c), b = v3.dot(oc, ry.d), q = v3.dot(oc, oc) - r * r, h = b * b - q;
+      if (h < 0) return -1;
+      const t = -b - Math.sqrt(h);
+      return t > 0 ? t : -1;
+    };
+    const hitTable = (ry, y = 0) => ry.d[1] < -1e-5 ? (y - ry.o[1]) / ry.d[1] : -1;
+    const at = (ry, t) => v3.add(ry.o, v3.mul(ry.d, t));
+    // 世界里一点 → 盒子里的像素坐标
+    const toScreen = (v, p) => { const q = m4.pt4(v.scene.VP, p); return [(q[0] / q[3] * .5 + .5) * v.W, (.5 - q[1] / q[3] * .5) * v.H]; };
+
+    // 常用的乳胶颜色：单程透光色（膜厚 1、垂直穿过）
+    const LATEX = {
+      red: [.92, .27, .21], blue: [.18, .52, .93], sky: [.4, .72, .96], yellow: [.98, .82, .12], orange: [.98, .42, .08],
+      green: [.3, .72, .2], pink: [.98, .42, .62], white: [.9, .89, .87], teal: [.1, .7, .68], purple: [.52, .24, .8],
+      sage: [.62, .76, .58], blush: [.98, .7, .64], cream: [.97, .92, .78], terra: [.9, .42, .24], navy: [.1, .2, .6],
+    };
+    const latex = (c, o = {}) => ({ kind: 0, c: LATEX[c] || c, m1: [o.milk ?? .3, o.rough ?? .3, o.haze || 0, 0] });
+    // 桌面的布景：窗、环境光、桌色。cells 用：俯拍一张浅色桌面，窗在左上
+    const studio = (o = {}) => ({
+      win: windowAt(o.winC || [-95, 105, -70], o.winN || [.62, -.62, .48], o.winW || 90, o.winH || 70, o.winL || [3.2, 3.3, 3.45]),
+      amb: [o.ambT || [.46, .47, .49], o.ambB || [.3, .29, .28]],
+      room: [-1e6, o.gloss ?? .25, o.grain ?? .32, o.seed ?? 3],
+      tab: o.tab || lin('#e4dfd8'), wall: lin('#d8d3cc'),
+      prox: [], items: [], foils: [], envVer: 0, expo: o.expo || 1.05,
+      cam: { eye: [0, 100, 38], at: [0, 0, 0], fov: .5, near: 10, far: 600 },
+    });
+    // 让一组点刚好装进画面（俯拍、相机只沿视线方向进退）
+    const frame = (v, pts, o = {}) => {
+      const cam = v.scene.cam, asp = v.W / v.H || 1.4, margin = o.margin ?? .1;
+      const dir = v3.norm(v3.sub(cam.eye, cam.at));
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (const p of pts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+      cam.at = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+      let d = v3.len(v3.sub(hi, lo)) * 1.2 + 20;
+      for (let it = 0; it < 10; it++) {
+        cam.eye = v3.add(cam.at, v3.mul(dir, d));
+        const VP = m4.mul(m4.persp(cam.fov, asp, 1, 1e4), m4.look(cam.eye, cam.at, cam.up || [0, 1, 0]));
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (const p of pts) { const q = m4.pt4(VP, p); x0 = Math.min(x0, q[0] / q[3]); x1 = Math.max(x1, q[0] / q[3]); y0 = Math.min(y0, q[1] / q[3]); y1 = Math.max(y1, q[1] / q[3]); }
+        const f = v3.norm(v3.sub(cam.at, cam.eye)), rt = v3.norm(v3.cross(f, cam.up || [0, 1, 0])), up = v3.cross(rt, f), th = Math.tan(cam.fov / 2);
+        const off = v3.add(v3.mul(rt, (x0 + x1) / 2 * th * asp * d), v3.mul(up, (y0 + y1) / 2 * th * d));
+        cam.at = v3.add(cam.at, off);
+        const ext = Math.max((x1 - x0) / 2, (y1 - y0) / 2), want = 1 - margin * 2;
+        d *= .3 + .7 * ext / want;
+      }
+      cam.eye = v3.add(cam.at, v3.mul(dir, d));
+      cam.near = Math.max(1, d * .3); cam.far = d * 3 + 200;
+    };
+
+    // 一阵碎片：从球面上崩出来，落桌、躺平。返回 { items, step(dt) → 还在动吗 }
+    const burst = (pts, mat, n, seed, o = {}) => {
+      const R0 = rng(seed), list = [];
+      for (let i = 0; i < n && pts.length; i++) {
+        const q = pts[Math.floor(R0() * pts.length)];
+        const mb = new MB(256, 1024); shred(mb, (R0() * 1e6) | 0, (o.size || 1) * (.55 + R0() * .7)); mb.done();
+        const sp = (o.speed || 1) * (35 + R0() * 60);
+        list.push({ p: q.p.slice(), v: v3.add(v3.mul(q.n, sp), [(R0() - .5) * 18, 25 + R0() * 45, (R0() - .5) * 18]), ax: v3.norm([R0() - .5, R0() - .5, R0() - .5]), ang: R0() * TAU, w: (R0() - .5) * 30, rest: false, item: { mesh: mb, mat: { ...mat, m1: [mat.m1[0] + .1, .45, 0, 1] }, id: o.id ?? 11 } });
+      }
+      const T = (p) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1]);
+      const step = dt => {
+        let moving = false;
+        for (const s of list) {
+          if (s.rest) continue;
+          moving = true;
+          s.v[1] -= 980 * dt; s.v = v3.mul(s.v, Math.exp(-dt * 2.4));
+          s.p = v3.add(s.p, v3.mul(s.v, dt)); s.ang += s.w * dt;
+          if (s.p[1] <= .08) { s.p[1] = .08; s.rest = true; s.item.M = m4.mul(T(s.p), rotAxis([0, 1, 0], s.ang)); }
+          else s.item.M = m4.mul(T(s.p), rotAxis(s.ax, s.ang));
+        }
+        return moving;
+      };
+      step(0);
+      return { items: list.map(s => s.item), list, step };
+    };
+
+    return { TAU, clamp, lerp, ss, cs, lin, v3, m4, rotAxis, rng, hash, noise1, reduced, MB, tube, path, Long, bubble, lump, lip, revolve, roundProf, roundOn, shred, burst, windowAt, studio, frame, view, ray, hitSphere, hitTable, at, toScreen, LATEX, latex };
+  })();
+</script>
+
+<script>
+  // 主图：窗边一张白桌。前面一只打气筒套着一根长条气球；后面一只红气球狗，两边躺着几只圆气球。
+  // 按住打气筒打气（开头憋压、推不动，过了峰值就鼓出一段往前推）；点吹起来的地方拧一节；
+  // 点桌上的大头针拿起来，再点哪一节就扎爆哪一节（拧过的，别的节还鼓着）；点桌面把针放下。
+  (() => {
+    const el = document.getElementById('hero');
+    if (!el) return;
+    const { TAU, v3, m4, lerp, clamp, ss, lin, latex, MB, Long, path, bubble, lump, revolve, roundProf, shred, rng, windowAt, rotAxis } = BL;
+    const SEQ = ['blue', 'yellow', 'green', 'pink', 'orange', 'purple'];
+    const NOZ_H = 2.45;
+    let S = null, LY = null, wide = null;
+    const st = { hold: false, ph: 0, ext: 1.2, auto: 0, color: 0, shreds: [], pin: null, pinHeld: false, pinTip: null, pop: null, reset: 0, over: 0, dogTh: 0, dogV: 0, touched: false, dirty: true, twist: [] };
+    let W = null;   // 正在吹的那根
+    const ITEM = {};
+
+    const scene = () => ({
+      win: windowAt([-96, 62, -10], [1, 0, 0], 70, 92, [4.6, 4.75, 5.0]),
+      amb: [[.33, .345, .37], [.24, .23, .22]],
+      room: [-34, .3, .4, 5.3],
+      tab: lin('#ece8e2'), wall: lin('#dcd7d0'),
+      prox: [], items: [], foils: [], envVer: 1, expo: 1.18, envScale: .5,
+      cam: { eye: [-2, 58, 96], at: [-2, 5, 0], fov: .56, near: 20, far: 600 },
+    });
+
+    // 两种布局：宽屏横着铺开，窄屏收拢、相机抬高
+    const layouts = {
+      wide: {
+        cam: { eye: [0, 44, 84], at: [0, 5, -5], fov: .52 },
+        noz: [8, 0, 4], D: [.62, 0, .78],
+        path: [[8, 0, 4], [4.9, 0, .1], [-1, 0, -2.4], [-9, 0, -2.8], [-17, 0, -.6], [-24, 0, 3.8], [-28.8, 0, 10.2], [-31.2, 0, 17.6], [-30.8, 0, 25.2], [-28.4, 0, 32.6], [-25, 0, 40]],
+        dog: [-3, 0, -23], dogYaw: .62,
+        rounds: [{ p: [-35, 0, -21], yaw: -2.15, tilt: .18, R: 11.5, c: 'orange' }, { p: [-56, 0, -27], yaw: -1.7, tilt: .22, R: 11, c: 'cream', milk: .62 }, { p: [33, 0, -26], yaw: -2.6, tilt: .2, R: 9.5, c: 'pink' }],
+        spares: [
+          { c: 'yellow', pts: [[-6, 0, 22], [-1, 0, 19.5], [4.5, 0, 20.5], [8.5, 0, 24], [12.5, 0, 24.6], [15.5, 0, 21.5], [14.2, 0, 17.8], [10.8, 0, 17]] },
+        ],
+        pin: { p: [-12, 0, 22], yaw: -.25 },
+      },
+      narrow: {
+        cam: { eye: [-3, 92, 64], at: [-4, 3, 0], fov: .69 },
+        noz: [2.5, 0, 3], D: [.35, 0, .94],
+        path: [[2.5, 0, 3], [.75, 0, -1.7], [-3.2, 0, -5.4], [-8.6, 0, -6.4], [-13.6, 0, -4.2], [-17, 0, 0.8], [-18.6, 0, 7.6], [-18.6, 0, 15], [-17.2, 0, 22.4], [-14.6, 0, 29.6], [-12, 0, 37]],
+        dog: [0, 0, -21], dogYaw: .5,
+        rounds: [{ p: [21, 0, -22], yaw: -2.6, tilt: .2, R: 11, c: 'orange' }, { p: [-26, 0, -28], yaw: -1.9, tilt: .22, R: 10, c: 'pink' }],
+        spares: [{ c: 'yellow', pts: [[-11, 0, 9], [-7, 0, 6.5], [-3.5, 0, 9], [-3, 0, 14], [-6, 0, 18], [-10, 0, 17], [-11.5, 0, 13.5]] }],
+        pin: { p: [-8, 0, 24], yaw: -.3 },
+      },
+    };
+
+    // ---------- 气球狗：一根红 260 拧的，鼻子、一对耳朵、脖子、一对前腿、身子、一对后腿、尾巴 ----------
+    const buildDog = (pos, yaw) => {
+      const Rd = 2.35, mat = latex('red', { milk: .28, rough: .3 });
+      const MM = m4.mul(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, pos[0], pos[1], pos[2], 1]), rotAxis([0, 1, 0], yaw));
+      const W = p => m4.pt(MM, p), Wd = d => m4.dir(MM, d);
+      const P = { H: [-8, 17.4, 0], N: [-15.3, 15, 0], E: [-2.8, 23.4, 0], S: [-5.4, 10.3, 0], F: [-5.8, .32, 0], B: [6.3, 10.7, 0], G: [7, .32, 0], T: [11.2, 18.4, 0] };
+      const defs = [
+        ['H', 'N', [0, .55, 0], { rEnd: .5, twE: false }],
+        ['H', 'E', [0, 0, Rd * .97]], ['H', 'E', [0, 0, -Rd * .97]],
+        ['H', 'S', [.55, 0, 0]],
+        ['S', 'F', [0, 0, Rd]], ['S', 'F', [0, 0, -Rd]],
+        ['S', 'B', [0, .55, 0]],
+        ['B', 'G', [0, 0, Rd]], ['B', 'G', [0, 0, -Rd]],
+        ['B', 'T', [1.1, -.25, 0], { rEnd: .34, twE: false, cap: 1.1 }],
+      ];
+      const items = [], prox = [];
+      defs.forEach(([a, b, bow, o = {}], i) => {
+        const mb = new MB(4096, 16384);
+        const r = bubble(mb, W(P[a]), W(P[b]), Wd(bow), Rd, { ...o, m0: i * 13.7 });
+        mb.done();
+        const id = 30 + i;
+        items.push({ mesh: mb, mat, id });
+        for (const t of [.16, .38, .62, .84]) { const q = r.pts[Math.round(t * (r.pts.length - 1))]; prox.push([q[0], q[1], q[2], Rd * .93, ...mat.c, 0, id, 1, .25]); }
+      });
+      // 拧结的疙瘩、鼻尖上打的结、尾巴尖上没吹的一小截
+      const kb = new MB(4096, 16384);
+      [['H', .78], ['S', .74], ['B', .74], ['E', .52], ['F', .5], ['G', .5]].forEach(([k, r], i) => lump(kb, W(P[k]), r, 7 + i * 3, { t: 11, tw: .9 }));
+      const dn = v3.norm(v3.sub(W(P.N), W(P.H)));
+      lump(kb, v3.add(W(P.N), v3.mul(dn, .75)), .62, 41, { t: 13, tw: .6 });
+      lump(kb, v3.add(W(P.N), v3.mul(dn, 1.35)), .4, 43, { t: 15, tw: .4, sq: [1.2, .8, 1.2] });
+      const tn = v3.norm(v3.sub(W(P.T), W(P.B)));
+      bubble(kb, v3.add(W(P.T), v3.mul(tn, .3)), v3.add(W(P.T), v3.add(v3.mul(tn, 2.6), Wd([.8, .2, 0]))), Wd([.2, .3, 0]), .36, { rStart: .3, rEnd: .16, twS: false, twE: false, tk: 11, N: 14 });
+      kb.done();
+      items.push({ mesh: kb, mat, id: 49 });
+      return { items, prox, pivot: W([0, 0, 0]), axis: Wd([1, 0, 0]) };
+    };
+
+    // ---------- 躺在桌上的圆气球（打了结） ----------
+    const buildRound = (o, id) => {
+      const mat = latex(o.c, { milk: o.milk ?? .3, rough: .28 });
+      const pr = roundProf({ p: 1, R: o.R, tied: true });
+      const Y = v3.norm([Math.cos(o.yaw) * Math.cos(o.tilt), Math.sin(o.tilt), Math.sin(o.yaw) * Math.cos(o.tilt)]);
+      const X = v3.norm(v3.cross(Y, [0, 1, 0])), Z = v3.cross(X, Y);
+      const M0 = m4.basis(X, Y, Z, [0, 0, 0]);
+      let lo = 1e9;
+      for (const q of pr.prof) for (let j = 0; j < 24; j++) { const th = j / 24 * TAU; lo = Math.min(lo, m4.pt(M0, [q[0] * Math.cos(th), q[1], q[0] * Math.sin(th)])[1]); }
+      const M = m4.basis(X, Y, Z, [o.p[0], -lo - .25, o.p[2]]);
+      const mb = new MB(8192, 32768);
+      revolve(mb, pr.prof, M, { N: 64 });
+      lump(mb, m4.pt(M, [0, pr.bottom - .45, 0]), .78, id * 3 + 1, { t: 13, tw: .7, sq: [1, 1.15, 1] });
+      mb.done();
+      const c = m4.pt(M, [0, 0, 0]), c2 = m4.pt(M, [0, -pr.Rb * .85, 0]);
+      return { items: [{ mesh: mb, mat, id }], prox: [[...c, pr.Rb * .97, ...mat.c, 0, id, 1, mat.m1[0]], [...c2, pr.Rb * .58, ...mat.c, 0, id, 1, mat.m1[0]]] };
+    };
+
+    // ---------- 打气筒：双向打气的手推筒，气嘴朝 -D ----------
+    const PUMP = {
+      body: [[.42, 22.66], [1.2, 22.62], [2.0, 22.45], [2.38, 22.1], [2.42, 21.3], [2.3, 21.1], [2.3, 18.5], [2.37, 18.3], [2.37, 8.4], [2.3, 8.2], [2.3, 6.5], [2.42, 6.3], [2.42, 5.5], [1.6, 5.3]],
+      noz: [[1.62, 5.35], [1.55, 4.5], [1.08, 4.3], [.66, .45], [.5, .12], [.3, 0]],
+    };
+    const buildPump = (noz, D) => {
+      const Y = v3.norm(D), Z = [0, 1, 0], X = v3.norm(v3.cross(Y, Z));
+      const M = m4.basis(X, Y, Z, [noz[0], NOZ_H, noz[2]]);
+      const body = new MB(4096, 16384), nz = new MB(2048, 8192);
+      revolve(body, PUMP.body.map(([r, y]) => [r, y, 1, 0, y]), M, { N: 72 });
+      revolve(nz, PUMP.noz.map(([r, y]) => [r, y, 1, 0, y]), M, { N: 48 });
+      body.done(); nz.done();
+      const rod = new MB(1024, 4096), knob = new MB(2048, 8192);
+      const prox = [];
+      for (let y = 7; y <= 21; y += 3.5) prox.push([...m4.pt(M, [0, y, 0]), 2.3, .5, .5, .5, 1, 20, 1, 0]);
+      prox.push([...m4.pt(M, [0, 3, 0]), 1.2, .5, .5, .5, 1, 20, 1, 0]);
+      return { M, items: [
+        // 哑光注塑件：筒身一段菱形滚花当握把，两侧各一道合模线；推杆是拉丝的镀铬钢
+        { mesh: body, mat: { kind: 1, c: lin('#5a6b72'), m1: [.5, .52, 0, 0], m2: [8.4, 18.3, 1, 0] }, id: 20 },
+        { mesh: nz, mat: { kind: 1, c: lin('#2c2f32'), m1: [.45, .5, 0, 0], m2: [0, 0, 1, 0] }, id: 20 },
+        { mesh: rod, mat: { kind: 2, c: [.6, .61, .62], m1: [0, .1, 0, 0], m2: [0, 0, 0, 1] }, id: 20 },
+        { mesh: knob, mat: { kind: 1, c: lin('#5a6b72'), m1: [.5, .5, 0, 0], m2: [0, 0, 1, 0] }, id: 20 },
+      ], prox, rod, knob };
+    };
+    const pumpHandle = (P, ext) => {
+      P.rod.clear(); P.knob.clear();
+      revolve(P.rod, [[.34, 23.6 + ext, 1, 0, 23.6 + ext], [.34, 22, 1, 0, 22]], P.M, { N: 24 });
+      const y0 = 22.7 + ext;
+      revolve(P.knob, [[0, y0 + 3.32], [.6, y0 + 3.31], [1.5, y0 + 3.22], [2.12, y0 + 2.85], [2.3, y0 + 2.2], [2.26, y0 + 1.2], [1.8, y0 + .6], [.85, y0 + .2], [.42, y0]].map(([r, y]) => [r, y, 1, 0, y]), P.M, { N: 56 });
+      P.rod.done(); P.knob.done();
+    };
+
+    // ---------- 大头针：珍珠头、钢针 ----------
+    const buildPin = () => {
+      const head = new MB(1024, 4096), shaft = new MB(1024, 4096);
+      const hp = []; for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI; hp.push([.44 * Math.sin(a), .44 * Math.cos(a), 1, 0]); }
+      revolve(head, hp, m4.id(), { N: 28 });
+      revolve(shaft, [[.0, 3.7, 1, 0], [.012, 3.62, 1, 0], [.045, 3.36, 1, 0], [.045, .2, 1, 0], [.06, .1, 1, 0]], m4.id(), { N: 14 });
+      head.done(); shaft.done();
+      return [{ mesh: head, mat: { kind: 3, c: lin('#c8323c'), m1: [1, .2, 0, 0] }, id: 21 }, { mesh: shaft, mat: { kind: 2, c: [.6, .61, .63], m1: [0, .12, 0, 0] }, id: 21 }];
+    };
+    // 针的位置：头在 h，针尖朝 dir
+    const pinM = (h, dir) => { const Y = v3.norm(dir), X = v3.norm(v3.cross(Y, Math.abs(Y[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), Z = v3.cross(X, Y); return m4.basis(X, Y, Z, h); };
+    const pinRest = p => { const tilt = Math.asin(.44 / 3.7), d = [Math.cos(p.yaw) * Math.cos(tilt), -Math.sin(tilt), Math.sin(p.yaw) * Math.cos(tilt)]; return pinM([p.p[0], .44, p.p[2]], d); };
+
+    // ---------- 没吹的备用气球 ----------
+    const buildSpare = (o, i) => {
+      const lg = new Long({ M0: 33, A: 0, mouth: 1.2, rMouth: .55, seed: 3 + i });
+      const pa = path(o.pts.map(p => [p[0], 0, p[2]]));
+      const mb = new MB(8192, 32768);
+      const rg = lg.rings(s => pa.at(s + lg.mouth), { step: .5 });
+      lg.mesh(mb, rg, 28);
+      // 吹口的卷边：往外翻卷的一圈
+      const q0 = pa.at(0);
+      BL.lip(mb, [q0.p[0], .62, q0.p[2]], q0.t, .5, .17);
+      mb.done();
+      return { mesh: mb, mat: latex(o.c, { milk: .3, rough: .34 }), id: 60 + i };
+    };
+
+    // ---------- 正在吹的那根 ----------
+    const newBalloon = () => {
+      W = new Long({ M0: 34, lam: 2.6, R: 2.4, mouth: 1.5, rMouth: .68, seed: st.color + 1 });
+      W.color = SEQ[st.color % SEQ.length];
+      W.mat = latex(W.color, { milk: W.color === 'yellow' ? .26 : .18, rough: .27 });
+      W.mb = new MB(16384, 65536);
+      W.drop = 1;
+      st.twist = [];
+      ITEM.w = { mesh: W.mb, mat: W.mat, id: 10, pop: null, popSeg: -1 };
+      st.dirty = true;
+    };
+    const pathW = () => LY.pathW;
+    const hn = s => s < 0 ? NOZ_H : NOZ_H * (1 - ss(0, 7, s));
+    const rebuildW = () => {
+      const pa = pathW();
+      const off = W.drop > 0 ? W.drop * W.drop * 3 : 0;
+      W.rg = W.rings(s => { const q = pa.at(s); return { p: [q.p[0], q.p[1] + off, q.p[2]], t: q.t }; }, { hn, step: .4 });
+      W.mb.clear(); W.mesh(W.mb, W.rg, 40); W.mb.done();
+      W.prox = W.proxies(W.rg, 10, W.mat.c);
+    };
+
+    const assemble = () => {
+      const s = S;
+      s.items = [...LY.dog.items, ...LY.rounds.flatMap(r => r.items), ...LY.pump.items, ...LY.spares, ITEM.w, ...ITEM.pin, ...st.shreds.map(x => x.item)];
+      s.foils = [];
+      s.prox = [...LY.dog.prox, ...LY.rounds.flatMap(r => r.prox), ...LY.pump.prox, ...(W.prox || [])];
+      s.envVer++;
+    };
+
+    const build = v => {
+      const k = v.W / v.H < .95 ? 'narrow' : 'wide';
+      const o = layouts[k];
+      // 很宽的画面上下变窄：相机往前挪一点，免得前面的打气筒出画
+      const fwd = k === 'wide' ? clamp((v.W / v.H - 1.65) * 7, 0, 6) : 0;
+      S.cam.eye = v3.add(o.cam.eye, [0, 0, fwd]); S.cam.at = v3.add(o.cam.at, [0, 0, fwd]); S.cam.fov = o.cam.fov;
+      if (k === wide && LY) return;
+      wide = k;
+      LY = {
+        o,
+        dog: buildDog(o.dog, o.dogYaw),
+        rounds: o.rounds.map((r, i) => buildRound(r, 70 + i)),
+        pump: buildPump(o.noz, o.D),
+        spares: o.spares.map(buildSpare),
+        pathW: path(o.path),
+      };
+      pumpHandle(LY.pump, st.ext);
+      if (!ITEM.pin) ITEM.pin = buildPin();
+      st.pinHome = o.pin;
+      if (!st.pinHeld) setPin(pinRest(o.pin));
+      rebuildW();
+      assemble();
+    };
+    const setPin = M => { for (const it of ITEM.pin) it.M = M; };
+
+    // ---------- 扎破：从针眼撕开，几毫秒就缩没了，碎片崩出来落在桌上 ----------
+    const popSeg = (b, hit) => {
+      if (st.pop) return;
+      const live = b.live;
+      st.pop = { t: 0, b, hit, live };
+      ITEM.w.pop = [...hit, .01];
+      ITEM.w.popSeg = live ? 1000 + b.i : b.i;
+      // 碎片
+      const R0 = rng((Math.random() * 1e9) | 0);
+      const pts = W.rg.filter(r => r && r.m >= b.a && r.m <= (live ? W.M0 : b.b) && r.rb > .5);
+      const n = clamp(Math.round(3 + (b.b - b.a) * W.lam / 5) + (live ? 3 : 0), 3, 12);
+      for (let i = 0; i < n && pts.length; i++) {
+        const r = pts[Math.floor(R0() * pts.length)], a = R0() * TAU;
+        const dir = v3.norm(v3.add(v3.mul(r.S, Math.cos(a)), v3.mul(r.U, Math.abs(Math.sin(a)) + .2)));
+        const p = v3.add(r.c, v3.mul(dir, r.rb));
+        const mb = new MB(256, 1024); shred(mb, (R0() * 1e6) | 0, .55 + R0() * .75); mb.done();
+        const sp = 40 + R0() * 70;
+        st.shreds.push({ p, v: v3.add(v3.mul(dir, sp), [(R0() - .5) * 20, 30 + R0() * 50, (R0() - .5) * 20]), ax: v3.norm([R0() - .5, R0() - .5, R0() - .5]), ang: R0() * TAU, w: (R0() - .5) * 30, rest: false, item: { mesh: mb, mat: { ...W.mat, m1: [W.mat.m1[0] + .1, .4, 0, 1] }, id: 11 } });
+      }
+      if (st.shreds.length > 70) st.shreds.splice(0, st.shreds.length - 70);
+    };
+
+    // ---------- 拾取 ----------
+    const pickW = ry => {
+      if (!W.rg) return null;
+      let best = null;
+      for (let i = 0; i < W.rg.length; i += 2) {
+        const r = W.rg[i]; if (!r || r.rb < .9) continue;
+        const t = BL.hitSphere(ry, r.c, r.rb + .25);
+        if (t > 0 && (!best || t < best.t)) best = { t, r };
+      }
+      if (!best) return null;
+      const m = best.r.m, b = W.bubbles().find(q => m >= q.a - .05 && m <= q.b + .05);
+      return b ? { ...best, m, b, p: BL.at(ry, best.t) } : null;
+    };
+    const pickPump = ry => {
+      const P = LY.pump; let best = -1;
+      for (let y = 0; y <= 26 + st.ext; y += 2) { const t = BL.hitSphere(ry, m4.pt(P.M, [0, y, 0]), 2.9); if (t > 0 && (best < 0 || t < best)) best = t; }
+      return best;
+    };
+    const pickPin = ry => { const M = ITEM.pin[0].M; return BL.hitSphere(ry, m4.pt(M, [0, 1.6, 0]), 2.2); };
+    const pickDog = ry => { let best = -1; for (const q of LY.dog.prox) { const t = BL.hitSphere(ry, q, q[3]); if (t > 0 && (best < 0 || t < best)) best = t; } return best; };
+
+    const canTwist = h => {
+      const b = h.b, minL = 1.85 * W.R / W.lam, m = h.m;
+      if (W.A <= W.A1 + W.Ag) return false;
+      if (b.live ? W.liveGone : W.gone.has(b.i)) return false;
+      if (m - b.a < minL || b.b - m < minL) return false;
+      return true;
+    };
+    const twistAt = m => {
+      const i = W.tw.findIndex(t => t.m > m);
+      const t = { m, k: 0 };
+      if (i < 0) W.tw.push(t); else W.tw.splice(i, 0, t);
+      // 被拆开的那段（以及后面的段）序号往后挪一位
+      const g = new Set(); for (const x of W.gone) g.add(x >= (i < 0 ? W.tw.length - 1 : i) ? x + 1 : x); W.gone = g;
+      st.twist.push(t);
+    };
+
+    // ---------- 交互 ----------
+    let down = null;
+    const onDown = e => {
+      if (!S.IVP || e.button > 0) return;
+      st.touched = true; st.auto = -1;
+      const ry = BL.ray(V, e.clientX, e.clientY); if (!ry) return;
+      down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      if (st.pinHeld) { // 拿着针
+        const h = pickW(ry);
+        if (h) { popSeg(h.b, h.p); down.used = true; return; }
+        const tt = BL.hitTable(ry);
+        if (tt > 0) { const p = BL.at(ry, tt); st.pinHeld = false; setPin(pinRest({ p, yaw: Math.atan2(-ry.d[2], -ry.d[0]) + .6 })); el.style.cursor = ''; st.dirty = true; }
+        down.used = true; return;
+      }
+      if (pickPin(ry) > 0) { st.pinHeld = true; el.style.cursor = 'none'; movePin(ry); down.used = true; return; }
+      const tp = pickPump(ry), h = pickW(ry);
+      if (tp > 0 && (!h || tp < h.t)) { st.hold = true; el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing'; down.used = true; return; }
+      if (h) { down.h = h; return; }
+      if (pickDog(ry) > 0) { st.dogV += (Math.random() < .5 ? -1 : 1) * 1.6; down.used = true; }
+    };
+    const onUp = e => {
+      if (st.hold) { st.hold = false; el.style.cursor = 'grab'; }
+      if (down && !down.used && down.h && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8) {
+        if (canTwist(down.h)) twistAt(down.h.m);
+      }
+      down = null;
+    };
+    const movePin = ry => {
+      const h = pickW(ry);
+      let tip;
+      if (h) tip = h.p;
+      else { const t = BL.hitTable(ry); if (t < 0) return; tip = v3.add(BL.at(ry, t), [0, .4, 0]); }
+      const back = v3.norm(v3.add(v3.mul(ry.d, -1), [.35, .7, .15]));
+      setPin(pinM(v3.add(tip, v3.mul(back, 3.7)), v3.mul(back, -1)));
+      st.dirty = true;
+    };
+    const onMove = e => {
+      if (!S.IVP) return;
+      const ry = BL.ray(V, e.clientX, e.clientY); if (!ry) return;
+      if (st.pinHeld) { movePin(ry); return; }
+      if (st.hold) return;
+      if (e.pointerType === 'mouse') {
+        const tp = pickPump(ry), h = pickW(ry);
+        el.style.cursor = pickPin(ry) > 0 ? 'grab' : tp > 0 && (!h || tp < h.t) ? 'grab' : h && canTwist(h) ? 'pointer' : pickDog(ry) > 0 ? 'pointer' : '';
+      }
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', () => { st.hold = false; down = null; });
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('keydown', e => { if (e.key === 'Escape' && st.pinHeld) { st.pinHeld = false; setPin(pinRest(st.pinHome)); el.style.cursor = ''; st.dirty = true; } });
+
+    // ---------- 每帧 ----------
+    const frame = (v, dt) => {
+      let ch = st.dirty; st.dirty = false;
+      // 开场：自己打几下，让鼓包走出来一截
+      if (st.auto >= 0 && !st.touched) { st.auto += dt; }
+      const autoPump = st.auto > .8 && !st.touched && W.A < 9.5 && !BL.reduced.matches;
+      if (BL.reduced.matches && st.auto >= 0 && !st.touched && W.A < 9.5) { W.A = 9.5; ch = true; st.auto = -1; }
+      const pumping = (st.hold || autoPump) && !st.pop && !st.reset;
+      // 打气筒：憋压时推得慢、推得短
+      const hard = W.A < W.A1;
+      if (pumping) {
+        const w = TAU / (hard ? .8 : .6);
+        st.ph += w * dt;
+        const flow = Math.abs(Math.sin(st.ph)) * (hard ? .9 : 4.4);
+        W.A += flow * dt;
+        if (W.A > W.maxA) { st.over += flow * dt; W.A = Math.min(W.A, W.maxA + .35); }
+        if (st.over > 1.4) { const b = W.bubbles().pop(); const r = W.rg.filter(Boolean).pop(); popSeg(b, r.c); st.over = 0; }
+        ch = true;
+      } else {
+        // 松手：把手推回原位
+        const tgt = Math.round(st.ph / TAU) * TAU;
+        if (Math.abs(tgt - st.ph) > 1e-3) { st.ph += (tgt - st.ph) * Math.min(1, dt * 7); ch = true; } else st.ph = tgt;
+      }
+      st.amp = lerp(st.amp ?? 7.5, hard ? 3.6 : 7.5, Math.min(1, dt * 4));
+      const ext = 1.2 + st.amp * (.5 - .5 * Math.cos(st.ph));
+      if (Math.abs(ext - st.ext) > 1e-3) { st.ext = ext; pumpHandle(LY.pump, ext); ch = true; }
+      // 拧结
+      for (const t of st.twist) { t.k = Math.min(1, t.k + dt / .26); }
+      if (st.twist.length) { st.twist = st.twist.filter(t => t.k < 1); ch = true; }
+      if (W.drop > 0) { W.drop = Math.max(0, W.drop - dt / .3); ch = true; }
+      // 扎破
+      if (st.pop) {
+        st.pop.t += dt;
+        ITEM.w.pop[3] = Math.pow(st.pop.t / .07, 1.6) * 40;
+        if (st.pop.t > .075) {
+          if (st.pop.live) W.liveGone = true; else W.gone.add(st.pop.b.i);
+          ITEM.w.pop = null; ITEM.w.popSeg = -1;
+          if (st.pop.live) st.reset = 1.4;
+          st.pop = null;
+        }
+        ch = true;
+      }
+      if (st.reset) {
+        st.reset = Math.max(0, st.reset - dt);
+        if (!st.reset) { st.color++; newBalloon(); st.over = 0; }
+        ch = true;
+      }
+      // 碎片：飞出去、落桌、躺平
+      for (const s of st.shreds) {
+        if (s.rest) continue;
+        s.v[1] -= 980 * dt; s.v = v3.mul(s.v, Math.exp(-dt * 2.2));
+        s.p = v3.add(s.p, v3.mul(s.v, dt)); s.ang += s.w * dt;
+        let M = m4.mul(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s.p[0], s.p[1], s.p[2], 1]), rotAxis(s.ax, s.ang));
+        if (s.p[1] <= .08) { s.p[1] = .08; s.rest = true; const yaw = s.ang; M = m4.mul(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, s.p[0], s.p[1], s.p[2], 1]), rotAxis([0, 1, 0], yaw)); }
+        s.item.M = M; ch = true;
+      }
+      // 狗被点了晃两下
+      if (st.dogV || Math.abs(st.dogTh) > 1e-4) {
+        const a = -90 * st.dogTh - 5 * st.dogV;
+        st.dogV += a * dt; st.dogTh += st.dogV * dt * .02;
+        if (Math.abs(st.dogTh) < 1e-4 && Math.abs(st.dogV) < .01) { st.dogTh = 0; st.dogV = 0; }
+        const D = LY.dog, M = m4.mul(m4.mul(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, D.pivot[0], D.pivot[1], D.pivot[2], 1]), rotAxis(D.axis, st.dogTh)), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -D.pivot[0], -D.pivot[1], -D.pivot[2], 1]));
+        for (const it of D.items) it.M = M;
+        ch = true;
+      }
+      if (ch) { rebuildW(); assemble(); }
+      return ch;
+    };
+
+    let V = null;
+    V = BL.view(el, {
+      own: true, px: 4.4e6,
+      init: v => { S = scene(); newBalloon(); return S; },
+      resize: v => { build(v); assemble(); },
+      frame,
+    });
+    if (V && !V.X) el.style.background = '#d9d4cc';
+  })();
+</script>
+
+<script data-part="bulge">
+  // 鼓包进度：el.progress = 0…1（设了就停掉自动演示）。带 data-auto 的自己演一遍“上传”：
+  // 快慢不匀地走到头，停一下，放气退回去，再来。开头 3% 左右是憋压：吹口那头微微鼓，鼓包还没出来
+  document.querySelectorAll('.bl-bulge').forEach(el => {
+    const { clamp, lerp, noise1, MB, Long, path, lump, latex, studio, frame, ray, hitTable, at, view, reduced } = BL;
+    const mat = latex('purple', { milk: .14, rough: .27 });
+    const lg = new Long({ M0: 24, lam: 2.6, R: 2.4, mouth: 1.1, rMouth: .52, seed: 5 });
+    const maxA = lg.maxA, x0 = -30;
+    const pa = path([[x0, 0, .7], [x0 + 16, 0, -.5], [x0 + 34, 0, .5], [x0 + 50, 0, -.4], [x0 + 66, 0, .3], [x0 + 80, 0, 0]]);
+    const mb = new MB(16384, 65536), kb = new MB(1024, 4096);
+    // 吹口上打的结
+    const k0 = pa.at(-1.3).p, k1 = pa.at(-2.1).p;
+    lump(kb, [k0[0], .62, k0[2]], .64, 5, { t: 13, tw: .7 });
+    lump(kb, [k1[0], .5, k1[2]], .42, 9, { t: 15, tw: .4, sq: [1.3, .8, 1] });
+    kb.done();
+    const item = { mesh: mb, mat, id: 1 }, knot = { mesh: kb, mat, id: 2 };
+    // 静止也是一个看得懂的中间状态：鼓包走到一半；自动演示也不会退回空的
+    let p = .48, shown = -1, S = null, phase = 'up', pt = 0, t = 0, drag = false, idle = 0;
+    let auto = el.hasAttribute('data-auto') && !reduced.matches;
+    const build = () => {
+      lg.A = p * maxA;
+      const rg = lg.rings(s => pa.at(s), { step: .42 });
+      mb.clear(); lg.mesh(mb, rg, 40); mb.done();
+      S.prox = lg.proxies(rg, 1, mat.c); S.envVer++;
+      shown = p;
+      el.setAttribute('aria-valuenow', Math.round(p * 100));
+    };
+    Object.defineProperty(el, 'progress', { get: () => p, set: x => { p = clamp(+x || 0, 0, 1); auto = false; } });
+    // 指针 x → 前沿到那儿时的进度（前沿 ≈ 吹口 + 鼓包料长 × 拉伸倍数）
+    const fromX = x => clamp(((x - x0) / lg.lam - 1.15 + lg.A1 + lg.Ag) / maxA, 0, 1);
+    const V = view(el, {
+      // 窗压低、在桌子对面：光横着穿过气球，朝镜头这一侧透亮，桌上落一道带颜色的光斑
+      init: v => { S = studio({ seed: 7, winC: [-25, 52, -105], winN: [.2, -.42, .88], winW: 90, winH: 70 }); S.items = [item, knot]; build(); return S; },
+      resize: v => { frame(v, [[x0 - 3, 0, -5], [x0 - 3, 4, 5], [x0 + 61, 0, -5], [x0 + 61, 4, 5]], { margin: .04 }); v.need = true; },
+      frame: (v, dt) => {
+        t += dt;
+        if (drag) idle = 0; else if (!auto) idle += dt;
+        if (!auto && !drag && idle > 2.5 && el.hasAttribute('data-auto') && !reduced.matches) { auto = true; phase = 'up'; }
+        if (auto && !drag) {
+          pt += dt;
+          if (phase === 'up') {
+            // 像真的上传：一阵快一阵慢，偶尔停住
+            const sp = Math.max(0, noise1(t * .9) * 1.6 - .35) * .26 + .02;
+            p = Math.min(1, p + sp * dt);
+            if (p >= 1) { phase = 'hold'; pt = 0; }
+          } else if (phase === 'hold') { if (pt > 1.4) { phase = 'down'; pt = 0; } }
+          else if (phase === 'down') { p = Math.max(.18, p - dt * (.35 + p * 1.2)); if (p <= .18) { phase = 'rest'; pt = 0; } }
+          else if (pt > .8) { phase = 'up'; pt = 0; }
+        }
+        if (Math.abs(p - shown) > 1e-4) { build(); return true; }
+        return false;
+      },
+    });
+    const pick = e => { const ry = ray(V, e.clientX, e.clientY); if (!ry) return; const tt = hitTable(ry, 2.4); if (tt > 0) p = fromX(at(ry, tt)[0]); };
+    el.addEventListener('pointerdown', e => { if (e.button > 0) return; drag = true; auto = false; el.setPointerCapture(e.pointerId); pick(e); });
+    el.addEventListener('pointermove', e => { if (drag) pick(e); });
+    const end = () => { drag = false; idle = 0; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  });
+</script>
+
+<script data-part="foil">
+  // 铝箔数字：el.value = 数字。换了的那一位从瘪的皱片重新鼓起来；指针在上面移动时，窗的反光跟着走
+  document.querySelectorAll('.bl-foil').forEach(el => {
+    const { clamp, lerp, v3, studio, frame, view, windowAt } = BL;
+    const unit = 30, adv = .66;
+    let val = String(Math.max(0, Math.floor(+el.dataset.value || 0))).slice(-4), digits = [], S = null, dirty = true, lx = 0, ly = 0, tx = 0, ty = 0;
+    const set = s => {
+      const old = digits;
+      digits = [...s].map((ch, i) => {
+        const k = +ch, x = (i - (s.length - 1) / 2) * adv;
+        const was = old.find(d => d.i === i - (s.length - old.length) && d.k === k);
+        return { k, i, x, y: 0, s: 1, inf: was ? was.inf : old.length ? 0 : 1 };
+      });
+      dirty = true;
+    };
+    set(val);
+    const foil = () => {
+      const n = digits.length, hw = (n * adv / 2 + .12) * unit, hh = .58 * unit;
+      return { c: [0, 1.1, 0], x: [hw, 0, 0], y: [0, 0, -hh], unit, col: [1, .63, .21], id: 1, digits: digits.map(d => ({ k: d.k, x: d.x, y: d.y, s: 1, inf: d.inf })) };
+    };
+    // 替身球：沿着字的笔画骨架（和着色器里同一套线段、圆弧）每隔一点放一个，扁扁地贴着桌面
+    const P = Math.PI, SK = {
+      0: [['s', -.19, -.15, -.19, .15], ['s', .19, -.15, .19, .15], ['a', 0, .15, .19, 0, P], ['a', 0, -.15, .19, P, 2 * P]],
+      1: [['s', .04, -.37, .04, .37], ['s', .04, .37, -.15, .23]],
+      2: [['a', 0, .18, .18, -.62, 2.95], ['s', .146, .074, -.2, -.37], ['s', -.2, -.37, .22, -.37]],
+      3: [['a', 0, .2, .165, -1.57, 2.55], ['a', 0, -.17, .2, -2.55, 1.57]],
+      4: [['s', .1, -.37, .1, .37], ['s', .1, .37, -.22, -.11], ['s', -.22, -.11, .24, -.11]],
+      5: [['s', .2, .37, -.14, .37], ['s', -.14, .37, -.17, .07], ['a', 0, -.13, .21, -2.5, 2.25]],
+      6: [['a', 0, -.15, .19, 0, 2 * P], ['a', .35, -.15, .54, 1.9, P]],
+      7: [['s', -.2, .37, .22, .37], ['s', .22, .37, -.06, -.37]],
+      8: [['a', 0, .205, .172, 0, 2 * P], ['a', 0, -.17, .205, 0, 2 * P]],
+      9: [['a', 0, .15, .19, 0, 2 * P], ['a', -.35, .15, .54, -1.24, 0]],
+    };
+    const proxies = () => {
+      const px = [];
+      for (const d of digits) for (const q of SK[d.k]) {
+        const pts = [];
+        if (q[0] === 's') { const L = Math.hypot(q[3] - q[1], q[4] - q[2]), n = Math.max(2, Math.ceil(L / .07)); for (let i = 0; i <= n; i++) pts.push([q[1] + (q[3] - q[1]) * i / n, q[2] + (q[4] - q[2]) * i / n]); }
+        else { const L = (q[5] - q[4]) * q[3], n = Math.max(2, Math.ceil(L / .07)); for (let i = 0; i <= n; i++) { const a = q[4] + (q[5] - q[4]) * i / n; pts.push([q[1] + q[3] * Math.cos(a), q[2] + q[3] * Math.sin(a)]); } }
+        for (const [x, y] of pts) px.push([(d.x + x) * unit, .55 + .7 * d.inf, -y * unit, unit * .1 * (.5 + .5 * d.inf), .4, .4, .4, 1, 1, 1, 0]);
+      }
+      return px;
+    };
+    const V = view(el, {
+      init: v => { S = studio({ seed: 5, gloss: .2 }); S.items = []; return S; },
+      resize: v => { const w = (4 * adv / 2 + .15) * unit; frame(v, [[-w * .62, 0, -18], [w * .62, 0, -18], [-w * .62, 0, 18], [w * .62, 0, 18]], { margin: .02 }); v.need = true; },
+      frame: (v, dt) => {
+        let ch = dirty; dirty = false;
+        for (const d of digits) if (d.inf < 1) { d.inf = Math.min(1, d.inf + dt * 1.6); ch = true; }
+        lx += (tx - lx) * Math.min(1, dt * 6); ly += (ty - ly) * Math.min(1, dt * 6);
+        if (Math.abs(tx - lx) > 1e-3 || Math.abs(ty - ly) > 1e-3) ch = true;
+        if (ch) {
+          S.foils = [foil()];
+          S.prox = proxies();
+          // 窗随指针绕着桌面转一点
+          S.win = windowAt([-95 + lx * 70, 105, -70 + ly * 60], [.62 - lx * .5, -.62, .48 - ly * .4], 90, 70, [3.2, 3.3, 3.45]);
+          S.envVer++;
+        }
+        return ch;
+      },
+    });
+    Object.defineProperty(el, 'value', { get: () => +val, set: x => { val = String(Math.max(0, Math.floor(+x || 0)) % 10000); el.dataset.value = val; set(val); } });
+    el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); tx = ((e.clientX - r.left) / r.width - .5) * 2; ty = ((e.clientY - r.top) / r.height - .5) * 2; });
+    el.addEventListener('pointerleave', () => { tx = 0; ty = 0; });
+    const bump = () => { el.value = +val + 1; };
+    el.addEventListener('click', bump);
+    el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); bump(); } });
+  });
+</script>
+
+<script data-part="pop">
+  // 扎破删除：data-labels 里每个词一只小气球（5 寸）。点一下从针眼撕开、缩没，碎片崩到桌上，
+  // 右边的滚过来补位；发出 bl:pop 事件（detail 是那个词）。带 data-auto 的扎光了会重新吹一排
+  document.querySelectorAll('.bl-pop').forEach(el => {
+    const { TAU, clamp, lerp, ss, v3, m4, MB, roundOn, burst, latex, studio, frame, view, ray, hitSphere, at } = BL;
+    const words = (el.dataset.labels || '').split(/\s+/).filter(Boolean);
+    const COL = ['orange', 'blue', 'yellow', 'pink', 'green', 'purple', 'teal', 'red'];
+    const R = 5.8, gap = 13.6;
+    let S = null, list = [], shreds = [], refill = 0, dirty = true;
+    // 印在气球上的字：白墨，边上有一点没印实的地方
+    const label = w => {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+      const g = cv.getContext('2d');
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `700 ${w.length > 2 ? 40 : w.length > 1 ? 52 : 60}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+      g.fillText(w, 128, 132);
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 260; i++) { g.globalAlpha = Math.random() * .5; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, Math.random() * 2.2, 0, TAU); g.fill(); }
+      return cv;
+    };
+    const T = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
+    const make = (w, i) => {
+      const mat = latex(COL[i % COL.length], { milk: .3, rough: .26 });
+      const b = { w, mat, mb: new MB(8192, 32768), x: (i - (words.length - 1) / 2) * gap, tx: 0, inf: .12, id: 10 + i, cv: label(w), yaw: -2.2 + (i % 3) * .35 - .3, delay: i * .09 };
+      b.tx = b.x;
+      b.item = { mesh: b.mb, mat, id: b.id };
+      shape(b);
+      return b;
+    };
+    const shape = b => {
+      b.mb.clear();
+      const o = roundOn(b.mb, { x: 0, z: 0, yaw: b.yaw, tilt: .1, R, inf: b.inf, tied: true, knot: .7, squash: lerp(.25, 1, ss(.1, .4, b.inf)), seed: b.id });
+      b.mb.done();
+      b.o = o; b.shown = b.inf;
+    };
+    const layout = () => { const alive = list.filter(b => !b.gone); alive.forEach((b, i) => { b.tx = (i - (alive.length - 1) / 2) * gap; }); };
+    const sync = () => {
+      const its = [], px = [];
+      for (const b of list) {
+        if (b.gone) continue;
+        const M = T(b.x, 0, 0);
+        b.item.M = M;
+        const c = m4.pt(M, b.o.c);
+        // 字印在朝上、略朝镜头的那一面：中心往吹口那头和镜头这边挪一点
+        const ax = b.o.M, lc = [c[0] - ax[4] * R * .12, 0, c[2] - ax[6] * R * .12 + R * .34];
+        b.item.lab = { cv: b.cv, size: R * 1.25 * b.inf, inv: T(-lc[0], 0, -lc[2]) };
+        its.push(b.item);
+        for (const q of b.o.prox(b.id, b.mat)) px.push([q[0] + b.x, ...q.slice(1)]);
+      }
+      S.items = [...its, ...shreds.flatMap(s => s.items)];
+      S.prox = px; S.envVer++;
+    };
+    const fill = () => { list = words.map(make); shreds = []; layout(); };
+    const V = view(el, {
+      init: v => { S = studio({ seed: 4 }); fill(); list.forEach(b => { b.inf = 1; b.delay = 0; shape(b); }); sync(); return S; },
+      resize: v => { const n = Math.max(1, words.length), w = n * gap; frame(v, [[-w / 2, 0, -9], [w / 2, 0, -9], [-w / 2, 0, 9], [w / 2, 0, 9], [0, 13, 0]], { margin: .06 }); v.need = true; },
+      frame: (v, dt) => {
+        let ch = dirty; dirty = false;
+        for (const b of list) {
+          if (b.gone) continue;
+          if (b.inf < 1) { b.delay -= dt; if (b.delay <= 0) { b.inf = Math.min(1, b.inf + dt * 1.8); shape(b); ch = true; } }
+          if (Math.abs(b.tx - b.x) > .01) { b.x += (b.tx - b.x) * Math.min(1, dt * 7); ch = true; }
+          if (b.pop) {
+            b.pop.t += dt; b.item.pop = [...b.pop.hit, Math.pow(b.pop.t / .07, 1.6) * 16]; b.item.popSeg = 1000; ch = true;
+            if (b.pop.t > .075) { b.gone = true; layout(); if (!list.some(q => !q.gone)) refill = 1.3; }
+          }
+        }
+        for (const s of shreds) if (s.step(dt)) ch = true;
+        if (refill) { refill = Math.max(0, refill - dt); if (!refill && el.hasAttribute('data-auto')) { fill(); ch = true; } }
+        if (ch) sync();
+        return ch;
+      },
+    });
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0) return;
+      const ry = ray(V, e.clientX, e.clientY); if (!ry) return;
+      let best = null;
+      for (const b of list) {
+        if (b.gone || b.pop || b.inf < .9) continue;
+        const c = v3.add(b.o.c, [b.x, 0, 0]), t = hitSphere(ry, c, b.o.Rb * 1.02);
+        if (t > 0 && (!best || t < best.t)) best = { t, b, c };
+      }
+      if (!best) return;
+      const { b, c } = best, hit = at(ry, best.t);
+      b.pop = { t: 0, hit };
+      // 碎片从整只球面上崩出来
+      const pts = [];
+      for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, u = Math.random() * .8 + .1; const n = v3.norm([Math.cos(a), u, Math.sin(a)]); pts.push({ p: v3.add(c, v3.mul(n, b.o.Rb)), n }); }
+      shreds.push(burst(pts, b.mat, 6, (Math.random() * 1e9) | 0, { size: .8 }));
+      el.dispatchEvent(new CustomEvent('bl:pop', { bubbles: true, detail: b.w }));
+      dirty = true;
+    });
+  });
+</script>
+
+<script data-part="hold">
+  // 按住充气：按住（或按住空格、回车）往里打气；满了自己打结，发出 bl:confirm 事件。
+  // 圆气球的压力-体积曲线：头一下压力最高、几乎吹不动，过了峰值猛地鼓起来，之后匀着走，快满时膜绷紧又变慢
+  document.querySelectorAll('.bl-hold').forEach(el => {
+    const { clamp, lerp, ss, MB, roundOn, latex, studio, frame, view, reduced } = BL;
+    const mat = latex('teal', { milk: .3, rough: .27 });
+    const mb = new MB(8192, 32768);
+    const item = { mesh: mb, mat, id: 1 };
+    // 带 data-auto 的自己演：按住 → 憋压 → 鼓起来 → 打结 → 停一下 → 放气，循环；有人动它就停，闲下来再接着演。
+    // 一开场就在半路上，格子里不会只有一只小瘪气球
+    let auto = el.hasAttribute('data-auto') && !reduced.matches, autoHold = auto, wait = 0, idle = 0;
+    let p = auto ? .5 : 0, shown = -1, hold = autoHold, tie = 0, done = false, doneT = 0, S = null, wob = 0, wv = 0;
+    const R = 12;
+    const build = () => {
+      mb.clear();
+      const o = roundOn(mb, { x: 0, z: 0, yaw: -.62 + wob * .05, tilt: lerp(.02, .16, ss(0, .4, p)), R, R0: R * .3, inf: p, squash: lerp(.2, 1, ss(.02, .32, p)), tied: tie > .5, knot: lerp(.5, 1, tie), thick: lerp(1.15, 1, p) });
+      mat.m2 = [1 - ss(.02, .25, p), 0, 0, 0];
+      mb.done();
+      S.prox = o.prox(1, mat); S.envVer++;
+      shown = p + tie * 10 + wob * 100;
+    };
+    // 不按时的速度：头一下慢（憋压），过峰猛快，中段匀，快满变慢
+    const rate = p => p < .07 ? .1 : p < .2 ? 1.1 : p < .88 ? .55 : .16;
+    view(el, {
+      init: v => { S = studio({ seed: 2 }); S.items = [item]; build(); return S; },
+      resize: v => { frame(v, [[-15, 0, -13], [15, 0, 13], [-15, 22, -13], [15, 22, 13]], { margin: .04 }); v.need = true; },
+      frame: (v, dt) => {
+        if (!auto && el.hasAttribute('data-auto') && !reduced.matches && !hold) { idle += dt; if (idle > 4) auto = true; }
+        if (auto && !hold && !done && p < .01) { wait += dt; if (wait > .9) { hold = autoHold = true; wait = 0; } }
+        if (done) {
+          doneT += dt;
+          tie = Math.min(1, tie + dt / .35);
+          if (doneT > 2.8 && el.hasAttribute('data-auto')) { done = false; tie = 0; wv = 1.4; }
+        } else if (hold) {
+          p = Math.min(1, p + rate(p) * dt * (reduced.matches ? 3 : 1));
+          if (p >= 1) { done = true; doneT = 0; if (autoHold) { hold = autoHold = false; } el.classList.add('is-done'); el.dispatchEvent(new CustomEvent('bl:confirm', { bubbles: true })); }
+        } else if (p > 0) {
+          // 松手：气从吹口跑掉，越瘪跑得越慢
+          p = Math.max(0, p - dt * (.25 + p * 1.6));
+          if (!p) el.classList.remove('is-done');
+        }
+        // 放气时整只晃一下
+        wv += -40 * wob * dt - 4 * wv * dt; wob += wv * dt;
+        if (Math.abs(wob) < 1e-3 && Math.abs(wv) < 1e-3) { wob = 0; wv = 0; }
+        const key = p + tie * 10 + wob * 100;
+        if (Math.abs(key - shown) > 1e-4) { build(); return true; }
+        return false;
+      },
+    });
+    const on = e => { if (e.button > 0 || done) return; auto = autoHold = false; idle = 0; hold = true; el.classList.add('is-holding'); if (e.pointerId != null) el.setPointerCapture(e.pointerId); };
+    const off = () => { if (hold && !done && p > .02) wv = -1; hold = false; el.classList.remove('is-holding'); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); on({ button: 0 }); } });
+    el.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') off(); });
+  });
+</script>
+
+<script data-part="leak">
+  // 漏气倒计时：从吹满开始按 data-ttl 秒漏气（先慢后快：膜越松、气压越低、漏得越慢，这里按剩余时间反着算），
+  // 表面跟着氧化发乌、吹口那头起皱。到点发 bl:expire；点一下补满气、重新计时（发 bl:refill）
+  document.querySelectorAll('.bl-leak').forEach(el => {
+    const { clamp, lerp, ss, MB, roundOn, latex, studio, frame, view } = BL;
+    const mat = latex('orange', { milk: .3, rough: .27 });
+    const mb = new MB(8192, 32768);
+    const item = { mesh: mb, mat, id: 1 };
+    const ttl = () => Math.max(2, +el.dataset.ttl || 30);
+    let age = 0, p = 1, top = 0, shown = -1, expired = false, S = null, rest = 0;
+    const R = 11;
+    const build = () => {
+      mb.clear();
+      const o = roundOn(mb, { x: 0, z: 0, yaw: -.75, tilt: lerp(.02, .18, p), R, inf: p, tied: true, squash: lerp(.62, 1, ss(.25, .7, p)), thick: lerp(1.5, 1, p) });
+      mb.done();
+      mat.m1[2] = clamp(age / ttl(), 0, 1) * .75;
+      mat.m1[1] = .27 + (1 - p) * .12;
+      S.prox = o.prox(1, mat); S.envVer++;
+      shown = p + mat.m1[2] * 3;
+    };
+    view(el, {
+      init: v => { S = studio({ seed: 9 }); S.items = [item]; build(); return S; },
+      resize: v => { frame(v, [[-14, 0, -12], [14, 0, 12], [-14, 20, -12], [14, 20, 12]], { margin: .05 }); v.need = true; },
+      frame: (v, dt) => {
+        if (top > 0) {
+          // 补气：一口气吹回去，弹一下
+          top = Math.max(0, top - dt / .55);
+          p = Math.min(1.02, lerp(1.02, p, Math.pow(top, .3)) );
+          if (!top) p = 1;
+        } else if (!expired) {
+          age += dt;
+          const f = clamp(age / ttl(), 0, 1);
+          p = 1 - .72 * Math.pow(f, 1.7);
+          if (f >= 1) { expired = true; rest = 0; el.classList.add('is-expired'); el.dispatchEvent(new CustomEvent('bl:expire', { bubbles: true })); }
+        } else if (el.hasAttribute('data-auto')) { rest += dt; if (rest > 2.6) refill(); }
+        const key = p + mat.m1[2] * 3;
+        if (Math.abs(key - shown) > 6e-4) { build(); return true; }
+        return false;
+      },
+    });
+    const refill = () => { age = 0; top = 1; expired = false; el.classList.remove('is-expired'); el.dispatchEvent(new CustomEvent('bl:refill', { bubbles: true })); };
+    el.addEventListener('pointerdown', e => { if (e.button > 0) return; refill(); });
+  });
+</script>
+
+<script data-part="twist">
+  // 拧节分段：吹好的 260 拧了几个结。拖结改长短（结两边的泡一个变长一个变短，管子半径不变，所以总长不变）；
+  // 点一节在那儿拧一个新结；双击结把它松开。改了就发 bl:change，detail 是各段比例
+  document.querySelectorAll('.bl-twist').forEach(el => {
+    const { clamp, lerp, MB, Long, path, lump, latex, studio, frame, view, ray, hitTable, at, toScreen } = BL;
+    const mat = latex('green', { milk: .14, rough: .27 });
+    const lg = new Long({ M0: 30, lam: 2.6, R: 2.4, mouth: 1.1, rMouth: .52, A: 21 });
+    const x0 = -30;
+    const pa = path([[x0, 0, .6], [x0 + 20, 0, -.6], [x0 + 42, 0, .5], [x0 + 64, 0, -.4], [x0 + 86, 0, .3]]);
+    const mb = new MB(16384, 65536), kb = new MB(1024, 4096);
+    const k0 = pa.at(-1.3).p, k1 = pa.at(-2.1).p;
+    lump(kb, [k0[0], .62, k0[2]], .64, 5, { t: 13, tw: .7 }); lump(kb, [k1[0], .5, k1[2]], .42, 9, { t: 15, tw: .4, sq: [1.3, .8, 1] }); kb.done();
+    const item = { mesh: mb, mat, id: 1 }, knot = { mesh: kb, mat, id: 2 };
+    let S = null, rg = null, dirty = true, drag = null, last = { t: 0, x: 0, y: 0 }, kill = [];
+    const minM = 1.9 * lg.R / lg.lam;
+    // 吹满那段的料长范围（不算拧结和挤出来的气）
+    const span = () => { const a = lg.mouth, b = lg.mouth + lg.Lb + lg.tw.reduce((s, t) => s + t.k * (lg.cap + lg.disp), 0); return [a, b]; };
+    const parts = () => { const bs = lg.bubbles(), tot = bs.reduce((s, b) => s + (b.b - b.a), 0); return bs.map(b => +((b.b - b.a) / tot).toFixed(3)); };
+    const init0 = () => {
+      const fr = (el.dataset.parts || '').split(/\s+/).map(Number).filter(x => x > 0);
+      const n = Math.max(0, fr.length - 1);
+      for (let i = 0; i < n; i++) lg.tw.push({ m: 0, k: 1 });
+      const [a, b] = span(), L = b - a - n * lg.cap, tot = fr.reduce((s, x) => s + x, 0) || 1;
+      let acc = 0;
+      for (let i = 0; i < n; i++) { acc += fr[i] / tot * L; lg.tw[i].m = a + acc + i * lg.cap + lg.cap / 2; }
+    };
+    init0();
+    const build = () => {
+      rg = lg.rings(s => pa.at(s), { step: .42 });
+      mb.clear(); lg.mesh(mb, rg, 40); mb.done();
+      S.prox = lg.proxies(rg, 1, mat.c); S.envVer++;
+    };
+    const mAtX = x => { let best = null; for (const r of rg) if (r && (!best || Math.abs(r.c[0] - x) < Math.abs(best.c[0] - x))) best = r; return best ? best.m : 0; };
+    const V = view(el, {
+      // 窗压低、在桌子对面：光横着穿过气球，朝镜头这一侧透亮，桌上落一道带颜色的光斑
+      init: v => { S = studio({ seed: 11, winC: [-25, 52, -105], winN: [.2, -.42, .88], winW: 90, winH: 70 }); S.items = [item, knot]; build(); return S; },
+      resize: v => { frame(v, [[x0 - 4, 0, -6], [x0 - 4, 4, 6], [x0 + 70, 0, -6], [x0 + 70, 4, 6]], { margin: .05 }); v.need = true; },
+      frame: (v, dt) => {
+        let ch = dirty; dirty = false;
+        for (const t of lg.tw) {
+          if (t.dead) { t.k = Math.max(0, t.k - dt / .22); ch = true; }
+          else if (t.k < 1) { t.k = Math.min(1, t.k + dt / .26); ch = true; }
+        }
+        if (lg.tw.some(t => t.dead && !t.k)) { lg.tw = lg.tw.filter(t => !(t.dead && !t.k)); emit(); }
+        if (ch) build();
+        return ch;
+      },
+    });
+    const emit = () => el.dispatchEvent(new CustomEvent('bl:change', { bubbles: true, detail: parts() }));
+    const tableX = e => { const ry = ray(V, e.clientX, e.clientY); if (!ry) return null; const t = hitTable(ry, 2.4); return t > 0 ? at(ry, t)[0] : null; };
+    // 屏幕上离指针最近的结（20 像素以内）
+    const nearTwist = e => {
+      const r = el.getBoundingClientRect(); let best = null;
+      lg.tw.forEach((t, i) => {
+        if (t.dead) return;
+        const q = rg.find(g => g && Math.abs(g.m - t.m) < .05); if (!q) return;
+        const [sx, sy] = toScreen(V, q.c), d = Math.hypot(sx + r.left - e.clientX, sy + r.top - e.clientY);
+        if (d < 22 && (!best || d < best.d)) best = { i, d };
+      });
+      return best;
+    };
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !rg) return;
+      const n = nearTwist(e), now = performance.now();
+      const dbl = now - last.t < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 12;
+      last = { t: now, x: e.clientX, y: e.clientY };
+      if (n && dbl) { lg.tw[n.i].dead = true; dirty = true; return; }
+      if (n) { drag = n.i; el.classList.add('is-dragging'); el.setPointerCapture(e.pointerId); return; }
+      // 点在某一节上：拧一个新结
+      const x = tableX(e); if (x == null) return;
+      const m = mAtX(x), bs = lg.bubbles(), b = bs.find(q => m > q.a && m < q.b);
+      if (!b || m - b.a < minM || b.b - m < minM || lg.tw.length >= 6) return;
+      const i = lg.tw.findIndex(t => t.m > m);
+      const t = { m, k: 0 };
+      i < 0 ? lg.tw.push(t) : lg.tw.splice(i, 0, t);
+      dirty = true; emit();
+    });
+    el.addEventListener('pointermove', e => {
+      if (drag == null) { el.style.cursor = rg && nearTwist(e) ? 'grab' : ''; return; }
+      const x = tableX(e); if (x == null) return;
+      const t = lg.tw[drag], prev = lg.tw[drag - 1], next = lg.tw[drag + 1];
+      const lo = (prev ? prev.m + lg.cap : lg.mouth) + minM, hi = (next ? next.m - lg.cap : lg.front - .2) - minM;
+      const m = clamp(mAtX(x), lo, hi);
+      if (Math.abs(m - t.m) > 1e-3) { t.m = m; dirty = true; emit(); }
+    });
+    const end = () => { drag = null; el.classList.remove('is-dragging'); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    Object.defineProperty(el, 'parts', { get: parts });
+  });
+</script>
+
+<script data-part="garland">
+  // 气球串：几十只 5、9、12 寸的圆气球沿一道弧挤成一串。指针扫过把附近的推开，
+  // 它们互相挤、再被各自的“绳”拉回原位（弹簧 + 阻尼 + 互相不穿）
+  document.querySelectorAll('.bl-garland').forEach(el => {
+    const { TAU, v3, m4, rng, MB, roundOn, latex, studio, frame, view, ray, hitTable, at, LATEX } = BL;
+    const cols = (el.dataset.colors || 'sage cream blush terra').split(/\s+/).filter(c => LATEX[c]);
+    const R0 = rng(23), list = [];
+    const W = 92;
+    // 沿弧摆：大的在中线，小的往两边挤
+    // 一条带子：大的沿中线上下错开，中的夹在缝里往外偏，小的塞在边上
+    const cand = [];
+    for (let x = -W / 2 + 6, k = 0; x <= W / 2 - 6; x += 14.5, k++) cand.push([x + (R0() - .5) * 3, k % 2 ? 3.2 : -3.2, 11.2]);
+    for (let x = -W / 2 + 13, k = 0; x <= W / 2 - 6; x += 14.5, k++) cand.push([x + (R0() - .5) * 3, k % 2 ? -9.5 : 9.5, 8.4]);
+    for (let x = -W / 2 + 3, k = 0; x <= W / 2; x += 8.2, k++) cand.push([x + (R0() - .5) * 2, (k % 2 ? -1 : 1) * (12.5 + R0() * 2), 5.6]);
+    for (const [x, off, size] of cand) {
+      const z = -Math.cos(x / W * 2.4) * 7 + 4 + off;
+      if (list.some(b => Math.hypot(b.x - x, b.z - z) < (b.R + size) * .72)) continue;
+      list.push({ x, z, hx: x, hz: z, vx: 0, vz: 0, R: size, c: cols[list.length % cols.length], yaw: R0() * TAU, tilt: .1 + R0() * .2 });
+    }
+    list.sort((a, b) => a.z - b.z);
+    const T = (x, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1]);
+    let S = null, px = null, moving = true;
+    list.forEach((b, i) => {
+      b.mat = latex(b.c, { milk: b.c === 'white' || b.c === 'cream' ? .6 : .42, rough: .3 });
+      b.mb = new MB(8192, 32768);
+      b.o = roundOn(b.mb, { x: 0, z: 0, yaw: b.yaw, tilt: b.tilt, R: b.R, tied: true, knot: .8, seed: i * 7 + 1 });
+      b.mb.done();
+      b.item = { mesh: b.mb, mat: b.mat, id: 10 + i };
+    });
+    const sync = () => {
+      S.items = list.map(b => { b.item.M = T(b.x, b.z); return b.item; });
+      S.prox = list.flatMap((b, i) => b.o.prox(10 + i, b.mat).map(q => [q[0] + b.x, q[1], q[2] + b.z, ...q.slice(3)]));
+      S.envVer++;
+    };
+    const V = view(el, {
+      init: v => { S = studio({ seed: 13 }); sync(); return S; },
+      resize: v => { const pts = []; for (const b of list) for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) pts.push([b.x + dx * b.R, b.R * 1.6, b.z + dz * b.R], [b.x + dx * b.R, 0, b.z + dz * b.R]); frame(v, pts, { margin: .03 }); v.need = true; },
+      frame: (v, dt) => {
+        if (!moving && !px) return false;
+        let e = 0;
+        const h = Math.min(dt, .033);
+        for (const b of list) {
+          let fx = (b.hx - b.x) * 60, fz = (b.hz - b.z) * 60;
+          if (px) { const dx = b.x - px[0], dz = b.z - px[1], d = Math.hypot(dx, dz), r = b.R + 6; if (d < r && d > .01) { const f = (r - d) * 260 / d; fx += dx * f; fz += dz * f; } }
+          b.vx += (fx - b.vx * 9) * h; b.vz += (fz - b.vz * 9) * h;
+        }
+        // 互相不穿：重叠了就各退一半
+        for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+          const a = list[i], b = list[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = (a.R + b.R) * .86;
+          if (d < m && d > .01) { const k = (m - d) / d * .5 * .25; a.vx -= dx * k * 8; a.vz -= dz * k * 8; b.vx += dx * k * 8; b.vz += dz * k * 8; }
+        }
+        for (const b of list) { b.x += b.vx * h; b.z += b.vz * h; e += b.vx * b.vx + b.vz * b.vz + (b.x - b.hx) ** 2 + (b.z - b.hz) ** 2; }
+        moving = e > 1e-3;
+        if (!moving) for (const b of list) { b.vx = b.vz = 0; }
+        sync();
+        return true;
+      },
+    });
+    el.addEventListener('pointermove', e => {
+      const ry = ray(V, e.clientX, e.clientY); if (!ry) return;
+      const t = hitTable(ry, 6); if (t < 0) return;
+      const p = at(ry, t); px = [p[0], p[2]]; moving = true;
+    });
+    el.addEventListener('pointerleave', () => { px = null; });
+  });
+</script>
+
+</body>
+</html>
