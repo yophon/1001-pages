@@ -1,0 +1,2556 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>机关木偶 · 一千零一页</title>
+<meta name="description" content="一只敞开底座的木头机关玩偶：摇手柄，凸轮顶起顶杆，木偶抡斧劈柴，后面的小鸡跟着啄米；换一片凸轮，动作就跟着变。下面是凸轮、槽轮、棘轮、齿轮这些机构。">
+<style data-part="core">
+  /* 机关的底子：每一处画面是一个 .am 盒子，里面一块画布，铺满盒子 */
+  .am { position: relative; overflow: hidden; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; background: #d9d3c9; }
+  .am > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+</style>
+<style>
+  :root {
+    --ink: #2d2823;
+    --muted: #6c6358;
+    --faint: #a0968a;
+    --rule: #d9d1c4;
+    --card: #f3efe8;
+    --paper: #e7e1d7;
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+    --latin: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.7 var(--sans); }
+
+  /* 角落的页码，点了回目录 */
+  .folio {
+    position: absolute; top: 12px; right: 16px; z-index: 20;
+    font: 500 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #2d2823; opacity: .5; text-decoration: none; transition: opacity .2s;
+  }
+  .folio:hover, .folio:focus-visible { opacity: 1; }
+
+  /* ---------- 主图 ---------- */
+  .hero-head { position: absolute; z-index: 5; left: 0; top: 0; padding: 20px clamp(16px, 4vw, 48px) 0; pointer-events: none; }
+  .hero-head h1 { margin: 0; font: 700 21px/1 var(--serif); color: #2d2823; letter-spacing: .02em; }
+  .stage { position: relative; height: clamp(600px, 92vh, 1020px); background: #cbc4b7; overflow: hidden; }
+  @supports (height: 1svh) { .stage { height: clamp(600px, 92svh, 1020px); } }
+  @media (max-width: 699px) {
+    .stage { height: clamp(520px, 76vh, 680px); }
+    @supports (height: 1svh) { .stage { height: clamp(520px, 76svh, 680px); } }
+  }
+  .stage > .am { position: absolute; inset: 0; background: #cbc4b7; }
+
+  /* ---------- 元素库 ---------- */
+  .lib { max-width: 1440px; margin: 0 auto; padding: 44px clamp(16px, 3vw, 40px) 20px; }
+  .lib-head { margin-bottom: 18px; }
+  .lib-head h2 { margin: 0; font: 700 34px/1 var(--serif); }
+  @media (min-width: 1080px) { .lib-head h2 { font-size: 40px; } }
+  .grid {
+    display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas: "cambank geneva ratchet gears" "slider tongs tongs screw";
+  }
+  .spec { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; scroll-margin-top: 16px; transition: border-color .4s; }
+  .spec:target { border-color: #a5835a; }
+  .spec header { display: flex; align-items: baseline; gap: 9px; padding: 12px 14px 0; }
+  .spec h3 { margin: 0; font: 700 14.5px/1.3 var(--serif); }
+  .spec header > span:not(.acts) { font: italic 13px/1 var(--latin); color: var(--faint); }
+  .spec header .acts { display: flex; gap: 2px; margin: -6px -6px 0 auto; }
+  .demo { flex: 1; display: flex; align-items: stretch; justify-content: center; padding: 14px 14px 16px; }
+  .demo > .am { flex: 1; height: 330px; border-radius: 10px; }
+  #cambank { grid-area: cambank; } #geneva { grid-area: geneva; } #ratchet { grid-area: ratchet; } #gears { grid-area: gears; }
+  #slider { grid-area: slider; } #screw { grid-area: screw; } #tongs { grid-area: tongs; }
+  .cp {
+    display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: none; color: var(--faint); cursor: pointer; transition: color .2s, background-color .2s;
+  }
+  .cp:hover { color: var(--ink); background: #e8e1d6; }
+  .cp:focus-visible { outline: 1.5px solid var(--ink); outline-offset: 1px; }
+  .cp svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .cp .ok { display: none; }
+  .cp.done { color: #5f8a52; }
+  .cp.done .ok { display: block; }
+  .cp.done .ic { display: none; }
+  .end { display: flex; justify-content: space-between; gap: 16px; max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 3vw, 40px) 40px; font: 11.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--faint); }
+  .end a { color: var(--muted); text-decoration: none; }
+  .end a:hover { color: var(--ink); }
+  @media (max-width: 1199px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "cambank geneva ratchet" "gears tongs tongs" "slider screw screw"; }
+  }
+  @media (max-width: 899px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "cambank geneva" "tongs tongs" "ratchet gears" "slider screw"; }
+  }
+  @media (max-width: 599px) {
+    .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cambank" "geneva" "ratchet" "gears" "tongs" "screw" "slider"; }
+    .demo { padding: 12px 12px 14px; }
+    .demo > .am { height: 300px; }
+  }
+</style>
+<style data-part="cambank">
+  /* 凸轮排：一根轴上三片凸轮错开相位，三颗木珠一前一后地跳 */
+  .am-cambank { min-height: 260px; }
+</style>
+<style data-part="geneva">
+  /* 槽轮：主动轮一直转，槽轮转六分之一圈就停住，等下一圈 */
+  .am-geneva { min-height: 260px; }
+</style>
+<style data-part="ratchet">
+  /* 棘轮：往下扳一次，棘轮往前走几齿；松手杆子弹回去，止回爪卡着，棘轮不倒退 */
+  .am-ratchet { min-height: 260px; }
+</style>
+<style data-part="gears">
+  /* 齿轮组：三只咬在一起的木齿轮，拨哪一只，另外两只都按齿数比跟着转 */
+  .am-gears { min-height: 260px; }
+</style>
+<style data-part="tongs">
+  /* 伸缩架：交叉的木条用铜铆钉串起来，拉住头上往外拽就一节节伸开 */
+  .am-tongs { min-height: 240px; }
+</style>
+<style data-part="screw">
+  /* 木螺杆：拧一圈只走一个螺距，钳口慢慢合拢；手柄横穿在杆头里，转到竖起来就自己滑到下头 */
+  .am-screw { min-height: 260px; }
+</style>
+<style data-part="slider">
+  /* 曲柄滑块：摇柄转圈，连杆把滑块在两条导轨之间推来拉去 */
+  .am-slider { min-height: 260px; }
+</style>
+</head>
+<body>
+
+<a class="folio" href="../../index.html" title="回到目录">一千零一页 · 085</a>
+
+<header class="hero-head">
+  <h1>机关木偶</h1>
+</header>
+
+<div class="stage" id="stage">
+  <div class="am" id="hero" role="img" aria-label="一只敞开底座的木头机关玩偶：右边摇手柄，里面的凸轮把顶杆顶起，台面上的木偶抡起斧子劈木头，后面一只小鸡跟着低头啄米；前面地上摆着三片可以换上去的凸轮"><canvas></canvas></div>
+</div>
+
+<main class="lib" aria-labelledby="lib-h">
+  <div class="lib-head"><h2 id="lib-h">元素库</h2></div>
+  <div class="grid">
+    <section class="spec" id="cambank" data-part="cambank">
+      <header><h3>凸轮排</h3><span>Cam Bank</span></header>
+      <div class="demo">
+        <div class="am am-cambank" role="img" aria-label="一根轴上三片错开的凸轮，顶着三根顶杆，杆头三颗木珠一前一后地上下跳；摇右边的小手柄，点木珠换它下面的凸轮"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="geneva" data-part="geneva">
+      <header><h3>槽轮</h3><span>Geneva Drive</span></header>
+      <div class="demo">
+        <div class="am am-geneva" role="img" aria-label="胡桃木板上一对槽轮：左边的拨盘带着铜销一直转，铜销拨进右边六槽轮的槽里，槽轮转过一格就被锁住停下；点一下走一格，也能拖着拨盘转"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="ratchet" data-part="ratchet">
+      <header><h3>棘轮</h3><span>Ratchet &amp; Pawl</span></header>
+      <div class="demo">
+        <div class="am am-ratchet" role="img" aria-label="胡桃木板上一只多层板棘轮，上面一只止回爪靠铜簧片压着；右边一根扳杆带着推爪，往下扳棘轮就往前走几齿，松手扳杆弹回去，止回爪咔咔地跳过齿尖，棘轮不倒退"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="gears" data-part="gears">
+      <header><h3>齿轮组</h3><span>Gear Train</span></header>
+      <div class="demo">
+        <div class="am am-gears" role="img" aria-label="胡桃木板上三只咬在一起的木齿轮：一只带辐条的大多层板齿轮、一只枫木小齿轮、一只樱桃木齿轮；拨哪一只，另外两只都按齿数比跟着转"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="tongs" data-part="tongs">
+      <header><h3>伸缩架</h3><span>Lazy Tongs</span></header>
+      <div class="demo">
+        <div class="am am-tongs" role="img" aria-label="胡桃木板上一副伸缩架：枫木和樱桃木的木条两两交叉，用铜铆钉串成一串，左头两颗销在竖槽里滑；拖住右头的把手往外拉就一节节伸开，往回推就收拢"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="screw" data-part="screw">
+      <header><h3>木螺杆</h3><span>Wooden Screw</span></header>
+      <div class="demo">
+        <div class="am am-screw" role="img" aria-label="一根车出螺纹的榉木螺杆，穿过胡桃木螺母座，顶着樱桃木钳口；杆头横穿一根手柄，拧一圈钳口只走七毫米，手柄转到竖起来会顺着孔滑到下头"><canvas></canvas></div>
+      </div>
+    </section>
+    <section class="spec" id="slider" data-part="slider">
+      <header><h3>曲柄滑块</h3><span>Crank &amp; Slider</span></header>
+      <div class="demo">
+        <div class="am am-slider" role="img" aria-label="平放在胡桃木底板上的曲柄滑块：樱桃木圆盘上立着一个摇柄，榉木连杆把白蜡木滑块在两条导轨之间推来拉去；捏住摇柄转圈，转快转慢、倒着转都行"><canvas></canvas></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="end"><a href="../../index.html">← 一千零一页</a><span>085 · 机关木偶</span></footer>
+
+<script>
+  // 每一格右上角两个按钮：复制链接（带这一格的定位），复制代码（这一格的 HTML、底子和它自己的样式、脚本）。
+  // HTML 取页面刚加载时的原样，不带脚本后来改过的状态
+  (() => {
+    const ICON_LINK = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9"/><path d="M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9"/></svg>';
+    const ICON_COPY = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V4.1c0-.9-.7-1.6-1.6-1.6H4.1c-.9 0-1.6.7-1.6 1.6v4.8c0 .9.7 1.6 1.6 1.6h1.4"/></svg>';
+    const ICON_OK = '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6"/></svg>';
+    const dedent = s => {
+      const lines = s.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n');
+      const ind = Math.min(...lines.filter(l => l.trim()).map(l => l.match(/^ */)[0].length));
+      return lines.map(l => l.slice(ind)).join('\n');
+    };
+    const pick = (sel, names) => names.flatMap(n => [...document.querySelectorAll(`${sel}[data-part="${n}"]`)]).map(s => dedent(s.textContent)).join('\n\n');
+    const code = (part, raw) => {
+      const css = pick('style', ['core', part]), js = pick('script', ['engine', part]);
+      return `<!-- HTML -->\n${dedent(raw)}\n\n<style>\n${css}\n</style>\n\n<script>\n${js}\n</` + `script>\n`;
+    };
+    // 剪贴板接口要安全上下文；本地打开的文件或者老浏览器上退回到选中一段文字再复制
+    const copy = text => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) throw new Error('复制失败');
+    });
+    document.querySelectorAll('.spec').forEach(sp => {
+      const raw = sp.querySelector('.demo').innerHTML, part = sp.dataset.part;
+      sp.querySelector('header').insertAdjacentHTML('beforeend', `<span class="acts"><button class="cp" type="button" data-copy="link" aria-label="复制这一格的链接" title="复制链接">${ICON_LINK}${ICON_OK}</button><button class="cp" type="button" data-copy="code" aria-label="复制这一格的代码" title="复制代码">${ICON_COPY}${ICON_OK}</button></span>`);
+      sp.querySelectorAll('.cp').forEach(btn => {
+        let tm;
+        btn.addEventListener('click', () => {
+          const text = btn.dataset.copy === 'link' ? `${location.origin === 'null' ? location.href.split('#')[0] : location.origin + location.pathname + location.search}#${sp.id}` : code(part, raw);
+          copy(text).then(() => {
+            btn.classList.add('done');
+            clearTimeout(tm);
+            tm = setTimeout(() => btn.classList.remove('done'), 1400);
+          }, () => {});
+        });
+      });
+    });
+    // 带着 #定位 打开时：前一两秒页面可能还在变，没动过滚动条就再对准一次
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && target.classList.contains('spec')) {
+      let moved = false;
+      const stop = () => { moved = true; };
+      ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, stop, { once: true, passive: true }));
+      const ro = new ResizeObserver(() => { if (!moved) target.scrollIntoView({ block: 'start' }); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  })();
+</script>
+
+<script data-part="engine">
+  // 机关木偶的底子：按真实尺寸（厘米）拼木头零件，WebGL2 逐像素算木纹。
+  // 木纹是“体纹理”：每个零件带一块原木的坐标，年轮、木射线、导管都按这块木头在三维里的位置算，
+  // 所以同一块料的端面、侧面、切口天然对得上。光是一盏窗光（软阴影）加八个方向的天光（各带遮挡）。
+  // 主图自己一块画布；元素库各格共用一块离屏画布，画完贴到自己的 2D 画布上。
+  const AM = (() => {
+    const TAU = Math.PI * 2;
+    const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const wrap = a => a - TAU * Math.floor(a / TAU);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // ---------- 向量、矩阵（列主序） ----------
+    const v3 = {
+      add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+      sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+      mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+      dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      len: a => Math.hypot(a[0], a[1], a[2]),
+      norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+    };
+    const m4 = {
+      id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      mul(a, b) {
+        const o = new Float32Array(16);
+        for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+          o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+        }
+        return o;
+      },
+      of: (...ms) => ms.reduce((a, b) => m4.mul(a, b)),
+      T: (x, y, z) => { const m = m4.id(); m[12] = x; m[13] = y; m[14] = z; return m; },
+      Rx: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+      Ry: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+      Rz: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+      persp(fy, asp, n, f) {
+        const t = 1 / Math.tan(fy / 2), m = new Float32Array(16);
+        m[0] = t / asp; m[5] = t; m[10] = (f + n) / (n - f); m[11] = -1; m[14] = 2 * f * n / (n - f);
+        return m;
+      },
+      ortho(l, r, b, t, n, f) {
+        const m = m4.id();
+        m[0] = 2 / (r - l); m[5] = 2 / (t - b); m[10] = -2 / (f - n);
+        m[12] = -(r + l) / (r - l); m[13] = -(t + b) / (t - b); m[14] = -(f + n) / (f - n);
+        return m;
+      },
+      look(eye, at, up = [0, 1, 0]) {
+        const z = v3.norm(v3.sub(eye, at)), x = v3.norm(v3.cross(up, z)), y = v3.cross(z, x);
+        return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -v3.dot(x, eye), -v3.dot(y, eye), -v3.dot(z, eye), 1]);
+      },
+      pt: (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]],
+      pt4: (m, p) => [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]),
+    };
+    // 绕任意轴转（右手）
+    const rotAxis = (ax, a) => {
+      const [x, y, z] = v3.norm(ax), c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+      return new Float32Array([t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]);
+    };
+    // 种子随机数
+    const rng = seed => () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    // ---------- 网格：位置 + 法线 + 下标 ----------
+    const mk = () => ({ p: [], n: [], i: [] });
+    const merge = (...ms) => {
+      const o = mk();
+      for (const m of ms) { const b = o.p.length / 3; o.p.push(...m.p); o.n.push(...m.n); for (const k of m.i) o.i.push(k + b); }
+      return o;
+    };
+    // 整个网格平移、绕轴转（在零件自己的坐标里摆位置，好让几块料共用一套木纹坐标）
+    const xf = (m, M) => {
+      const o = mk();
+      for (let k = 0; k < m.p.length; k += 3) {
+        const q = m4.pt(M, [m.p[k], m.p[k + 1], m.p[k + 2]]);
+        const n = [M[0] * m.n[k] + M[4] * m.n[k + 1] + M[8] * m.n[k + 2], M[1] * m.n[k] + M[5] * m.n[k + 1] + M[9] * m.n[k + 2], M[2] * m.n[k] + M[6] * m.n[k + 1] + M[10] * m.n[k + 2]];
+        o.p.push(...q); o.n.push(...n);
+      }
+      o.i = m.i.slice();
+      return o;
+    };
+    const quadGrid = (o, nu, nv, f) => { // f(u,v) -> [pos, nrm]
+      const b = o.p.length / 3;
+      for (let v = 0; v <= nv; v++) for (let u = 0; u <= nu; u++) { const [p, n] = f(u, v); o.p.push(...p); o.n.push(...n); }
+      for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) {
+        const a = b + v * (nu + 1) + u, c = a + nu + 1;
+        o.i.push(a, a + 1, c + 1, a, c + 1, c);
+      }
+    };
+    // 圆角方块：边角按半径 r 倒圆，法线连续，所以棱上会有一道细高光
+    const box = (sx, sy, sz, r = .06) => {
+      const h = [sx / 2, sy / 2, sz / 2];
+      r = Math.max(0, Math.min(r, h[0] * .95, h[1] * .95, h[2] * .95));
+      const ts = hh => r > 0 ? [-hh, -hh + r - r * .577, -hh + r - r * .268, -hh + r, hh - r, hh - r + r * .268, hh - r + r * .577, hh] : [-hh, hh];
+      const o = mk();
+      for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
+        const a1 = (ax + 1) % 3, a2 = (ax + 2) % 3, L1 = ts(h[a1]), L2 = ts(h[a2]);
+        quadGrid(o, L1.length - 1, L2.length - 1, (u, v) => {
+          const c = [0, 0, 0]; c[ax] = sg * h[ax]; c[a1] = L1[u]; c[a2] = L2[v];
+          const inn = c.map((x, k) => clamp(x, -(h[k] - r), h[k] - r));
+          const d = v3.sub(c, inn), dl = v3.len(d);
+          if (r > 0 && dl > 1e-9) { const n = v3.mul(d, 1 / dl); return [v3.add(inn, v3.mul(n, r)), n]; }
+          const n = [0, 0, 0]; n[ax] = sg; return [c, n];
+        });
+      }
+      return o;
+    };
+    // 车削件：剖面 [[半径, 高], …] 从下往上，绕 y 轴转一圈；同一个点写两遍就是一道硬棱
+    const lathe = (prof, seg = 48) => {
+      const o = mk(), N = prof.length, nr = [];
+      const segN = (a, b) => { const dr = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dr, dy) || 1; return [dy / l, -dr / l]; };
+      for (let k = 0; k < N; k++) {
+        const pr = prof[k - 1], nx = prof[k + 1], cur = prof[k];
+        const same = (a) => a && Math.abs(a[0] - cur[0]) < 1e-9 && Math.abs(a[1] - cur[1]) < 1e-9;
+        let n;
+        if (!pr || same(pr)) n = nx ? segN(cur, nx) : segN(pr, cur);
+        else if (!nx || same(nx)) n = segN(pr, cur);
+        else { const a = segN(pr, cur), b = segN(cur, nx); n = [a[0] + b[0], a[1] + b[1]]; const l = Math.hypot(n[0], n[1]) || 1; n = [n[0] / l, n[1] / l]; }
+        nr.push(n);
+      }
+      quadGrid(o, seg, N - 1, (u, v) => {
+        const a = u / seg * TAU, c = Math.cos(a), s = Math.sin(a), [r, y] = prof[v], n = nr[v];
+        return [[r * c, y, r * s], [n[0] * c, n[1], n[0] * s]];
+      });
+      return o;
+    };
+    // 平面轮廓（逆时针）挤出成厚 t 的板，侧棱按 rr 倒圆。caps(o2) 返回封面的三角形下标（按轮廓点编号）
+    const earcut = pts => {
+      const n = pts.length, idx = [...Array(n).keys()], tri = [];
+      const area = (a, b, c) => (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[c][0] - pts[a][0]) * (pts[b][1] - pts[a][1]);
+      const inside = (p, a, b, c) => area(a, b, p) > 1e-10 && area(b, c, p) > 1e-10 && area(c, a, p) > 1e-10;
+      let guard = 0;
+      while (idx.length > 3 && guard++ < 10000) {
+        let cut = false;
+        for (let k = 0; k < idx.length; k++) {
+          const a = idx[(k + idx.length - 1) % idx.length], b = idx[k], c = idx[(k + 1) % idx.length];
+          if (area(a, b, c) <= 1e-12) continue;
+          let ok = true;
+          for (const q of idx) if (q !== a && q !== b && q !== c && inside(q, a, b, c)) { ok = false; break; }
+          if (!ok) continue;
+          tri.push(a, b, c); idx.splice(k, 1); cut = true; break;
+        }
+        if (!cut) break;
+      }
+      if (idx.length === 3) tri.push(...idx);
+      return tri;
+    };
+    const prism = (pts, t, rr = .03, opt = {}) => {
+      const n = pts.length, o = mk(), K = rr > 0 ? 3 : 0;
+      // 边法线、点法线（斜接）
+      const en = [];
+      for (let k = 0; k < n; k++) {
+        const a = pts[k], b = pts[(k + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        en.push(l > 1e-9 ? [dy / l, -dx / l] : null);
+      }
+      const prevN = k => { for (let j = 1; j <= n; j++) { const e = en[(k - j + n) % n]; if (e) return e; } return [1, 0]; };
+      const nextN = k => { for (let j = 0; j < n; j++) { const e = en[(k + j) % n]; if (e) return e; } return [1, 0]; };
+      const vn = [], mit = [];
+      for (let k = 0; k < n; k++) {
+        const a = prevN(k), b = nextN(k); let x = a[0] + b[0], y = a[1] + b[1]; const l = Math.hypot(x, y);
+        if (l < 1e-6) { x = b[0]; y = b[1]; } else { x /= l; y /= l; }
+        vn.push([x, y]); mit.push(1 / Math.max(.4, x * b[0] + y * b[1]));
+      }
+      // 侧面：一圈圈往里收的环
+      const rings = [];
+      if (K) {
+        for (let j = 0; j <= K; j++) { const ph = Math.PI / 2 * (1 - j / K); rings.push([-rr * (1 - Math.cos(ph)), t / 2 - rr + rr * Math.sin(ph), Math.cos(ph), Math.sin(ph)]); }
+        for (let j = 0; j <= K; j++) { const ph = -Math.PI / 2 * (j / K); rings.push([-rr * (1 - Math.cos(ph)), -(t / 2 - rr) + rr * Math.sin(ph), Math.cos(ph), Math.sin(ph)]); }
+      } else rings.push([0, t / 2, 1, 0], [0, -t / 2, 1, 0]);
+      // 用硬棱时，每条边单独出法线（例如棘轮的齿面、扇形木柴的劈面）
+      const sharp = !!opt.sharp;
+      const sideB = o.p.length / 3;
+      if (!sharp) {
+        quadGrid(o, n, rings.length - 1, (u, v) => {
+          const k = u % n, [off, z, cr, sz] = rings[v], m = off * mit[k];
+          return [[pts[k][0] + vn[k][0] * m, pts[k][1] + vn[k][1] * m, z], [vn[k][0] * cr, vn[k][1] * cr, sz]];
+        });
+      } else {
+        for (let k = 0; k < n; k++) {
+          const e = en[k]; if (!e) continue;
+          const a = pts[k], b = pts[(k + 1) % n], bb = o.p.length / 3;
+          for (const [x, y] of [a, b]) for (const z of [t / 2, -t / 2]) { o.p.push(x, y, z); o.n.push(e[0], e[1], 0); }
+          o.i.push(bb, bb + 2, bb + 3, bb, bb + 3, bb + 1);
+        }
+      }
+      // 封面：在原轮廓上剖三角形，下标套到往里收过的那圈点上（收过的那圈在很短的边上可能打折，直接剖会失败）
+      let capTri = null;
+      const inset = pts.map((p, k) => K ? [p[0] - vn[k][0] * rr * mit[k], p[1] - vn[k][1] * rr * mit[k]] : p);
+      for (const sg of [1, -1]) {
+        const b = o.p.length / 3;
+        if (opt.capPts) {
+          const cp = opt.capPts(inset);
+          for (const q of cp.pts) { o.p.push(q[0], q[1], sg * t / 2); o.n.push(0, 0, sg); }
+          for (let k = 0; k < cp.tri.length; k += 3) sg > 0 ? o.i.push(b + cp.tri[k], b + cp.tri[k + 1], b + cp.tri[k + 2]) : o.i.push(b + cp.tri[k], b + cp.tri[k + 2], b + cp.tri[k + 1]);
+        } else {
+          for (const q of inset) { o.p.push(q[0], q[1], sg * t / 2); o.n.push(0, 0, sg); }
+          const tri = opt.fan ? inset.flatMap((_, k) => [n, k, (k + 1) % n]) : (capTri || (capTri = earcut(pts)));
+          if (opt.fan) { o.p.push(0, 0, sg * t / 2); o.n.push(0, 0, sg); }
+          for (let k = 0; k < tri.length; k += 3) o.i.push(b + tri[k], b + tri[k + 1], b + tri[k + 2]);
+        }
+      }
+      return o;
+    };
+    // 极坐标轮廓（凸轮、齿轮、槽轮、棘轮都是“从中心看出去每个方向只碰一次边”的形状），中间可以留轴孔
+    const polar = (samples, t, rr = .03, hole = 0, opt = {}) => {
+      const pts = samples.map(([a, r]) => [r * Math.cos(a), r * Math.sin(a)]);
+      const ang = samples.map(s => s[0]);
+      const capPts = hole > 0 ? inset => {
+        const n = inset.length, P = inset.slice(), tri = [];
+        for (let k = 0; k < n; k++) P.push([hole * Math.cos(ang[k]), hole * Math.sin(ang[k])]);
+        for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; tri.push(k, k2, n + k2, k, n + k2, n + k); }
+        return { pts: P, tri };
+      } : null;
+      const m = prism(pts, t, rr, { fan: !hole, capPts, sharp: opt.sharp });
+      if (hole > 0) {
+        const hw = lathe([[hole, -t / 2], [hole, t / 2]], 32);
+        for (let k = 0; k < hw.n.length; k++) hw.n[k] = -hw.n[k];
+        return merge(m, xf(hw, m4.Rx(Math.PI / 2)));
+      }
+      return m;
+    };
+    // 两点之间的圆棒（两头圆），沿局部 y
+    const rod = (len, r, seg = 20) => lathe([[0, -r], [r * .7, -r * .7], [r, 0], [r, len], [r * .7, len + r * .7], [0, len + r]], seg);
+    const disk = (r, t, rr = .03, seg = 64) => lathe([[0, -t / 2], [r - rr, -t / 2], [r - rr * .3, -t / 2 + rr * .3], [r, -t / 2 + rr], [r, t / 2 - rr], [r - rr * .3, t / 2 - rr * .3], [r - rr, t / 2], [0, t / 2]], seg);
+    const sphere = (r, seg = 32) => lathe([...Array(17)].map((_, k) => { const a = -Math.PI / 2 + Math.PI * k / 16; return [r * Math.cos(a), r * Math.sin(a)]; }), seg);
+    // 背景：一张往上弯的无缝纸
+    const sweep = (w, front, back, hgt, R) => {
+      const prof = [];
+      prof.push([front, 0, 0, 1, 0]);
+      for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI / 2; prof.push([-back + R - R * Math.sin(a), R - R * Math.cos(a), Math.sin(a), Math.cos(a)]); }
+      prof.push([-back, hgt, 1, 0]);
+      const o = mk();
+      quadGrid(o, 1, prof.length - 1, (u, v) => { const [z, y, nz, ny] = prof[v]; return [[(u - .5) * w, y, z], [0, ny, nz]]; });
+      return o;
+    };
+
+    // 多层板的木纹坐标：板面在局部 xy，厚度沿局部 z
+    const plyW = (dx = 0, dz = 0) => new Float32Array([1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, dx, .3, dz, 1]);
+    const dowel = (len, r, ch = .035, seg = 28) => lathe([[0, 0], [r - ch, 0], [r - ch, 0], [r - ch * .29, ch * .29], [r, ch], [r, len - ch], [r - ch * .29, len - ch * .29], [r - ch, len], [r - ch, len], [0, len]], seg);
+    const ring = (ro, ri, h) => lathe([[ri, 0], [ro, 0], [ro, 0], [ro, h], [ro, h], [ri, h], [ri, h], [ri, 0]], 36);
+    const stadium = (x0, y0, x1, y1, r0, r1, n = 18) => {
+      const a = Math.atan2(y1 - y0, x1 - x0), pts = [];
+      for (let k = 0; k <= n; k++) { const t = a - Math.PI / 2 - Math.PI * k / n; pts.push([x0 + r0 * Math.cos(t), y0 + r0 * Math.sin(t)]); }
+      for (let k = 0; k <= n; k++) { const t = a + Math.PI / 2 - Math.PI * k / n; pts.push([x1 + r1 * Math.cos(t), y1 + r1 * Math.sin(t)]); }
+      return pts.reverse();
+    };
+
+
+    // ---------- 木料和别的材质 ----------
+    const lin = hex => { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map(c => Math.pow(c / 255, 2.2)); };
+    // p0: 年轮间距 cm, 晚材占比, 扭曲幅度, 扭曲频率
+    // p1: 木射线, 导管（环孔材）, 干裂, 顺纹细丝
+    // p2: 粗糙度, 端面变暗, 大块色差, 多层板单层厚
+    // p3: 射线切向间距, 射线高, 射线宽, 射线颜色系数
+    const SPECIES = {
+      cherry: { c0: '#c27c4f', c1: '#a8633b', p0: [.17, .22, .34, .3], p1: [.25, 0, 0, 1], p2: [.4, 1, .17, 0], p3: [.09, .07, .1, .8] },
+      walnut: { c0: '#6f4a31', c1: '#3f281a', p0: [.26, .4, .38, .28], p1: [.1, .25, 0, 1.2], p2: [.44, .9, .14, 0], p3: [.1, .06, .08, .7] },
+      beech: { c0: '#d8a576', c1: '#c49063', p0: [.24, .24, .26, .3], p1: [.9, 0, 0, .8], p2: [.44, 1, .1, 0], p3: [.11, .16, .13, .7] },
+      birch: { c0: '#e7d0a6', c1: '#dbbf94', p0: [.2, .28, .5, .22], p1: [.12, 0, 0, .7], p2: [.5, .9, .07, 0], p3: [.08, .05, .08, .8] },
+      ply: { c0: '#e9d2aa', c1: '#dcc199', p0: [.22, .3, .9, .18], p1: [.08, 0, 0, .7], p2: [.5, .8, .08, .16], p3: [.08, .05, .08, .8] },
+      ash: { c0: '#e4cda4', c1: '#bfa074', p0: [.32, .42, .3, .26], p1: [.15, .8, 0, 1], p2: [.48, 1, .07, 0], p3: [.1, .07, .08, .75] },
+      lime: { c0: '#ecdabb', c1: '#e0c9a3', p0: [.3, .3, .25, .25], p1: [.05, 0, 0, .5], p2: [.55, .8, .05, 0], p3: [.1, .05, .06, .85] },
+      box: { c0: '#e6c675', c1: '#d6b05c', p0: [.12, .3, .2, .3], p1: [.05, 0, 0, .4], p2: [.36, .8, .06, 0], p3: [.1, .05, .06, .85] },
+      maple: { c0: '#efe2c7', c1: '#e3d0ad', p0: [.22, .3, .25, .3], p1: [.2, 0, 0, .5], p2: [.4, .9, .05, 0], p3: [.09, .05, .07, .82] },
+      padauk: { c0: '#c0482c', c1: '#8f2b18', p0: [.3, .35, .3, .3], p1: [.1, .3, 0, 1], p2: [.4, .9, .1, 0], p3: [.1, .06, .08, .75] },
+      ebony: { c0: '#2c2420', c1: '#1b1513', p0: [.2, .4, .3, .3], p1: [0, 0, 0, .6], p2: [.32, .5, .12, 0], p3: [.1, .05, .05, .8] },
+      oak: { c0: '#c09a66', c1: '#8f6c42', p0: [.3, .45, .3, .3], p1: [1, .9, 1, 1], p2: [.62, 1.1, .1, 0], p3: [.24, .3, .16, .9] },
+      log: { c0: '#ecd8b0', c1: '#c7a473', p0: [.15, .3, .22, .3], p1: [.15, 0, .8, .8], p2: [.56, 1.1, .06, 0], p3: [.08, .05, .08, .8], p4: [.09, 80, .5, 0] },
+    };
+    const mat = {
+      wood: (sp, tw = {}) => { const s = { ...SPECIES[sp], ...tw }; return { kind: 0, c0: lin(s.c0), c1: lin(s.c1), p0: s.p0, p1: s.p1, p2: s.p2, p3: s.p3, p4: s.p4 || [0, 0, 0, 0] }; },
+      metal: (which = 'brass', tw = {}) => {
+        const m = { brass: ['#e3bd73', '#c59a52', .3], steel: ['#cdd0d2', '#9a9ea2', .32], dark: ['#4a4844', '#2e2c29', .55] }[which];
+        return { kind: 1, c0: lin(m[0]), c1: lin(m[1]), p0: [m[2], tw.polish ?? -99, tw.polishW ?? .2, 0], p1: [0, 0, 0, 0], p2: [0, 0, 0, 0], p3: [0, 0, 0, 0] };
+      },
+      paper: hex => ({ kind: 2, c0: lin(hex), c1: lin(hex), p0: [0, 0, 0, 0], p1: [0, 0, 0, 0], p2: [.92, 0, 0, 0], p3: [0, 0, 0, 0] }),
+      // 树皮：oak 是粗糙带竖沟的老树皮，birch 是带横向皮孔的白桦皮，inner 是白桦皮底下的橙褐色内皮；axis 是树干方向（局部 y 或 z）
+      bark: (which = 'oak', axis = 'y') => {
+        const z = axis === 'z' ? 1 : 0;
+        if (which === 'oak') return { kind: 3, c0: lin('#8e8172'), c1: lin('#33271e'), p0: [0, z, 0, 0], p1: [0, 0, 0, 0], p2: [.9, 0, 0, 0], p3: [0, 0, 0, 0] };
+        if (which === 'inner') return { kind: 3, c0: lin('#c8946a'), c1: lin('#93583a'), p0: [2, z, 0, 0], p1: [0, 0, 0, 0], p2: [.55, 0, 0, 0], p3: [0, 0, 0, 0] };
+        return { kind: 3, c0: lin('#ece8e0'), c1: lin('#26211d'), p0: [1, z, 0, 0], p1: [0, 0, 0, 0], p2: [.62, 0, 0, 0], p3: [0, 0, 0, 0] };
+      },
+    };
+    // 木纹坐标：把零件局部坐标里的 axis 轴（'x' 'y' 'z'）当顺纹方向，髓心挪到 pith=[a,b]（另外两个轴上的偏移，厘米），
+    // spin 绕顺纹转、slide 沿顺纹挪，让同一种木头的两块料看着不像一块
+    const grain = (axis = 'x', pith = [0, -12], spin = 0, slide = 0, tilt = .05) => {
+      // 先把 axis 转到木纹 z
+      const base = axis === 'x' ? m4.Ry(-Math.PI / 2) : axis === 'y' ? m4.Rx(Math.PI / 2) : m4.id();
+      return m4.of(m4.T(pith[0], pith[1], slide), m4.Rx(tilt), m4.Ry(tilt * .6), m4.Rz(spin), base);
+    };
+    // 把另一块料的木纹坐标搬过来：零件 B 的局部坐标 -> 世界 -> 零件 A 的局部 -> A 的木纹
+    const invRigid = M => {
+      const o = m4.id();
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[c * 4 + r] = M[r * 4 + c];
+      for (let r = 0; r < 3; r++) o[12 + r] = -(o[r] * M[12] + o[4 + r] * M[13] + o[8 + r] * M[14]);
+      return o;
+    };
+
+    // ---------- 着色器 ----------
+    const VS = `#version 300 es
+    layout(location=0) in vec3 aP; layout(location=1) in vec3 aN;
+    uniform mat4 uVP, uM;
+    out vec3 vW, vN, vL, vLN;
+    void main() { vec4 w = uM * vec4(aP, 1.); vW = w.xyz; vN = mat3(uM) * aN; vL = aP; vLN = aN; gl_Position = uVP * w; }`;
+    const VSD = `#version 300 es
+    layout(location=0) in vec3 aP; uniform mat4 uVP, uM;
+    void main() { gl_Position = uVP * uM * vec4(aP, 1.); }`;
+    const FSD = `#version 300 es
+    precision mediump float; out vec4 o; void main() { o = vec4(1.); }`;
+    const FS = `#version 300 es
+    precision highp float; precision highp int; precision highp sampler2DShadow;
+    in vec3 vW, vN, vL, vLN;
+    uniform int uKind;
+    uniform vec3 uC0, uC1;
+    uniform vec4 uP0, uP1, uP2, uP3, uP4;
+    uniform mat4 uW;
+    uniform vec3 uEye, uKeyDir, uKeyCol, uBounce, uSkyAvg;
+    uniform mat4 uKeyVP;
+    uniform vec4 uKeyPar, uKeyPar2;
+    uniform sampler2D uKeyRaw;
+    uniform sampler2DShadow uKeySh, uSkySh;
+    uniform mat4 uSkyVP[8];
+    uniform vec3 uSkyDir[8], uSkyCol[8];
+    uniform vec2 uSkyPar;
+    uniform vec4 uBlob[8], uBlobH[8];
+    uniform int uNB;
+    uniform float uExpo;
+    out vec4 oC;
+
+    uint ih(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
+    uint ih3(ivec3 c) { uvec3 u = uvec3(c + 65536); return ih(u.x * 73856093U ^ u.y * 19349663U ^ u.z * 83492791U); }
+    float h13(ivec3 c) { return float(ih3(c) & 0xffffffU) / 16777215.; }
+    vec3 gr(ivec3 c) { uint h = ih3(c); return vec3(float(h & 1023U), float((h >> 10) & 1023U), float((h >> 20) & 1023U)) / 511.5 - 1.; }
+    float gn(vec3 p) {
+      ivec3 i = ivec3(floor(p)); vec3 f = fract(p);
+      vec3 u = f * f * f * (f * (f * 6. - 15.) + 10.);
+      float a = dot(gr(i), f), b = dot(gr(i + ivec3(1,0,0)), f - vec3(1,0,0));
+      float c = dot(gr(i + ivec3(0,1,0)), f - vec3(0,1,0)), d = dot(gr(i + ivec3(1,1,0)), f - vec3(1,1,0));
+      float e = dot(gr(i + ivec3(0,0,1)), f - vec3(0,0,1)), g = dot(gr(i + ivec3(1,0,1)), f - vec3(1,0,1));
+      float h = dot(gr(i + ivec3(0,1,1)), f - vec3(0,1,1)), k = dot(gr(i + ivec3(1,1,1)), f - vec3(1,1,1));
+      return mix(mix(mix(a, b, u.x), mix(c, d, u.x), u.y), mix(mix(e, g, u.x), mix(h, k, u.x), u.y), u.z) * 1.4;
+    }
+    float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
+
+    // 木头：q 是木纹坐标（厘米，z 顺纹），nw 是木纹坐标里的法线
+    vec3 wood(vec3 q, vec3 nw, out float rough, out float hgt) {
+      float fw = max(length(fwidth(q)), 1e-4);
+      float glue = 0.;
+      if (uP2.w > 0.) {
+        // 多层板：一层层旋切单板，相邻两层纹理转 90 度，层间一道胶线
+        float t = q.y / uP2.w, li = floor(t), ft = fract(t);
+        float dd = min(ft, 1. - ft) * uP2.w;
+        glue = (1. - smoothstep(.004, .011, dd)) * (1. - smoothstep(.006, .02, fw));
+        glue = mix(glue, .1, smoothstep(.006, .02, fw));
+        vec3 qq = mod(li, 2.) < .5 ? q : vec3(q.z, q.y, q.x);
+        qq.xz += vec2(13.1, 7.7) * li;
+        q = vec3(qq.x, ft * uP2.w + 9., qq.z);
+      }
+      vec3 dq = q * vec3(uP0.w, uP0.w, uP0.w * .12);
+      vec2 rq = q.xy + vec2(gn(dq), gn(dq + vec3(31.4, 7.1, 3.3))) * uP0.z + vec2(gn(dq * 4.1 + 5.), gn(dq * 4.1 + 9.)) * uP0.z * .18;
+      float r = length(rq);
+      float rp = r / uP0.x + gn(vec3(r * .45, q.z * .04, 2.)) * .9;
+      float fr = fract(rp), lw = uP0.y;
+      float late = smoothstep(1. - lw, 1. - lw * .2, fr) * (1. - smoothstep(.95, 1., fr)) * (.75 + .25 * gn(vec3(r * 3., q.z * .2, 7.)));
+      float ra = clamp(fwidth(rp) * 1.6 - .25, 0., 1.);
+      late = mix(late, lw * .58, ra);
+      float f1 = gn(vec3(rq * 6., q.z * .3)) * (1. - smoothstep(.04, .16, fw));
+      float f2 = gn(vec3(rq * 24., q.z * 1.1)) * (1. - smoothstep(.01, .045, fw));
+      float ray = 0.;
+      if (uP1.x > 0.) {
+        float ang = atan(rq.y, rq.x);
+        vec3 rc = vec3(ang * r / uP3.x, q.z / uP3.y, r / .7);
+        ivec3 ci = ivec3(floor(rc)); vec3 cf = fract(rc);
+        float o = .2 + .6 * h13(ci), w = uP3.z * (.5 + h13(ci + ivec3(7)));
+        float lens = max(0., 1. - pow(abs(cf.y - .5) * 2., 2.));
+        float rw = w * lens * .5;
+        float px = max(fwidth(rc.x), 1e-4);
+        ray = clamp((rw - abs(cf.x - o)) / px + .5, 0., 1.);
+        ray = mix(ray, rw * 1.6, clamp(px * 3. - .6, 0., 1.)) * step(.3, h13(ci + ivec3(3)));
+      }
+      float pore = 0.;
+      if (uP1.y > 0.) {
+        float ew = 1. - smoothstep(.12, .3, fr);
+        pore = ew * smoothstep(.15, .55, gn(vec3(rq * 34., q.z * .5))) * (1. - smoothstep(.006, .03, fw));
+        pore += ew * .25 * smoothstep(.006, .03, fw);
+      }
+      vec3 col = mix(uC0, uC1, late);
+      col *= 1. + uP2.z * (gn(q * vec3(.3, .3, .05) + 17.) * 1.2 + gn(q * vec3(1.1, 1.1, .12) + 41.) * .5);
+      col *= 1. + uP1.w * (f1 * .12 + f2 * .09);
+      col = mix(col, uC1 * uP3.w, clamp(ray * uP1.x, 0., 1.));
+      col *= 1. - pore * uP1.y * .5;
+      float e = abs(nw.z);
+      float endg = smoothstep(.6, .92, e) * uP2.y;
+      col = mix(col, col * vec3(.8, .75, .7) * (1. - late * .22), clamp(endg, 0., 1.));
+      // 原木端面的干裂：从髓心往外几道细缝
+      if (uP1.z > 0. && endg > .3) {
+        float a = atan(rq.y, rq.x), crack = 0.;
+        for (int k = 0; k < 4; k++) {
+          float ca = h13(ivec3(k, 11, int(floor(uP2.z * 100.)))) * 6.2832;
+          float L = .5 + .45 * h13(ivec3(k, 5, 2));
+          float da = abs(sin(a - ca)) * r;
+          float w = .006 + .02 * r;
+          crack = max(crack, (1. - smoothstep(w * .3, w, da)) * step(0., cos(a - ca)) * (1. - smoothstep(L * .7, L, r / 1.3)) * smoothstep(.05, .15, r));
+        }
+        col *= 1. - crack * .8 * uP1.z;
+      }
+      col *= 1. - glue * .55;
+      // 心材（髓心附近颜色深一圈，边上不齐）和端面的锯痕
+      if (uP4.z > 0.) col *= mix(vec3(.8, .64, .5), vec3(1.), smoothstep(uP4.z * .7, uP4.z * 1.05, r + gn(vec3(q.xy * 1.4, q.z * .1 + 5.)) * .1));
+      float saw = 0.;
+      if (uP4.x > 0.) {
+        saw = sin(q.x * uP4.y + gn(vec3(q.xy * 1.2, 3.)) * 2.2) * (.6 + .4 * gn(vec3(q.xy * 2.5, 8.)));
+        saw *= smoothstep(.55, .9, e) * (1. - smoothstep(.012, .045, fw));
+        col *= 1. + uP4.x * saw;
+      }
+      rough = mix(uP2.x - late * .07, .8, clamp(endg, 0., 1.));
+      hgt = -pore * .6 - endg * f2 * .3 - glue * .5 + f1 * .15 + saw * .5;
+      return max(col, vec3(0.));
+    }
+    // 树皮。p 是零件局部坐标，树干方向换到 y；s 是绕一圈的弧长（接缝放在背面）
+    vec3 bark(vec3 p0, out float rough, out float hgt) {
+      vec3 p = uP0.y > .5 ? vec3(p0.x, p0.z, p0.y) : p0;
+      float fw = max(length(fwidth(p)), 1e-4);
+      float R = max(length(p.xz), .05), s = atan(-p.x, p.z) * R;
+      if (uP0.x < .5) {
+        // 老树皮：竖着的深沟把皮分成一条条厚片，厚片上再有横裂和地衣
+        vec3 q = vec3(p.x * 1.9, p.z * 1.9, p.y * .42);
+        float n1 = gn(q) + .45 * gn(q * 2.3 + 3.1);
+        float fis = 1. - smoothstep(.02, .3, abs(n1));
+        float hc = smoothstep(.5, .66, gn(vec3(p.x * 2.4, p.z * 2.4, p.y * 1.9) + 7.)) * (1. - fis);
+        float tex = gn(p * 9.) * .5 + gn(p * 23.) * .25 * (1. - smoothstep(.01, .04, fw));
+        hgt = (1. - fis) * (1. - hc * .7) + tex * .25;
+        vec3 col = mix(uC1, uC0, clamp(hgt * 1.05, 0., 1.));
+        col *= .82 + .3 * gn(vec3(p.x * 3., p.z * 3., p.y * .8) + 2.);
+        col = mix(col, vec3(.4, .42, .34), smoothstep(.45, .75, gn(p * .8 + 13.)) * (1. - fis) * .5);
+        rough = uP2.x;
+        return col;
+      }
+      if (uP0.x < 1.5) {
+        // 白桦皮：灰白底，横着一道道深色皮孔，几处黑疤，有的地方外皮剥掉露出橙粉色
+        // 底色不是纯白：一道道横向的灰、米黄
+        vec3 col = uC0 * (.9 + .07 * gn(vec3(s * .35, p.y * 5., 5.)) + .05 * gn(p * 4.) - .06 * smoothstep(.3, .8, gn(vec3(s * .2, p.y * 2.2, 9.))));
+        col = mix(col, col * vec3(.93, .9, .84), smoothstep(.2, .7, gn(vec3(s * .6, p.y * 1.4, 31.))));
+        float lent = 0.;
+        vec2 cs = vec2(s / .7, p.y / .14);
+        vec2 ci = floor(cs);
+        for (int k = -1; k <= 1; k++) {
+          ivec3 id = ivec3(int(ci.x) + k, int(ci.y), 3);
+          float dens = .22 + .3 * smoothstep(-.4, .6, gn(vec3(ci.x * .15, ci.y * .3, 17.)));
+          if (h13(id) > dens) continue;
+          vec2 c = vec2(ci.x + float(k) + .2 + .6 * h13(id + ivec3(1, 0, 0)), ci.y + .25 + .5 * h13(id + ivec3(0, 1, 0)));
+          float hl = h13(id + ivec3(0, 0, 1));
+          float L = .05 + .26 * hl * hl, t = .01 + .022 * h13(id + ivec3(2, 2, 0));
+          vec2 d = vec2((cs.x - c.x) * .7, (cs.y - c.y) * .14);
+          d.y += sin(d.x * 9. + float(id.x)) * .008;
+          float dd = length(vec2(max(abs(d.x) - L, 0.), d.y));
+          lent = max(lent, 1. - smoothstep(t * .55, t + fw * .7, dd));
+        }
+        float eye = smoothstep(.66, .82, gn(vec3(s * .5, p.y * 1.7, 11.)) + .15 * gn(p * 6.));
+        float pn = gn(vec3(s * 1.1, p.y * 3.6, 21.));
+        float peel = smoothstep(.6, .7, pn);
+        float pe = smoothstep(.54, .6, pn) - peel;
+        vec3 inner = mix(vec3(.6, .36, .22), vec3(.74, .5, .34), .5 + .5 * gn(vec3(s * 3., p.y * 14., 4.)));
+        col = mix(col, uC1 * (1. + .35 * gn(p * 11.)), max(lent * .85, eye * .8));
+        col = mix(col, inner, peel);
+        col *= 1. + pe * .18;
+        hgt = -lent * .8 - eye * .2 + pe * .9 - peel * .3;
+        rough = mix(uP2.x, .5, peel);
+        return col;
+      }
+      // 内皮：橙褐色，顺着树干一丝丝的纤维
+      float fib = gn(vec3(s * 9., p.y * .8, 2.)) * .5 + gn(vec3(s * 26., p.y * 2., 7.)) * .3 * (1. - smoothstep(.01, .04, fw));
+      hgt = fib;
+      rough = uP2.x;
+      return mix(uC1, uC0, .55 + .45 * fib);
+    }
+    vec3 bumpN(vec3 n, float h, float k) {
+      vec3 dx = dFdx(vW), dy = dFdy(vW);
+      float hx = dFdx(h) * k, hy = dFdy(h) * k;
+      vec3 r1 = cross(dy, n), r2 = cross(n, dx);
+      float det = dot(dx, r1);
+      vec3 g = sign(det) * (hx * r1 + hy * r2);
+      vec3 nn = abs(det) * n - g;
+      return length(nn) > 1e-8 ? normalize(nn) : n;
+    }
+    const vec2 PD[16] = vec2[](vec2(-.942, -.399), vec2(.946, -.769), vec2(-.094, -.929), vec2(.345, .294), vec2(-.916, .458), vec2(-.815, -.879), vec2(-.383, .277), vec2(.975, .756), vec2(.443, -.975), vec2(.537, -.474), vec2(-.265, -.419), vec2(.792, .191), vec2(-.242, .997), vec2(-.814, .914), vec2(.2, .786), vec2(.144, -.141));
+    float keySh(vec3 p, vec3 n) {
+      float ndl = dot(n, uKeyDir);
+      vec3 pp = p + n * uKeyPar.y * (1.4 - abs(ndl));
+      vec3 s = (uKeyVP * vec4(pp, 1.)).xyz * .5 + .5;
+      if (s.x < 0. || s.x > 1. || s.y < 0. || s.y > 1. || s.z > 1.) return 1.;
+      float an = ign(gl_FragCoord.xy) * 6.2832; float c = cos(an), si = sin(an);
+      mat2 R = mat2(c, si, -si, c);
+      // 先找挡光的东西离多远：离得越远影子边越虚（窗光有大小）
+      float bs = 0., bn = 0.;
+      for (int i = 0; i < 16; i += 2) { float d = texture(uKeyRaw, s.xy + R * PD[i] * uKeyPar2.x).r; if (d < s.z - .0015) { bs += d; bn += 1.; } }
+      if (bn < .5) return 1.;
+      float pen = (s.z - bs / bn) * uKeyPar2.z * uKeyPar2.y;
+      float rad = clamp(pen * uKeyPar2.w, uKeyPar.x, uKeyPar2.x);
+      float sum = 0.;
+      for (int i = 0; i < 16; i++) sum += texture(uKeySh, vec3(s.xy + R * PD[i] * rad, s.z - .0006));
+      return sum / 16.;
+    }
+    float skyVis(int i, vec3 p, vec3 n) {
+      vec3 s = (uSkyVP[i] * vec4(p + n * uSkyPar.x, 1.)).xyz * .5 + .5;
+      if (s.x <= 0. || s.x >= 1. || s.y <= 0. || s.y >= 1. || s.z >= 1.) return 1.;
+      vec2 base = (vec2(float(i % 4), float(i / 4)) + clamp(s.xy, .004, .996)) * vec2(.25, .5);
+      vec2 tx = vec2(1. / 2048., 1. / 1024.) * uSkyPar.y;
+      float z = s.z - .0015;
+      return .25 * (texture(uSkySh, vec3(base + vec2(-tx.x, -tx.y), z)) + texture(uSkySh, vec3(base + vec2(tx.x, -tx.y), z))
+                  + texture(uSkySh, vec3(base + vec2(-tx.x, tx.y), z)) + texture(uSkySh, vec3(base + vec2(tx.x, tx.y), z)));
+    }
+    // 纸面上的接触阴影：按几块“底面”（圆角矩形）离得多近、东西多高来算，边缘一直是软的
+    float floorAO(vec3 p) {
+      float vis = 1.;
+      for (int i = 0; i < 8; i++) {
+        if (i >= uNB) break;
+        vec2 q = abs(p.xz - uBlob[i].xy) - uBlob[i].zw + uBlobH[i].x;
+        float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - uBlobH[i].x;
+        float H = uBlobH[i].y;
+        float o = uBlobH[i].z * exp(-max(d, 0.) / (H * .32 + .25)) * exp(-max(p.y, 0.) / (H * .8 + .5));
+        o *= mix(1., .55, smoothstep(0., H * 2.5, d));
+        vis *= 1. - clamp(o, 0., .95);
+      }
+      return vis;
+    }
+    float Dggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.; return a2 / (3.14159 * d * d); }
+    float Vsm(float nl, float nv, float a) { float k = a * .5; return .25 / ((nl * (1. - k) + k) * (nv * (1. - k) + k)); }
+    vec3 env(vec3 d, float rough) {
+      vec3 sky = mix(uBounce * 1.3, uSkyAvg * 1.15, smoothstep(-.35, .55, d.y));
+      float c = dot(d, uKeyDir), w = mix(.012, .5, rough);
+      float bx = smoothstep(.93 - w, .93 + w * .25, c);
+      return sky + uKeyCol * bx * mix(1.2, .25, rough);
+    }
+    vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+    void main() {
+      vec3 N0 = normalize(vN), N = N0;
+      vec3 V = normalize(uEye - vW);
+      vec3 alb = vec3(.5); float rough = .5, metal = 0., hgt = 0., bk = 0.;
+      vec3 f0 = vec3(.04);
+      if (uKind == 0) {
+        vec3 q = (uW * vec4(vL, 1.)).xyz;
+        vec3 nw = normalize(mat3(uW) * vLN);
+        alb = wood(q, nw, rough, hgt); bk = .0025;
+      } else if (uKind == 1) {
+        float pol = smoothstep(uP0.y - uP0.z * .5, uP0.y + uP0.z * .5, -vL.y);
+        float tar = gn(vL * 7.);
+        if (uP0.y > -50.) {
+          // 锻打的斧头：发黑的锻皮，刃口磨亮
+          alb = mix(vec3(.05, .048, .045) * (1. + .3 * tar), vec3(0.), pol);
+          f0 = mix(vec3(.06), uC0, pol);
+          metal = pol; rough = mix(.62 + .1 * tar, .16, pol);
+        } else { alb = vec3(0.); f0 = mix(uC1, uC0, .6 + .4 * tar); metal = 1.; rough = uP0.x + .08 * tar; }
+      } else if (uKind == 2) {
+        alb = uC0 * (1. + .025 * gn(vW * vec3(1.3, 1.3, 1.3)) + .012 * gn(vW * 9.));
+        rough = .95; f0 = vec3(.02);
+      } else if (uKind == 3) {
+        alb = bark(vL, rough, hgt); bk = uP0.x < .5 ? .12 : uP0.x < 1.5 ? .012 : .006;
+      }
+      if (bk > 0.) N = bumpN(N, hgt, bk);
+      float nl = max(dot(N, uKeyDir), 0.), nv = max(dot(N, V), 1e-3);
+      vec3 Hh = normalize(uKeyDir + V);
+      float nh = max(dot(N, Hh), 0.), vh = max(dot(V, Hh), 0.);
+      float a = max(rough * rough, .003);
+      vec3 F = f0 + (1. - f0) * pow(1. - vh, 5.);
+      vec3 spec = F * Dggx(nh, a) * Vsm(nl, nv, a);
+      vec3 kd = (1. - F) * (1. - metal);
+      float sh = keySh(vW, N0);
+      vec2 ln = (uKeyVP * vec4(vW, 1.)).xy;
+      float spot = mix(uKeyPar.w, 1., smoothstep(uKeyPar.z, uKeyPar.z * .3, length(ln)));
+      vec3 col = (kd * alb / 3.14159 + spec) * uKeyCol * nl * sh * spot;
+      vec3 amb = vec3(0.); float vis = 0.;
+      float fao = uKind == 2 ? floorAO(vW) : 1.;
+      for (int i = 0; i < 8; i++) {
+        float s = uKind == 2 ? fao : skyVis(i, vW, N0);
+        amb += uSkyCol[i] * (.3 + .7 * max(dot(N, uSkyDir[i]), 0.)) * s;
+        vis += s;
+      }
+      vis /= 8.;
+      amb += uBounce * (.55 - .45 * N.y) * (.35 + .65 * vis);
+      col += kd * alb * amb;
+      vec3 R = reflect(-V, N);
+      vec3 Fe = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - nv, 5.);
+      col += Fe * env(R, rough) * mix(.2, 1., vis * vis) * (metal > .5 ? 1. : .55) * mix(1., sh * spot, .5);
+      col = aces(col * uExpo);
+      col = pow(col, vec3(1. / 2.2)) + (ign(gl_FragCoord.xy + 17.) - .5) / 255.;
+      oC = vec4(col, 1.);
+    }`;
+
+    // 天光：八个方向，高的四个、低的四个
+    const SKY = [[45, 64], [135, 64], [225, 64], [315, 64], [0, 30], [90, 30], [180, 30], [270, 30]].map(([az, el]) => {
+      const a = az * Math.PI / 180, e = el * Math.PI / 180;
+      return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
+    });
+
+    // ---------- 一个 GL 环境（主图自己一个，元素库共用一个） ----------
+    const makeCtx = canvas => {
+      const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: !canvas.isConnected, powerPreference: 'high-performance' });
+      if (!gl) return null;
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+      const prog = (v, f) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p)); return p; };
+      const P = prog(VS, FS), D = prog(VSD, FSD);
+      const locs = new Map();
+      const U = (p, n) => { const k = p === P ? 'm' + n : 'd' + n; if (!locs.has(k)) locs.set(k, gl.getUniformLocation(p, n)); return locs.get(k); };
+      const depthTex = (w, h) => {
+        const t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+        const fb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+        gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { t, fb };
+      };
+      const key = depthTex(2048, 2048), sky = depthTex(2048, 1024);
+      // 同一张深度图再挂一个不比较的取样器，用来找挡光物的深度
+      const raw = gl.createSampler();
+      gl.samplerParameteri(raw, gl.TEXTURE_COMPARE_MODE, gl.NONE);
+      gl.samplerParameteri(raw, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.samplerParameteri(raw, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.samplerParameteri(raw, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.samplerParameteri(raw, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const vaos = new WeakMap();
+      const vao = m => {
+        let o = vaos.get(m); if (o) return o;
+        const va = gl.createVertexArray(); gl.bindVertexArray(va);
+        const buf = (data, loc) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); };
+        buf(m.p, 0); buf(m.n, 1);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(m.i), gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+        o = { va, n: m.i.length }; vaos.set(m, o); return o;
+      };
+      return { gl, canvas, P, D, U, key, sky, raw, vao };
+    };
+    let shared = null;
+    const sharedCtx = () => {
+      if (shared !== null) return shared;
+      shared = makeCtx(document.createElement('canvas')) || false;
+      return shared;
+    };
+
+    // ---------- 场景 ----------
+    const scene = (o = {}) => ({
+      items: [],
+      cam: { eye: [0, 10, 60], at: [0, 5, 0], fov: .45, near: 5, far: 600 },
+      key: { dir: v3.norm([-.55, .78, .5]), col: [3.1, 2.82, 2.45], spot: .95, floor: .45, soft: 1 },
+      sky: { col: [.36, .38, .42], warm: [.42, .36, .29] },
+      bounce: [.12, .1, .08],
+      fit: { c: [0, 5, 0], r: 25 },
+      expo: 1,
+      bg: '#d8d2c8',
+      add(mesh, material, M = m4.id(), W = m4.id(), cast = true) { const it = { mesh, mat: material, M, W, cast, on: true }; this.items.push(it); return it; },
+      ...o,
+    });
+    // 元素库各格用的小摄影棚：一张往上弯的纸、窗光从左前上方来
+    const studio = (o = {}) => {
+      const s = scene({ bg: o.bg || '#d2cbbf', expo: o.expo || 1.05 });
+      s.key = { dir: v3.norm(o.key || [-.5, .8, .62]), col: [3.2, 2.92, 2.55], spot: o.spot ?? 1.1, floor: .5, soft: o.soft || 1.2 };
+      s.sky = { col: [.34, .36, .4], warm: [.44, .38, .31] };
+      s.bounce = [.13, .11, .09];
+      s.fit = { c: o.c || [0, 4, 0], r: o.r || 12 };
+      s.add(sweep(300, 120, o.back || 16, 220, o.R || 10), mat.paper(o.paper || '#ccc5b8'), m4.id(), m4.id(), false);
+      s.blobs = o.blobs || [];
+      return s;
+    };
+    // 两个齿轮咬合：i 转到 bi，j 该转到哪（ψij 是 i 指向 j 的方向角）
+    const meshAngle = (bi, Ni, Nj, psiIJ) => psiIJ + Math.PI - Math.PI / Nj + (psiIJ - bi) * Ni / Nj;
+    // 屏幕上一点对应到平面上的点，再在平面里取绕 c 的角度（e1、e2 是平面里的两个方向）
+    const planeAngle = (v, x, y, c, n, e1, e2) => {
+      const p = onPlane(ray(v, x, y), c, n);
+      if (!p) return null;
+      const d = v3.sub(p, c);
+      return Math.atan2(v3.dot(d, e2), v3.dot(d, e1));
+    };
+    const lightVP = (d, c, r) => {
+      const eye = v3.add(c, v3.mul(d, r * 2.5)), up = Math.abs(d[1]) > .97 ? [0, 0, 1] : [0, 1, 0];
+      return m4.mul(m4.ortho(-r, r, -r, r, r * .4, r * 5), m4.look(eye, c, up));
+    };
+    const hex3 = h => lin(h);
+    const render = (X, s, pw, ph) => {
+      const { gl, P, D, U } = X;
+      const c = s.cam, VP = m4.mul(m4.persp(c.fov, pw / ph, c.near, c.far), m4.look(c.eye, c.at));
+      s.VP = VP;
+      const kd = v3.norm(s.key.dir), keyVP = lightVP(kd, s.fit.c, s.fit.r);
+      const skyVP = SKY.map(d => lightVP(d, s.fit.c, s.fit.r));
+      const casters = s.items.filter(i => i.on && i.cast);
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      gl.useProgram(D);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.8, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, X.key.fb); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(U(D, 'uVP'), false, keyVP);
+      for (const it of casters) { const v = X.vao(it.mesh); gl.uniformMatrix4fv(U(D, 'uM'), false, it.M); gl.bindVertexArray(v.va); gl.drawElements(gl.TRIANGLES, v.n, gl.UNSIGNED_INT, 0); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, X.sky.fb); gl.viewport(0, 0, 2048, 1024); gl.clear(gl.DEPTH_BUFFER_BIT);
+      for (let k = 0; k < 8; k++) {
+        gl.viewport((k % 4) * 512, Math.floor(k / 4) * 512, 512, 512);
+        gl.uniformMatrix4fv(U(D, 'uVP'), false, skyVP[k]);
+        for (const it of casters) { const v = X.vao(it.mesh); gl.uniformMatrix4fv(U(D, 'uM'), false, it.M); gl.bindVertexArray(v.va); gl.drawElements(gl.TRIANGLES, v.n, gl.UNSIGNED_INT, 0); }
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, pw, ph);
+      const bg = hex3(s.bg).map(x => Math.pow(x, 1 / 2.2));
+      gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(P);
+      gl.uniformMatrix4fv(U(P, 'uVP'), false, VP);
+      gl.uniform3fv(U(P, 'uEye'), c.eye);
+      gl.uniform3fv(U(P, 'uKeyDir'), kd);
+      gl.uniform3fv(U(P, 'uKeyCol'), s.key.col);
+      gl.uniformMatrix4fv(U(P, 'uKeyVP'), false, keyVP);
+      gl.uniform4f(U(P, 'uKeyPar'), 1.6 / 2048, s.fit.r * .004, s.key.spot, s.key.floor);
+      gl.uniform4f(U(P, 'uKeyPar2'), s.key.soft * 1.2 / (2 * s.fit.r), .09 * s.key.soft, s.fit.r * 4.6, 1 / (2 * s.fit.r));
+      gl.uniformMatrix4fv(U(P, 'uSkyVP'), false, new Float32Array(skyVP.flatMap(m => [...m])));
+      gl.uniform3fv(U(P, 'uSkyDir'), new Float32Array(SKY.flat()));
+      const hz = v3.norm([kd[0], 0, kd[2]]);
+      const cols = SKY.map(d => { const w = clamp(.5 + .5 * (d[0] * hz[0] + d[2] * hz[2]), 0, 1); return [0, 1, 2].map(k => lerp(s.sky.col[k], s.sky.warm[k], w) * (d[1] > .7 ? 1.1 : .9)); });
+      gl.uniform3fv(U(P, 'uSkyCol'), new Float32Array(cols.flat().map(x => x / 8 * 2.2)));
+      gl.uniform3fv(U(P, 'uSkyAvg'), [0, 1, 2].map(k => cols.reduce((a, cc) => a + cc[k], 0) / 8));
+      gl.uniform2f(U(P, 'uSkyPar'), s.fit.r * .007, 1.6);
+      const bl = (s.blobs || []).slice(0, 8);
+      gl.uniform1i(U(P, 'uNB'), bl.length);
+      if (bl.length) {
+        gl.uniform4fv(U(P, 'uBlob'), new Float32Array(bl.flatMap(b => [b[0], b[1], b[2], b[3], 0, 0, 0, 0].slice(0, 4)).concat(Array((8 - bl.length) * 4).fill(0))));
+        gl.uniform4fv(U(P, 'uBlobH'), new Float32Array(bl.flatMap(b => [b[4] || 0, b[5] || 1, b[6] ?? .6, 0]).concat(Array((8 - bl.length) * 4).fill(0))));
+      }
+      gl.uniform3fv(U(P, 'uBounce'), s.bounce);
+      gl.uniform1f(U(P, 'uExpo'), s.expo);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, X.key.t); gl.uniform1i(U(P, 'uKeySh'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, X.sky.t); gl.uniform1i(U(P, 'uSkySh'), 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, X.key.t); gl.bindSampler(2, X.raw); gl.uniform1i(U(P, 'uKeyRaw'), 2);
+      let lastMat = null;
+      for (const it of s.items) {
+        if (!it.on) continue;
+        const v = X.vao(it.mesh), m = it.mat;
+        if (m !== lastMat) {
+          gl.uniform1i(U(P, 'uKind'), m.kind);
+          gl.uniform3fv(U(P, 'uC0'), m.c0); gl.uniform3fv(U(P, 'uC1'), m.c1);
+          gl.uniform4fv(U(P, 'uP0'), m.p0); gl.uniform4fv(U(P, 'uP1'), m.p1); gl.uniform4fv(U(P, 'uP2'), m.p2); gl.uniform4fv(U(P, 'uP3'), m.p3); gl.uniform4fv(U(P, 'uP4'), m.p4 || [0, 0, 0, 0]);
+          lastMat = m;
+        }
+        gl.uniformMatrix4fv(U(P, 'uM'), false, it.M);
+        gl.uniformMatrix4fv(U(P, 'uW'), false, it.W);
+        gl.bindVertexArray(v.va); gl.drawElements(gl.TRIANGLES, v.n, gl.UNSIGNED_INT, 0);
+      }
+      gl.bindVertexArray(null);
+    };
+
+    // ---------- 画布：铺满盒子，按像素比画，看不见就不画 ----------
+    const views = [];
+    const view = (el, o) => {
+      const cv = el.querySelector('canvas');
+      const v = { el, cv, o, W: 0, H: 0, dpr: 1, t: 0, on: false, own: !!o.own };
+      if (v.own) { v.X = makeCtx(cv); if (!v.X) return v; }
+      else { v.X = sharedCtx(); if (!v.X) return v; v.g = cv.getContext('2d', { alpha: false }); }
+      const fit = () => {
+        const W = Math.max(1, el.clientWidth), H = Math.max(1, el.clientHeight);
+        let dpr = Math.min(window.devicePixelRatio || 1, o.dpr || 2);
+        const cap = o.px || 1.6e6;
+        if (W * H * dpr * dpr > cap) dpr = Math.max(.75, Math.sqrt(cap / (W * H)));
+        if (W === v.W && H === v.H && dpr === v.dpr) return;
+        Object.assign(v, { W, H, dpr });
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        if (!v.own) {
+          const sc = v.X.canvas;
+          if (sc.width < cv.width || sc.height < cv.height) { sc.width = Math.max(sc.width, cv.width); sc.height = Math.max(sc.height, cv.height); }
+        }
+        if (o.resize) o.resize(v);
+        v.dirty = true;
+      };
+      v.scene = o.init(v);
+      new ResizeObserver(fit).observe(el); fit();
+      // 先画一帧：着色器在这一刻编好，第一眼看到的就是成品
+      draw(v);
+      new IntersectionObserver(es => { v.on = es[es.length - 1].isIntersecting; }, { rootMargin: '160px' }).observe(el);
+      views.push(v);
+      return v;
+    };
+    const draw = v => {
+      if (!v.X || !v.scene || !v.cv.width) return;
+      if (v.own) render(v.X, v.scene, v.cv.width, v.cv.height);
+      else {
+        render(v.X, v.scene, v.cv.width, v.cv.height);
+        v.g.setTransform(1, 0, 0, 1, 0, 0);
+        v.g.drawImage(v.X.canvas, 0, v.X.canvas.height - v.cv.height, v.cv.width, v.cv.height, 0, 0, v.cv.width, v.cv.height);
+      }
+    };
+    let last = 0;
+    const loop = now => {
+      const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now;
+      if (!document.hidden) for (const v of views) if (v.on && v.X) { v.t += dt; v.o.frame(v, dt); draw(v); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+
+    // ---------- 相机、拾取 ----------
+    // 让以 c 为心、半径 r 的球刚好装进画面；az 从正前方往右转，el 往上抬（弧度）
+    const aim = (v, c, r, az, el, fov = .42) => {
+      const asp = v.W / v.H || 1.6, fx = 2 * Math.atan(Math.tan(fov / 2) * asp), f = Math.min(fov, fx);
+      const d = r / Math.sin(f / 2);
+      const cam = v.scene.cam;
+      cam.fov = fov; cam.at = c.slice();
+      cam.eye = [c[0] + d * Math.sin(az) * Math.cos(el), c[1] + d * Math.sin(el), c[2] + d * Math.cos(az) * Math.cos(el)];
+      cam.near = Math.max(1, d - r * 3); cam.far = d + r * 8 + 200;
+    };
+    // 按一个长方体取景：反复调相机距离，让八个角都落进画面（四边各留 margin 比例）
+    const aimBox = (v, lo, hi, az, el, fov = .42, margin = .08, shift = [0, 0]) => {
+      const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+      const r = v3.len(v3.sub(hi, lo)) / 2;
+      aim(v, c, r, az, el, fov);
+      const cam = v.scene.cam, asp = v.W / v.H || 1.6;
+      for (let it = 0; it < 6; it++) {
+        const VP = m4.mul(m4.persp(fov, asp, cam.near, cam.far), m4.look(cam.eye, cam.at));
+        let mx = 0;
+        for (let k = 0; k < 8; k++) {
+          const p = [k & 1 ? hi[0] : lo[0], k & 2 ? hi[1] : lo[1], k & 4 ? hi[2] : lo[2]];
+          const q = m4.pt4(VP, p);
+          mx = Math.max(mx, Math.abs(q[0] / q[3] - shift[0]) , Math.abs(q[1] / q[3] - shift[1]));
+        }
+        const d = v3.len(v3.sub(cam.eye, cam.at)), want = 1 - margin * 2;
+        const nd = d * (.35 + .65 * mx / want);
+        const dir = v3.norm(v3.sub(cam.eye, cam.at));
+        cam.eye = v3.add(cam.at, v3.mul(dir, nd));
+        cam.near = Math.max(1, nd - r * 3); cam.far = nd + r * 8 + 300;
+      }
+      // 画面中心挪一点：shift 是 NDC 偏移
+      if (shift[0] || shift[1]) {
+        const f = v3.norm(v3.sub(cam.at, cam.eye)), rt = v3.norm(v3.cross(f, [0, 1, 0])), up = v3.cross(rt, f);
+        const d = v3.len(v3.sub(cam.eye, cam.at)), th = Math.tan(fov / 2);
+        const off = v3.add(v3.mul(rt, -shift[0] * th * asp * d), v3.mul(up, -shift[1] * th * d));
+        cam.eye = v3.add(cam.eye, off); cam.at = v3.add(cam.at, off);
+      }
+    };
+    // 按一组点取景：反复调距离，让每个点都落进画面
+    const aimPts = (v, pts, az, el, fov = .42, margin = .06, shift = [0, 0]) => {
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (const p of pts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+      const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], r = v3.len(v3.sub(hi, lo)) / 2;
+      aim(v, c, r, az, el, fov);
+      const cam = v.scene.cam, asp = v.W / v.H || 1.6;
+      for (let it = 0; it < 8; it++) {
+        const VP = m4.mul(m4.persp(fov, asp, cam.near, cam.far), m4.look(cam.eye, cam.at));
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (const p of pts) { const q = m4.pt4(VP, p); const x = q[0] / q[3], y = q[1] / q[3]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        // 先把画面中心挪到点群中心（加上 shift），再按大小调距离
+        const f = v3.norm(v3.sub(cam.at, cam.eye)), rt = v3.norm(v3.cross(f, [0, 1, 0])), up = v3.cross(rt, f);
+        const d = v3.len(v3.sub(cam.eye, cam.at)), th = Math.tan(fov / 2);
+        const cx = (x0 + x1) / 2 - shift[0], cy = (y0 + y1) / 2 - shift[1];
+        const off = v3.add(v3.mul(rt, cx * th * asp * d), v3.mul(up, cy * th * d));
+        cam.eye = v3.add(cam.eye, off); cam.at = v3.add(cam.at, off);
+        const ext = Math.max((x1 - x0) / 2, (y1 - y0) / 2), want = 1 - margin * 2;
+        const nd = d * (.3 + .7 * ext / want);
+        cam.eye = v3.add(cam.at, v3.mul(v3.norm(v3.sub(cam.eye, cam.at)), nd));
+        cam.near = Math.max(1, nd - r * 3); cam.far = nd + r * 8 + 300;
+      }
+    };
+    // 两个转动之间插值（只取 3×3 部分）
+    const rotLerp = (A, B, t) => {
+      const R = new Float32Array(16); R[15] = 1;
+      // rel = Aᵀ B
+      const rel = m4.id();
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { let s = 0; for (let k = 0; k < 3; k++) s += A[i * 4 + k] * B[j * 4 + k]; rel[j * 4 + i] = s; }
+      const tr = rel[0] + rel[5] + rel[10], ang = Math.acos(clamp((tr - 1) / 2, -1, 1));
+      let ax = [rel[6] - rel[9], rel[8] - rel[2], rel[1] - rel[4]];
+      if (v3.len(ax) < 1e-6) ax = [0, 1, 0];
+      const Rt = rotAxis(ax, ang * t), o = m4.mul(A, Rt);
+      return o;
+    };
+    // 在零件坐标里把局部 y 轴对到 a→b 这段上
+    const along = (a, b) => {
+      const d = v3.sub(b, a), L = v3.len(d), u = v3.mul(d, 1 / (L || 1));
+      const ax = v3.cross([0, 1, 0], u), sn = v3.len(ax), cs = u[1];
+      const R = sn < 1e-6 ? (cs > 0 ? m4.id() : m4.Rx(Math.PI)) : rotAxis(ax, Math.atan2(sn, cs));
+      return { M: m4.mul(m4.T(a[0], a[1], a[2]), R), L };
+    };
+    const at = (v, e) => { const r = v.el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const ray = (v, x, y) => {
+      const c = v.scene.cam, f = v3.norm(v3.sub(c.at, c.eye)), rt = v3.norm(v3.cross(f, [0, 1, 0])), up = v3.cross(rt, f);
+      const th = Math.tan(c.fov / 2), nx = (x / v.W * 2 - 1) * th * v.W / v.H, ny = (1 - y / v.H * 2) * th;
+      return { o: c.eye, d: v3.norm(v3.add(f, v3.add(v3.mul(rt, nx), v3.mul(up, ny)))) };
+    };
+    const proj = (v, p) => {
+      const VP = v.scene.VP || m4.mul(m4.persp(v.scene.cam.fov, v.W / v.H, v.scene.cam.near, v.scene.cam.far), m4.look(v.scene.cam.eye, v.scene.cam.at));
+      const q = m4.pt4(VP, p);
+      return [(q[0] / q[3] * .5 + .5) * v.W, (.5 - q[1] / q[3] * .5) * v.H, q[3]];
+    };
+    const onPlane = (rr, p0, n) => {
+      const dn = v3.dot(rr.d, n); if (Math.abs(dn) < 1e-4) return null;
+      const t = v3.dot(v3.sub(p0, rr.o), n) / dn; return t > 0 ? v3.add(rr.o, v3.mul(rr.d, t)) : null;
+    };
+    // 拖动的小帮手：down(x,y,e) 返回真就接管这次按下；手机上按在可拖的东西上才拦住滚动
+    const drag = (v, h) => {
+      let id = null;
+      v.el.addEventListener('pointerdown', e => {
+        if (id !== null) return;
+        const [x, y] = at(v, e);
+        if (!h.down(x, y, e)) return;
+        id = e.pointerId; v.el.setPointerCapture(id); e.preventDefault();
+      });
+      v.el.addEventListener('pointermove', e => {
+        const [x, y] = at(v, e);
+        if (e.pointerId === id) h.move(x, y, e);
+        else if (id === null && h.hover && e.pointerType === 'mouse') v.el.style.cursor = h.hover(x, y) || '';
+      });
+      const up = e => { if (e.pointerId !== id) return; id = null; h.up && h.up(...at(v, e), e); };
+      v.el.addEventListener('pointerup', up); v.el.addEventListener('pointercancel', up);
+      v.el.addEventListener('touchstart', e => {
+        const t = e.touches[0], r = v.el.getBoundingClientRect();
+        if (e.touches.length === 1 && h.grab && h.grab(t.clientX - r.left, t.clientY - r.top)) e.preventDefault();
+      }, { passive: false });
+    };
+
+    // ---------- 凸轮 ----------
+    // 轮廓 r(θ)，steps 是突变的角度（蜗形凸轮那道陡坎）。从动件是半径 rho 的滚轮，站在轴心正上方：
+    // 把凸轮转过 φ，滚轮中心的高度就是“轮廓上离竖线不到 rho 的点里，y + √(rho² − x²) 最大的那个”。
+    // 预先按 2048 个角度算好一张表；倒转时坡太陡（滚轮爬不上那道坎）就卡住。
+    const camShape = (rf, steps = [], n = 540) => {
+      const st = steps.map(wrap), s = [];
+      for (let k = 0; k < n; k++) {
+        const a = k / n * TAU;
+        if (st.some(b => Math.abs(wrap(a - b + Math.PI) - Math.PI) < 2e-3)) continue;
+        s.push([a, rf(a)]);
+      }
+      for (const b of st) { const a1 = wrap(b - 1e-4), a2 = wrap(b + 1e-4); s.push([a1, rf(a1)], [a2, rf(a2)]); }
+      return s.sort((p, q) => p[0] - q[0]);
+    };
+    const camTable = (shape, rho, N = 2048) => {
+      const lift = new Float32Array(N);
+      const pts = shape.map(([a, r]) => [r * Math.cos(a), r * Math.sin(a)]);
+      for (let j = 0; j < N; j++) {
+        const ph = j / N * TAU, c = Math.cos(ph), s = Math.sin(ph);
+        let best = -1e9;
+        for (const [x, y] of pts) {
+          const xr = x * c - y * s;
+          if (Math.abs(xr) >= rho) continue;
+          const yr = x * s + y * c + Math.sqrt(rho * rho - xr * xr);
+          if (yr > best) best = yr;
+        }
+        lift[j] = best;
+      }
+      const slope = new Float32Array(N);
+      for (let j = 0; j < N; j++) slope[j] = (lift[(j + 1) % N] - lift[(j + N - 1) % N]) / (2 * TAU / N);
+      const at = ph => { const u = wrap(ph) / TAU * N, i = Math.floor(u), f = u - i; return lerp(lift[i % N], lift[(i + 1) % N], f); };
+      const sl = ph => { const u = wrap(ph) / TAU * N; return slope[Math.round(u) % N]; };
+      return { lift, at, sl, min: Math.min(...lift), max: Math.max(...lift) };
+    };
+    // 让轴从 a 转到 b：途中要是有一处坡陡得滚轮爬不上（而且滚轮正贴着凸轮），就停在那儿。返回实际到的角度
+    const camLimit = (tab, a, b, yNow, maxSlope = 7) => {
+      const d = b - a, sg = Math.sign(d), steps = Math.ceil(Math.abs(d) / .004);
+      let ph = a;
+      for (let k = 1; k <= steps; k++) {
+        const nx = a + d * k / steps;
+        if (sg * tab.sl(nx) > maxSlope && tab.at(nx) > yNow - .02) return { ph, jam: true };
+        ph = nx;
+      }
+      return { ph, jam: false };
+    };
+    // 从动件：被凸轮顶起，没被顶时按重力往下落，落到 stop 为止（例如斧头落到木头上）
+    const follower = (tab, stop = -1e9, g = 400) => ({
+      tab, y: tab.at(0), vy: 0, hit: 0,
+      step(ph, dt) {
+        const cam = this.tab.at(ph), prev = this.y;
+        this.hit = 0;
+        this.vy -= g * dt; this.y += this.vy * dt;
+        if (this.y <= cam) { this.y = cam; this.vy = dt > 0 ? (cam - prev) / dt : 0; }
+        if (this.y < stop) { this.hit = -this.vy; this.y = stop; this.vy = 0; }
+        return this.y;
+      },
+    });
+    // 齿轮外形（渐开线齿廓的近似），按角度从小到大给出 [θ, r]
+    const gearShape = (N, m, opt = {}) => {
+      const R = N * m / 2, ra = R + m * (opt.add ?? 1), rf = R - m * 1.25, rb = R * Math.cos(20 * Math.PI / 180);
+      const inv = a => Math.tan(a) - a;
+      const s = [], half = Math.PI / N / 2 + inv(Math.acos(rb / R));
+      const tooth = TAU / N;
+      const prof = [];
+      // 一个齿：从齿根到齿顶再回齿根，用渐开线算齿面
+      const K = 7;
+      for (let k = 0; k <= K; k++) { const r = lerp(Math.max(rf, rb), ra, k / K); const a = half - inv(Math.acos(Math.min(1, rb / r))); prof.push([r, a]); }
+      for (let i = 0; i < N; i++) {
+        const c = i * tooth;
+        s.push([c - tooth / 2 + .0001, rf]);
+        if (rf < rb) s.push([c - half - .02, rf]);
+        for (let k = 0; k <= K; k++) s.push([c - prof[k][1], prof[k][0]]);
+        for (let k = K; k >= 0; k--) s.push([c + prof[k][1], prof[k][0]]);
+        if (rf < rb) s.push([c + half + .02, rf]);
+      }
+      return s.map(([a, r]) => [wrap(a), r]).sort((p, q) => p[0] - q[0]);
+    };
+
+    // 齿轮零件：带辐条时轮缘、轮毂、辐条共用一套木纹坐标，像从一张板上锯出来的
+    const gear = (N, m, t, spokes = 0, hub = .9) => {
+      const shape = gearShape(N, m), rf = N * m / 2 - 1.25 * m;
+      if (!spokes) return polar(shape, t, .03, 0);
+      const rin = rf - Math.max(.38, m * 1.4), sw = Math.max(.36, rin * .14);
+      const parts = [polar(shape, t, .03, rin), xf(lathe([[0, -t / 2], [hub - .03, -t / 2], [hub - .03, -t / 2], [hub, -t / 2 + .03], [hub, t / 2 - .03], [hub - .03, t / 2], [hub - .03, t / 2], [0, t / 2]], 40), m4.Rx(Math.PI / 2))];
+      for (let k = 0; k < spokes; k++) { const L = rin - hub + .2; parts.push(xf(box(sw, L, t * .9, .05), m4.of(m4.Rz(k / spokes * TAU), m4.T(0, hub - .1 + L / 2, 0)))); }
+      return merge(...parts);
+    };
+    return { gear, studio, meshAngle, planeAngle, plyW, dowel, ring, stadium, aimPts, aimBox, rotLerp, along, TAU, clamp, lerp, ss, wrap, rng, reduced, v3, m4, rotAxis, invRigid, mk, merge, xf, box, lathe, prism, polar, rod, disk, sphere, sweep, earcut, mat, grain, scene, view, aim, at, ray, proj, onPlane, drag, camShape, camTable, camLimit, follower, gearShape, lin };
+  })();
+</script>
+
+<script>
+  // 主图：劈柴的木偶。摇右边的手柄，主轴上的蜗形凸轮把顶杆慢慢顶起，连杆把斧子抬过头顶，
+  // 转过那道坎顶杆一空，斧子靠自重落到木头上；主轴左头一对齿轮带着后面的副轴转两倍快，小鸡跟着啄米。
+  // 前面地上摆着另外三片凸轮，点一片就换上去。
+  (() => {
+    const el = document.getElementById('hero');
+    if (!el) return;
+    const { TAU, clamp, lerp, ss, wrap, v3, m4, mat, grain, box, lathe, prism, polar, sweep, merge, xf, along } = AM;
+    const { T, Rx, Ry, Rz, of } = m4;
+    const rnd = AM.rng(85);
+
+    const MAT = {
+      walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), beech: mat.wood('beech'), ply: mat.wood('ply'),
+      lime: mat.wood('lime'), ash: mat.wood('ash'), box: mat.wood('box'), maple: mat.wood('maple'), padauk: mat.wood('padauk'),
+      ebony: mat.wood('ebony'), oak: mat.wood('oak'), log: mat.wood('log'), chip: mat.wood('log', { p1: [.12, 0, 0, .8] }),
+      brass: mat.metal('brass'), axe: mat.metal('steel', { polish: .74, polishW: .2 }),
+      paper: mat.paper('#cdc6b9'), oakBark: mat.bark('oak'), birchBark: mat.bark('birch'), inner: mat.bark('inner'),
+      birchZ: mat.bark('birch', 'z'), innerZ: mat.bark('inner', 'z'),
+    };
+    const { plyW, dowel, ring, stadium } = AM;
+
+    // ---------- 尺寸（厘米） ----------
+    const TOP = 15.3;                       // 台面
+    const MY = 7, MZ = 3.6, CZ = -2.6;      // 主轴、副轴的高和前后
+    const onMain = (x, a) => of(T(x, MY, MZ), Ry(Math.PI / 2), Rz(a));
+    const onCtr = (x, a) => of(T(x, MY, CZ), Ry(Math.PI / 2), Rz(a));
+    // 木偶：腰、肩
+    const HIP = [-5.45, 18.75], LEAN = -.1;
+    const S = [HIP[0] + .4 * Math.cos(LEAN) - 3.05 * Math.sin(LEAN), HIP[1] + .4 * Math.sin(LEAN) + 3.05 * Math.cos(LEAN)];
+    const FZ = 2;                           // 木偶、树墩所在的前后位置
+    const STUMP = [2.6, FZ], STUMP_H = 2.4, LOG_R = 1.15, LOG_H = 2.2;
+    const LOG_TOP = TOP + STUMP_H + LOG_H;
+    // 斧刃落在木头顶面正中：由此反推手臂加斧柄的长度和落下时的角度
+    const HB = 1.0, LA = 2.6;
+    const dE = Math.hypot(STUMP[0] - S[0], LOG_TOP - S[1]);
+    const LR = Math.sqrt(dE * dE - HB * HB);
+    const PHI_D = Math.atan2(LOG_TOP - S[1], STUMP[0] - S[0]) + Math.atan(HB / LR);
+    const PHI_U = 1.18;
+    // 肩上的小摇杆：长 a，和手臂差一个固定角 psi；连杆一头挂在摇杆销上，一头挂在顶杆顶上
+    const LA_PIN = 2.12, PSI = -(PHI_D + PHI_U) / 2;
+    const pin = ph => [S[0] + LA_PIN * Math.cos(ph + PSI), S[1] + LA_PIN * Math.sin(ph + PSI)];
+    const AD = pin(PHI_D), AU = pin(PHI_U), AMID = pin((PHI_D + PHI_U) / 2);
+    const FX = AMID[0];                     // 顶杆的 x
+    const Y_STOP = AD[1] - 3.6;             // 斧子落在木头上时顶杆顶的高度
+    const LINK = Math.hypot(AD[0] - FX, AD[1] - Y_STOP);
+    const Y_UP = AU[1] - Math.sqrt(LINK * LINK - (AU[0] - FX) ** 2);
+    const RHO = .45, RMIN = 1.25, GAP = .2;
+    const LIFT = Y_UP - Y_STOP + GAP;
+    const LF = Y_STOP - GAP - (MY + RMIN + RHO);   // 顶杆长（滚轮中心到顶）
+    const SGN = Math.sign((FX - S[0]) * (AD[1] - S[1]) - (Y_STOP - S[1]) * (AD[0] - S[0]));
+
+    // 四种凸轮：蜗形（慢抬猛落）、蛋形（抬起放下）、双坎（一圈劈两下）、三瓣（轻敲三下）
+    const CAMS = [
+      { f: a => RMIN + LIFT * (1 - a / TAU) * (1 - .04 * (1 - ss(0, .14, a))), steps: [0] },
+      { f: a => RMIN + LIFT * Math.pow(.5 - .5 * Math.cos(a - Math.PI / 2), 1.3), steps: [] },
+      { f: a => { const t = wrap(2 * a) / TAU; return RMIN + LIFT * .64 * (1 - t); }, steps: [0, Math.PI] },
+      { f: a => RMIN + LIFT * .42 * Math.pow(.5 - .5 * Math.cos(3 * a), 1.5), steps: [] },
+    ].map(c => {
+      const shape = AM.camShape(c.f, c.steps, 540);
+      return { shape, tab: AM.camTable(shape, RHO), mesh: polar(shape, .6, .035, .46) };
+    });
+
+    // 小鸡：枢轴在腿顶，尾巴下面一块小板被副轴上的顶杆顶起，头就低下去啄
+    const CK = [8.3, 16.4, CZ];
+    const TAB = [1.05, -.62], TAB_R = Math.hypot(TAB[0], TAB[1]), TAB_D = Math.atan2(-TAB[1], TAB[0]);
+    const tabY = b => CK[1] + TAB[0] * Math.sin(b) + TAB[1] * Math.cos(b);
+    const BEAK = [-1.95, .82];
+    const beakY = b => CK[1] + BEAK[0] * Math.sin(b) + BEAK[1] * Math.cos(b);
+    let B_PECK = 0; while (beakY(B_PECK) > TOP + .14 && B_PECK < 1.3) B_PECK += .002;
+    const B_REST = -.09;
+    const CRMIN = 1.0, CRHO = .35;
+    const CLIFT = tabY(B_PECK) - tabY(B_REST) + .08;
+    const CLF = tabY(B_REST) - .08 - (MY + CRMIN + CRHO);
+    const CFX = CK[0] + TAB[0];
+    const ccam = (() => { const shape = AM.camShape(a => CRMIN + CLIFT * Math.pow(.5 - .5 * Math.cos(a), 1.2), [], 360); return { shape, tab: AM.camTable(shape, CRHO), mesh: polar(shape, .5, .03, .46) }; })();
+
+    // ---------- 网格 ----------
+    // 斧头：钢板挤出来，往刃口一路变薄
+    const axeHead = (() => {
+      const L = LR;
+      const pts = [[L + .3, .4], [L - .3, .4], [L - .32, -.22], [L - .48, -.7], [L - .62, -1.04], [L - .32, -1.1], [L, -1.12], [L + .32, -1.09], [L + .64, -1.0], [L + .52, -.68], [L + .32, -.22]];
+      const m = prism(pts, .44, .05);
+      const tp = y => lerp(1, .12, ss(-.2, -1.1, y));
+      const dtp = y => (tp(y + .01) - tp(y - .01)) / .02;
+      for (let k = 0; k < m.p.length; k += 3) {
+        const y = m.p[k + 1], z = m.p[k + 2];
+        m.p[k + 2] = z * tp(y);
+        if (Math.abs(m.n[k + 2]) > .9) { const sg = Math.sign(m.n[k + 2]); const n = v3.norm([0, -sg * .22 * dtp(y), sg]); m.n[k] = n[0]; m.n[k + 1] = n[1]; m.n[k + 2] = n[2]; }
+      }
+      return m;
+    })();
+    // 圆木：侧面树皮，顶上一圈皮的断面（内皮），里面是端面木头；外形不是正圆
+    const logMesh = (R, h, seed, bk = .12) => {
+      const rr = AM.rng(seed), ph = [rr() * TAU, rr() * TAU, rr() * TAU];
+      const Rf = a => R * (1 + .035 * Math.sin(3 * a + ph[0]) + .025 * Math.sin(5 * a + ph[1]) + .015 * Math.sin(2 * a + ph[2]));
+      const n = 96, bark = AM.mk(), rim = AM.mk(), wood = AM.mk();
+      const ys = [0, h * .25, h * .5, h * .75, h - .04, h];
+      for (let j = 0; j < ys.length; j++) for (let k = 0; k <= n; k++) {
+        const a = k / n * TAU, r = Rf(a) - (j === ys.length - 1 ? .04 : 0), dr = (Rf(a + .01) - Rf(a - .01)) / .02;
+        bark.p.push(r * Math.cos(a), ys[j], r * Math.sin(a));
+        const tx = [-Math.sin(a) * r + Math.cos(a) * dr, 0, Math.cos(a) * r + Math.sin(a) * dr];
+        let nn = v3.norm(v3.cross([0, 1, 0], tx));
+        if (j === ys.length - 1) nn = v3.norm(v3.add(nn, [0, 1, 0]));
+        bark.n.push(...nn);
+      }
+      for (let j = 0; j < ys.length - 1; j++) for (let k = 0; k < n; k++) { const a = j * (n + 1) + k, c = a + n + 1; bark.i.push(a, a + 1, c + 1, a, c + 1, c); }
+      for (let k = 0; k <= n; k++) { const a = k / n * TAU; for (const d of [.04, bk]) { const r = Rf(a) - d; rim.p.push(r * Math.cos(a), h, r * Math.sin(a)); rim.n.push(0, 1, 0); } }
+      for (let k = 0; k < n; k++) { const a = k * 2; rim.i.push(a, a + 2, a + 3, a, a + 3, a + 1); }
+      for (let k = 0; k < n; k++) { const a = k / n * TAU, r = Rf(a) - bk; wood.p.push(r * Math.cos(a), h, r * Math.sin(a)); wood.n.push(0, 1, 0); }
+      wood.p.push(0, h, 0); wood.n.push(0, 1, 0);
+      for (let k = 0; k < n; k++) wood.i.push(n, k, (k + 1) % n);
+      return { bark, rim, wood, Rf };
+    };
+    // 翘起来的一条桦树皮：从 a0 起贴着树干走一段，到 u0 离开树干、往外卷成一个小卷；外面白皮、里面橙色。
+    // 卷起那段原来贴着的地方露出内皮（单独一小片）
+    const curl = (Rf, a0, w, y0, hh, u0 = .42, rc = .24) => {
+      const nu = 40, nv = 5, P = [], l0 = u0 * w * Rf(a0);
+      const ad = a0 + u0 * w, D = [Rf(ad) * Math.cos(ad), Rf(ad) * Math.sin(ad)];
+      const tg = [-Math.sin(ad), Math.cos(ad)], nr = [Math.cos(ad), Math.sin(ad)];
+      const Ls = w * Rf(a0 + w / 2);
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const u = i / nu, v = j / nv, l = u * Ls;
+        let x, z;
+        if (l <= l0) { const an = a0 + l / Rf(a0), r = Rf(an) + .012; x = r * Math.cos(an); z = r * Math.sin(an); }
+        else { const ll = l - l0; x = D[0] + .012 * nr[0] + tg[0] * rc * Math.sin(ll / rc) + nr[0] * rc * (1 - Math.cos(ll / rc)); z = D[1] + .012 * nr[1] + tg[1] * rc * Math.sin(ll / rc) + nr[1] * rc * (1 - Math.cos(ll / rc)); }
+        const sh = u > u0 ? (u - u0) / (1 - u0) * .18 : 0;
+        const y = y0 + hh * (sh + v * (1 - 2 * sh)) + Math.sin(u * 9 + j) * .006;
+        P.push([x, y, z]);
+      }
+      const idx = (i, j) => j * (nu + 1) + i;
+      const outer = AM.mk(), inner = AM.mk();
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const pu = v3.sub(P[idx(Math.min(i + 1, nu), j)], P[idx(Math.max(i - 1, 0), j)]), pv = v3.sub(P[idx(i, Math.min(j + 1, nv))], P[idx(i, Math.max(j - 1, 0))]);
+        const n = v3.norm(v3.cross(pv, pu));
+        outer.p.push(...P[idx(i, j)]); outer.n.push(...n);
+        inner.p.push(...v3.sub(P[idx(i, j)], v3.mul(n, .014))); inner.n.push(...v3.mul(n, -1));
+      }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = idx(i, j), c = idx(i, j + 1); outer.i.push(a, a + 1, c + 1, a, c + 1, c); inner.i.push(a, c + 1, a + 1, a, c, c + 1); }
+      // 露出来的内皮：卷起那段原来的位置，边缘撕得不齐
+      const patch = AM.mk(), np = 18;
+      for (let j = 0; j <= 1; j++) for (let i = 0; i <= np; i++) {
+        const an = ad + (a0 + w * .96 - ad) * i / np, r = Rf(an) + .004, jag = (Math.sin(i * 2.7 + j * 1.3) + Math.sin(i * 5.3 + j * 4.1) * .6) * .035;
+        patch.p.push(r * Math.cos(an), y0 + (j ? hh - .02 + jag : .02 + jag), r * Math.sin(an)); patch.n.push(Math.cos(an), 0, Math.sin(an));
+      }
+      for (let i = 0; i < np; i++) patch.i.push(i, i + 1, np + 2 + i, i, np + 2 + i, np + 1 + i);
+      return { outer, inner, patch };
+    };
+    // 劈开的柴：一块扇形，外圆是树皮，两头外缘一圈内皮，两个劈面和两头端面是木头；劈面不是平的，带点起伏
+    const splitLog = (R, ang, len, seed) => {
+      const n = Math.round(12 + ang * 8), wood = AM.mk(), bark = AM.mk(), rim = AM.mk();
+      const Rf = a => R * (1 + .03 * Math.sin(3 * a + seed));
+      const a0 = -ang / 2;
+      for (const [a, sg] of [[a0, -1], [a0 + ang, 1]]) {
+        const b = wood.p.length / 3, nn = [-Math.sin(a) * sg, Math.cos(a) * sg, 0], NR = 6, NZ = 8;
+        for (let iz = 0; iz <= NZ; iz++) for (let ir = 0; ir <= NR; ir++) {
+          const z = -len / 2 + len * iz / NZ, r = (Rf(a) - .1) * ir / NR;
+          const bump = (ir > 0 && ir < NR && iz > 0 && iz < NZ) ? (Math.sin(z * 4.1 + seed + r * 2) * .035 + Math.sin(r * 7 + z * 1.7) * .02) : 0;
+          wood.p.push(r * Math.cos(a) + nn[0] * bump, r * Math.sin(a) + nn[1] * bump, z); wood.n.push(...nn);
+        }
+        for (let iz = 0; iz < NZ; iz++) for (let ir = 0; ir < NR; ir++) { const p0 = b + iz * (NR + 1) + ir, p1 = p0 + NR + 1; wood.i.push(p0, p0 + 1, p1 + 1, p0, p1 + 1, p1); }
+      }
+      for (const z of [-len / 2, len / 2]) {
+        const b = wood.p.length / 3;
+        wood.p.push(0, 0, z); wood.n.push(0, 0, Math.sign(z));
+        for (let k = 0; k <= n; k++) { const a = a0 + ang * k / n, r = Rf(a) - .1; wood.p.push(r * Math.cos(a), r * Math.sin(a), z); wood.n.push(0, 0, Math.sign(z)); }
+        for (let k = 0; k < n; k++) wood.i.push(b, b + 1 + k, b + 2 + k);
+        const bb = rim.p.length / 3;
+        for (let k = 0; k <= n; k++) { const a = a0 + ang * k / n; for (const d of [.1, .015]) { const r = Rf(a) - d; rim.p.push(r * Math.cos(a), r * Math.sin(a), z); rim.n.push(0, 0, Math.sign(z)); } }
+        for (let k = 0; k < n; k++) { const a = bb + k * 2; rim.i.push(a, a + 2, a + 3, a, a + 3, a + 1); }
+      }
+      for (let k = 0; k <= n; k++) { const a = a0 + ang * k / n, r = Rf(a); for (const z of [-len / 2, len / 2]) { bark.p.push(r * Math.cos(a), r * Math.sin(a), z); bark.n.push(Math.cos(a), Math.sin(a), 0); } }
+      for (let k = 0; k < n; k++) { const a = k * 2; bark.i.push(a, a + 2, a + 3, a, a + 3, a + 1); }
+      return { wood, bark, rim };
+    };
+
+    // ---------- 状态 ----------
+    const st = {
+      th: .3, om: AM.reduced.matches ? 0 : 2.6, dir: 1, auto: AM.reduced.matches ? 0 : 2.6,
+      cam: 0, fol: null, spin: 0, cspin: 0,
+      head: 0, hv: 0, jam: 0, jamT: 0,
+      swap: null, hover: -1, lift: [0, 0, 0, 0],
+      yaw: 0, pitch: 0, tyaw: 0, tpitch: 0,
+      chips: [], drag: null,
+    };
+    st.fol = AM.follower(CAMS[0].tab, Y_STOP - LF - MY, 800);
+    st.fol.y = CAMS[0].tab.at(st.th);
+    // 地上的备用凸轮：三个位置
+    const SLOTS = [[-8.3, 13.0, .5], [0, 13.8, -.4], [8.3, 13.0, 1.1]];
+    const slotOf = () => { const o = []; let k = 0; for (let i = 0; i < CAMS.length; i++) if (i !== st.cam) o[i] = k++; return o; };
+
+    let it = {};
+    const init = v => {
+      const s = AM.scene({ bg: '#cdc6b9', expo: 1.05 });
+      s.key = { dir: v3.norm([-.52, .8, .62]), col: [3.25, 2.95, 2.55], spot: 1.05, floor: .42, soft: 1.4 };
+      s.sky = { col: [.34, .36, .4], warm: [.44, .38, .31] };
+      s.bounce = [.13, .11, .09];
+      s.fit = { c: [0, 12, 4], r: 24 };
+      // 纸面上的接触阴影：底座和三个地上的凸轮
+      s.blobs = [[0, 0, 15, 8.5, .3, 16, .62], ...SLOTS.map(sl => [sl[0], sl[1], 2.4, 2.4, 2.4, .6, .3])];
+      s.add(sweep(460, 150, 44, 320, 36), MAT.paper, m4.id(), m4.id(), false);
+      // 底座、侧板（带穿透榫和楔子）、台面
+      s.add(box(30, 2, 17, .28), MAT.walnut, T(0, 1, 0), grain('x', [2, 15], .3, 4));
+      for (const sx of [-1, 1]) {
+        const m = merge(box(1.4, 12, 14, .12), xf(box(1.4, 1.42, 2.6, .07), T(0, 6.71, 4.2)), xf(box(1.4, 1.42, 2.6, .07), T(0, 6.71, -4.2)));
+        s.add(m, MAT.cherry, T(sx * 11.3, 8, 0), grain('y', [-13 * sx, 2], .2 * sx, 5 + sx * 3));
+        for (const sz of [-1, 1]) s.add(box(1.22, .3, .14, .03), MAT.walnut, T(sx * 11.3, TOP, sz * 4.2), grain('x', [0, 3], 0, sz));
+      }
+      s.add(box(26, 1.3, 15.5, .14), MAT.cherry, T(0, 14.65, 0), grain('x', [1.5, 17], 0, 2.5));
+      // 轴、轴套
+      it.main = s.add(dowel(25, .45), MAT.beech, T(0, 0, 0), grain('y', [.9, .5]));
+      it.ctr = s.add(dowel(24, .45), MAT.beech, T(0, 0, 0), grain('y', [-.7, .6], 1));
+      s.add(ring(.66, .45, .1), MAT.brass, of(T(12.0, MY, MZ), Rz(-Math.PI / 2)));
+      s.add(ring(.66, .45, .1), MAT.brass, of(T(-12.1, MY, MZ), Rz(-Math.PI / 2)));
+      for (const x of [FX, CFX]) s.add(ring(.42, .27, .08), MAT.brass, T(x, TOP, x === FX ? MZ : CZ));
+      // 齿轮
+      it.g1 = s.add(AM.gear(24, .3444, .55, 5, 1.0), MAT.ply, m4.id(), plyW(.4, 1.1));
+      it.g2 = s.add(polar(AM.gearShape(12, .3444), .55, .03, .46), MAT.ply, m4.id(), plyW(-.6, 2.3));
+      // 凸轮（四片都建好，按状态摆到轴上或地上）
+      it.cams = CAMS.map((c, i) => s.add(c.mesh, MAT.ply, m4.id(), plyW(i * 1.7, i * .9)));
+      it.collar = s.add(xf(lathe([[0, 0], [.72, 0], [.72, 0], [.75, .03], [.75, .42], [.72, .45], [.72, .45], [0, .45]], 36), Rx(Math.PI / 2)), MAT.walnut, m4.id(), grain('x', [0, 4]));
+      it.ccam = s.add(ccam.mesh, MAT.ply, m4.id(), plyW(2.2, .4));
+      // 顶杆：滚轮、叉、杆、顶上的小环
+      const fork = merge(box(.95, .42, .5, .06), xf(box(.12, .72, .46, .03), T(-.3, -.48, 0)), xf(box(.12, .72, .46, .03), T(.3, -.48, 0)));
+      const mkFol = (len, rho) => ({
+        roller: s.add(xf(lathe([[0, -.16], [rho - .04, -.16], [rho - .04, -.16], [rho, -.12], [rho, .12], [rho - .04, .16], [rho - .04, .16], [0, .16]], 36), Rx(Math.PI / 2)), MAT.walnut, m4.id(), grain('x', [0, 5])),
+        axle: s.add(xf(AM.rod(.62, .06), of(Rz(-Math.PI / 2), T(0, -.31, 0))), MAT.brass, m4.id()),
+        fork: s.add(fork, MAT.beech, m4.id(), grain('y', [3, 1])),
+        rod: s.add(dowel(len, .25), MAT.beech, m4.id(), grain('y', [1.2, .4], 2)),
+        eye: s.add(xf(lathe([[0, -.18], [.17, -.18], [.17, -.18], [.17, .18], [.17, .18], [0, .18]], 20), Rx(Math.PI / 2)), MAT.brass, m4.id()),
+        len,
+      });
+      it.fol = mkFol(LF - .8, RHO);
+      it.cfol = mkFol(CLF - .8, CRHO);
+      // 摇把
+      const arm = stadium(0, 0, 0, 3.3, .62, .46);
+      it.crank = s.add(prism(arm, .5, .1), MAT.walnut, m4.id(), grain('y', [0, 5], .4));
+      it.knob = s.add(lathe([[0, 0], [.14, 0], [.14, 0], [.14, .16], [.26, .2], [.38, .45], [.43, .95], [.41, 1.5], [.33, 1.9], [.2, 2.08], [0, 2.12]], 32), MAT.box, m4.id(), grain('y', [.3, .2]));
+      it.cpin = s.add(xf(AM.rod(.5, .14), Rz(-Math.PI / 2)), MAT.brass, m4.id());
+
+      // ---------- 木偶 ----------
+      const fx = HIP[0];
+      for (const [dx, dz] of [[.35, .55], [-.45, -.55]]) {
+        s.add(box(1.25, .44, .62, .14), MAT.ebony, T(fx + dx + .2, TOP + .22, FZ + dz), grain('x', [0, 3]));
+        const a = [fx + dx, TOP + .38, FZ + dz], b = [fx + dx * .3, HIP[1] + .2, FZ + dz * .85];
+        const { M, L } = along(a, b);
+        s.add(lathe([[0, 0], [.36, 0], [.38, .05], [.4, L * .5], [.47, L - .1], [.48, L], [0, L + .02]], 28), MAT.walnut, M, grain('y', [2, 1], dx));
+      }
+      const torsoM = of(T(HIP[0], HIP[1], FZ), Rz(LEAN));
+      s.add(lathe([[0, 0], [.92, .02], [1.05, .4], [1.15, 1.4], [1.13, 2.3], [1.02, 2.95], [.75, 3.42], [.38, 3.6], [0, 3.64]], 40), MAT.cherry, torsoM, grain('y', [2.4, 1.2], .5));
+      s.add(lathe([[1.0, .32], [1.08, .35], [1.09, .4], [1.09, .6], [1.08, .65], [1.0, .68]], 40), MAT.ebony, torsoM, grain('y', [3, 0]));
+      it.headM0 = of(torsoM, T(-.08, 3.5, 0));
+      const head = s.add(merge(
+        lathe([[0, -.05], [.3, -.05], [.32, 0], [.3, .55], [0, .6]], 20),
+        xf(AM.sphere(1.0, 40), T(-.22, 1.32, 0)),
+        xf(AM.sphere(.2, 16), T(.74, 1.18, 0)),
+      ), MAT.lime, m4.id(), grain('y', [1.5, .8]));
+      const cap = s.add(merge(
+        xf(lathe([[1.08, 0], [1.13, .02], [1.15, .14], [1.13, .22], [1.05, .24], [1.06, .3], [1.04, .55], [.9, .86], [.62, 1.08], [.3, 1.18], [0, 1.2]], 40), T(-.22, 1.5, 0)),
+      ), MAT.walnut, m4.id(), grain('y', [2, 1]));
+      const eyes = s.add(merge(xf(AM.sphere(.075, 10), T(.66, 1.49, .45)), xf(AM.sphere(.075, 10), T(.66, 1.49, -.45))), MAT.ebony, m4.id(), m4.id());
+      it.head = [head, cap, eyes];
+      // 手臂 + 斧子 + 肩上的摇杆，都在“手臂坐标”里：原点在肩轴，x 沿手臂
+      const armParts = [];
+      for (const sz of [-1, 1]) {
+        const { M, L } = along([0, 0, sz * .98], [LA, 0, sz * .27]);
+        armParts.push(xf(lathe([[0, -.3], [.24, -.25], [.3, 0], [.28, L * .5], [.24, L], [0, L + .05]], 20), M));
+      }
+      it.armMesh = s.add(merge(...armParts), MAT.cherry, m4.id(), grain('x', [1, 2]));
+      it.hands = s.add(merge(xf(AM.sphere(.3, 20), T(LA, 0, .27)), xf(AM.sphere(.3, 20), T(LA + .05, 0, -.27))), MAT.lime, m4.id(), grain('x', [1, 1]));
+      it.handle = s.add(xf(lathe([[0, 0], [.17, 0], [.2, .04], [.21, .2], [.17, .45], [.16, 1.5], [.17, LR - LA - .2], [.19, LR - LA + .5], [.15, LR - LA + .7], [0, LR - LA + .72]], 24), of(Rz(-Math.PI / 2), T(0, LA - .55, 0))), MAT.ash, m4.id(), grain('x', [.8, .4], 0, 3));
+      it.axe = s.add(axeHead, MAT.axe, m4.id());
+      const pinXY = [LA_PIN * Math.cos(PSI), LA_PIN * Math.sin(PSI)];
+      it.lever = s.add(xf(prism(stadium(0, 0, pinXY[0], pinXY[1], .34, .24), .22, .07), T(0, 0, 1.38)), MAT.walnut, m4.id(), grain('x', [0, 3]));
+      it.shaftPins = s.add(merge(xf(AM.rod(2.95, .08), of(T(0, 0, -1.3), Rx(Math.PI / 2))), xf(AM.rod(.42, .065), of(T(pinXY[0], pinXY[1], 1.3), Rx(Math.PI / 2)))), MAT.brass, m4.id());
+      it.link = s.add(AM.rod(LINK, .055, 12), MAT.brass, m4.id());
+
+      // ---------- 树墩、木头、劈好的柴 ----------
+      const stump = logMesh(2.1, STUMP_H, 7, .2);
+      s.add(stump.bark, MAT.oakBark, T(STUMP[0], TOP, STUMP[1]));
+      s.add(stump.rim, MAT.oakBark, T(STUMP[0], TOP, STUMP[1]));
+      s.add(stump.wood, MAT.oak, T(STUMP[0], TOP, STUMP[1]), grain('y', [.25, -.15], 0, 3));
+      it.logM = T(STUMP[0], TOP + STUMP_H, STUMP[1]);
+      const lg = logMesh(LOG_R, LOG_H, 3);
+      it.log = [s.add(lg.bark, MAT.birchBark, it.logM), s.add(lg.rim, MAT.inner, it.logM), s.add(lg.wood, MAT.log, it.logM, grain('y', [.1, .08], 0, 1))];
+      // 朝着镜头那面翘起几条桦树皮
+      // 放在从镜头看过去的左右两边，卷起来的皮从轮廓上翘出去
+      for (const [a0, w, y0, hh, rc] of [[-.85, 1.1, .5, .42, .3], [1.9, .9, 1.3, .32, .24], [-.55, .6, 1.62, .2, .16]]) {
+        const c = curl(lg.Rf, a0, w, y0, hh, .45, rc);
+        it.log.push(s.add(c.patch, MAT.inner, it.logM), s.add(c.outer, MAT.birchBark, it.logM), s.add(c.inner, MAT.inner, it.logM));
+      }
+      // 劈好的桦木：两块四分之一躺着（劈面朝下、树皮朝上），一块对半劈的立着，劈面朝镜头、顶上露出端面
+      const pieces = [
+        [of(T(5.5, TOP, 5.25), Ry(.55), Rz(1.0 / 2)), 1.05, 1.0, 2.3, 11],
+        [of(T(6.7, TOP, 3.4), Ry(-.95), Rz(.95 / 2)), .98, .95, 2.1, 12],
+        [of(T(-1.0, TOP, 5.7), Rx(-Math.PI / 2), Rz(2.07), T(0, 0, 1.0)), 1.12, Math.PI, 2.0, 13],
+      ];
+      for (const [M, R, ang, len, seed] of pieces) {
+        const sp = splitLog(R, ang, len, seed);
+        s.add(sp.wood, MAT.log, M, grain('z', [.06, -.05], seed, seed));
+        s.add(sp.bark, MAT.birchZ, M);
+        s.add(sp.rim, MAT.innerZ, M);
+      }
+
+      // ---------- 小鸡 ----------
+      it.chick = [];
+      const ch = (mesh, m, W = m4.id()) => { const o = s.add(mesh, m, m4.id(), W); it.chick.push(o); return o; };
+      ch(xf(lathe([...Array(17)].map((_, k) => { const y = -1.25 + 2.5 * k / 16; const u = y / 1.25; return [.78 * Math.sqrt(Math.max(0, 1 - u * u)) * (1 + .1 * u), y]; }), 36), Rz(Math.PI / 2)), MAT.maple, grain('x', [1, 2]));
+      ch(merge(xf(AM.sphere(.5, 28), T(-1.18, .9, 0)), (() => { const { M, L } = along([-.5, .25, 0], [-1.1, .78, 0]); return xf(lathe([[0, 0], [.42, .02], [.36, L * .6], [.3, L], [0, L + .02]], 24), M); })()), MAT.maple, grain('x', [2, 1]));
+      ch(xf(lathe([[0, 0], [.15, 0], [.12, .18], [.05, .4], [0, .44]], 16), of(T(-1.6, .86, 0), Rz(Math.PI / 2 + .08))), MAT.box, grain('y', [.3, .2]));
+      ch(prism([[-1.5, 1.3], [-1.45, 1.55], [-1.3, 1.42], [-1.2, 1.7], [-1.05, 1.5], [-.92, 1.62], [-.85, 1.3]].reverse(), .13, .04), MAT.padauk, grain('x', [0, 2]));
+      ch(xf(AM.sphere(.13, 14), T(-1.55, .56, 0)), MAT.padauk, grain('x', [0, 2]));
+      ch(merge(xf(AM.sphere(.07, 10), T(-1.42, .98, .36)), xf(AM.sphere(.07, 10), T(-1.42, .98, -.36))), MAT.ebony);
+      ch(xf(prism([[.95, .1], [1.45, .35], [1.75, .95], [1.7, 1.55], [1.35, 1.25], [1.15, .75], [.85, .45]], .2, .06), T(0, 0, 0)), MAT.walnut, grain('y', [1, 1]));
+      ch(merge(...[-1, 1].map(sz => xf(prism([...Array(20)].map((_, k) => { const a = k / 20 * TAU; return [.15 + .62 * Math.cos(a), .02 + .34 * Math.sin(a) - .12 * Math.cos(a)]; }), .1, .04), T(0, 0, sz * .74)))), MAT.walnut, grain('x', [0, 3], .3));
+      ch(box(.5, .12, .42, .04), MAT.beech, grain('x', [0, 2]));
+      it.tabOff = T(TAB[0], TAB[1] + .06, 0);
+      // 腿和爪（不动）
+      for (const sz of [-1, 1]) {
+        s.add(AM.rod(CK[1] - TOP - .25, .075, 10), MAT.box, T(CK[0] + .05, TOP + .1, CZ + sz * .24));
+        for (const a of [-.5, 0, .5]) s.add(xf(box(.42, .06, .08, .025), of(Ry(a), T(-.18, 0, 0))), MAT.box, T(CK[0] + .05, TOP + .03, CZ + sz * .24), grain('x', [0, 1]));
+      }
+      s.add(xf(AM.rod(.8, .06, 10), of(T(0, 0, -.4), Rx(Math.PI / 2))), MAT.brass, T(CK[0], CK[1], CZ));
+      // 米粒
+      const bx = CK[0] + BEAK[0] * Math.cos(B_PECK) - BEAK[1] * Math.sin(B_PECK);
+      const grainM = lathe([...Array(9)].map((_, k) => { const a = -Math.PI / 2 + Math.PI * k / 8; return [.075 * Math.cos(a), .045 * Math.sin(a)]; }), 10);
+      const gs = [];
+      for (let k = 0; k < 11; k++) gs.push(xf(grainM, of(T(bx + (rnd() - .5) * 1.0, TOP + .04, CZ + (rnd() - .5) * 1.0), Ry(rnd() * 3), Rz(Math.PI / 2))));
+      s.add(merge(...gs), MAT.box, m4.id(), grain('x', [0, 1]));
+
+      // 木屑（飞出来的）共用一个网格
+      it.chipMesh = box(.62, .09, .36, .025);
+      return s;
+    };
+
+    // ---------- 取景 ----------
+    let base = { az: .52, el: .3 };
+    const resize = v => {
+      const asp = v.W / v.H;
+      base = asp > 1.25 ? { az: .5, el: .29 } : { az: .34, el: .46 };
+      frameCam(v);
+    };
+    // 取景用的几个点：底座、台面四角、举起的斧子、摇把、地上的凸轮
+    const AX_UP = [S[0] + Math.cos(PHI_U) * (LR + .4) - Math.sin(PHI_U) * .4, S[1] + Math.sin(PHI_U) * (LR + .4) + Math.cos(PHI_U) * .4, FZ];
+    const FRAME = [[-15, 0, -8.5], [15, 0, -8.5], [-15, 0, 8.5], [15, 0, 8.5], [-13, 15.4, -7.75], [13, 15.4, -7.75], [-13, 15.4, 7.75], [13, 15.4, 7.75], AX_UP, [-6, 25, 2], [15, 10.5, 3.6], [15, 3.5, 3.6], ...SLOTS.flatMap(sl => [[sl[0] - 3.8, 0, sl[1]], [sl[0] + 3.8, 0, sl[1]], [sl[0], 0, sl[1] + 3.8]])];
+    const frameCam = v => {
+      const asp = v.W / v.H;
+      const az = base.az + st.yaw, el = base.el + st.pitch;
+      AM.aimPts(v, FRAME, az, el, .4, asp > 1.9 ? .045 : asp > 1.25 ? .07 : .05, asp > 1.25 ? [.02, -.03] : [0, .02]);
+    };
+
+    // ---------- 每帧 ----------
+    const solveArm = yTop => {
+      const P = [FX, yTop], d = Math.hypot(P[0] - S[0], P[1] - S[1]);
+      const a = (LA_PIN * LA_PIN - LINK * LINK + d * d) / (2 * d), h = Math.sqrt(Math.max(0, LA_PIN * LA_PIN - a * a));
+      const ux = (P[0] - S[0]) / d, uy = (P[1] - S[1]) / d;
+      const mx = S[0] + a * ux, my = S[1] + a * uy;
+      const A = [mx - SGN * h * uy, my + SGN * h * ux];
+      return { A, phi: Math.atan2(A[1] - S[1], A[0] - S[0]) - PSI };
+    };
+    const ground = (x, z) => {
+      if (Math.hypot(x - STUMP[0], z - STUMP[1]) < LOG_R) return LOG_TOP;
+      if (Math.hypot(x - STUMP[0], z - STUMP[1]) < 2.1) return TOP + STUMP_H;
+      if (Math.abs(x) < 13 && Math.abs(z) < 7.75) return TOP;
+      if (Math.abs(x) < 15 && Math.abs(z) < 8.5) return 2;
+      return 0;
+    };
+    const spawnChips = (v, sp) => {
+      const n = Math.min(7, 1 + Math.floor(sp / 12));
+      for (let k = 0; k < n; k++) {
+        const W = grain('x', [rnd() * 3 - 1.5, 4 + rnd() * 3], rnd() * 6, rnd() * 9);
+        const item = v.scene.add(it.chipMesh, MAT.chip, m4.id(), W);
+        const side = rnd() < .5 ? -1 : 1;
+        st.chips.push({
+          item, p: [STUMP[0] + (rnd() - .5) * .5, LOG_TOP + .05, STUMP[1] + (rnd() - .5) * .5],
+          v: [side * (20 + rnd() * 45), 45 + rnd() * 70, (rnd() - .5) * 70],
+          ax: v3.norm([rnd() - .5, rnd() - .5, rnd() - .5]), w: 10 + rnd() * 20, R: m4.Ry(rnd() * TAU), rest: false, age: 0, s: .7 + rnd() * .5,
+        });
+      }
+      while (st.chips.length > 40) { const c = st.chips.shift(); c.item.on = false; v.scene.items.splice(v.scene.items.indexOf(c.item), 1); }
+    };
+
+    const SW = .95;
+    const frame = (v, dt) => {
+      const s = v.scene;
+      // 摇把：拖着走就跟手；松手按惯性慢慢回到平常的速度
+      let dth = 0;
+      if (st.swap) dth = 0;
+      else if (st.drag && st.drag.mode === 'crank') { dth = st.drag.target - st.th; dth = clamp(dth, -1.2, 1.2); }
+      else {
+        const want = st.dir * st.auto;
+        st.om += (want - st.om) * (1 - Math.exp(-dt / 1.6));
+        dth = st.om * dt;
+      }
+      const tab = CAMS[st.cam].tab;
+      if (dth) {
+        const r = AM.camLimit(tab, st.th, st.th + dth, st.fol.y);
+        if (r.jam) {
+          st.jamT = .35; st.om = 0;
+          if (st.drag && st.drag.mode === 'crank') st.drag.rebase = true;
+          else if (!st.drag) st.jam += dt;
+        } else st.jam = 0;
+        if (st.drag && st.drag.mode === 'crank' && dt > 0) st.drag.om = lerp(st.drag.om || 0, (r.ph - st.th) / dt, .3);
+        st.th = r.ph;
+      }
+      // 卡住一会儿还在自己转，就倒回正着转
+      if (st.jam > .7) { st.dir = 1; st.jam = 0; }
+      st.jamT = Math.max(0, st.jamT - dt);
+      const th2 = -2 * st.th + Math.PI / 12;
+
+      // 顶杆：换凸轮时手扶着抬高
+      const fol = st.fol;
+      const prevY = fol.y;
+      if (st.swap) { fol.y = lerp(fol.y, Math.min(tab.max, CAMS[0].tab.max) - .1, 1 - Math.exp(-dt / .08)); fol.vy = 0; }
+      else {
+        fol.step(st.th, dt);
+        if (fol.hit > 16) {
+          spawnChips(v, fol.hit);
+          st.hv -= Math.min(5, fol.hit / 40);
+          st.logKick = Math.min(1, fol.hit / 120);
+        }
+      }
+      if (Math.abs(fol.y - tab.at(st.th)) < .005) st.spin -= (st.th - (st.lastTh ?? st.th)) * (fol.y - RHO) / RHO;
+      st.lastTh = st.th;
+      const yTop = MY + fol.y + LF;
+      const arm = solveArm(yTop);
+      // 斧子不会穿过木头
+      const phi = clamp(arm.phi, PHI_D, PHI_U + .06);
+
+      // 小鸡
+      const cy = ccam.tab.at(th2);
+      const cTop = MY + cy + CLF;
+      const beta = clamp(Math.asin(clamp((cTop - CK[1]) / TAB_R, -1, 1)) + TAB_D, B_REST, B_PECK);
+      st.cspin -= (th2 - (st.lastTh2 ?? th2)) * (cy - CRHO) / CRHO; st.lastTh2 = th2;
+
+      // 头：挂在脖子上的销，被斧子一震就晃
+      st.hv += (-st.head * 160 - st.hv * 7.5) * dt; st.head += st.hv * dt;
+      st.head = clamp(st.head, -.35, .35);
+      st.logKick = Math.max(0, (st.logKick || 0) - dt * 6);
+
+      // ---------- 摆位置 ----------
+      it.main.M = of(T(-12, MY, MZ), Rx(st.th), Rz(-Math.PI / 2));
+      it.ctr.M = of(T(-12, MY, CZ), Rx(th2), Rz(-Math.PI / 2));
+      it.g1.M = onMain(-9.6, st.th);
+      it.g2.M = onCtr(-9.6, th2);
+      const jig = st.jamT > 0 ? Math.sin(st.jamT * 90) * .012 * st.jamT / .35 : 0;
+      const camX = FX;
+      // 凸轮：装在轴上的那片、地上的三片、正在换的两片
+      const slot = slotOf();
+      st.lift = st.lift.map((l, i) => lerp(l, i === st.hover && !st.swap ? .35 : 0, 1 - Math.exp(-dt / .08)));
+      CAMS.forEach((c, i) => {
+        const mounted = onMain(camX, st.th + jig);
+        let M;
+        if (st.swap && (i === st.swap.from || i === st.swap.to)) {
+          const t = st.swap.t, k = st.swap.slot;
+          const sl = SLOTS[k], slotM = of(T(sl[0], .3, sl[1]), Ry(sl[2]), Rx(-Math.PI / 2));
+          const stageP = [camX, MY, 11], mountR = onMain(0, st.th);
+          const path = u => {
+            u = ss(0, 1, u);
+            const p0 = [sl[0], .3, sl[1]], p1 = [lerp(sl[0], camX, .5), 9.5, 14.5], p2 = stageP;
+            const a = v3.add(v3.mul(p0, (1 - u) * (1 - u)), v3.add(v3.mul(p1, 2 * u * (1 - u)), v3.mul(p2, u * u)));
+            const R = AM.rotLerp(slotM, mountR, u);
+            R[12] = a[0]; R[13] = a[1]; R[14] = a[2];
+            return R;
+          };
+          const slide = u => { u = ss(0, 1, u); return of(T(camX, MY, lerp(11, MZ, u)), Ry(Math.PI / 2), Rz(st.th)); };
+          if (i === st.swap.to) M = t < .6 ? path(t / .6) : slide((t - .6) / .4);
+          else M = t < .4 ? slide(1 - t / .4) : path(1 - (t - .4) / .6);
+        } else if (i === st.cam) M = mounted;
+        else { const sl = SLOTS[slot[i]]; M = of(T(sl[0], .3 + st.lift[i], sl[1]), Ry(sl[2]), Rx(-Math.PI / 2)); }
+        c.M = M; it.cams[i].M = M;
+      });
+      // 纸面上的接触阴影跟着地上实际躺着的凸轮走
+      s.blobs = [s.blobs[0]];
+      CAMS.forEach((c, i) => { if (c.M[13] < 1.2) s.blobs.push([c.M[12], c.M[14], 2.4, 2.4, 2.4, .6, .3 * clamp(1 - (c.M[13] - .3) * 2, 0, 1)]); });
+      it.collar.M = of(onMain(camX, st.th), T(0, 0, .55));
+      it.ccam.M = onCtr(CFX, th2);
+      // 顶杆
+      const placeFol = (f, x, z, yC, spin, top) => {
+        f.roller.M = of(T(x, yC, z), Ry(Math.PI / 2), Rz(spin));
+        f.axle.M = T(x, yC, z);
+        f.fork.M = T(x, yC + .62, z);
+        f.rod.M = T(x, yC + .8, z);
+        f.eye.M = T(x, top, z);
+      };
+      placeFol(it.fol, FX, MZ, MY + fol.y, st.spin, yTop);
+      placeFol(it.cfol, CFX, CZ, MY + cy, st.cspin, cTop);
+      // 摇把
+      it.crank.M = of(T(12.55, MY, MZ), Ry(Math.PI / 2), Rz(st.th));
+      const kn = [12.8, MY + 3.3 * Math.cos(st.th), MZ + 3.3 * Math.sin(st.th)];
+      it.knob.M = of(T(kn[0], kn[1], kn[2]), Rz(-Math.PI / 2));
+      it.cpin.M = T(kn[0] - .35, kn[1], kn[2]);
+      st.knob = [kn[0] + 1.1, kn[1], kn[2]];
+      // 手臂、斧子、连杆
+      const AMt = of(T(S[0], S[1], FZ), Rz(phi));
+      for (const k of ['armMesh', 'hands', 'handle', 'axe', 'lever', 'shaftPins']) it[k].M = AMt;
+      const A3 = m4.pt(AMt, [LA_PIN * Math.cos(PSI), LA_PIN * Math.sin(PSI), 1.5]);
+      const L3 = along([FX, yTop, MZ - .05], [A3[0], A3[1], A3[2]]);
+      it.link.M = L3.M;
+      // 头
+      const HM = of(it.headM0, Rz(st.head));
+      for (const h of it.head) h.M = HM;
+      // 木头被劈时轻轻一跳
+      const lk = st.logKick || 0;
+      for (const l of it.log) l.M = of(it.logM, T(0, lk * .03, 0), Rx(lk * .01));
+      // 小鸡
+      const CM = of(T(CK[0], CK[1], CK[2]), Rz(beta));
+      it.chick.forEach((c, i) => { c.M = i === it.chick.length - 1 ? of(CM, it.tabOff) : CM; });
+      // 木屑
+      for (const c of st.chips) {
+        c.age += dt;
+        if (!c.rest) {
+          c.v[1] -= 981 * dt;
+          c.p = v3.add(c.p, v3.mul(c.v, dt));
+          c.R = m4.mul(AM.rotAxis(c.ax, c.w * dt), c.R);
+          const g = ground(c.p[0], c.p[2]);
+          if (c.p[1] < g + .035 && c.v[1] < 0) {
+            if (Math.abs(c.v[1]) > 60 && g > 0) { c.v[1] *= -.25; c.v[0] *= .5; c.v[2] *= .5; c.w *= .5; }
+            else { c.rest = true; c.p[1] = g + .035; c.R = of(m4.Ry(rnd() * TAU), m4.Rx((rnd() - .5) * .1)); }
+          }
+        }
+        c.item.M = of(T(c.p[0], c.p[1], c.p[2]), c.R, m4.T(0, 0, 0));
+      }
+      // 换凸轮
+      if (st.swap) {
+        st.swap.t += dt / SW;
+        if (st.swap.t >= 1) { st.cam = st.swap.to; st.fol.tab = CAMS[st.cam].tab; st.fol.vy = 0; st.swap = null; }
+      }
+      // 相机慢慢跟上拖动
+      st.yaw += (st.tyaw - st.yaw) * (1 - Math.exp(-dt / .12));
+      st.pitch += (st.tpitch - st.pitch) * (1 - Math.exp(-dt / .12));
+      frameCam(v);
+    };
+
+    // ---------- 手 ----------
+    const camAt = (v, x, y) => {
+      const slot = slotOf();
+      for (let i = 0; i < CAMS.length; i++) {
+        if (i === st.cam || slot[i] === undefined) continue;
+        const sl = SLOTS[slot[i]];
+        const c = AM.proj(v, [sl[0], .3, sl[1]]), e = AM.proj(v, [sl[0] + 3.4, .3, sl[1]]), e2 = AM.proj(v, [sl[0], .3, sl[1] + 3.4]);
+        const rx = Math.hypot(e[0] - c[0], e[1] - c[1]), ry = Math.hypot(e2[0] - c[0], e2[1] - c[1]);
+        const dx = (x - c[0]) / Math.max(rx, 8), dy = (y - c[1]) / Math.max(ry, 8);
+        if (dx * dx + dy * dy < 1) return i;
+      }
+      return -1;
+    };
+    const onKnob = (v, x, y) => {
+      if (!st.knob) return false;
+      const c = AM.proj(v, st.knob), e = AM.proj(v, v3.add(st.knob, [0, 1.6, 0]));
+      return Math.hypot(x - c[0], y - c[1]) < Math.max(26, Math.hypot(e[0] - c[0], e[1] - c[1]));
+    };
+    const crankAngle = (v, x, y) => {
+      const p = AM.onPlane(AM.ray(v, x, y), [12.8, MY, MZ], [1, 0, 0]);
+      return p ? Math.atan2(p[2] - MZ, p[1] - MY) : null;
+    };
+    let V = null;
+    const unwrapNear = (a, ref) => a + TAU * Math.round((ref - a) / TAU);
+    const hero = AM.view(el, {
+      own: true, dpr: 2, px: 4.2e6,
+      init: v => { V = v; return init(v); }, resize, frame,
+    });
+    if (!hero.X) return;
+    AM.drag(hero, {
+      down(x, y, e) {
+        if (onKnob(hero, x, y)) {
+          const a = crankAngle(hero, x, y);
+          if (a === null) return false;
+          st.drag = { mode: 'crank', a0: a, th0: st.th, target: st.th, last: a, om: 0 };
+          hero.el.style.cursor = 'grabbing';
+          return true;
+        }
+        const c = camAt(hero, x, y);
+        if (c >= 0) { st.drag = { mode: 'cam', cam: c, x, y }; return true; }
+        st.drag = { mode: 'orbit', x, y, yaw: st.tyaw, pitch: st.tpitch };
+        return true;
+      },
+      move(x, y) {
+        const d = st.drag; if (!d) return;
+        if (d.mode === 'crank') {
+          let a = crankAngle(hero, x, y); if (a === null) return;
+          a = unwrapNear(a, d.last); d.last = a;
+          if (d.rebase) { d.a0 = a; d.th0 = st.th; d.rebase = false; }
+          d.target = d.th0 + (a - d.a0);
+        } else if (d.mode === 'orbit') {
+          st.tyaw = clamp(d.yaw - (x - d.x) * .004, -.28, .48);
+          st.tpitch = clamp(d.pitch + (y - d.y) * .003, -.16, .3);
+        }
+      },
+      up(x, y) {
+        const d = st.drag; st.drag = null;
+        if (!d) return;
+        if (d.mode === 'crank') {
+          st.om = clamp(d.om || 0, -14, 14);
+          if (Math.abs(st.om) > .3) st.dir = Math.sign(st.om);
+          hero.el.style.cursor = 'grab';
+        } else if (d.mode === 'cam' && Math.hypot(x - d.x, y - d.y) < 8 && !st.swap) {
+          const slot = slotOf();
+          st.swap = { from: st.cam, to: d.cam, slot: slot[d.cam], t: 0 };
+        }
+      },
+      hover(x, y) {
+        const c = camAt(hero, x, y);
+        st.hover = c;
+        if (onKnob(hero, x, y)) return 'grab';
+        return c >= 0 ? 'pointer' : '';
+      },
+      grab(x, y) { return onKnob(hero, x, y) || camAt(hero, x, y) >= 0; },
+    });
+    hero.el.addEventListener('pointerleave', () => { st.hover = -1; });
+  })();
+</script>
+
+<script data-part="cambank">
+  // 凸轮排：三片凸轮差三分之一圈，顶杆上的木珠就排成一道浪。点一颗木珠，换它下面那片凸轮（蛋形、蜗形、双瓣）
+  document.querySelectorAll('.am-cambank').forEach(el => {
+    const { TAU, clamp, m4, mat, grain, box, polar, plyW, dowel, ring, stadium, prism, lathe, xf, disk, sphere } = AM;
+    const { T, Rx, Ry, Rz, of } = m4;
+    const M = { walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), beech: mat.wood('beech'), ply: mat.wood('ply'), box: mat.wood('box'), maple: mat.wood('maple'), brass: mat.metal('brass') };
+    const SY = 3.6, RHO = .3, LF = 4.55, XS = [-2.6, 0, 2.6], PH = [0, -TAU / 3, -TAU * 2 / 3];
+    const SHAPES = [
+      [a => .75 + 1.15 * Math.pow(.5 - .5 * Math.cos(a), 1.2), []],
+      [a => .75 + 1.15 * (1 - a / TAU) * (1 - .05 * (1 - AM.ss(0, .2, a))), [0]],
+      [a => .75 + .8 * Math.pow(.5 - .5 * Math.cos(2 * a), 1.3), []],
+    ];
+    const cams = SHAPES.map(([f, steps]) => { const sh = AM.camShape(f, steps, 360); return { mesh: polar(sh, .45, .03, .36), tab: AM.camTable(sh, RHO) }; });
+    const st = { th: 0, auto: AM.reduced.matches ? 0 : 2.8, which: [0, 0, 0], fol: [], drag: null };
+    st.om = st.auto;
+    const it = {};
+    const onShaft = (x, a) => of(T(x, SY, 0), Ry(Math.PI / 2), Rz(a));
+    const knob = lathe([[0, 0], [.1, 0], [.1, 0], [.1, .1], [.2, .14], [.27, .4], [.28, .75], [.22, 1.05], [.12, 1.17], [0, 1.2]], 24);
+    const PTS = [[-6.5, 0, -2.6], [6.5, 0, -2.6], [-6.5, 0, 2.6], [6.5, 0, 2.6], [-6.3, 10.9, 0], [6.3, 10.9, 0], [7.9, SY + 1.8, 0], [7.9, SY - 1.8, 0], [0, 8.2, 1.2]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [0, 5, 0], r: 9, blobs: [[0, 0, 6.5, 2.6, .2, 9, .55]] });
+        s.add(box(13, .9, 5.2, .18), M.walnut, T(0, .45, 0), grain('x', [1, 9]));
+        for (const sx of [-1, 1]) s.add(box(.9, 6.6, 4, .1), M.cherry, T(sx * 5.6, 4.2, 0), grain('y', [-9 * sx, 1], sx));
+        s.add(box(12.6, .7, 2.4, .1), M.cherry, T(0, 7.85, 0), grain('x', [.5, 8], 0, 3));
+        it.shaft = s.add(dowel(13.1, .35), M.beech, m4.id(), grain('y', [.6, .3]));
+        it.cams = XS.map((x, i) => s.add(cams[0].mesh, M.ply, m4.id(), plyW(i * 1.3, i)));
+        const beads = [M.maple, M.cherry, M.walnut];
+        it.f = XS.map((x, i) => ({
+          roller: s.add(xf(disk(RHO, .26, .03, 28), Rx(Math.PI / 2)), M.walnut, m4.id(), grain('x', [0, 4])),
+          pin: s.add(xf(AM.rod(.5, .045, 10), of(Rz(-Math.PI / 2), T(0, -.25, 0))), M.brass, m4.id()),
+          rod: s.add(dowel(LF - .25, .17, .03, 18), M.beech, m4.id(), grain('y', [.8, .3], i)),
+          bead: s.add(sphere(.62, 32), beads[i], m4.id(), grain('y', [.7, .4], i * 2)),
+        }));
+        for (const x of XS) s.add(ring(.32, .18, .06), M.brass, T(x, 8.2, 0));
+        it.crank = s.add(prism(stadium(0, 0, 0, 1.8, .42, .32), .35, .08), M.walnut, m4.id(), grain('y', [0, 4]));
+        it.knob = s.add(knob, M.box, m4.id(), grain('y', [.2, .2]));
+        st.fol = XS.map(() => AM.follower(cams[0].tab, -1e9, 900));
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .5, .3, .42, .07, [0, -.02]); },
+      frame(v, dt) {
+        let dth;
+        if (st.drag) dth = clamp(st.drag.target - st.th, -1, 1);
+        else { st.om += (st.auto - st.om) * (1 - Math.exp(-dt / 1.2)); dth = st.om * dt; }
+        let nt = st.th + dth;
+        if (dth) for (let i = 0; i < 3; i++) {
+          const r = AM.camLimit(cams[st.which[i]].tab, st.th + PH[i], nt + PH[i], st.fol[i].y);
+          if (r.jam) { nt = r.ph - PH[i]; st.om = 0; if (st.drag) st.drag.rebase = true; }
+        }
+        if (st.drag && dt > 0) st.drag.om = AM.lerp(st.drag.om || 0, (nt - st.th) / dt, .3);
+        st.th = nt;
+        it.shaft.M = of(T(-6.05, SY, 0), Rx(st.th), Rz(-Math.PI / 2));
+        XS.forEach((x, i) => {
+          const a = st.th + PH[i], f = st.fol[i];
+          f.step(a, dt);
+          it.cams[i].M = onShaft(x, a);
+          const yC = SY + f.y, p = it.f[i];
+          if (Math.abs(f.y - f.tab.at(a)) < .005) p.spin = (p.spin || 0) - dth * (f.y - RHO) / RHO;
+          p.roller.M = of(T(x, yC, 0), Ry(Math.PI / 2), Rz(p.spin || 0));
+          p.pin.M = T(x, yC, 0);
+          p.rod.M = T(x, yC + .25, 0);
+          p.bead.M = T(x, yC + LF + .45, 0);
+          p.top = [x, yC + LF + .45, 0];
+        });
+        it.crank.M = of(T(6.35, SY, 0), Ry(Math.PI / 2), Rz(st.th));
+        st.knob = [6.5, SY + 1.8 * Math.cos(st.th), 1.8 * Math.sin(st.th)];
+        it.knob.M = of(T(...st.knob), Rz(-Math.PI / 2));
+      },
+    });
+    if (!v.X) return;
+    const near = (x, y, p, rad) => { const c = AM.proj(v, p), e = AM.proj(v, [p[0], p[1] + rad, p[2]]); return Math.hypot(x - c[0], y - c[1]) < Math.max(20, Math.hypot(e[0] - c[0], e[1] - c[1]) * 1.4); };
+    const onKnob = (x, y) => st.knob && near(x, y, [st.knob[0] + .6, st.knob[1], st.knob[2]], .5);
+    const onBead = (x, y) => it.f ? it.f.findIndex(p => p.top && near(x, y, p.top, .62)) : -1;
+    const ang = (x, y) => AM.planeAngle(v, x, y, [6.8, SY, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    AM.drag(v, {
+      down(x, y) {
+        if (onKnob(x, y)) { const a = ang(x, y); if (a === null) return false; st.drag = { a0: a, last: a, th0: st.th, target: st.th }; return true; }
+        const b = onBead(x, y);
+        if (b >= 0) { st.click = { b, x, y }; return true; }
+        return false;
+      },
+      move(x, y) {
+        const d = st.drag; if (!d) return;
+        let a = ang(x, y); if (a === null) return;
+        a += TAU * Math.round((d.last - a) / TAU); d.last = a;
+        if (d.rebase) { d.a0 = a; d.th0 = st.th; d.rebase = false; }
+        d.target = d.th0 + a - d.a0;
+      },
+      up(x, y) {
+        if (st.drag) { st.om = clamp(st.drag.om || 0, -12, 12); if (Math.abs(st.om) > .3) st.auto = Math.sign(st.om) * Math.abs(st.auto); st.drag = null; }
+        if (st.click && Math.hypot(x - st.click.x, y - st.click.y) < 8) {
+          const i = st.click.b, k = (st.which[i] + 1) % cams.length;
+          st.which[i] = k; it.cams[i].mesh = cams[k].mesh; st.fol[i].tab = cams[k].tab;
+        }
+        st.click = null;
+      },
+      hover(x, y) { return onKnob(x, y) ? 'grab' : onBead(x, y) >= 0 ? 'pointer' : ''; },
+      grab(x, y) { return onKnob(x, y) || onBead(x, y) >= 0; },
+    });
+  });
+</script>
+
+<script data-part="geneva">
+  // 槽轮（日内瓦机构）：拨盘每转一圈，铜销拨进一道槽，把槽轮推过 1/6 圈；其余时间拨盘上的锁止弧卡住槽轮，一动不动
+  document.querySelectorAll('.am-geneva').forEach(el => {
+    const { TAU, clamp, wrap, m4, mat, grain, box, polar, plyW, prism, lathe, xf, disk, rod } = AM;
+    const { T, Rx, Rz, of } = m4;
+    const M = { walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), ply: mat.wood('ply'), box: mat.wood('box'), padauk: mat.wood('padauk'), brass: mat.metal('brass') };
+    const n = 6, a = 2.0, d = a / Math.sin(Math.PI / n), RT = Math.sqrt(d * d - a * a) + .14, W = .28, RL = 1.32;
+    const D = [-2.2, 5.5], G = [D[0] + d, D[1]];
+    // 槽轮外形：六道平行边的槽，槽之间是凹进去的锁止弧
+    const wheel = (() => {
+      const pts = [];
+      const arcR = RL + .07, cb = d - a - .02;
+      const near = (phi, th) => { const s = d * Math.sin(phi - th), q = arcR * arcR - s * s; return q < 0 ? 1e9 : d * Math.cos(phi - th) - Math.sqrt(q); };
+      for (let k = 0; k < n; k++) {
+        const th = k * TAU / n, u = [Math.cos(th), Math.sin(th)], p = [-u[1], u[0]];
+        const L = Math.sqrt(RT * RT - W * W);
+        // 槽：右壁往里、槽底半圆、左壁往外
+        for (let j = 0; j <= 4; j++) { const x = L - (L - cb) * j / 4; pts.push([x * u[0] - W * p[0], x * u[1] - W * p[1]]); }
+        for (let j = 1; j < 12; j++) { const t = -Math.PI / 2 - Math.PI * j / 12; pts.push([cb * u[0] + W * (Math.cos(t) * u[0] + Math.sin(t) * p[0]), cb * u[1] + W * (Math.cos(t) * u[1] + Math.sin(t) * p[1])]); }
+        for (let j = 0; j <= 4; j++) { const x = cb + (L - cb) * j / 4; pts.push([x * u[0] + W * p[0], x * u[1] + W * p[1]]); }
+        // 两槽之间
+        const a0 = th + Math.asin(W / RT) + .01, a1 = th + TAU / n - Math.asin(W / RT) - .01, mid = th + Math.PI / n;
+        for (let j = 0; j <= 30; j++) { const ph = a0 + (a1 - a0) * j / 30, r = Math.min(RT, near(ph, mid)); pts.push([r * Math.cos(ph), r * Math.sin(ph)]); }
+      }
+      return prism(pts, .45, .035);
+    })();
+    // 拨盘上的锁止盘：一整圆，对着铜销那边挖掉一块月牙，让槽轮的齿尖能转过去
+    const lockDisk = (() => {
+      const Rc = RT + .1, s = [];
+      for (let k = 0; k < 160; k++) {
+        const ph = k / 160 * TAU, sn = d * Math.sin(ph), q = Rc * Rc - sn * sn;
+        let r = RL;
+        if (q > 0 && Math.cos(ph) > 0) { const t0 = d * Math.cos(ph) - Math.sqrt(q); if (t0 < r) r = Math.max(.42, t0); }
+        s.push([ph, r]);
+      }
+      return polar(s, .45, .03, 0);
+    })();
+    const st = { A: Math.PI, om: 0, auto: AM.reduced.matches ? 0 : 1.9, target: null, drag: null, mark: 0 };
+    st.om = st.auto;
+    const it = {};
+    const PTS = [[-6.6, 0, 2.4], [6.6, 0, 2.4], [-6.6, 10.4, 0], [6.6, 10.4, 0], [-6.6, .8, 2.4], [6.6, .8, 2.4]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [0, 5, 0], r: 9, blobs: [[0, .6, 6.6, 2.4, .2, 10, .5]] });
+        s.add(box(13.2, .8, 4.6, .16), M.walnut, T(0, .4, .8), grain('x', [1, 8], 0, 2));
+        s.add(box(13.2, 9.6, .8, .16), M.walnut, T(0, 5.6, -.4), grain('y', [3, -9], .3, 4));
+        it.plate = s.add(disk(a + .62, .42, .05, 64), M.ply, m4.id(), grain('x', [0, 3]));
+        it.lock = s.add(lockDisk, M.cherry, m4.id(), grain('x', [0, 5]));
+        it.pin = s.add(xf(rod(.85, .19, 16), Rx(Math.PI / 2)), M.brass, m4.id());
+        it.knob = s.add(xf(lathe([[0, 0], [.1, 0], [.1, 0], [.1, .08], [.22, .12], [.28, .35], [.26, .6], [.16, .78], [0, .82]], 20), Rx(Math.PI / 2)), M.box, m4.id(), grain('y', [.2, .2]));
+        it.wheel = s.add(wheel, M.ply, m4.id(), plyW(1.2, .5));
+        it.mark = s.add(xf(disk(.2, .06, .02, 20), Rx(Math.PI / 2)), M.padauk, m4.id(), grain('x', [0, 2]));
+        for (const c of [D, G]) {
+          s.add(xf(rod(1.25, .12, 12), Rx(Math.PI / 2)), M.brass, T(c[0], c[1], 0));
+          s.add(xf(lathe([[0, 0], [.32, 0], [.32, 0], [.32, .08], [.22, .16], [0, .18]], 24), Rx(Math.PI / 2)), M.brass, T(c[0], c[1], c === D ? 1.08 : 1.1));
+        }
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .2, .17, .4, .05, [0, 0]); },
+      frame(v, dt) {
+        if (st.drag) {}
+        else if (st.target !== null) {
+          const dA = st.target - st.A, sp = 6;
+          if (Math.abs(dA) < sp * dt) { st.A = st.target; st.target = null; st.om = 0; st.pause = 1.2; }
+          else st.A += Math.sign(dA) * sp * dt;
+        } else {
+          st.pause = Math.max(0, (st.pause || 0) - dt);
+          if (!st.pause) { st.om += (st.auto - st.om) * (1 - Math.exp(-dt / .8)); st.A += st.om * dt; }
+        }
+        const al = wrap(st.A + Math.PI) - Math.PI, c = Math.floor((st.A + Math.PI) / TAU);
+        const ae = Math.PI / 2 - Math.PI / n;
+        const g = Math.abs(al) < ae ? Math.atan2(a * Math.sin(al), d - a * Math.cos(al)) : Math.sign(al) * Math.PI / n;
+        const beta = Math.PI - g - c * TAU / n;
+        it.plate.M = of(T(D[0], D[1], .26), Rx(Math.PI / 2), m4.Ry(st.A));
+        it.lock.M = of(T(D[0], D[1], .74), Rz(al));
+        it.pin.M = of(T(D[0] + a * Math.cos(al), D[1] + a * Math.sin(al), .45));
+        st.knobP = [D[0] + 1.75 * Math.cos(al + Math.PI), D[1] + 1.75 * Math.sin(al + Math.PI), .47];
+        it.knob.M = T(...st.knobP);
+        it.wheel.M = of(T(G[0], G[1], .74), Rz(beta));
+        const mk = beta + Math.PI / n;
+        it.mark.M = T(G[0] + 1.25 * Math.cos(mk), G[1] + 1.25 * Math.sin(mk), .98);
+      },
+    });
+    if (!v.X) return;
+    const ang = (x, y) => AM.planeAngle(v, x, y, [D[0], D[1], .5], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+    const onPlate = (x, y) => {
+      const p = AM.onPlane(AM.ray(v, x, y), [D[0], D[1], .5], [0, 0, 1]);
+      return p && Math.hypot(p[0] - D[0], p[1] - D[1]) < a + .7;
+    };
+    const onWheel = (x, y) => {
+      const p = AM.onPlane(AM.ray(v, x, y), [G[0], G[1], .9], [0, 0, 1]);
+      return p && Math.hypot(p[0] - G[0], p[1] - G[1]) < RT;
+    };
+    AM.drag(v, {
+      down(x, y) {
+        if (onPlate(x, y)) { const a0 = ang(x, y); st.drag = { a0, last: a0, A0: st.A, x, y, moved: false }; st.target = null; return true; }
+        if (onWheel(x, y)) { st.click = { x, y }; return true; }
+        return false;
+      },
+      move(x, y) {
+        const dr = st.drag; if (!dr) return;
+        let a1 = ang(x, y); if (a1 === null) return;
+        a1 += TAU * Math.round((dr.last - a1) / TAU); dr.last = a1;
+        if (Math.hypot(x - dr.x, y - dr.y) > 6) dr.moved = true;
+        const nA = dr.A0 + a1 - dr.a0;
+        dr.om = AM.lerp(dr.om || 0, (nA - st.A) * 60, .3);
+        st.A = nA;
+      },
+      up(x, y) {
+        const dr = st.drag; st.drag = null;
+        const step = () => { st.target = (Math.floor((st.A - Math.PI) / TAU + 1e-6) + 1) * TAU + Math.PI; };
+        if (dr) { if (!dr.moved) step(); else { st.om = clamp(dr.om || 0, -10, 10); if (Math.abs(st.om) > .3) st.auto = Math.sign(st.om) * Math.abs(st.auto); } }
+        if (st.click && Math.hypot(x - st.click.x, y - st.click.y) < 8) step();
+        st.click = null;
+      },
+      hover(x, y) { return onPlate(x, y) ? 'grab' : onWheel(x, y) ? 'pointer' : ''; },
+      grab(x, y) { return onPlate(x, y) || onWheel(x, y); },
+    });
+  });
+</script>
+
+<script data-part="ratchet">
+  // 棘轮：扳杆往下，推爪顶住齿面把棘轮往前推；扳杆弹回时推爪滑过齿背，止回爪卡住齿面，棘轮只进不退
+  document.querySelectorAll('.am-ratchet').forEach(el => {
+    const { TAU, clamp, wrap, lerp, v3, m4, mat, grain, box, polar, plyW, prism, lathe, xf, disk, rod, stadium } = AM;
+    const { T, Rx, Rz, of } = m4;
+    const M = { walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), beech: mat.wood('beech'), ply: mat.wood('ply'), box: mat.wood('box'), maple: mat.wood('maple'), brass: mat.metal('brass') };
+    const N = 15, RTIP = 3.2, RROOT = 2.5, TAU_N = TAU / N;
+    const C = [-1.4, 5.3];
+    // 齿：齿背是一段缓坡，齿面是径向的直面
+    const toothR = u => { const f = wrap(u) / TAU_N % 1; return RROOT + (RTIP - RROOT) * Math.pow(f, .85) * (1 - .06 * AM.ss(.9, 1, f)); };
+    const wheelShape = AM.camShape(toothR, [...Array(N)].map((_, k) => k * TAU_N), 560);
+    // 爪：从枢轴到爪尖一根削尖的木条
+    const pawlMesh = (L, w0, w1) => prism([[0, -w0], [L * .35, -w0 * .9], [L - .1, -w1 * .2], [L + .06, w1 * .2], [L * .6, w1], [0, w0], [-w0 * .7, w0 * .7], [-w0, 0], [-w0 * .7, -w0 * .7]], .4, .05);
+    // 止回爪：枢轴在左上
+    const HP = [C[0] - 3.6, C[1] + 2.5], HPSI = 102 * Math.PI / 180;
+    const HT0 = [C[0] + RTIP * Math.cos(HPSI), C[1] + RTIP * Math.sin(HPSI)];
+    const HL = Math.hypot(HT0[0] - HP[0], HT0[1] - HP[1]);
+    // 扳杆：绕轮心转，推爪的枢轴在杆上
+    const LAM0 = .3, LAMMIN = LAM0 - 1.1, QR = 4.0, DOFF = .4;
+    const Q0 = [C[0] + QR * Math.cos(LAM0), C[1] + QR * Math.sin(LAM0)];
+    const DT0 = [C[0] + RROOT * 1.02 * Math.cos(LAM0 + DOFF), C[1] + RROOT * 1.02 * Math.sin(LAM0 + DOFF)];
+    const DL = Math.hypot(DT0[0] - Q0[0], DT0[1] - Q0[1]);
+    // 爪尖落在轮上：以枢轴为圆心、爪长为半径的圆和以轮心为圆心、当地齿高为半径的圆的交点（迭代几次，因为齿高跟着角度变）
+    const tipOn = (P, L, beta, guess) => {
+      let ang = Math.atan2(guess[1] - C[1], guess[0] - C[0]), T0 = guess;
+      for (let k = 0; k < 4; k++) {
+        const r = toothR(ang - beta), dx = P[0] - C[0], dy = P[1] - C[1], dd = Math.hypot(dx, dy);
+        const aa = (r * r - L * L + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, r * r - aa * aa));
+        const mx = C[0] + aa * dx / dd, my = C[1] + aa * dy / dd;
+        const s1 = [mx - h * dy / dd, my + h * dx / dd], s2 = [mx + h * dy / dd, my - h * dx / dd];
+        T0 = Math.hypot(s1[0] - T0[0], s1[1] - T0[1]) < Math.hypot(s2[0] - T0[0], s2[1] - T0[1]) ? s1 : s2;
+        ang = Math.atan2(T0[1] - C[1], T0[0] - C[0]);
+      }
+      return T0;
+    };
+    const st = { beta: 0, lam: LAM0, lv: 0, drag: null, fd: 0, ht: HT0, dt: DT0, hAng: 0, dAng: 0, auto: !AM.reduced.matches, idle: 1.4, pull: 0 };
+    st.fd = Math.floor((LAM0 + DOFF - st.beta) / TAU_N);
+    const it = {};
+    const PTS = [[-6.6, 0, 2.4], [6.6, 0, 2.4], [-6.6, 10.2, 0], [6.6, 10.2, 0]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [0, 5, 0], r: 9, blobs: [[0, .6, 6.6, 2.4, .2, 10, .5]] });
+        s.add(box(13.2, .8, 4.6, .16), M.walnut, T(0, .4, .8), grain('x', [1, 8], 0, 5));
+        s.add(box(13.2, 9.4, .8, .16), M.walnut, T(0, 5.5, -.4), grain('y', [-3, -9], .5, 1));
+        it.wheel = s.add(polar(wheelShape, .45, .03, 0), M.ply, m4.id(), plyW(.7, 1.9));
+        s.add(xf(disk(.62, .2, .04, 32), Rx(Math.PI / 2)), M.walnut, T(C[0], C[1], 1.32), grain('x', [0, 2]));
+        it.hold = s.add(pawlMesh(HL, .34, .34), M.cherry, m4.id(), grain('x', [0, 4]));
+        it.lever = s.add(prism(stadium(0, 0, 6.0, 0, .58, .38), .4, .08), M.beech, m4.id(), grain('x', [0, 6], .2));
+        it.knob = s.add(xf(lathe([[0, 0], [.12, 0], [.12, 0], [.12, .1], [.26, .14], [.34, .42], [.33, .78], [.22, 1.0], [0, 1.05]], 24), Rx(Math.PI / 2)), M.box, m4.id(), grain('y', [.2, .2]));
+        it.drive = s.add(pawlMesh(DL, .3, .3), M.cherry, m4.id(), grain('x', [0, 3], 1));
+        // 轴、销、铜簧片
+        for (const p of [[C, 1.3], [HP, .95]]) {
+          s.add(xf(rod(p[1], .11, 12), Rx(Math.PI / 2)), M.brass, T(p[0][0], p[0][1], 0));
+        }
+        it.dpin = s.add(xf(rod(1.2, .09, 12), Rx(Math.PI / 2)), M.brass, m4.id());
+        const SP = [HP[0] - .5, HP[1] + 1.3];
+        s.add(box(.8, .6, .5, .08), M.walnut, T(SP[0], SP[1], .25), grain('x', [0, 3]));
+        it.spring = s.add(box(1.7, .04, .36, .015), M.brass, m4.id());
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .16, .17, .4, .05, [0, 0]); },
+      frame(v, dt) {
+        // 没人扳的时候，隔一会儿自己扳一下
+        if (!st.drag) {
+          if (st.auto) {
+            st.idle -= dt;
+            if (st.idle < 0 && !st.pull) { st.pull = 1; }
+          }
+          if (st.pull) {
+            st.pull += dt;
+            const t = st.pull - 1;
+            st.lam = LAM0 - .95 * AM.ss(0, .55, t);
+            if (t > .7) { st.pull = 0; st.idle = 2.2; st.lv = 0; }
+          } else {
+            st.lv += (-(st.lam - LAM0) * 220 - st.lv * 13) * dt;
+            st.lam = Math.min(st.lam + st.lv * dt, LAM0 + .05);
+          }
+        }
+        st.lam = clamp(st.lam, LAMMIN, LAM0 + .05);
+        // 推爪：爪尖相对棘轮的角度 u；往回退到齿面就推着棘轮走，往前越过齿尖就落进下一个齿间
+        const u = st.lam + DOFF - st.beta;
+        if (u < st.fd * TAU_N + .02) st.beta = st.lam + DOFF - (st.fd * TAU_N + .02);
+        else if (u >= (st.fd + 1) * TAU_N) st.fd = Math.floor(u / TAU_N);
+        const Q = [C[0] + QR * Math.cos(st.lam), C[1] + QR * Math.sin(st.lam)];
+        const guessD = [C[0] + RROOT * Math.cos(st.lam + DOFF), C[1] + RROOT * Math.sin(st.lam + DOFF)];
+        st.dt = tipOn(Q, DL, st.beta, guessD);
+        st.ht = tipOn(HP, HL, st.beta, HT0);
+        const ha = Math.atan2(st.ht[1] - HP[1], st.ht[0] - HP[0]), da = Math.atan2(st.dt[1] - Q[1], st.dt[0] - Q[0]);
+        // 落下去的那一下要快，但不是瞬移：爪子带一点惯性
+        st.hAng += (ha - st.hAng) * (1 - Math.exp(-dt / .018));
+        st.dAng += (da - st.dAng) * (1 - Math.exp(-dt / .018));
+        it.wheel.M = of(T(C[0], C[1], .5), Rz(st.beta));
+        it.hold.M = of(T(HP[0], HP[1], .5), Rz(st.hAng));
+        it.lever.M = of(T(C[0], C[1], 1.0), Rz(st.lam));
+        st.knobP = [C[0] + 6.0 * Math.cos(st.lam), C[1] + 6.0 * Math.sin(st.lam), 1.2];
+        it.knob.M = T(...st.knobP);
+        it.drive.M = of(T(Q[0], Q[1], .5), Rz(st.dAng));
+        it.dpin.M = T(Q[0], Q[1], .25);
+        // 簧片压在止回爪背上
+        const sp0 = [HP[0] - .1, HP[1] + 1.3], tip = [HP[0] + 1.2 * Math.cos(st.hAng) - .2 * Math.sin(st.hAng), HP[1] + 1.2 * Math.sin(st.hAng) + .35];
+        const sa = Math.atan2(tip[1] - sp0[1], tip[0] - sp0[0]);
+        it.spring.M = of(T((sp0[0] + tip[0]) / 2, (sp0[1] + tip[1]) / 2, .55), Rz(sa));
+      },
+    });
+    if (!v.X) return;
+    const onKnob = (x, y) => {
+      if (!st.knobP) return false;
+      const c = AM.proj(v, st.knobP), e = AM.proj(v, [st.knobP[0] + .9, st.knobP[1], st.knobP[2]]);
+      return Math.hypot(x - c[0], y - c[1]) < Math.max(24, Math.hypot(e[0] - c[0], e[1] - c[1]) * 1.3);
+    };
+    const ang = (x, y) => AM.planeAngle(v, x, y, [C[0], C[1], 1.2], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+    AM.drag(v, {
+      down(x, y) {
+        if (!onKnob(x, y)) return false;
+        const a0 = ang(x, y); if (a0 === null) return false;
+        st.drag = { a0, lam0: st.lam }; st.pull = 0; st.auto = false;
+        return true;
+      },
+      move(x, y) {
+        if (!st.drag) return;
+        let a1 = ang(x, y); if (a1 === null) return;
+        a1 += TAU * Math.round((st.drag.a0 - a1) / TAU);
+        st.lam = clamp(st.drag.lam0 + a1 - st.drag.a0, LAMMIN, LAM0);
+      },
+      up() { st.drag = null; st.lv = 0; setTimeout(() => { st.auto = !AM.reduced.matches; st.idle = 3; }, 5000); },
+      hover(x, y) { return onKnob(x, y) ? 'grab' : ''; },
+      grab(x, y) { return onKnob(x, y); },
+    });
+  });
+</script>
+
+<script data-part="gears">
+  // 齿轮组：28、13、20 齿，渐开线齿形；拨哪一只都行，另外两只按齿数比反向、正向地跟着转
+  document.querySelectorAll('.am-gears').forEach(el => {
+    const { TAU, clamp, m4, mat, grain, box, plyW, lathe, xf, rod } = AM;
+    const { T, Rx, Rz, of } = m4;
+    const M = { walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), maple: mat.wood('maple'), ply: mat.wood('ply'), box: mat.wood('box'), brass: mat.metal('brass') };
+    const m = .27, GS = [
+      { N: 28, c: [-2.7, 5.5], spokes: 5, mat: 'ply' },
+      { N: 13, c: [0, 0], spokes: 0, mat: 'maple' },
+      { N: 20, c: [0, 0], spokes: 4, mat: 'cherry' },
+    ];
+    const R = g => g.N * m / 2;
+    const place = (i, j, ang) => { const d = R(GS[i]) + R(GS[j]); GS[j].c = [GS[i].c[0] + d * Math.cos(ang), GS[i].c[1] + d * Math.sin(ang)]; GS[j].psi = ang; };
+    place(0, 1, 22 * Math.PI / 180);
+    place(1, 2, -62 * Math.PI / 180);
+    const st = { b: 0, om: 0, auto: AM.reduced.matches ? 0 : .42, drag: null };
+    st.om = st.auto;
+    const it = {};
+    const angles = b0 => {
+      const b1 = AM.meshAngle(b0, GS[0].N, GS[1].N, GS[1].psi);
+      const b2 = AM.meshAngle(b1, GS[1].N, GS[2].N, GS[2].psi);
+      return [b0, b1, b2];
+    };
+    // 拨第 j 只转 d，折算成第一只该转多少
+    const RATIO = [1, -GS[1].N / GS[0].N, GS[2].N / GS[0].N];
+    const PTS = [[-7, 0, 2.4], [7.8, 0, 2.4], [-7, 10.4, 0], [7.8, 10.4, 0]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [.4, 5, 0], r: 9, blobs: [[.4, .6, 7.4, 2.4, .2, 10, .5]] });
+        s.add(box(14.8, .8, 4.6, .16), M.walnut, T(.4, .4, .8), grain('x', [1, 8], 0, 7));
+        s.add(box(14.8, 9.6, .8, .16), M.walnut, T(.4, 5.6, -.4), grain('y', [4, -10], .4, 2));
+        it.g = GS.map((g, i) => s.add(AM.gear(g.N, m, .5, g.spokes, g.N > 20 ? 1.0 : .85), M[g.mat], m4.id(), g.mat === 'ply' ? plyW(i, 1.4) : grain('x', [.3, 6], i)));
+        for (const g of GS) {
+          s.add(xf(rod(1.05, .12, 12), Rx(Math.PI / 2)), M.brass, T(g.c[0], g.c[1], 0));
+          s.add(xf(lathe([[0, 0], [.34, 0], [.34, 0], [.34, .08], [.24, .16], [0, .18]], 24), Rx(Math.PI / 2)), M.brass, T(g.c[0], g.c[1], .82));
+        }
+        it.knob = s.add(xf(lathe([[0, 0], [.12, 0], [.12, 0], [.12, .1], [.27, .14], [.35, .45], [.34, .85], [.22, 1.1], [0, 1.15]], 24), Rx(Math.PI / 2)), M.box, m4.id(), grain('y', [.2, .2]));
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .18, .17, .4, .05, [0, 0]); },
+      frame(v, dt) {
+        if (!st.drag) { st.om += (st.auto - st.om) * (1 - Math.exp(-dt / 1.4)); st.b += st.om * dt; }
+        const bs = angles(st.b);
+        GS.forEach((g, i) => { it.g[i].M = of(T(g.c[0], g.c[1], .55), Rz(bs[i])); });
+        const kr = 2.15, ka = bs[0] + Math.PI / 2;
+        st.knobP = [GS[0].c[0] + kr * Math.cos(ka), GS[0].c[1] + kr * Math.sin(ka), .8];
+        it.knob.M = T(...st.knobP);
+      },
+    });
+    if (!v.X) return;
+    const which = (x, y) => {
+      const p = AM.onPlane(AM.ray(v, x, y), [0, 0, .8], [0, 0, 1]);
+      if (!p) return -1;
+      return GS.findIndex(g => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < R(g) + m);
+    };
+    const ang = (x, y, g) => AM.planeAngle(v, x, y, [g.c[0], g.c[1], .8], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+    AM.drag(v, {
+      down(x, y) {
+        const j = which(x, y); if (j < 0) return false;
+        const a0 = ang(x, y, GS[j]); if (a0 === null) return false;
+        st.drag = { j, a0, last: a0, b0: st.b, om: 0 };
+        v.el.style.cursor = 'grabbing';
+        return true;
+      },
+      move(x, y) {
+        const d = st.drag; if (!d) return;
+        let a1 = ang(x, y, GS[d.j]); if (a1 === null) return;
+        a1 += TAU * Math.round((d.last - a1) / TAU); d.last = a1;
+        const nb = d.b0 + (a1 - d.a0) * RATIO[d.j];
+        d.om = AM.lerp(d.om, (nb - st.b) * 60, .25);
+        st.b = nb;
+      },
+      up() { const d = st.drag; st.drag = null; if (d) { st.om = clamp(d.om, -8, 8); if (Math.abs(st.om) > .1) st.auto = Math.sign(st.om) * Math.abs(st.auto); } v.el.style.cursor = 'grab'; },
+      hover(x, y) { return which(x, y) >= 0 ? 'grab' : ''; },
+      grab(x, y) { return which(x, y) >= 0; },
+    });
+  });
+</script>
+
+<script data-part="tongs">
+  // 伸缩架（懒人钳）：每节两根木条在中点交叉，节与节之间在两头铰住。张角 α 定了，每节宽 L·cosα、半高 L/2·sinα，整串一起伸缩
+  document.querySelectorAll('.am-tongs').forEach(el => {
+    const { clamp, lerp, ss, m4, mat, grain, box, prism, lathe, xf, rod, stadium, sphere } = AM;
+    const { T, Rx, Rz, of } = m4;
+    const M = { walnut: mat.wood('walnut'), maple: mat.wood('maple'), cherry: mat.wood('cherry'), box: mat.wood('box'), brass: mat.metal('brass') };
+    const N = 4, L = 3.0, X0 = -6.2, YC = 4.0, AMIN = .2, AMAX = 1.32;
+    const st = { al: .9, t: 0, drag: null, auto: !AM.reduced.matches };
+    const it = {};
+    const slat = len => prism(stadium(-len / 2, 0, len / 2, 0, .22, .22), .18, .05);
+    const rivet = lathe([[0, 0], [.12, 0], [.12, 0], [.12, .02], [.1, .08], [.05, .11], [0, .12]], 14);
+    const PTS = [[-8.2, 0, 2.4], [8.6, 0, 2.4], [-8.2, 7.6, 0], [8.6, 7.6, 0]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [0, 4, 0], r: 10, blobs: [[.2, .6, 8.4, 2.4, .2, 8, .5]] });
+        s.add(box(16.8, .8, 4.6, .16), M.walnut, T(.2, .4, .8), grain('x', [1, 10], 0, 1));
+        s.add(box(16.8, 6.8, .8, .16), M.walnut, T(.2, 4.2, -.4), grain('x', [1, -11], .2, 6));
+        // 左头的竖轨
+        s.add(box(1.3, 4.6, .3, .06), M.cherry, T(X0 - .35, YC, .15), grain('y', [1, 3]));
+        for (const sx of [-1, 1]) s.add(box(.16, 4.6, .16, .03), M.brass, T(X0 + sx * .26, YC, .38));
+        it.slats = [];
+        for (let i = 0; i < N; i++) {
+          it.slats.push(s.add(slat(L), M.maple, m4.id(), grain('x', [.2, 3], i, i)));
+          it.slats.push(s.add(slat(L), M.cherry, m4.id(), grain('x', [.3, 4], i, i * 2)));
+        }
+        it.half = [s.add(slat(L / 2), M.maple, m4.id(), grain('x', [.2, 3], 9)), s.add(slat(L / 2), M.cherry, m4.id(), grain('x', [.3, 4], 9))];
+        it.rivets = [];
+        for (let k = 0; k < 3 * N + 3; k++) it.rivets.push(s.add(rivet, M.brass, m4.id()));
+        it.handle = s.add(AM.merge(xf(rod(1.0, .12, 14), of(Rz(-Math.PI / 2), T(0, 0, 0))), xf(lathe([[0, 0], [.16, 0], [.16, 0], [.16, .1], [.3, .16], [.38, .5], [.36, .95], [.24, 1.2], [0, 1.25]], 24), of(Rz(-Math.PI / 2), T(0, .9, 0)))), M.box, m4.id(), grain('x', [.2, .2]));
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .14, .16, .4, .05, [0, 0]); },
+      frame(v, dt) {
+        if (!st.drag && st.auto) { st.t += dt; st.al = lerp(st.al, .76 + .5 * Math.sin(st.t * .7), 1 - Math.exp(-dt / .25)); }
+        const al = st.al, p = L * Math.cos(al), h = L / 2 * Math.sin(al);
+        const sa = Math.atan2(2 * h, p);
+        let r = 0;
+        const pin = (x, y, z = .78) => { it.rivets[r++].M = of(T(x, y, z), Rx(Math.PI / 2)); };
+        for (let i = 0; i < N; i++) {
+          const cx = X0 + p / 2 + i * p;
+          it.slats[2 * i].M = of(T(cx, YC, .45), Rz(sa));
+          it.slats[2 * i + 1].M = of(T(cx, YC, .63), Rz(-sa));
+          pin(cx, YC); pin(X0 + i * p, YC + h); pin(X0 + i * p, YC - h);
+        }
+        const ex = X0 + N * p;
+        pin(ex, YC + h); pin(ex, YC - h);
+        // 头上半节：两根半长的木条收到一点
+        const tip = [ex + p / 2, YC];
+        it.half[1].M = of(T(ex + p / 4, YC + h / 2, .63), Rz(-sa));
+        it.half[0].M = of(T(ex + p / 4, YC - h / 2, .45), Rz(sa));
+        pin(tip[0], tip[1]);
+        it.handle.M = T(tip[0], tip[1], .55);
+        st.tip = [tip[0] + 1.2, tip[1], .55];
+        while (r < it.rivets.length) it.rivets[r++].on = false;
+      },
+    });
+    if (!v.X) return;
+    const onTip = (x, y) => {
+      if (!st.tip) return false;
+      const c = AM.proj(v, st.tip), e = AM.proj(v, [st.tip[0], st.tip[1] + .8, st.tip[2]]);
+      return Math.hypot(x - c[0], y - c[1]) < Math.max(26, Math.hypot(e[0] - c[0], e[1] - c[1]) * 1.6);
+    };
+    AM.drag(v, {
+      down(x, y) { if (!onTip(x, y)) return false; st.drag = true; st.auto = false; return true; },
+      move(x, y) {
+        if (!st.drag) return;
+        const pt = AM.onPlane(AM.ray(v, x, y), [0, YC, .55], [0, 0, 1]);
+        if (!pt) return;
+        const px = (pt[0] - 1.2 - X0) / (N + .5);
+        st.al = Math.acos(clamp(px / L, Math.cos(AMAX), Math.cos(AMIN)));
+      },
+      up() { st.drag = false; },
+      hover(x, y) { return onTip(x, y) ? 'grab' : ''; },
+      grab(x, y) { return onTip(x, y); },
+    });
+  });
+</script>
+
+<script data-part="screw">
+  // 木螺杆：螺距 0.72 厘米，转一圈钳口走 0.72 厘米。杆头的手柄能在孔里滑，竖起来时靠自重滑到下头、磕一下
+  document.querySelectorAll('.am-screw').forEach(el => {
+    const { TAU, clamp, lerp, ss, m4, mat, grain, box, lathe, xf, rod, sphere } = AM;
+    const { T, Rx, Rz, of } = m4;
+    const M = { walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), beech: mat.wood('beech'), box: mat.wood('box'), brass: mat.metal('brass') };
+    const AY = 2.7, PITCH = .72, LEN = 6.3, RM = .5, HT = .3, HEAD = 1.3, BAR = 4.4;
+    const S0MIN = -5.0, S0MAX = -2.75;
+    // 螺纹：绕轴一圈、沿轴一路，每一点的半径 = 内径 + 牙高 × 牙形（圆顶的梯形）；两头牙高收掉
+    const thread = (() => {
+      const nu = 40, nx = Math.round(LEN / PITCH * 18), o = AM.mk();
+      const rr = (u, x) => {
+        let f = x / PITCH - u / TAU; f -= Math.floor(f);
+        const s = 1 - Math.abs(2 * f - 1);
+        const pr = ss(.08, .78, s);
+        return RM + HT * pr * ss(0, .35, x) * ss(0, .35, LEN - x);
+      };
+      for (let j = 0; j <= nx; j++) for (let i = 0; i <= nu; i++) {
+        const u = i / nu * TAU, x = j / nx * LEN, r = rr(u, x);
+        const ru = (rr(u + .01, x) - rr(u - .01, x)) / .02, rx = (rr(u, x + .005) - rr(u, x - .005)) / .01;
+        const c = Math.cos(u), s = Math.sin(u);
+        const du = [0, ru * c - r * s, ru * s + r * c], dx = [1, rx * c, rx * s];
+        const n = AM.v3.norm(AM.v3.cross(du, dx));
+        o.p.push(x, r * c, r * s); o.n.push(...n);
+      }
+      for (let j = 0; j < nx; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; o.i.push(a, a + 1, b + 1, a, b + 1, b); }
+      // 右头的端面
+      const b0 = o.p.length / 3;
+      for (let i = 0; i <= nu; i++) { const u = i / nu * TAU; o.p.push(LEN, RM * Math.cos(u), RM * Math.sin(u)); o.n.push(1, 0, 0); }
+      o.p.push(LEN, 0, 0); o.n.push(1, 0, 0);
+      for (let i = 0; i < nu; i++) o.i.push(b0 + nu + 1, b0 + i, b0 + i + 1);
+      // 杆头：车出来的圆头，和螺杆一块料
+      const head = xf(lathe([[0, 0], [RM, 0], [RM, .05], [.95, .12], [1.02, .3], [1.05, .65], [1.0, 1.0], [.9, 1.2], [.75, 1.3], [0, 1.31]], 48), of(Rz(Math.PI / 2), T(0, 0, 0)));
+      return AM.merge(o, head);
+    })();
+    const st = { phi: 0, om: 0, dir: 1, auto: AM.reduced.matches ? 0 : 1.7, drag: null, s: .6, sv: 0, knock: 0 };
+    st.om = st.auto * st.dir;
+    const it = {};
+    const s0of = phi => S0MIN + PITCH * phi / TAU;
+    const PHIMAX = (S0MAX - S0MIN) / PITCH * TAU;
+    const PTS = [[-6.8, 0, -2.5], [6.6, 0, -2.5], [-6.8, 0, 2.5], [6.6, 0, 2.5], [-5.6, AY + 2.3, 0], [-5.6, AY - 2.2, 2.2], [-5.6, AY + 2.2, -2.2], [5, 4, 0]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [0, 2, 0], r: 8, back: 12, blobs: [[-.1, 0, 6.7, 2.5, .25, 3, .55]] });
+        s.add(box(13.4, .8, 5, .18), M.walnut, T(-.1, .4, 0), grain('x', [1, 10], 0, 6));
+        s.add(box(2.0, 3.4, 2.8, .14), M.walnut, T(-1.6, .8 + 1.7, 0), grain('y', [-6, 2], .4));
+        for (const sz of [-1, 1]) s.add(box(4.6, .5, .5, .08), M.cherry, T(3.5, 1.05, sz * 1.5), grain('x', [.4, 4], sz));
+        s.add(box(.5, 1.0, 3.5, .08), M.cherry, T(6.05, 1.3, 0), grain('z', [.4, 4]));
+        it.screw = s.add(thread, M.beech, m4.id(), grain('x', [.25, .15], 0, 3));
+        it.jaw = s.add(box(1.4, 2.9, 2.45, .14), M.cherry, m4.id(), grain('y', [3, 1], .6));
+        it.bar = s.add(AM.merge(xf(rod(BAR - .5, .17, 16), T(0, -(BAR - .5) / 2, 0)), xf(sphere(.3, 20), T(0, BAR / 2 - .18, 0)), xf(sphere(.3, 20), T(0, -BAR / 2 + .18, 0))), M.box, m4.id(), grain('y', [.2, .1]));
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .6, .3, .42, .04, [0, 0]); },
+      frame(v, dt) {
+        if (!st.drag) {
+          st.om += (st.auto * st.dir - st.om) * (1 - Math.exp(-dt / .9));
+          let np = st.phi + st.om * dt;
+          if (np > PHIMAX) { np = PHIMAX; st.dir = -1; st.om = 0; }
+          if (np < 0) { np = 0; st.dir = 1; st.om = 0; }
+          st.phi = np;
+        }
+        const s0 = s0of(st.phi), hx = s0 - HEAD + .65;
+        it.screw.M = of(T(s0, AY, 0), Rx(st.phi));
+        it.jaw.M = T(s0 + LEN + .7, .8 + 1.45, 0);
+        // 手柄：在杆头的孔里滑，竖着时自重往下，横着时摩擦力拽住
+        const dy = Math.cos(st.phi), lim = BAR / 2 - 1.05 - .3;
+        if (Math.abs(dy) > .35) st.sv += -980 * dy * .3 * dt;
+        else st.sv *= Math.exp(-dt / .05);
+        st.s += st.sv * dt;
+        if (st.s > lim) { st.s = lim; st.sv = -st.sv * .15; }
+        if (st.s < -lim) { st.s = -lim; st.sv = -st.sv * .15; }
+        it.bar.M = of(T(hx, AY, 0), Rx(st.phi), T(0, st.s, 0));
+        const e1 = st.s + BAR / 2 - .18, e2 = st.s - BAR / 2 + .18;
+        st.ends = [e1, e2].map(e => [hx, AY + e * Math.cos(st.phi), e * Math.sin(st.phi)]);
+        st.hx = hx;
+      },
+    });
+    if (!v.X) return;
+    const onBar = (x, y) => {
+      if (!st.ends) return false;
+      return st.ends.some(p => { const c = AM.proj(v, p), e = AM.proj(v, [p[0], p[1] + .6, p[2]]); return Math.hypot(x - c[0], y - c[1]) < Math.max(22, Math.hypot(e[0] - c[0], e[1] - c[1]) * 1.4); });
+    };
+    const ang = (x, y) => AM.planeAngle(v, x, y, [st.hx, AY, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    AM.drag(v, {
+      down(x, y) {
+        if (!onBar(x, y)) return false;
+        const a0 = ang(x, y); if (a0 === null) return false;
+        st.drag = { a0, last: a0, p0: st.phi, om: 0 };
+        return true;
+      },
+      move(x, y) {
+        const d = st.drag; if (!d) return;
+        let a1 = ang(x, y); if (a1 === null) return;
+        a1 += TAU * Math.round((d.last - a1) / TAU); d.last = a1;
+        const np = clamp(d.p0 + a1 - d.a0, 0, PHIMAX);
+        if (np === 0 || np === PHIMAX) { d.a0 = a1; d.p0 = np; }
+        d.om = lerp(d.om, (np - st.phi) * 60, .25);
+        st.phi = np;
+      },
+      up() { const d = st.drag; st.drag = null; if (d) { st.om = clamp(d.om, -10, 10); if (Math.abs(st.om) > .2) st.dir = Math.sign(st.om); } },
+      hover(x, y) { return onBar(x, y) ? 'grab' : ''; },
+      grab(x, y) { return onBar(x, y); },
+    });
+  });
+</script>
+
+<script data-part="slider">
+  // 曲柄滑块：圆盘转一圈，滑块走一个来回；滑块的位置 = 曲柄投影 + √(连杆² − 曲柄高差²)，两头慢、中间快
+  document.querySelectorAll('.am-slider').forEach(el => {
+    const { TAU, clamp, m4, mat, grain, box, prism, lathe, xf, disk, rod, stadium } = AM;
+    const { T, Rx, Ry, of } = m4;
+    const M = { walnut: mat.wood('walnut'), cherry: mat.wood('cherry'), beech: mat.wood('beech'), ash: mat.wood('ash'), box: mat.wood('box'), brass: mat.metal('brass') };
+    const C = [-3.2, 0], RC = 1.5, L = 4.4, TOPY = .8;
+    const st = { th: .6, om: 0, auto: AM.reduced.matches ? 0 : 1.5, drag: null };
+    st.om = st.auto;
+    const it = {};
+    const PTS = [[-5.6, 0, -3.0], [5.4, 0, -3.0], [-5.6, 0, 3.0], [5.4, 0, 3.0], [C[0], 3.6, 0], [C[0] - 2, 1.6, 0], [C[0] + 2, 1.6, 0]];
+    const v = AM.view(el, {
+      init() {
+        const s = AM.studio({ c: [0, 1, 0], r: 7, back: 12, blobs: [[-.1, 0, 5.5, 3.0, .25, 1.2, .5]] });
+        s.add(box(11, .8, 6.0, .18), M.walnut, T(-.1, .4, 0), grain('x', [1.5, 9], 0, 3));
+        // 导轨和滑块
+        for (const sz of [-1, 1]) s.add(box(5.7, .55, .55, .08), M.cherry, T(1.75, TOPY + .275, sz * 1.0), grain('x', [.5, 4], sz));
+        s.add(box(.5, .55, 2.55, .08), M.cherry, T(4.85, TOPY + .275, 0), grain('z', [.3, 3]));
+        it.slider = s.add(box(1.8, .95, 1.42, .12), M.ash, m4.id(), grain('x', [.4, 5], .3));
+        // 圆盘、立轴
+        s.add(xf(rod(.8, .14, 12), T(0, 0, 0)), M.brass, T(C[0], TOPY, C[1]));
+        s.add(xf(lathe([[0, 0], [.55, 0], [.55, 0], [.55, .3], [.55, .3], [0, .3]], 32), T(0, 0, 0)), M.walnut, T(C[0], TOPY, C[1]), grain('y', [.4, .2]));
+        it.disk = s.add(disk(1.9, .45, .07, 72), M.cherry, m4.id(), grain('x', [.6, 7]));
+        it.rod = s.add(xf(prism(stadium(0, 0, L, 0, .42, .36), .3, .09), Rx(-Math.PI / 2)), M.beech, m4.id(), grain('x', [.4, 5]));
+        it.pins = [0, 1].map(() => s.add(lathe([[0, 0], [.13, 0], [.13, 0], [.13, .62], [.24, .64], [.25, .72], [.15, .8], [0, .82]], 20), M.brass, m4.id()));
+        it.knob = s.add(lathe([[0, 0], [.15, 0], [.15, 0], [.15, .12], [.3, .18], [.38, .55], [.37, 1.05], [.25, 1.35], [0, 1.42]], 28), M.box, m4.id(), grain('y', [.2, .2]));
+        return s;
+      },
+      resize(v) { AM.aimPts(v, PTS, .45, .58, .42, .05, [0, .02]); },
+      frame(v, dt) {
+        if (!st.drag) { st.om += (st.auto - st.om) * (1 - Math.exp(-dt / 1.3)); st.th += st.om * dt; }
+        const P = [C[0] + RC * Math.cos(st.th), C[1] - RC * Math.sin(st.th)];
+        const sx = P[0] + Math.sqrt(L * L - P[1] * P[1]);
+        const S = [sx, 0];
+        it.disk.M = of(T(C[0], TOPY + .55, C[1]), Ry(st.th));
+        it.slider.M = T(sx, TOPY + .475, 0);
+        const ang = Math.atan2(-(S[1] - P[1]), S[0] - P[0]);
+        it.rod.M = of(T(P[0], TOPY + 1.0, P[1]), Ry(ang));
+        it.pins[0].M = T(P[0], TOPY + .55, P[1]);
+        it.pins[1].M = T(S[0], TOPY + .55, S[1]);
+        st.knobP = [P[0], TOPY + 1.38, P[1]];
+        it.knob.M = T(...st.knobP);
+      },
+    });
+    if (!v.X) return;
+    const onKnob = (x, y) => {
+      if (!st.knobP) return false;
+      const k = [st.knobP[0], st.knobP[1] + .7, st.knobP[2]], c = AM.proj(v, k), e = AM.proj(v, [k[0], k[1] + .9, k[2]]);
+      return Math.hypot(x - c[0], y - c[1]) < Math.max(24, Math.hypot(e[0] - c[0], e[1] - c[1]) * 1.3);
+    };
+    const ang = (x, y) => AM.planeAngle(v, x, y, [C[0], TOPY + 1.9, C[1]], [0, 1, 0], [1, 0, 0], [0, 0, -1]);
+    AM.drag(v, {
+      down(x, y) {
+        if (!onKnob(x, y)) return false;
+        const a0 = ang(x, y); if (a0 === null) return false;
+        st.drag = { a0, last: a0, th0: st.th, om: 0 };
+        return true;
+      },
+      move(x, y) {
+        const d = st.drag; if (!d) return;
+        let a1 = ang(x, y); if (a1 === null) return;
+        a1 += TAU * Math.round((d.last - a1) / TAU); d.last = a1;
+        const nt = d.th0 + a1 - d.a0;
+        d.om = AM.lerp(d.om, (nt - st.th) * 60, .25);
+        st.th = nt;
+      },
+      up() { const d = st.drag; st.drag = null; if (d) { st.om = clamp(d.om, -12, 12); if (Math.abs(st.om) > .2) st.auto = Math.sign(st.om) * Math.abs(st.auto); } },
+      hover(x, y) { return onKnob(x, y) ? 'grab' : ''; },
+      grab(x, y) { return onKnob(x, y); },
+    });
+  });
+</script>
+</body>
+</html>
