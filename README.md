@@ -15,7 +15,7 @@
 
 ```
 index.html        目录，由 tools/build.mjs 生成
-catalog/          目录的模板、样式、脚本，和全站的页面数据 pages.json
+catalog/          目录的模板、样式、脚本，全站的页面数据 pages.json，blocks/ 里是各页右上角入口和分享信息的母本
 pages/<slug>/     一页一个目录：页面 index.html 和两张目录封面
 sketchbook/       速写本
 tools/            生成目录、截图、拍封面、提交前检查；怎么加一页见 tools/README.md

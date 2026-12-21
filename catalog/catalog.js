@@ -32,10 +32,15 @@ var Catalog = (() => {
       `<li><a href="${href(cfg, w)}"><span class="no">${pad(w.no)}</span>${esc(w.name)}</a></li>`).join('')}</ol></section>`).filter(Boolean).join('');
   };
 
-  // 进度线：十段一百页，再加一小格第 1001 页
+  // 进度：一千零一页的缩略格。十卷，每卷一百页排成 10×10，最后一格是第 1001 页。
+  // --r 是写满的行数、--c 是下一行已写的格数，样式按这两个数把格子涂上；最新一页（--x、--y）另用朱色标出
   const bar = count => Array.from({ length: 11 }, (_, v) => {
-    const size = v < 10 ? 100 : 1, f = Math.max(0, Math.min(1, (count - v * 100) / size));
-    return `<i${v === 10 ? ' class="one"' : ''}>${f ? `<b style="width:${+(f * 100).toFixed(2)}%"></b>` : ''}</i>`;
+    if (v === 10) return `<i class="one">${count >= TOTAL ? '<b style="--x:0;--y:0"></b>' : ''}</i>`;
+    const n = Math.max(0, Math.min(100, count - v * 100));
+    if (!n) return '<i></i>';
+    const k = count - v * 100 - 1;
+    const latest = k < 100 ? `<b style="--x:${k % 10};--y:${Math.floor(k / 10)}"></b>` : '';
+    return `<i style="--r:${Math.floor(n / 10)};--c:${n % 10}">${latest}</i>`;
   }).join('');
 
   return { PER, TOTAL, esc, pad, href, card, toc, bar };

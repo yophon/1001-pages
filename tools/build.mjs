@@ -20,7 +20,15 @@
 //   acts       这页能怎么玩的几个短语；没有元素库的页，卡片的展开清单里列这些
 //   sketch     可选，{ href, text }：这页从速写本哪一节来，href 相对站点根
 //   cover      <slug>/cover.webp 的 alt；coverAlt 是悬停换上的 <slug>/cover-alt.webp 的 alt
+//   shot       可选，tools/cover.mjs 拍这页封面的特殊拍法（网址参数、等待时间等），字段见 tools/README.md；build 不读它
 // 卡片上的元素清单从各页的元素格（<section class="spec" id=…> 里的 h3 和英文小字）读出来，不用另外写。
+//
+// 受管区块：每页有两段由这里整段重写的 HTML，母本在 <catalog>/blocks/ 里，改样子只改母本再跑一次：
+//   <!-- 1001:meta -->…<!-- /1001:meta -->   放在 <head> 里：分享链接时的标题、一句话、封面（og:*、twitter:card）
+//   <!-- 1001:nav -->…<!-- /1001:nav -->     放在 <body> 开头：右上角回目录（带页码“一千零一页 · 042”）和 GitHub 两个入口
+// 新页只要写上这两对空标记，跑一次就填好。母本里的 {{占位}} 见下面 blockData。
+// 导航的样子归页面自己定的只有两处：<html> 上的 data-p1k（"light" 浅底深字或 "dark" 深底浅字，必写；可再加 " compact" 只留图标），
+// 和页面样式里的 --p1k-top、--p1k-right、--p1k-left（导航和页面自己的控件撞了才挪）。
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -29,7 +37,9 @@ import { dirname, join, resolve, relative, sep } from 'node:path';
 import vm from 'node:vm';
 
 const TOTAL = 1001;
+export const SITE = 'https://yophon.github.io/1001-pages/';   // 线上网址，og:url、og:image 要写绝对地址
 const pad = n => String(n).padStart(3, '0');
+const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const posix = p => p.split(sep).join('/');
 const rel = (from, to) => { const r = posix(relative(from, to)); return r ? r + '/' : ''; };
 const plain = s => decode(s.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
@@ -68,6 +78,39 @@ export const searchText = p => [plain(p.intro), p.summary.split('；下面').sli
 export const renderSearch = texts =>
   '// 由 tools/build.mjs 按 pages.json 生成，别手改。目录页第一次搜索时加载：第 n 页只用来搜索的字在第 n - 1 项\n'
   + `var CatalogSearch = ${JSON.stringify(texts)};\n`;
+
+// ---- 受管区块 ----
+export const BLOCKS = ['meta', 'nav'];
+export const blockRe = k => new RegExp(`<!-- 1001:${k}\\b[\\s\\S]*?<!-- /1001:${k} -->`, 'g');
+export const loadBlocks = dir => Object.fromEntries(BLOCKS.map(k => {
+  const t = readFileSync(join(dir, `${k}.html`), 'utf8').replace(/\r\n/g, '\n').trim();
+  if (!t.startsWith(`<!-- 1001:${k}`) || !t.endsWith(`<!-- /1001:${k} -->`)) throw new Error(`${k}.html 要以 <!-- 1001:${k} … --> 开头、<!-- /1001:${k} --> 结尾`);
+  return [k, t];
+}));
+// 第 i 项的占位值；home 是这页回到站点根目录 index.html 的相对路径，path 是这页相对站点根的目录（pages/<slug>/）
+export const blockData = (p, i, { home, path }) => ({
+  nav: { no: pad(i + 1), home },
+  meta: {
+    title: attr(`${p.name} · 一千零一页`), desc: attr(p.summary.split('；下面')[0]), alt: attr(p.cover),
+    url: attr(SITE + path), image: attr(`${SITE}${path}cover.webp`),
+  },
+});
+const fillBlock = (tpl, data) => tpl.replace(/\{\{(\w+)\}\}/g, (m, k) => {
+  if (!(k in data)) throw new Error(`区块母本里有不认识的占位 ${m}`);
+  return data[k];
+});
+// 把页面里的区块按母本重写；problems 收集缺区块、重复、放错位置
+export const syncBlocks = (t, blocks, data, where, problems) => {
+  for (const k of BLOCKS) {
+    const n = (t.match(blockRe(k)) || []).length;
+    if (n !== 1) { problems.push(`${where}：<!-- 1001:${k} --> 区块应该正好一段，现在 ${n} 段`); continue; }
+    t = t.replace(blockRe(k), () => fillBlock(blocks[k], data[k]));
+    const at = t.search(blockRe(k)), head = t.search(/<\/head>/i), body = t.search(/<body\b/i);
+    if (k === 'meta' && !(head < 0 || at < head)) problems.push(`${where}：1001:meta 区块要放在 <head> 里`);
+    if (k === 'nav' && !(body >= 0 && at > body)) problems.push(`${where}：1001:nav 区块要放在 <body> 里`);
+  }
+  return t;
+};
 
 // 拼出整张目录页
 export const renderIndex = ({ C, template, list, cfg, cssHref, jsHref }) => {
@@ -114,7 +157,11 @@ function main() {
     if (!allowed) { stale.push(show(f)); return; }
     changed.push(show(f));
     mkdirSync(dirname(f), { recursive: true });
-    writeFileSync(f, text);
+    // Windows 上文件正被别的进程（浏览器、杀毒）开着时，写入偶尔报 EBUSY/EPERM/UNKNOWN，等一下再试
+    for (let i = 0; ; i++) {
+      try { writeFileSync(f, text); break; }
+      catch (e) { if (i >= 8 || !['EBUSY', 'EPERM', 'EACCES', 'UNKNOWN'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150 * (i + 1)); }
+    }
   };
 
   // ---- pages.json 本身 ----
@@ -147,15 +194,23 @@ function main() {
     }));
   } catch (e) { problems.push(`${show(outFile)}：${e.message}`); }
 
-  // ---- 每一页：页码、标题、回目录、封面 ----
+  // ---- 每一页：受管区块（含右上角页码）、页尾页码、标题、回目录、封面 ----
+  let blocks = null;
+  try { blocks = loadBlocks(join(catalog, 'blocks')); } catch (e) { problems.push(`${show(join(catalog, 'blocks'))}：${e.message}`); }
   pages.forEach((p, i) => {
     const f = join(works, p.slug, 'index.html'), no = pad(i + 1);
     if (!existsSync(f)) { problems.push(`缺页面：${show(f)}`); return; }
     let t = readFileSync(f, 'utf8');
+    const back = `${rel(join(works, p.slug), root)}index.html`;
     if (pagesMode !== 'skip') {
+      if (blocks) {
+        try { t = syncBlocks(t, blocks, blockData(p, i, { home: back, path: rel(root, join(works, p.slug)) }), show(f), problems); }
+        catch (e) { problems.push(`${show(f)}：${e.message}`); }
+      }
+      const tone = ((t.match(/<html\b[^>]*>/) || [''])[0].match(/\sdata-p1k="([^"]*)"/) || [])[1];
+      if (!/^(light|dark)( compact)?$/.test(tone ?? '')) problems.push(`${show(f)}：<html> 上要写 data-p1k="light" 或 "dark"（导航压在浅底还是深底上），需要时再加 compact，现在是 ${tone === undefined ? '没写' : `“${tone}”`}`);
       const folio = t.match(/一千零一页 · \d{3,4}/g) || [];
-      if (folio.length !== 1) problems.push(`${show(f)}：右上角“一千零一页 · 页码”应该正好一处，现在 ${folio.length} 处`);
-      t = t.replace(/一千零一页 · \d{3,4}/, `一千零一页 · ${no}`);
+      if (folio.length !== 1) problems.push(`${show(f)}：“一千零一页 · 页码”应该只在导航区块里出现一次，现在 ${folio.length} 处`);
       t = t.replace(new RegExp(`\\d{3,4} · ${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=<)`, 'g'), `${no} · ${p.name}`);   // 页尾；早期几页没有
       write(f, t, pagesMode === 'write' && !checkOnly);
     }
@@ -163,7 +218,6 @@ function main() {
     if (title !== `${p.name} · 一千零一页`) problems.push(`${show(f)}：<title> 是“${title}”，应为“${p.name} · 一千零一页”`);
     const h1 = (t.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1];
     if (h1 && !plain(h1).includes(p.name)) problems.push(`${show(f)}：h1 里没有页名“${p.name}”`);   // 早期几页没有 h1
-    const back = `${rel(join(works, p.slug), root)}index.html`;
     if (!t.includes(`href="${back}"`)) problems.push(`${show(f)}：没有回目录的链接 ${back}`);
     for (const c of ['cover.webp', 'cover-alt.webp']) if (!existsSync(join(works, p.slug, c))) problems.push(`缺封面：${show(join(works, p.slug, c))}`);
   });
@@ -175,7 +229,7 @@ function main() {
   }
 
   if (changed.length) console.log('已更新：' + changed.join('、'));
-  if (stale.length) console.log('和 pages.json 不一致（没写）：' + stale.join('、'));
+  if (stale.length) console.log('和 pages.json 或区块母本不一致（没写）：' + stale.join('、'));
   if (notes.length) console.log('提示：\n  ' + notes.join('\n  '));
   if (problems.length) console.log('问题：\n  ' + problems.join('\n  '));
   if (!changed.length && !stale.length && !problems.length) console.log(`一共 ${pages.length} 页，都对得上`);
