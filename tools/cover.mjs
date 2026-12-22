@@ -9,7 +9,7 @@
 //   height  视口高度，默认 706；比 706 高时只取最上面 706
 //   hide    另外要藏掉的元素，CSS 选择器（只藏，位置还留着）
 //   collapse 拍前直接收起的元素（display:none，后面的内容顶上来），CSS 选择器；顶栏在文档流里、藏掉会留一条底色时用
-//   drag    拍主封面前先按住拖一下、不松手就拍：[起点x, 起点y, 终点x, 终点y, 拖到后再等几毫秒]，按 1568×706 的窗口算；拍完才松手
+//   drag    拍主封面前先按住拖一下、不松手就拍：[起点x, 起点y, 终点x, 终点y, 拖到后再等几毫秒]，按 1568×706 的窗口算；拍完才松手。要拖几下就写成数组套数组，前几下拖完就松手
 //   altWait 滚到元素库后等几毫秒再拍副封面，默认 2500；格子进了视口才开演的，等它演完
 //   alt     写 false 表示副封面是另外手工拍的（比如先拖一下再拍），这里不重拍它
 // 在 1568×706 下截，截前藏掉滚动条、页面顶栏、右上角页码和每页导航，再在浏览器里缩到 784×353，按质量 0.82 存 webp。
@@ -78,14 +78,15 @@ try {
     if (crop < H0) console.log(`主图只有 ${heroH} 高，主封面只取这一段`);
     if (crop < 480) console.log(`提示：主图太矮（${crop}），封面会放大发虚，看一眼`);
     shots.push(['cover.webp', join(tmp, 'a.png'), crop]);
-    if (shot.drag) {
-      const [x0, y0, x1, y1, hold = 1500] = shot.drag;
+    const drags = shot.drag ? [shot.drag].flat(Array.isArray(shot.drag[0]) ? 1 : 0) : [];
+    for (const [n, [x0, y0, x1, y1, hold = 1500]] of drags.entries()) {
       await p.move(x0, y0); await p.down(x0, y0);
       for (let i = 1; i <= 30; i++) { await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / 30, y: y0 + (y1 - y0) * i / 30, button: 'left', buttons: 1, pointerType: 'mouse' }); await p.wait(16); }
       await p.wait(hold);
+      if (n < drags.length - 1) { await p.up(x1, y1); await p.wait(200); }
     }
     await p.shot(shots.at(-1)[1]);
-    if (shot.drag) await p.up(shot.drag[2], shot.drag[3]);
+    if (drags.length) await p.up(drags.at(-1)[2], drags.at(-1)[3]);
   }
   if (wantAlt) {
     if (hasLib) {
