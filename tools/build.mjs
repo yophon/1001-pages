@@ -127,6 +127,7 @@ export const renderIndex = ({ C, template, list, cfg, cssHref, jsHref, strings }
   const fill = {
     ...words, code: cfg.lang, switchHref: `${cfg.root}${strings.switchPath}index.html`,
     css: cssHref, js: jsHref, root: cfg.root,
+    preload: cfg.sheet ? `<link rel="preload" as="image" type="image/webp" fetchpriority="high" href="${attr(cfg.sheet[0])}">\n` : '',   // 书口的缩略大图跟着网页一起下，不等脚本跑起来
     tally: put('tally', list.length), latest: pad(list.length),
     toc: C.toc(list, cfg),
     cards: first.map((w, i) => '    ' + C.card(w, cfg, i < 3)).join('\n'),   // 第一排在首屏，不懒加载
