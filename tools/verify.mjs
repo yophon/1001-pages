@@ -5,7 +5,7 @@
 // 查这几样：
 //   1. catalog/pages.json：slug 的形状、重复、保留名；每项在 pages/<slug>/ 下有 index.html、cover.webp、cover-alt.webp
 //   2. 布局：根目录下不能再有作品目录 <slug>/ 或 <slug>.html；pages/ 下还没进目录的只提示（做到一半的页）
-//   3. 站内引用：index.html、pages/、sketchbook/ 里的 href、src、srcset、poster、CSS url()，脚本里 ../ 和 ./ 开头的字符串，
+//   3. 站内引用：index.html、en/、pages/、sketchbook/ 里的 href、src、srcset、poster、CSS url()，脚本里 ../ 和 ./ 开头的字符串，
 //      以及 catalog/pages.json 的 sketch.href（相对根目录）。都要是相对路径（双击打开和带前缀的线上网址都能用），
 //      要指到具体文件（双击打开时目录不会自动打开 index.html），带 #id 的要在目标页里找得到这个 id
 //   4. 每页至少有一个链接回到根目录的 index.html
@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
-export const RESERVED = ['pages', 'catalog', 'sketchbook', 'tools', 'index', '404'];
+export const RESERVED = ['pages', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'index', '404'];
 export const SLUG = /^[a-z][a-z0-9-]*$/;
 
 // ---- 从一个 HTML 文件里取引用，带值在原文里的起止位置（迁移脚本按位置改写） ----
@@ -49,8 +49,8 @@ export function scanHtml(t) {
   for (const s of masked.matchAll(/(<style\b[^>]*>)([\s\S]*?)<\/style>/gi)) urls(s[2].replace(/\/\*[\s\S]*?\*\//g, blank), s.index + s[1].length);
   // 脚本里明确是相对路径的字符串（../ 或 ./ 开头、不拼接）
   for (const s of t.matchAll(/(<script\b(?![^>]*\bsrc=)[^>]*>)([\s\S]*?)<\/script>/gi)) {
-    const base = s.index + s[1].length;
-    for (const q of s[2].matchAll(/(['"`])(\.\.?\/[^'"`\s\\]*)\1/g)) if (!q[2].includes('${')) add(q[2], base + q.index + 1, 'js');
+    const base = s.index + s[1].length, js = s[2].replace(/"(works|root)":"[^"]*"/g, m => /\bid="catalog-data"/.test(s[1]) ? blank(m) : m);   // 目录数据里这两项是拼链接用的前缀，不是链接
+    for (const q of js.matchAll(/(['"`])(\.\.?\/[^'"`\s\\]*)\1/g)) if (!q[2].includes('${')) add(q[2], base + q.index + 1, 'js');
   }
   return refs.sort((a, b) => a.at - b.at);
 }
@@ -110,7 +110,7 @@ async function main() {
   });
 
   // 2. 布局
-  const KNOWN = new Set(['pages', 'catalog', 'sketchbook', 'tools', 'node_modules']);
+  const KNOWN = new Set(['pages', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'node_modules']);
   for (const e of readdirSync(root, { withFileTypes: true })) {
     const n = e.name;
     if (n.startsWith('.')) continue;
@@ -139,7 +139,7 @@ async function main() {
       else if (e.name.endsWith('.html')) files.push(r);
     }
   };
-  walk('pages'); walk('sketchbook');
+  walk('en'); walk('pages'); walk('sketchbook');
   const self = readFileSync(fileURLToPath(import.meta.url));
   const version = createHash('sha1').update(self).digest('hex').slice(0, 12);
   const cachePath = join(tmpdir(), '1001-pages', `verify-cache-${createHash('sha1').update(root).digest('hex').slice(0, 8)}.json`);   // 每个检出各一份

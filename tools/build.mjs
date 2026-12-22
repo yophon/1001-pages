@@ -1,6 +1,6 @@
 // 一千零一页的目录生成和检查。Node 18 以上，无依赖。
 //
-//   node tools/build.mjs            按 catalog/pages.json 生成根目录的 index.html 和 catalog/search-data.js，改对各页页码，再检查
+//   node tools/build.mjs            按 catalog/pages.json 生成中文目录 index.html、英文目录 en/index.html 和 catalog/search-data.js，改对各页页码，再检查
 //   node tools/build.mjs --check    只检查，不写文件；有不一致就列出来并以 1 退出
 //
 // 路径默认是仓库里的正式位置，预览或整合时可以换：
@@ -8,7 +8,7 @@
 //   --data <文件>      页面数据，默认 <root>/catalog/pages.json
 //   --catalog <目录>   模板 template.html、样式 catalog.css、脚本 catalog.js，默认 <root>/catalog
 //   --works <目录>     各页所在：<works>/<slug>/index.html，默认 <root>/pages
-//   --out <文件>       生成的目录页，默认 <root>/index.html；搜索数据生成在它旁边的 catalog/search-data.js。页面里的相对链接都按它的位置算
+//   --out <文件>       生成的目录页，默认 <root>/index.html，英文版在它旁边的 en/index.html；搜索数据生成在它旁边的 catalog/search-data.js。页面里的相对链接都按它的位置算
 //   --pages write|check|skip   各页右上角和页尾的页码：改写（默认）、只查不写、不管
 //
 // pages.json 是目录的唯一数据源，页码就是它在数组里的位置（第一项是 001）。调顺序只要挪 pages.json 里的项。
@@ -20,6 +20,7 @@
 //   acts       这页能怎么玩的几个短语；没有元素库的页，卡片的展开清单里列这些
 //   sketch     可选，{ href, text }：这页从速写本哪一节来，href 相对站点根
 //   cover      <slug>/cover.webp 的 alt；coverAlt 是悬停换上的 <slug>/cover-alt.webp 的 alt
+//   en         英文目录用的 { name, summary }：页名最长 22 个字符，一句话最长 115 个。没有元素格的页再写 acts，有 sketch 的再写 sketch（链接文字）
 //   shot       可选，tools/cover.mjs 拍这页封面的特殊拍法（网址参数、等待时间等），字段见 tools/README.md；build 不读它
 // 书口用的缩略大图 catalog/sheet.webp 和 sheet.json 由 tools/sheet.mjs 生成；加了页、换了封面没重跑，这里会报出来。
 // 卡片上的元素清单从各页的元素格（<section class="spec" id=…> 里的 h3 和英文小字）读出来，不用另外写。
@@ -55,7 +56,7 @@ export const loadCatalog = file => vm.runInNewContext(readFileSync(file, 'utf8')
 export const elementsOf = (file, problems = []) => {
   if (!existsSync(file)) return [];
   const t = readFileSync(file, 'utf8'), els = [];
-  for (const m of t.matchAll(/<section\b([^>]*)>\s*<header>\s*<h3[^>]*>([\s\S]*?)<\/h3>\s*(?:<span>([^<]*)<\/span>)?/g)) {
+  for (const m of t.matchAll(/<section\b([^>]*)>\s*<header>\s*<h3[^>]*>([\s\S]*?)<\/h3>\s*(?:<span(?: class="(?:long|en)")?>([^<]*)<\/span>)?/g)) {
     if (!/\bclass="[^"]*\bspec\b/.test(m[1])) continue;
     const id = (m[1].match(/\bid="([^"]+)"/) || [])[1];
     if (!id) { problems.push(`${file}：元素格“${plain(m[2])}”没有 id，目录页链不过去`); continue; }
@@ -67,10 +68,11 @@ export const elementsOf = (file, problems = []) => {
 };
 
 // pages.json 的一项 → 画卡片要用的精简记录，嵌在目录页里
-export const record = (p, i, els, cell) => ({
-  no: i + 1, slug: p.slug, name: p.name, sum: p.summary.split('；下面')[0], alt: p.cover,
-  els, acts: p.acts || [],
-  sk: p.sketch ? [p.sketch.href, p.sketch.text] : null,
+// aka 是另一种语言的页名，els 每项是 [id, 本语言的名字, 另一种语言的名字]：两种语言都搜得到
+export const record = (p, i, els, cell, code = 'zh') => ({
+  ...(code === 'en'
+    ? { no: i + 1, slug: p.slug, name: p.en.name, aka: p.name, sum: p.en.summary, alt: p.en.name, els: els.map(([id, zh, en]) => [id, en || zh, zh]), acts: p.en.acts || [], sk: p.sketch ? [p.sketch.href, p.en.sketch] : null }
+    : { no: i + 1, slug: p.slug, name: p.name, aka: p.en?.name || '', sum: p.summary.split('；下面')[0], alt: p.cover, els, acts: p.acts || [], sk: p.sketch ? [p.sketch.href, p.sketch.text] : null }),
   th: cell ? cell.slice(0, 2) : null,   // 在 sheet.webp 里第几格、大图没到时垫底的颜色
 });
 
@@ -91,7 +93,7 @@ export const loadBlocks = dir => Object.fromEntries(BLOCKS.map(k => {
 }));
 // 第 i 项的占位值；home 是这页回到站点根目录 index.html 的相对路径，path 是这页相对站点根的目录（pages/<slug>/）
 export const blockData = (p, i, { home, path }) => ({
-  nav: { no: pad(i + 1), home },
+  nav: { no: pad(i + 1), home, en: JSON.stringify(p.en?.name || p.name).replace(/</g, '\\u003c') },
   meta: {
     title: attr(`${p.name} · 一千零一页`), desc: attr(p.summary.split('；下面')[0]), alt: attr(p.cover),
     url: attr(SITE + path), image: attr(`${SITE}${path}cover.webp`),
@@ -115,17 +117,20 @@ export const syncBlocks = (t, blocks, data, where, problems) => {
 };
 
 // 拼出整张目录页
-export const renderIndex = ({ C, template, list, cfg, cssHref, jsHref }) => {
+export const renderIndex = ({ C, template, list, cfg, cssHref, jsHref, strings }) => {
   const newest = [...list].reverse();
   const first = newest.slice(0, C.PER);
   const rest = list.length - first.length;
   const json = JSON.stringify({ ...cfg, list }).replace(/</g, '\\u003c');   // 页面里的 </script> 之类不会提前把数据截断
+  const put = (k, n) => C.say({ t: strings }, k, n);
+  const words = Object.fromEntries(['lang', 'locale', 'path', 'ogImage', 'title', 'desc', 'tag', 'index', 'sketchbook', 'site', 'switch', 'switchLang', 'band', 'placeholder', 'searchLabel', 'sort', 'newest', 'oldest', 'prev', 'next', 'none', 'clear'].map(k => [k, attr(strings[k])]));
   const fill = {
+    ...words, code: cfg.lang, switchHref: `${cfg.root}${strings.switchPath}index.html`,
     css: cssHref, js: jsHref, root: cfg.root,
-    count: String(list.length), latest: pad(list.length),
+    tally: put('tally', list.length), latest: pad(list.length),
     toc: C.toc(list, cfg),
     cards: first.map((w, i) => '    ' + C.card(w, cfg, i < 3)).join('\n'),   // 第一排在首屏，不懒加载
-    rest: rest > 0 ? `  <noscript><p class="rest">更早的 ${rest} 页在<a href="#toc">目次</a>里。</p></noscript>` : '',
+    rest: rest > 0 ? `  <noscript><p class="rest">${put('rest', rest)}</p></noscript>` : '',
     data: json,
   };
   const out = template.replace(/\{\{(\w+)\}\}/g, (m, k) => {
@@ -169,7 +174,11 @@ function main() {
   // ---- pages.json 本身 ----
   const pages = JSON.parse(readFileSync(dataFile, 'utf8'));
   const seen = new Set();
+  const long = (s, n) => [...(s || '')].length > n;
   pages.forEach((p, i) => {
+    if (!p.en?.name || !p.en?.summary) problems.push(`${p.slug}：pages.json 里缺英文的 en.name 或 en.summary`);
+    else if (long(p.en.name, 22) || long(p.en.summary, 115)) problems.push(`${p.slug}：英文太长，卡片上会截断（页名最多 22 个字符，一句话最多 115 个）`);
+    if (p.sketch && !p.en?.sketch) problems.push(`${p.slug}：有 sketch，缺英文的 en.sketch`);
     for (const k of ['slug', 'name', 'intro', 'cover', 'coverAlt', 'summary']) if (!p[k]) problems.push(`pages.json 第 ${i + 1} 项缺 ${k}`);
     if (!/^[a-z][a-z0-9-]*$/.test(p.slug || '')) problems.push(`pages.json 第 ${i + 1} 项 slug 只能用小写字母、数字和连字符：${p.slug}`);
     if (seen.has(p.slug)) problems.push(`slug 重复：${p.slug}`);
@@ -186,19 +195,32 @@ function main() {
   const sheet = existsSync(sheetFile) ? JSON.parse(readFileSync(sheetFile, 'utf8')) : { cells: {} };
   const old = pages.filter(p => { const c = join(works, p.slug, 'cover.webp'); return existsSync(c) && sheet.cells[p.slug]?.[2] !== hash(readFileSync(c)); }).map(p => p.slug);
   if (old.length) problems.push(`书口的缩略大图旧了（${old.join('、')}），跑一次 node tools/sheet.mjs`);
-  const list = pages.map((p, i) => record(p, i, elementsOf(join(works, p.slug, 'index.html'), problems), sheet.cells[p.slug]));
+  const els = pages.map(p => elementsOf(join(works, p.slug, 'index.html'), problems));
+  pages.forEach((p, i) => {
+    const bare = els[i].filter(e => !e[2]).map(e => e[0]);
+    if (bare.length) problems.push(`${p.slug}：元素格 ${bare.join('、')} 缺英文名（<h3>中文</h3><span>English</span>）`);
+    if (!els[i].length && (p.en?.acts || []).length !== (p.acts || []).length) problems.push(`${p.slug}：没有元素格，要在 en.acts 里写上和 acts 一样多条的英文玩法`);
+  });
   const ver = f => hash(readFileSync(f));   // 样式、脚本、搜索数据改了，网址跟着变，免得浏览器拿旧缓存配新页面
   const search = renderSearch(pages.map(searchText));
   write(join(outDir, 'catalog', 'search-data.js'), search);   // 生成物都跟着 --out 走：正式位置就是 catalog/ 里，预览时不碰仓库
-  const cfg = { works: rel(outDir, works), root: rel(outDir, root), count: list.length, sheet: sheet.w ? [`${rel(outDir, catalog)}sheet.webp?v=${ver(join(catalog, 'sheet.webp'))}`, sheet.w, sheet.h, sheet.cols] : null, search: `catalog/search-data.js?v=${hash(search)}` };
-  try {
-    write(outFile, renderIndex({
-      C, list, cfg,
-      template: readFileSync(join(catalog, 'template.html'), 'utf8'),
-      cssHref: `${rel(outDir, catalog)}catalog.css?v=${ver(join(catalog, 'catalog.css'))}`,
-      jsHref: `${rel(outDir, catalog)}catalog.js?v=${ver(join(catalog, 'catalog.js'))}`,
+  const strings = JSON.parse(readFileSync(join(catalog, 'strings.json'), 'utf8'));
+  const template = readFileSync(join(catalog, 'template.html'), 'utf8');
+  for (const code of ['zh', 'en']) try {
+    const dir = join(outDir, strings[code].path), file = code === 'zh' ? outFile : join(dir, 'index.html');
+    const list = pages.map((p, i) => record(p, i, els[i], sheet.cells[p.slug], code));
+    const t = Object.fromEntries(['elements', 'acts', 'total', 'pages', 'etc', 'prev', 'next'].map(k => [k, strings[code][k]]));   // 脚本里要用的字
+    const cfg = {
+      lang: code, works: rel(dir, works), root: rel(dir, root), count: list.length, t,
+      sheet: sheet.w ? [`${rel(dir, catalog)}sheet.webp?v=${ver(join(catalog, 'sheet.webp'))}`, sheet.w, sheet.h, sheet.cols] : null,
+      search: code === 'zh' ? `catalog/search-data.js?v=${hash(search)}` : null,   // 完整介绍只有中文，英文版不加载
+    };
+    write(file, renderIndex({
+      C, list, cfg, template, strings: strings[code],
+      cssHref: `${rel(dir, catalog)}catalog.css?v=${ver(join(catalog, 'catalog.css'))}`,
+      jsHref: `${rel(dir, catalog)}catalog.js?v=${ver(join(catalog, 'catalog.js'))}`,
     }));
-  } catch (e) { problems.push(`${show(outFile)}：${e.message}`); }
+  } catch (e) { problems.push(`${code === 'zh' ? '' : '英文'}目录页：${e.message}`); }
 
   // ---- 每一页：受管区块（含右上角页码）、页尾页码、标题、回目录、封面 ----
   let blocks = null;

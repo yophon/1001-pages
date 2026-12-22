@@ -15,7 +15,7 @@ export async function launch({ port, width = 1440, height = 900, dpr = 1 } = {})
   mkdirSync(dir, { recursive: true });
   const proc = spawn(EDGE, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`,
-    `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check',
+    `--window-size=${width},${height}`, '--no-first-run', '--lang=zh-CN', '--no-default-browser-check',
     '--disable-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required',
     '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', 'about:blank',

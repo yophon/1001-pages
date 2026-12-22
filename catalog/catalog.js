@@ -5,6 +5,8 @@ var Catalog = (() => {
   const PER = 24;          // 一组几页：1、2、3、4 列都排得满
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pad = n => String(n).padStart(3, '0');
+  // 界面上的字：cfg.t 是 strings.json 里这种语言的一份。英文分单复数的写成 [单数, 复数]
+  const say = (cfg, k, n) => { const v = cfg.t[k]; return (Array.isArray(v) ? v[n === 1 ? 0 : 1] : v).replace('{n}', n); };
   const href = (cfg, w, id) => `${cfg.works}${w.slug}/index.html${id ? '#' + esc(id) : ''}`;
 
   // 一页的卡片。w 是 build.mjs 给的精简记录，cfg 里有 works（各页目录的前缀）、root（站点根的前缀）、count（写到第几页）
@@ -12,9 +14,9 @@ var Catalog = (() => {
     const url = href(cfg, w), dir = `${cfg.works}${w.slug}/`;
     const sk = w.sk ? `<a class="sk" href="${esc(cfg.root + w.sk[0])}">${esc(w.sk[1])}</a>` : '';
     const more = w.els.length
-      ? `<details class="more"><summary>${w.els.length} 个元素</summary><ul class="els">${w.els.map(e => `<li><a href="${href(cfg, w, e[0])}">${esc(e[1])}</a></li>`).join('')}</ul>${sk}</details>`
+      ? `<details class="more"><summary>${say(cfg, 'elements', w.els.length)}</summary><ul class="els">${w.els.map(e => `<li><a href="${href(cfg, w, e[0])}">${esc(e[1])}</a></li>`).join('')}</ul>${sk}</details>`
       : w.acts.length
-        ? `<details class="more"><summary>玩法</summary><ul class="els acts">${w.acts.map(a => `<li>${esc(a)}</li>`).join('')}</ul>${sk}</details>`
+        ? `<details class="more"><summary>${say(cfg, 'acts')}</summary><ul class="els acts">${w.acts.map(a => `<li>${esc(a)}</li>`).join('')}</ul>${sk}</details>`
         : '';
     return `<li class="w${w.no === cfg.count ? ' is-new' : ''}" data-no="${w.no}">`
       + `<a class="cv" href="${url}" tabindex="-1" aria-hidden="true" data-alt="${dir}cover-alt.webp">`
@@ -31,7 +33,7 @@ var Catalog = (() => {
       `<li><a href="${href(cfg, w)}" data-no="${w.no}"><span class="no">${pad(w.no)}</span>${esc(w.name)}</a></li>`).join(' ')}</ol></section>`).filter(Boolean).join('');
   };
 
-  return { PER, esc, pad, href, card, toc };
+  return { PER, esc, pad, say, href, card, toc };
 })();
 
 if (typeof document !== 'undefined') (() => {
@@ -42,9 +44,9 @@ if (typeof document !== 'undefined') (() => {
   const asc = cfg.list, byNo = new Map(asc.map(w => [w.no, w]));
   const norm = s => String(s).normalize('NFKC').toLowerCase();
   for (const w of asc) {
-    w.hay = norm([w.name, w.slug, w.sum, w.alt, ...w.acts, ...w.els.flatMap(e => [e[1], e[2]])].join(' '));
+    w.hay = norm([w.name, w.aka, w.slug, w.sum, w.alt, ...w.acts, ...w.els.flatMap(e => [e[1], e[2]])].join(' '));
     w.elHay = w.els.map(e => [norm(e[1]), norm(e[2])]);
-    w.nameHay = norm(w.name);
+    w.nameHay = norm(w.name + ' ' + w.aka);
   }
   // 完整介绍这些只用来搜索的字在另一个文件里，第一次碰搜索框才去拿；拿到之前先按页名、元素、一句话搜
   let fuller = false;
@@ -119,7 +121,9 @@ if (typeof document !== 'undefined') (() => {
     const [y1, qian, y2] = ['.mark .y1', '.mark .qian', '.mark .y2'].map(s => $(s)), mark = $('.mark'), tally = $('.tally');
     const yi = e => `M${787 + e} 330q0 0 17 15q17 15 43 38q25 23 54 49q28 25 50 46q-2 8 -10 12q-9 4 -22 4h${-910 - e}l-9 -32h${694 + e}z`;
     const title = () => {
-      const T = narrowBand ? 5500 : 6500, E = T - 5110, e = Math.round(N > 1 ? E * f / (N - 1) : E);
+      // 窄屏上英文那行小字比中文长，两个“一”各留出一截，免得字压到旁边的笔画上
+      const wide = narrowBand && cfg.lang === 'en', lead = !wide ? 0 : W < 350 ? 950 : 600, tail = wide ? 150 : 0;
+      const T = !narrowBand ? 6500 : wide ? 5600 + lead : 5500, E = T - 5110, e = Math.round(lead + (E - lead - tail) * (N > 1 ? f / (N - 1) : 1));
       mark.setAttribute('viewBox', `0 0 ${T} 980`);
       y1.setAttribute('d', yi(e)); y2.setAttribute('d', yi(E - e));
       qian.setAttribute('transform', `translate(${1041 + e})`);
@@ -299,9 +303,9 @@ if (typeof document !== 'undefined') (() => {
       if (!hits) { hits = document.createElement('p'); hits.className = 'hits'; li.querySelector('.sum').after(hits); }
       const shown = r.hits.slice(0, 6);
       hits.innerHTML = shown.map(i => {
-        const [id, zh, en] = w.els[i], zhHit = ts.some(t => w.elHay[i][0].includes(t));
-        return `<a href="${C.href(cfg, w, id)}">${marked(zh, re)}${!zhHit && en ? ` <span class="en">${marked(en, re)}</span>` : ''}</a>`;
-      }).join('') + (r.hits.length > shown.length ? `<span class="etc">等 ${r.hits.length} 个</span>` : '');
+        const [id, own, other] = w.els[i], ownHit = ts.some(t => w.elHay[i][0].includes(t));
+        return `<a href="${C.href(cfg, w, id)}">${marked(own, re)}${!ownHit && other ? ` <span class="en">${marked(other, re)}</span>` : ''}</a>`;
+      }).join('') + (r.hits.length > shown.length ? `<span class="etc">${C.say(cfg, 'etc', r.hits.length)}</span>` : '');
     } else if (hits) hits.remove();
     return li;
   };
@@ -325,8 +329,8 @@ if (typeof document !== 'undefined') (() => {
 
     const els = list.reduce((n, r) => n + r.hits.length, 0);
     found.textContent = !ts.length
-      ? (pages > 1 ? `${range(list, state.p)} · 共 ${asc.length} 页` : `共 ${asc.length} 页`)
-      : list.length ? `${list.length} 页${els ? ` · ${els} 个元素` : ''}` : '';
+      ? (pages > 1 ? `${range(list, state.p)} · ` : '') + C.say(cfg, 'total', asc.length)
+      : list.length ? C.say(cfg, 'pages', list.length) + (els ? ` · ${C.say(cfg, 'elements', els)}` : '') : '';
     none.hidden = list.length > 0;
     prev.disabled = state.p <= 1; next.disabled = state.p >= pages;
     prev.parentElement.hidden = pages < 2;
@@ -338,9 +342,9 @@ if (typeof document !== 'undefined') (() => {
       const ks = pages <= all ? Array.from({ length: pages }, (_, i) => i + 1)
         : [...new Set([1, ...near, pages].filter(k => k >= 1 && k <= pages))].sort((a, b) => a - b);
       const link = (k, label, cls, aria) => `<a class="${cls}" href="${url({ ...state, p: k }, '')}" data-p="${k}"${aria ? ` aria-label="${aria}"` : ''}${k === state.p && cls === 'k' ? ' aria-current="page"' : ''}>${label}</a>`;
-      html += state.p > 1 ? link(state.p - 1, '←', 'step', '上一组') : '<span class="step" aria-hidden="true">←</span>';
+      html += state.p > 1 ? link(state.p - 1, '←', 'step', C.say(cfg, 'prev')) : '<span class="step" aria-hidden="true">←</span>';
       ks.forEach((k, i) => { if (i && k - ks[i - 1] > 1) html += '<span class="gap">…</span>'; html += link(k, range(list, k), 'k'); });
-      html += state.p < pages ? link(state.p + 1, '→', 'step', '下一组') : '<span class="step" aria-hidden="true">→</span>';
+      html += state.p < pages ? link(state.p + 1, '→', 'step', C.say(cfg, 'next')) : '<span class="step" aria-hidden="true">→</span>';
     }
     pager.innerHTML = html;
     grid.classList.toggle('searching', ts.length > 0);
@@ -425,6 +429,11 @@ if (typeof document !== 'undefined') (() => {
     read(); input.value = state.q;
     sortBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === state.sort)));
     render();
+  });
+  // 切换语言：记住选的，搜索、排序、第几组一起带过去
+  for (const a of document.querySelectorAll('.lang')) a.addEventListener('click', () => {
+    try { localStorage.setItem('1001-pages:lang', a.hreflang === 'en' ? 'en' : 'zh'); } catch {}
+    a.href = a.getAttribute('href').split(/[?#]/)[0] + location.search;
   });
   // 工具条贴到顶上时才露出下边线
   const sentinel = document.createElement('div');
