@@ -61,8 +61,8 @@ const url = pathToFileURL(page).href + query;
 const tmp = mkdtempSync(join(tmpdir(), '1001-cover-'));
 const b = await launch({ port: +(process.env.PORT || 9411), width: W, height: H });
 try {
-  const warm = await b.open(url); await warm.wait(8000);
-  const p = await b.open(url, { width: W, height: H, dpr: 1 });
+  // 先开一遍热缓存，再在同一个标签页里重开。另开一个标签页的话，两页抢显卡，重的页拖一下要几十秒
+  const p = await b.open(url, { width: W, height: H, dpr: 1 }); await p.wait(8000); await p.goto(url);
   // 只靠 setScrollbarsHidden 在本机藏不住，再注入一段样式
   await p.send('Emulation.setScrollbarsHidden', { hidden: true });
   await p.evaluate(`(() => { const s = document.createElement('style'); s.textContent = 'html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important}html,body{scrollbar-width:none!important}'; document.head.appendChild(s); })()`);
