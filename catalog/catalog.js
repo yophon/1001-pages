@@ -1,9 +1,8 @@
 // 一千零一页 · 目录脚本。
 // 上半截是纯函数，只拼 HTML：tools/build.mjs 生成静态目录时也用它，所以静态的和脚本画的卡片是同一个样子。
-// 下半截只在浏览器里跑：搜索、排序、翻页、目次、悬停副封面、网址状态和键盘。不开脚本时，最新一组卡片和目次照样能看、能点。
+// 下半截只在浏览器里跑：书口、搜索、排序、翻页、悬停副封面、网址状态和键盘。不开脚本时，最新一组卡片和目次照样能看、能点。
 var Catalog = (() => {
   const PER = 24;          // 一组几页：1、2、3、4 列都排得满
-  const TOTAL = 1001;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pad = n => String(n).padStart(3, '0');
   const href = (cfg, w, id) => `${cfg.works}${w.slug}/index.html${id ? '#' + esc(id) : ''}`;
@@ -29,21 +28,10 @@ var Catalog = (() => {
     const vols = [];
     for (const w of list) (vols[Math.ceil(w.no / 100) - 1] ||= []).push(w);
     return vols.map((ws, v) => ws && `<section class="vol"><h3>${pad(v * 100 + 1)}${v < 10 ? '–' + pad(v * 100 + 100) : ''}</h3><ol>${ws.map(w =>
-      `<li><a href="${href(cfg, w)}"><span class="no">${pad(w.no)}</span>${esc(w.name)}</a></li>`).join('')}</ol></section>`).filter(Boolean).join('');
+      `<li><a href="${href(cfg, w)}" data-no="${w.no}"><span class="no">${pad(w.no)}</span>${esc(w.name)}</a></li>`).join(' ')}</ol></section>`).filter(Boolean).join('');
   };
 
-  // 进度：一千零一页的缩略格。十卷，每卷一百页排成 10×10，最后一格是第 1001 页。
-  // --r 是写满的行数、--c 是下一行已写的格数，样式按这两个数把格子涂上；最新一页（--x、--y）另用朱色标出
-  const bar = count => Array.from({ length: 11 }, (_, v) => {
-    if (v === 10) return `<i class="one">${count >= TOTAL ? '<b style="--x:0;--y:0"></b>' : ''}</i>`;
-    const n = Math.max(0, Math.min(100, count - v * 100));
-    if (!n) return '<i></i>';
-    const k = count - v * 100 - 1;
-    const latest = k < 100 ? `<b style="--x:${k % 10};--y:${Math.floor(k / 10)}"></b>` : '';
-    return `<i style="--r:${Math.floor(n / 10)};--c:${n % 10}">${latest}</i>`;
-  }).join('');
-
-  return { PER, TOTAL, esc, pad, href, card, toc, bar };
+  return { PER, esc, pad, href, card, toc };
 })();
 
 if (typeof document !== 'undefined') (() => {
@@ -75,7 +63,7 @@ if (typeof document !== 'undefined') (() => {
 
   const grid = $('.grid'), wrap = $('.tools-wrap'), input = $('#q'), found = $('.found'), none = $('.none'), pager = $('.pager');
   const prev = $('.flip .prev'), next = $('.flip .next'), sortBtns = [...document.querySelectorAll('.sort button')];
-  const index = $('#index'), cells = $('.cells');
+  const index = $('#index'), toc = $('#toc');
   const tpl = document.createElement('template');
   const nodes = new Map();   // 页码 → 卡片；翻回来、改搜索词都用同一个节点，封面不重载
   for (const li of grid.children) nodes.set(+li.dataset.no, li);
@@ -84,6 +72,182 @@ if (typeof document !== 'undefined') (() => {
     if (!li) { tpl.innerHTML = C.card(w, cfg); li = tpl.content.firstElementChild; nodes.set(w.no, li); }
     return li;
   };
+
+  // ---- 书口：每页封面竖着露一条，翻开的那页整张摊平 ----
+  // 指到哪一条就翻开哪一页；指针落在翻开的那页上时不动，好看清、好点进去。手指横着拖，一页一页往前后翻。
+  // f 是翻到的位置（带小数），一直追着 to（该翻开第几页）走，所以隔得远时会把中间的页一张张翻过去。
+  const edge = (() => {
+    const box = $('.edge'), cv = $('canvas', box), link = $('.open', box), label = $('.label'), g = cv.getContext('2d');
+    const [no, nm, sum] = ['.no', '.nm', '.sum'].map(s => $(s, label));
+    const list = asc.slice(-200), N = list.length;   // 再多一条就不到一像素了，只摆最近两百页
+    const CW = 784, CH = 353, SP = 64;               // 封面的尺寸；窄条从封面正中取这么宽，先攒到一张画布上，不用每帧去动大图
+    const spine = document.createElement('canvas');
+    spine.width = SP * N; spine.height = CH;
+    const sg = spine.getContext('2d');
+    const full = [], X = new Float64Array(N + 1), K = new Float64Array(N), show = new Float32Array(N).fill(1);
+    let W = 0, H = 0, D = 1, openW = 0, base = 0, narrowBand = false;
+    let f = 0, to = N - 1, spread = 1, raf = 0, before = 0, intro = -1, hold = false, only = null, shown = -1, small = null, running = 0;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // 各页左边缘的位置。wide 是同时张开几页：停住时只开一页，翻得快时前后几页一起半开
+    const place = wide => {
+      let all = 0, x = 0;
+      for (let i = 0; i < N; i++) { const t = Math.max(0, 1 - Math.abs(i - f) / wide); all += K[i] = t * t * (3 - 2 * t); }
+      for (let i = 0; i < N; i++) { X[i] = x; x += base + (openW - base) * K[i] / all; }
+      X[N] = x;
+    };
+    const draw = () => {
+      place(spread);
+      g.clearRect(0, 0, cv.width, cv.height);
+      const gap = base >= 3 ? Math.round(D) : base >= 2 ? 1 : 0, least = base < 2 ? .16 : 0, fw = H * CW / CH * D;
+      for (let i = 0; i < N; i++) {
+        const a = Math.round(X[i] * D), w = Math.round(X[i + 1] * D) - a - (i < N - 1 ? gap : 0);
+        if (w <= 0) continue;
+        const part = Math.min(1, Math.max(least, w / fw)), th = list[i].th;   // 露出封面正中多宽的一段；一条不到两像素时多取些压进去，免得黑白相间扎眼
+        g.globalAlpha = show[i];
+        if (full[i] && part * CW <= SP) g.drawImage(spine, (i + .5) * SP - part * CW / 2, 0, part * CW, CH, a, 0, w, cv.height);
+        else if (full[i]) g.drawImage(full[i], (1 - part) / 2 * CW, 0, part * CW, CH, a, 0, w, cv.height);
+        else if (small && th) {
+          const [, sw, sh, cols] = cfg.sheet;
+          g.drawImage(small, th[0] % cols * sw + (1 - part) / 2 * sw, Math.floor(th[0] / cols) * sh, part * sw, sh, a, 0, w, cv.height);
+        } else { g.fillStyle = th ? th[1] : '#888'; g.fillRect(a, 0, w, cv.height); }
+      }
+      g.globalAlpha = 1;
+    };
+
+    // 书名：两个“一”一长一短，跟着翻到的位置此消彼长，“千零”正好走在翻开的那页上头。全长 T，拉长的部分一共 E
+    const [y1, qian, y2] = ['.mark .y1', '.mark .qian', '.mark .y2'].map(s => $(s)), mark = $('.mark'), tally = $('.tally');
+    const yi = e => `M${787 + e} 330q0 0 17 15q17 15 43 38q25 23 54 49q28 25 50 46q-2 8 -10 12q-9 4 -22 4h${-910 - e}l-9 -32h${694 + e}z`;
+    const title = () => {
+      const T = narrowBand ? 5500 : 6500, E = T - 5110, e = Math.round(N > 1 ? E * f / (N - 1) : E);
+      mark.setAttribute('viewBox', `0 0 ${T} 980`);
+      y1.setAttribute('d', yi(e)); y2.setAttribute('d', yi(E - e));
+      qian.setAttribute('transform', `translate(${1041 + e})`);
+      y2.setAttribute('transform', `translate(${3126 + e})`);
+      mark.lastElementChild.setAttribute('transform', `translate(${T - 943})`);
+      tally.style.left = (3126 + e) / T * 100 + '%';
+    };
+    const name = () => {
+      const i = Math.round(f), w = list[i];
+      if (i !== shown) { shown = i; no.textContent = C.pad(w.no); nm.textContent = w.name; }
+      const still = i === to && Math.abs(f - to) < .02;
+      if (still) sum.textContent = w.sum;
+      label.classList.toggle('still', still);
+      label.style.transform = narrowBand ? '' : `translateX(${N > 1 ? f / (N - 1) * (W - openW) : 0}px)`;
+    };
+
+    const frame = t => {
+      const dt = Math.min(50, t - before || 16), was = f;
+      before = t;
+      if (intro >= 0) {   // 开场翻一遍：按帧累计时间，哪一帧卡了也不会跳过一段
+        intro += Math.min(dt, 25);
+        const p = Math.min(1, intro / 1700), q = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
+        f = to * q;
+        if (p === 1) { intro = -1; pump(); }
+      } else if (!hold) f += (to - f) * (1 - Math.exp(-dt / 75));
+      if (Math.abs(to - f) < .003) f = to;
+      const want = 1 + Math.min(3, Math.abs(f - was) / dt * 1000 / 32);
+      spread += (want - spread) * (1 - Math.exp(-dt / 60));
+      if (spread < 1.004) spread = 1;
+      let fading = false;
+      for (let i = 0; i < N; i++) {
+        const s = !only || only.has(list[i].no) ? 1 : .1;
+        if (Math.abs(s - show[i]) > .01) { show[i] += (s - show[i]) * (1 - Math.exp(-dt / 80)); fading = true; } else show[i] = s;
+      }
+      draw(); title(); name();
+      raf = (f !== to && !hold) || spread !== 1 || intro >= 0 || fading ? requestAnimationFrame(frame) : 0;
+    };
+    const wake = () => { if (!raf && W) { before = 0; raf = requestAnimationFrame(frame); } };
+
+    // 清楚的封面：先拿翻开的这页和左右两页，再由近到远拿其余的；开场翻动时只拿头几张，免得抢显卡。窄屏上一条只有一两像素，看不出差别，只拿附近的
+    const pump = () => {
+      const reach = hold || intro >= 0 ? 1 : narrowBand || navigator.connection?.saveData ? 2 : N;
+      while (running < 6) {
+        let best = -1;
+        for (let i = 0; i < N; i++) if (full[i] === undefined && Math.abs(i - to) <= reach && (best < 0 || Math.abs(i - to) < Math.abs(best - to))) best = i;
+        if (best < 0) return;
+        const i = best, img = new Image();
+        full[i] = null; running++;
+        img.fetchPriority = Math.abs(i - to) < 2 ? 'high' : 'low';
+        img.src = `${cfg.works}${list[i].slug}/cover.webp`;
+        img.decode().then(() => { sg.drawImage(img, (CW - SP) / 2, 0, SP, CH, i * SP, 0, SP, CH); full[i] = img; wake(); }, () => {}).finally(() => { running--; pump(); });
+      }
+    };
+
+    const aim = k => {
+      k = Math.max(0, Math.min(N - 1, k));
+      if (k !== to) { intro = -1; hold = false; }
+      if (k !== to) { to = k; if (calm.matches) f = to; pump(); }
+      const w = list[to];
+      link.href = C.href(cfg, w);
+      link.setAttribute('aria-label', `${C.pad(w.no)} ${w.name}`);
+      link.style.left = to * base + 'px'; link.style.width = openW + 'px';
+      wake();
+    };
+    // 指针在哪一页上，按翻定以后的位置算，不按动画走到一半的位置算，免得页在指针底下连着翻
+    const at = x => {
+      const l = to * base;
+      return x < l ? Math.floor(x / base) : x > l + openW ? to + 1 + Math.floor((x - l - openW) / base) : to;
+    };
+    const size = () => {
+      const r = box.getBoundingClientRect();
+      W = r.width; H = r.height; D = Math.min(3, devicePixelRatio || 1);
+      narrowBand = W < 640;
+      openW = N > 1 ? Math.min(H * CW / CH, W * (narrowBand ? .68 : .6)) : Math.min(H * CW / CH, W);
+      base = N > 1 ? (W - openW) / (N - 1) : 0;
+      cv.width = Math.round(W * D); cv.height = Math.round(H * D);
+      label.style.width = narrowBand ? '' : openW + 'px';
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      link.style.left = to * base + 'px'; link.style.width = openW + 'px';
+      draw(); title(); name(); wake();
+    };
+
+    let drag = null, dragged = false;
+    box.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse') { const k = at(e.clientX - box.getBoundingClientRect().left); if (k !== to) aim(k); return; }
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 6) dragged = true;
+      if (dragged) aim(Math.round(drag.k + dx / 5));
+    });
+    box.addEventListener('pointerdown', e => { dragged = false; if (e.pointerType !== 'mouse') { drag = { x: e.clientX, k: to }; box.setPointerCapture(e.pointerId); } });
+    for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => { drag = null; });
+    box.addEventListener('click', e => {
+      if (dragged) { e.preventDefault(); return; }
+      const x = e.clientX - box.getBoundingClientRect().left;
+      if (e.detail && at(x) !== to) { e.preventDefault(); aim(at(x)); }
+      else if (e.target !== link) location.href = link.href;   // 手指按下时事件归了外框，点在翻开的那页上也要能进去
+    });
+    link.addEventListener('keydown', e => {
+      const k = { ArrowLeft: to - 1, ArrowRight: to + 1, Home: 0, End: N - 1 }[e.key];
+      if (k !== undefined) { e.preventDefault(); aim(k); }
+    });
+
+    // 从作品页回来，停在刚才那页；头一回来或者刷新，从第一页翻起，随手停在近三十页里的一页，避开最新六页：它们就在下面列表的头两排
+    const KEY = '1001-pages:open';
+    let back = -1;
+    try { if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') back = list.findIndex(w => w.slug === sessionStorage.getItem(KEY)); } catch {}
+    addEventListener('pagehide', () => { try { sessionStorage.setItem(KEY, list[to].slug); } catch {} });
+    const lo = Math.max(0, N - 32), hi = Math.max(lo, N - 7);
+    to = back >= 0 ? back : lo + Math.floor(Math.random() * (hi - lo + 1));
+    hold = !(back >= 0 || calm.matches || location.hash || location.search);
+    if (!hold) f = to;
+    aim(to);
+    new ResizeObserver(size).observe(box);
+    const start = () => { if (hold) { hold = false; intro = 0; } wake(); pump(); };
+    if (cfg.sheet) {
+      const img = new Image();
+      img.src = cfg.sheet[0];
+      img.decode().then(() => { small = img; }, () => {}).finally(start);
+    } else start();
+    // 搜索时只亮着对上的页；翻开的这页没对上，就翻到第一个结果去
+    return { only: (s, no) => {
+      only = s;
+      const k = s && !s.has(list[to].no) ? list.findIndex(w => w.no === no) : -1;
+      if (k >= 0) aim(k); else wake();
+    } };
+  })();
 
   // ---- 状态：搜索词、排序、第几组，都记在网址里 ----
   const state = { q: '', sort: 'new', p: 1 };
@@ -179,7 +343,11 @@ if (typeof document !== 'undefined') (() => {
       html += state.p < pages ? link(state.p + 1, '→', 'step', '下一组') : '<span class="step" aria-hidden="true">→</span>';
     }
     pager.innerHTML = html;
-    if (built) mark();
+    grid.classList.toggle('searching', ts.length > 0);
+    const hit = ts.length ? new Set(list.map(r => r.w.no)) : null;   // 搜索时书口和目次里没对上的页退下去
+    toc.classList.toggle('filtering', !!hit);
+    for (const a of toc.querySelectorAll('a')) a.classList.toggle('hit', !!hit && hit.has(+a.dataset.no));
+    edge.only(hit, list[0]?.w.no);
   };
 
   const go = k => {
@@ -197,51 +365,21 @@ if (typeof document !== 'undefined') (() => {
     history.replaceState(null, '', url()); render();
   };
 
-  // ---- 目次里的一千零一格：打开时才画；写了的格子能点，悬停看封面 ----
-  let built = false;
-  const tip = document.createElement('div');
-  tip.className = 'tip'; tip.hidden = true;
-  tip.innerHTML = '<img alt="" width="784" height="353"><p><b></b><span></span></p>';
-  const mark = () => {
-    const on = last.ts.length > 0, hit = new Set(last.list.map(r => r.w.no));
-    cells.classList.toggle('filtering', on);
-    for (const a of cells.querySelectorAll('a')) a.classList.toggle('hit', on && hit.has(+a.dataset.no));
-  };
-  const build = () => {
-    if (built) return;
-    built = true;
-    let html = '';
-    for (let v = 0; v < 11; v++) {
-      html += `<div class="vol${v === 10 ? ' one' : ''}">`;
-      for (let n = v * 100 + 1; n <= Math.min(v * 100 + 100, C.TOTAL); n++) {
-        const w = byNo.get(n);
-        html += w ? `<a href="${C.href(cfg, w)}" data-no="${n}" tabindex="-1"${n === cfg.count ? ' class="last"' : ''}></a>`
-          : `<i${n === cfg.count + 1 ? ' class="next"' : ''}></i>`;
-      }
-      html += '</div>';
-    }
-    cells.innerHTML = html;
-    cells.after(tip);
-    mark();
-    const show = a => {
-      const w = byNo.get(+a.dataset.no), r = a.getBoundingClientRect(), box = cells.parentElement.getBoundingClientRect();
-      tip.querySelector('img').src = `${cfg.works}${w.slug}/cover.webp`;
-      tip.querySelector('b').textContent = C.pad(w.no);
-      tip.querySelector('span').textContent = w.name;
-      tip.hidden = false;
-      const half = tip.offsetWidth / 2;
-      tip.style.left = Math.min(Math.max(r.left + r.width / 2 - box.left, half), box.width - half) + 'px';
-      tip.style.top = (r.top - box.top) + 'px';
-    };
-    cells.addEventListener('pointerover', e => { const a = e.target.closest('a'); if (a && e.pointerType === 'mouse') show(a); else tip.hidden = true; });
-    cells.addEventListener('pointerleave', () => { tip.hidden = true; });
-  };
-  index.addEventListener('toggle', () => {
-    if (index.open) build();
-    const h = index.open ? '#index' : '';
-    if (location.hash !== h && (index.open || location.hash === '#index' || location.hash === '#toc')) history.replaceState(null, '', url(state, h));
+  // ---- 目次：鼠标停在页名上，旁边浮出封面 ----
+  const tip = document.createElement('img');
+  tip.className = 'tip'; tip.alt = ''; tip.width = 784; tip.height = 353; tip.hidden = true;
+  index.append(tip);
+  toc.addEventListener('pointerover', e => {
+    const a = e.target.closest('a');
+    if (!a || e.pointerType !== 'mouse') { tip.hidden = true; return; }
+    const r = a.getBoundingClientRect(), box = index.getBoundingClientRect();
+    tip.src = `${cfg.works}${byNo.get(+a.dataset.no).slug}/cover.webp`;
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight, up = r.top - h - 10 > wrap.offsetHeight;
+    tip.style.left = Math.min(Math.max(r.left - box.left, 0), box.width - w) + 'px';
+    tip.style.top = (up ? r.top - h - 10 : r.bottom + 10) - box.top + 'px';
   });
-  if (location.hash === '#index' || location.hash === '#toc') index.open = true;
+  toc.addEventListener('pointerleave', () => { tip.hidden = true; });
 
   // ---- 悬停换副封面：鼠标第一次移上来才去拿那张图，拿到了再淡入 ----
   const alt = li => {

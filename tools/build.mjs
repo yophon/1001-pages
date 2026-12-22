@@ -21,6 +21,7 @@
 //   sketch     可选，{ href, text }：这页从速写本哪一节来，href 相对站点根
 //   cover      <slug>/cover.webp 的 alt；coverAlt 是悬停换上的 <slug>/cover-alt.webp 的 alt
 //   shot       可选，tools/cover.mjs 拍这页封面的特殊拍法（网址参数、等待时间等），字段见 tools/README.md；build 不读它
+// 书口用的缩略大图 catalog/sheet.webp 和 sheet.json 由 tools/sheet.mjs 生成；加了页、换了封面没重跑，这里会报出来。
 // 卡片上的元素清单从各页的元素格（<section class="spec" id=…> 里的 h3 和英文小字）读出来，不用另外写。
 //
 // 受管区块：每页有两段由这里整段重写的 HTML，母本在 <catalog>/blocks/ 里，改样子只改母本再跑一次：
@@ -66,10 +67,11 @@ export const elementsOf = (file, problems = []) => {
 };
 
 // pages.json 的一项 → 画卡片要用的精简记录，嵌在目录页里
-export const record = (p, i, els) => ({
+export const record = (p, i, els, cell) => ({
   no: i + 1, slug: p.slug, name: p.name, sum: p.summary.split('；下面')[0], alt: p.cover,
   els, acts: p.acts || [],
   sk: p.sketch ? [p.sketch.href, p.sketch.text] : null,
+  th: cell ? cell.slice(0, 2) : null,   // 在 sheet.webp 里第几格、大图没到时垫底的颜色
 });
 
 // 只用来搜索、不显示的字：完整介绍、一句话里“；下面”之后的部分、副封面的说明。
@@ -120,7 +122,7 @@ export const renderIndex = ({ C, template, list, cfg, cssHref, jsHref }) => {
   const json = JSON.stringify({ ...cfg, list }).replace(/</g, '\\u003c');   // 页面里的 </script> 之类不会提前把数据截断
   const fill = {
     css: cssHref, js: jsHref, root: cfg.root,
-    count: String(list.length), latest: pad(list.length), bar: C.bar(list.length),
+    count: String(list.length), latest: pad(list.length),
     toc: C.toc(list, cfg),
     cards: first.map((w, i) => '    ' + C.card(w, cfg, i < 3)).join('\n'),   // 第一排在首屏，不懒加载
     rest: rest > 0 ? `  <noscript><p class="rest">更早的 ${rest} 页在<a href="#toc">目次</a>里。</p></noscript>` : '',
@@ -179,12 +181,16 @@ function main() {
   // ---- 目录页 ----
   const outDir = dirname(outFile);
   const C = loadCatalog(join(catalog, 'catalog.js'));
-  const list = pages.map((p, i) => record(p, i, elementsOf(join(works, p.slug, 'index.html'), problems)));
   const hash = s => createHash('sha1').update(s).digest('hex').slice(0, 8);
+  const sheetFile = join(catalog, 'sheet.json');
+  const sheet = existsSync(sheetFile) ? JSON.parse(readFileSync(sheetFile, 'utf8')) : { cells: {} };
+  const old = pages.filter(p => { const c = join(works, p.slug, 'cover.webp'); return existsSync(c) && sheet.cells[p.slug]?.[2] !== hash(readFileSync(c)); }).map(p => p.slug);
+  if (old.length) problems.push(`书口的缩略大图旧了（${old.join('、')}），跑一次 node tools/sheet.mjs`);
+  const list = pages.map((p, i) => record(p, i, elementsOf(join(works, p.slug, 'index.html'), problems), sheet.cells[p.slug]));
   const ver = f => hash(readFileSync(f));   // 样式、脚本、搜索数据改了，网址跟着变，免得浏览器拿旧缓存配新页面
   const search = renderSearch(pages.map(searchText));
   write(join(outDir, 'catalog', 'search-data.js'), search);   // 生成物都跟着 --out 走：正式位置就是 catalog/ 里，预览时不碰仓库
-  const cfg = { works: rel(outDir, works), root: rel(outDir, root), count: list.length, search: `catalog/search-data.js?v=${hash(search)}` };
+  const cfg = { works: rel(outDir, works), root: rel(outDir, root), count: list.length, sheet: sheet.w ? [`${rel(outDir, catalog)}sheet.webp?v=${ver(join(catalog, 'sheet.webp'))}`, sheet.w, sheet.h, sheet.cols] : null, search: `catalog/search-data.js?v=${hash(search)}` };
   try {
     write(outFile, renderIndex({
       C, list, cfg,
