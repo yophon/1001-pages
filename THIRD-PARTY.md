@@ -7,6 +7,7 @@ The items below were not written for this project. They keep their own licenses 
 | --- | --- | --- |
 | matter-js 0.20.0，Liam Brummitt | `sketchbook/lib/matter.min.js` | MIT，[全文 / full text](sketchbook/lib/matter-LICENSE.txt) |
 | Roboto Flex，The Roboto Flex Project Authors | `sketchbook/lib/roboto-flex-latin-standard.woff2` | SIL OFL 1.1，[全文 / full text](sketchbook/lib/roboto-flex-OFL.txt) |
+| Cabinet Kai：霞鹜文楷 LXGW WenKai 1.530 的子集，改过名，只留 271 个字 / a renamed 271-glyph subset of LXGW WenKai，LXGW、The Klee Project Authors | `pages/herb-cabinet/index.html`（内嵌 / embedded） | SIL OFL 1.1，[来源、改动和全文 / source, changes and full text](pages/herb-cabinet/font-license.txt) |
 | 星位、星等、星座连线 / Star positions, magnitudes and constellation lines: d3-celestial，Olaf Frohn | `pages/planisphere/index.html` | BSD 3-Clause，全文在该文件注释里 / full text in that file's comments |
 | 三维单纯形噪声 / 3D simplex noise: webgl-noise，Ashima Arts、Stefan Gustavson | `pages/planet/index.html` | MIT，全文见下 / full text below |
 | 着色器里的哈希函数 / Shader hash functions: Hash without Sine，David Hoskins | `pages/` 里大半的页，写着 `.1031` 的那几行 / most pages, the lines using `.1031` | MIT，Copyright (c) 2014 David Hoskins，条文同下 / same terms as below |

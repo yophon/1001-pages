@@ -28,6 +28,7 @@ const hits = [];
 for (const f of files) {
   readFileSync(join(root, f), 'utf8').split('\n').forEach((l, i) => {
     for (const [what, re] of RULES) if (re.test(l)) hits.push(`${f}:${i + 1} ${what}  ${l.trim().slice(0, 100)}`);
+    if (/(^|\/)[\w-]*licen[sc]e\.txt$/i.test(f)) return;   // 许可证原文里的网址是出处，不算外链；上面的敏感信息照查
     for (const u of l.match(/https?:\/\/[^\s"'`)<>\]]+/g) || []) if (!ALLOW.test(u)) hits.push(`${f}:${i + 1} 外链  ${u.slice(0, 100)}`);
   });
 }
