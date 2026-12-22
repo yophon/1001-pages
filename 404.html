@@ -8,10 +8,11 @@
 <script>
   // 旧网址兼容。2026-12 起作品都搬进了 pages/<slug>/。旧网址 <前缀><slug>/、<前缀><slug>/index.html、<前缀><slug>.html
   // 在 GitHub Pages 上都会落到这一页：先确认 <前缀>pages/<slug>/index.html 真有，再跳到 <前缀>pages/<slug>/，网址参数和 # 定位原样带上。
-  //   · 有没有这一页以线上的文件为准，这里不维护名单，加页不用改这个文件；slug 只认小写字母开头的字母、数字、连字符，保留目录名不认
+  //   · 换下来的页搬到了 archive/<slug>/：pages/ 里没有、archive/ 里有的，旧网址（连同原来的 pages/<slug>/）都跳到那里
+  //   · 有没有这一页以线上的文件为准，这里不维护名单，加页、换页不用改这个文件；slug 只认小写字母开头的字母、数字、连字符，保留目录名不认
   //   · 前缀（/1001-pages/，或自定义域名下的 /）从网址本身截出来，不写死
   //   · 去确认时带 no-store 和一次性参数，不会被浏览器或 CDN 缓存的旧 404 骗到
-  //   · 新网址 pages/<slug>/ 自己被 CDN 缓存成了 404（上线前有人先打开过，最多十分钟）时，改去 pages/<slug>/index.html，到此为止
+  //   · 新网址 pages/<slug>/、archive/<slug>/ 自己被 CDN 缓存成了 404（上线前有人先打开过，最多十分钟）时，改去写全的 …/index.html，到此为止
   //   · 跳出去的地方又落回这一页，连着最多两次就停，不会来回跳
   (() => {
     const html = document.documentElement;
@@ -23,14 +24,19 @@
       html.classList.remove('finding');
     });
     if (!/^https?:$/.test(protocol)) return show('index.html');   // 本地双击打开 404.html 时
-    const RESERVED = ['pages', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'index', '404'];
+    const RESERVED = ['pages', 'archive', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'index', '404'];
     const S = '([a-z][a-z0-9-]*)';
     const tries = [];
-    let m = path.match(new RegExp(`^(.*/)pages/${S}/?$`));
-    if (m) tries.push({ home: m[1], slug: m[2], go: `${m[1]}pages/${m[2]}/index.html` });
+    // file 是去确认的文件，go 是有它时跳去的地方
+    const add = (home, dir, slug, whole) => { const at = `${home}${dir}/${slug}/`; tries.push({ file: `${at}index.html`, go: whole ? `${at}index.html` : at }); };
+    let m = path.match(new RegExp(`^(.*/)(pages|archive)/${S}(/index\\.html|/?)$`));
+    if (m) {
+      if (m[4] !== '/index.html') add(m[1], m[2], m[3], true);
+      if (m[2] === 'pages') add(m[1], 'archive', m[3]);
+    }
     for (const re of [`^(.*/)${S}/index\\.html$`, `^(.*/)${S}\\.html$`, `^(.*/)${S}/?$`]) {
       m = path.match(new RegExp(re));
-      if (m && !RESERVED.includes(m[2])) { tries.push({ home: m[1], slug: m[2], go: `${m[1]}pages/${m[2]}/` }); break; }
+      if (m && !RESERVED.includes(m[2])) { add(m[1], 'pages', m[2]); add(m[1], 'archive', m[2]); break; }
     }
     const probe = async url => {
       try {
@@ -52,8 +58,9 @@
     };
     (async () => {
       let maybe = '';
-      for (const t of tries) {
-        const r = await probe(`${t.home}pages/${t.slug}/index.html`);
+      const found = await Promise.all(tries.map(t => probe(t.file)));
+      for (const [i, t] of tries.entries()) {
+        const r = found[i];
         if (r === 'yes' && hop(t.go + search + hash)) return;
         if (r !== 'no') { maybe = t.go + search + hash; break; }
       }

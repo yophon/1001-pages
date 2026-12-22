@@ -2,8 +2,8 @@
 
 做页、维护目录用的脚本。Node 18 以上，不用装依赖。看网站用不着这些：克隆下来双击 `index.html` 就行。
 
-- `build.mjs`：按 `catalog/pages.json` 生成中文首页 `index.html`、英文首页 `en/index.html` 和 `catalog/search-data.js`；按 `catalog/blocks/` 的母本重写各页的受管区块（右上角入口、分享信息），改对页尾的页码；再检查每页的标题、回目录链接、封面、速写链接和英文译名。`--check` 只检查不写。
-- `verify.mjs`：查目录结构和站内链接：作品都在 `pages/<slug>/`，根目录没有旧位置残留；站内相对链接都指到真实文件和 `#id`，每页能回目录；`404.html` 的旧网址跳转在模拟环境里挨页试一遍。只重读改过的文件，后面跟 slug 只看这几页。
+- `build.mjs`：按 `catalog/pages.json` 生成中文首页 `index.html`、英文首页 `en/index.html` 和 `catalog/search-data.js`；按 `catalog/archive.json` 生成旧页列表 `archive/index.html`、`en/archive/index.html`；按 `catalog/blocks/` 的母本重写各页的受管区块（右上角入口、分享信息），改对页尾的页码；再检查每页的标题、回目录链接、封面、速写链接和英文译名。`--check` 只检查不写。
+- `verify.mjs`：查目录结构和站内链接：作品都在 `pages/<slug>/`，换下来的在 `archive/<slug>/`，根目录没有旧位置残留；站内相对链接都指到真实文件和 `#id`，每页能回目录；`404.html` 的旧网址跳转在模拟环境里挨页试一遍。只重读改过的文件，后面跟 slug 只看这几页。
 - `look.mjs`：用无头浏览器按正常路径看一页：开场几个时刻各截一张，再把元素库一屏屏往下滚着截。报页面高度（开场时不能跳）和控制台报错。
 - `cover.mjs`：拍目录用的两张封面 `cover.webp`、`cover-alt.webp`，784×353。`node tools/cover.mjs <slug> [等主图几毫秒] [元素库选择器] [--only main|alt]`。截图前藏掉滚动条、顶栏、右上角页码和每页导航（`.p1k-nav`），副封面里被顶边切掉半截的“元素库”标题也藏掉。主图不到 706 高时，主封面只取主图那段，底下不会露出元素库。`--only main` 或 `--only alt` 只重拍一张。设 `OUTDIR=<目录>` 先拍到别处和旧图对比，满意了再拷回 `pages/<slug>/`；`PORT` 换调试端口。
 - `sheet.mjs`：把各页主封面缩成一张 `catalog/sheet.webp`，给目录页的书口用，同时写 `catalog/sheet.json`。加了页、换了主封面就跑一次；忘了跑，`build.mjs` 会报“缩略大图旧了”。删页、调顺序不用重跑。
@@ -41,7 +41,20 @@
 
 调顺序：只在 `catalog/pages.json` 里挪位置，再跑一次 `node tools/build.mjs`。网址里没有页码，所以挪了也不会变。
 
-改入口或分享信息的样子：只改 `catalog/blocks/` 里的母本（`nav.html`、`meta.html`），再跑 `node tools/build.mjs`，100 页一起更新。
+改入口或分享信息的样子：只改 `catalog/blocks/` 里的母本（`nav.html`、`meta.html`），再跑 `node tools/build.mjs`，100 页连同旧页一起更新。母本里 `{{#old}}…{{/old}}` 只写进旧页，`{{^old}}…{{/old}}` 只写进有页码的页。
+
+## 换下一页
+
+换下来的页不删，搬进旧页集合 `archive/`，还能打开；它不占页码，不算进总数，也不进首页的书口、搜索和目次。
+
+1. `git mv pages/<slug> archive/<slug>`，两张封面跟着走。作品本身不用改：右上角入口、分享网址和页尾的页码，第 4 步会换成旧页的写法。
+2. 把它在 `catalog/pages.json` 里的那一项整个挪到 `catalog/archive.json` 末尾，加两个字段：`was` 是原来的页码（数字），`retired` 是换下的日期（`2026-12-21` 这样写）。
+3. 有新页顶上来，就在 `pages.json` 原来的位置登记新页，别的页页码都不动；没有的话，后面的页依次往前挪一位。
+4. `node tools/sheet.mjs`（登记了新页才要跑），`node tools/build.mjs`，再 `node tools/check.mjs`。
+
+- 旧网址 `pages/<slug>/`、`<slug>/`、`<slug>.html` 由 `404.html` 跳到 `archive/<slug>/`，按线上有没有这个文件判断，没有名单要改。
+- 同一个 slug 重做的，新页放 `pages/<slug>/`，旧的那份照样进 `archive/<slug>/`；旧网址归新页。`look.mjs`、`cover.mjs` 这时要写 `archive/<slug>` 才看旧的那份。
+- 列表的样子在 `catalog/archive.html`，两种语言一份模板；卡片和首页是同一个，样式在 `catalog.css` 的“旧页列表”一节。
 
 ## 目录页
 
@@ -61,13 +74,14 @@
 - 首页一份模板出两个：`index.html` 中文、`en/index.html` 英文。界面上的字都在 `catalog/strings.json`，页名和一句话在 `pages.json`（英文放在 `en` 里），元素的英文名就是各页格子标题里的那个。两种语言的名字在两边都搜得到；只用来搜索的完整介绍只有中文，英文版不加载。
 - 头一回打开中文首页、浏览器又不是中文的，转到英文版；点过右上角的切换就记住（`localStorage` 的 `1001-pages:lang`），这个标签页正在逛哪种记在 `sessionStorage` 的同名键里。直接打开英文首页的，不会被转走。
 - 作品页不分两份：`catalog/blocks/nav.html` 里的脚本按同一套判断，把入口、标签页标题、“元素库”、复制按钮和页尾换成英文。作品里的字不翻。
+- 旧页列表也出两个：`archive/index.html` 中文、`en/archive/index.html` 英文，判断和首页一样。旧页的外壳跟作品页一样换。
 - 作品页的分享信息只有中文。首页分享图两张：`catalog/og.jpg`、`catalog/og-en.jpg`。
 
 ## 网址
 
 - 每页在 `pages/<slug>/index.html`，线上是 `https://yophon.github.io/1001-pages/pages/<slug>/`。站内链接一律写相对路径、写到具体文件（`../../index.html`、`../<slug>/index.html`），双击打开和线上才都能用。
 - 2026-12 以前的旧网址 `<slug>/`、`<slug>/index.html`、`<slug>.html` 靠根目录的 `404.html` 跳：先确认 `pages/<slug>/index.html` 真有才跳，网址参数和 `#` 定位原样带上，前缀从网址里截。加页不用改它，也不在根目录给每页留旧路径。
-- slug 别用 `pages`、`catalog`、`sketchbook`、`tools`、`docs`、`en`、`index`、`404`。
+- slug 别用 `pages`、`archive`、`catalog`、`sketchbook`、`tools`、`docs`、`en`、`index`、`404`。
 - 限制：旧网址在 GitHub Pages 上先回 404 状态再由脚本跳，搜索引擎、链接预览、`curl` 不会跟着跳；关了脚本只看到“回目录”；旧的图片地址（`<slug>/cover.webp`）和 `pages.json` 不跳。CDN 会把 404 缓存约十分钟，刚上线那会儿新网址可能短暂还是 404，`404.html` 会改走 `pages/<slug>/index.html` 绕开。
 
 ## 无头浏览器

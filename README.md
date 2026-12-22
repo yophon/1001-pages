@@ -35,6 +35,7 @@
 index.html        中文首页，由 tools/build.mjs 生成
 en/               英文首页，同一份模板生成
 pages/<slug>/     一页一个目录：页面 index.html 和两张封面
+archive/          换下来的旧页，也是一页一个目录；列表 index.html 是生成的
 catalog/          首页的模板、样式、脚本；全站的页面数据 pages.json；界面文字 strings.json；
                   blocks/ 里是各页右上角入口和分享信息的母本
 sketchbook/       速写本

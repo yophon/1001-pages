@@ -1,5 +1,6 @@
 // 按正常路径看一页：打开、等一会儿、往下滚，存截图并报页面高度和控制台报错。
 //   node tools/look.mjs <slug> [宽 高] [网址参数]      例：node tools/look.mjs terminal 390 844 "?name=星河"
+//   旧页也认：pages/ 里没有这个 slug 就看 archive/ 里的；两边都有时写 archive/<slug> 指明
 //   设 DPR=2 按高清屏截（看锯齿、方块、色带），截图文件名带 @2x
 // 截图放在系统临时目录的 1001-pages/look/<slug>/ 下：t300、t1500、t4000、t8000 是开场几个时刻，lib0、lib1… 是元素库一屏一屏往下滚。
 // 高度在开场几个时刻要一样（页面不跳）；报错一栏要是空的。
@@ -9,11 +10,12 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [slug, W = '1440', H = '900', qs = ''] = process.argv.slice(2);
-if (!slug) { console.log('用法：node tools/look.mjs <slug> [宽 高] [网址参数]'); process.exit(1); }
+const [name, W = '1440', H = '900', qs = ''] = process.argv.slice(2);
+if (!name) { console.log('用法：node tools/look.mjs <slug> [宽 高] [网址参数]'); process.exit(1); }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const page = join(root, 'pages', slug, 'index.html');
-if (!existsSync(page)) { console.log(`没有 pages/${slug}/index.html`); process.exit(1); }
+const dir = [`pages/${name}`, `archive/${name}`, name].find(d => /^(pages|archive)\/[a-z]/.test(d) && existsSync(join(root, d, 'index.html')));
+if (!dir) { console.log(`pages/、archive/ 里都没有 ${name}/index.html`); process.exit(1); }
+const page = join(root, dir, 'index.html'), slug = dir.startsWith('pages/') ? dir.slice(6) : dir.replace('/', '-');
 const out = join(tmpdir(), '1001-pages', 'look', slug);
 mkdirSync(out, { recursive: true });
 const dpr = +(process.env.DPR || 1);

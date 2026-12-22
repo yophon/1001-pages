@@ -9,7 +9,7 @@ var Catalog = (() => {
   const say = (cfg, k, n) => { const v = cfg.t[k]; return (Array.isArray(v) ? v[n === 1 ? 0 : 1] : v).replace('{n}', n); };
   const href = (cfg, w, id) => `${cfg.works}${w.slug}/index.html${id ? '#' + esc(id) : ''}`;
 
-  // 一页的卡片。w 是 build.mjs 给的精简记录，cfg 里有 works（各页目录的前缀）、root（站点根的前缀）、count（写到第几页）
+  // 一页的卡片，首页和旧页列表都用它（旧页的 w.no 是原来的页码，w.when 是换下的日期）。w 是 build.mjs 给的精简记录，cfg 里有 works（各页目录的前缀）、root（站点根的前缀）、count（写到第几页）
   const card = (w, cfg, eager = false) => {
     const url = href(cfg, w), dir = `${cfg.works}${w.slug}/`;
     const sk = w.sk ? `<a class="sk" href="${esc(cfg.root + w.sk[0])}">${esc(w.sk[1])}</a>` : '';
@@ -21,7 +21,7 @@ var Catalog = (() => {
     return `<li class="w${w.no === cfg.count ? ' is-new' : ''}" data-no="${w.no}">`
       + `<a class="cv" href="${url}" tabindex="-1" aria-hidden="true" data-alt="${dir}cover-alt.webp">`
       + `<img src="${dir}cover.webp" alt="${esc(w.alt)}" width="784" height="353" decoding="async"${eager ? ' fetchpriority="high"' : ' loading="lazy"'}></a>`
-      + `<div class="cap"><h2><a href="${url}"><span class="no">${pad(w.no)}</span><span class="nm">${esc(w.name)}</span></a></h2>`
+      + `<div class="cap"><h2><a href="${url}"><span class="no">${pad(w.no)}</span><span class="nm">${esc(w.name)}</span></a></h2>${w.when ? `<time class="when" datetime="${w.when}">${w.when}</time>` : ''}`
       + `<p class="sum">${esc(w.sum)}</p>${more}</div></li>`;
   };
 

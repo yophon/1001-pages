@@ -1,5 +1,6 @@
 // 拍目录用的两张封面，存成 pages/<slug>/cover.webp（主图）和 pages/<slug>/cover-alt.webp（元素库一角）。
 //   node tools/cover.mjs <slug> [等主图几毫秒] [元素库的选择器] [--only main|alt]
+//   旧页也认：pages/ 里没有这个 slug 就拍 archive/ 里的，拍法看 catalog/archive.json；两边都有时写 archive/<slug> 指明
 //   --only main 只拍主封面，--only alt 只拍副封面；另一张原样不动
 // 拍法先看 catalog/pages.json 里这页的 shot 字段（都可省），命令行给了的再盖过它：
 //   query   网址参数，比如 "?span=07:20-09:50&km=29-87"，放大取一段来拍
@@ -26,17 +27,18 @@ const argv = process.argv.slice(2);
 const oi = argv.indexOf('--only');
 const only = oi < 0 ? null : argv[oi + 1];
 const pos = argv.filter((a, i) => !a.startsWith('--') && !(oi >= 0 && i === oi + 1));
-const [slug, waitArg, libArg] = pos;
-if (!slug || (only && !['main', 'alt'].includes(only))) {
+const [name, waitArg, libArg] = pos;
+if (!name || (only && !['main', 'alt'].includes(only))) {
   console.log('用法：node tools/cover.mjs <slug> [等主图几毫秒] [元素库选择器] [--only main|alt]');
   process.exit(1);
 }
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const page = join(root, 'pages', slug, 'index.html');
-if (!existsSync(page)) { console.log(`没有 pages/${slug}/index.html`); process.exit(1); }
+const at = [`pages/${name}`, `archive/${name}`, name].find(d => /^(pages|archive)\/[a-z]/.test(d) && existsSync(join(root, d, 'index.html')));
+if (!at) { console.log(`pages/、archive/ 里都没有 ${name}/index.html`); process.exit(1); }
+const page = join(root, at, 'index.html'), [dir, slug] = at.split('/'), dataFile = `catalog/${dir}.json`;
 
-const entry = JSON.parse(readFileSync(join(root, 'catalog', 'pages.json'), 'utf8')).find(p => p.slug === slug);
-if (!entry) console.log(`提示：catalog/pages.json 里还没有 ${slug}，按默认拍法拍`);
+const entry = JSON.parse(readFileSync(join(root, dataFile), 'utf8')).find(p => p.slug === slug);
+if (!entry) console.log(`提示：${dataFile} 里还没有 ${slug}，按默认拍法拍`);
 const shot = entry?.shot || {};
 const waitMs = +(waitArg ?? shot.wait ?? 6000);
 const libSel = libArg ?? shot.lib ?? '.lib';
@@ -47,11 +49,11 @@ const hide = ['header.hero-head', '.folio', '.p1k-nav', shot.hide].filter(Boolea
 const wantMain = only !== 'alt';
 let wantAlt = only !== 'main';
 if (shot.alt === false && wantAlt) {
-  if (only === 'alt') { console.log(`${slug} 的副封面是另外手工拍的（pages.json 里 shot.alt 是 false），这里不拍`); process.exit(1); }
+  if (only === 'alt') { console.log(`${slug} 的副封面是另外手工拍的（${dataFile} 里 shot.alt 是 false），这里不拍`); process.exit(1); }
   console.log(`${slug} 的副封面是另外手工拍的，只拍主封面`);
   wantAlt = false;
 }
-const outDir = process.env.OUTDIR ? resolve(process.env.OUTDIR) : join(root, 'pages', slug);
+const outDir = process.env.OUTDIR ? resolve(process.env.OUTDIR) : join(root, at);
 mkdirSync(outDir, { recursive: true });
 
 const url = pathToFileURL(page).href + query;
@@ -98,6 +100,6 @@ try {
       return c.toDataURL('image/webp', 0.82).split(',')[1];
     })()`);
     writeFileSync(join(outDir, name), Buffer.from(webp, 'base64'));
-    console.log('已存', process.env.OUTDIR ? join(outDir, name) : `pages/${slug}/${name}`);
+    console.log('已存', process.env.OUTDIR ? join(outDir, name) : `${at}/${name}`);
   }
 } finally { await b.close(); }

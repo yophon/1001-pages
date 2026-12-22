@@ -4,13 +4,14 @@
 //   node tools/verify.mjs lake rain    只报和这几页有关的问题：它们自己的引用，以及别处指向它们的引用
 // 查这几样：
 //   1. catalog/pages.json：slug 的形状、重复、保留名；每项在 pages/<slug>/ 下有 index.html、cover.webp、cover-alt.webp
-//   2. 布局：根目录下不能再有作品目录 <slug>/ 或 <slug>.html；pages/ 下还没进目录的只提示（做到一半的页）
-//   3. 站内引用：index.html、en/、pages/、sketchbook/ 里的 href、src、srcset、poster、CSS url()，脚本里 ../ 和 ./ 开头的字符串，
+//      catalog/archive.json 的旧页同样查，在 archive/<slug>/ 下
+//   2. 布局：根目录下不能再有作品目录 <slug>/ 或 <slug>.html；pages/、archive/ 下还没进目录的只提示（做到一半的页）
+//   3. 站内引用：index.html、en/、pages/、archive/、sketchbook/ 里的 href、src、srcset、poster、CSS url()，脚本里 ../ 和 ./ 开头的字符串，
 //      以及 catalog/pages.json 的 sketch.href（相对根目录）。都要是相对路径（双击打开和带前缀的线上网址都能用），
 //      要指到具体文件（双击打开时目录不会自动打开 index.html），带 #id 的要在目标页里找得到这个 id
-//   4. 每页至少有一个链接回到根目录的 index.html
+//   4. 每页至少有一个链接回到根目录的 index.html；旧页还要有一个回到旧页列表 archive/index.html，两种语言的旧页列表都要列出每一张旧页
 //   5. 404.html 的旧网址跳转：在模拟的线上环境里按真实文件试 <前缀><slug>/、<slug>/index.html、<slug>.html 都跳到 pages/<slug>/，
-//      不是真页、保留目录、跳过去又落回来的都不跳
+//      换下来的页连同原来的 pages/<slug>/ 跳到 archive/<slug>/；//      不是真页、保留目录、跳过去又落回来的都不跳
 // 有错以 1 退出；“提示”不算错。
 import { readFileSync, writeFileSync, existsSync, statSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, dirname, posix } from 'node:path';
@@ -19,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
-export const RESERVED = ['pages', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'index', '404'];
+export const RESERVED = ['pages', 'archive', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'index', '404'];
 export const SLUG = /^[a-z][a-z0-9-]*$/;
 
 // ---- 从一个 HTML 文件里取引用，带值在原文里的起止位置（迁移脚本按位置改写） ----
@@ -99,18 +100,23 @@ async function main() {
   if (!has(catalogFile) && has('pages.json')) { warn('还在用根目录的 pages.json，应在 catalog/pages.json', 'pages.json'); catalogFile = 'pages.json'; }
   let pages = [];
   try { pages = JSON.parse(readFileSync(join(root, catalogFile), 'utf8')); } catch (e) { err(`读不了 ${catalogFile}：${e.message}`, catalogFile); }
-  const slugs = new Set();
-  pages.forEach((p, i) => {
+  let olds = [];
+  const oldFile = 'catalog/archive.json';
+  try { olds = JSON.parse(readFileSync(join(root, oldFile), 'utf8')); } catch (e) { err(`读不了 ${oldFile}：${e.message}`, oldFile); }
+  const slugs = new Set(), oldSlugs = new Set();
+  // 每一项：来自哪个数据文件、在哪个目录、slug 收进哪一份
+  const items = [...pages.map((p, i) => [p, i, catalogFile, 'pages', slugs]), ...olds.map((p, i) => [p, i, oldFile, 'archive', oldSlugs])];
+  items.forEach(([p, i, catalogFile, dir, slugs]) => {
     const s = p.slug || '';
     if (!SLUG.test(s)) err(`${catalogFile} 第 ${i + 1} 项 slug 只能用小写字母开头的字母、数字、连字符：${s}`, s);
     if (RESERVED.includes(s)) err(`${catalogFile} 第 ${i + 1} 项 slug 和保留目录名重名：${s}`, s);
     if (slugs.has(s)) err(`slug 重复：${s}`, s);
     slugs.add(s);
-    for (const f of ['index.html', 'cover.webp', 'cover-alt.webp']) if (!isFile(`pages/${s}/${f}`)) err(`缺 pages/${s}/${f}`, `pages/${s}/${f}`);
+    for (const f of ['index.html', 'cover.webp', 'cover-alt.webp']) if (!isFile(`${dir}/${s}/${f}`)) err(`缺 ${dir}/${s}/${f}`, `${dir}/${s}/${f}`);
   });
 
   // 2. 布局
-  const KNOWN = new Set(['pages', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'node_modules']);
+  const KNOWN = new Set(['pages', 'archive', 'catalog', 'sketchbook', 'tools', 'docs', 'en', 'node_modules']);
   for (const e of readdirSync(root, { withFileTypes: true })) {
     const n = e.name;
     if (n.startsWith('.')) continue;
@@ -121,11 +127,13 @@ async function main() {
       if (existsSync(idx) && /一千零一页 · \d{3}/.test(readFileSync(idx, 'utf8'))) err(`根目录下的 ${n}/ 像是一页作品，应放进 pages/${n}/`, n, `pages/${n}/`);
     } else if (/\.html$/.test(n) && slugs.has(n.slice(0, -5))) err(`根目录下有旧式的 ${n}，作品应在 pages/${n.slice(0, -5)}/index.html`, n, `pages/${n.slice(0, -5)}/`);
   }
-  const workDirs = isDir('pages') ? readdirSync(join(root, 'pages'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name) : [];
-  for (const d of workDirs) {
-    if (!slugs.has(d)) warn(`pages/${d}/ 还没进 ${catalogFile}（做到一半的页可以先不管）`, `pages/${d}/`);
-    if (!isFile(`pages/${d}/index.html`)) err(`pages/${d}/ 里没有 index.html`, `pages/${d}/`);
-    if (RESERVED.includes(d) || !SLUG.test(d)) err(`pages/${d}/ 目录名不能当 slug`, `pages/${d}/`);
+  const dirsIn = dir => isDir(dir) ? readdirSync(join(root, dir), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name) : [];
+  const workDirs = [...dirsIn('pages').map(d => ['pages', d]), ...dirsIn('archive').map(d => ['archive', d])];
+  for (const [dir, d] of workDirs) {
+    const at = `${dir}/${d}/`;
+    if (!(dir === 'pages' ? slugs : oldSlugs).has(d)) warn(`${at} 还没进 ${dir === 'pages' ? catalogFile : oldFile}（做到一半的页可以先不管）`, at);
+    if (!isFile(`${at}index.html`)) err(`${at} 里没有 index.html`, at);
+    if (RESERVED.includes(d) || !SLUG.test(d)) err(`${at} 目录名不能当 slug`, at);
   }
 
   // 3. 站内引用（增量：按修改时间和大小认缓存）
@@ -139,7 +147,7 @@ async function main() {
       else if (e.name.endsWith('.html')) files.push(r);
     }
   };
-  walk('en'); walk('pages'); walk('sketchbook');
+  walk('en'); walk('pages'); walk('archive'); walk('sketchbook');
   const self = readFileSync(fileURLToPath(import.meta.url));
   const version = createHash('sha1').update(self).digest('hex').slice(0, 12);
   const cachePath = join(tmpdir(), '1001-pages', `verify-cache-${createHash('sha1').update(root).digest('hex').slice(0, 8)}.json`);   // 每个检出各一份
@@ -195,21 +203,29 @@ async function main() {
   for (const f of files) for (const r of info[f].refs) checkRef(f, r.line, r.v, r.how);
   // 根目录的页（目录页）用脚本拼作品路径时，前面要有 pages/
   for (const f of files) if (!f.includes('/')) for (const d of info[f].dyn || []) if (!/pages\/$/.test(d.pre)) warn(`${f}:${d.line} 脚本拼的 ${d.text} 前面没有 pages/，作品搬家后会找不到`, f);
-  // catalog 里的 sketch.href 是给根目录的目录页用的，按根目录解析
-  pages.forEach((p, i) => {
+  // 数据里的 sketch.href 是给根目录的目录页用的，按根目录解析
+  items.forEach(([p, i, catalogFile, dir]) => {
     if (!p.sketch?.href) return;
     const r = resolveRef('index.html', p.sketch.href);
     const at = `${catalogFile} 第 ${i + 1} 项 sketch.href`;
-    if (classify(p.sketch.href) !== 'relative') return err(`${at} ${p.sketch.href} 应是相对根目录的路径`, `pages/${p.slug}/`);
-    if (!isFile(r.target)) return err(`${at} ${p.sketch.href} 指到不存在的 ${r.target}`, `pages/${p.slug}/`, r.target);
-    if (r.frag && !idsFor(r.target)?.has(decodeURIComponent(r.frag))) err(`${at} ${p.sketch.href}：${r.target} 里没有 id="${r.frag}"`, `pages/${p.slug}/`, r.target);
+    if (classify(p.sketch.href) !== 'relative') return err(`${at} ${p.sketch.href} 应是相对根目录的路径`, `${dir}/${p.slug}/`);
+    if (!isFile(r.target)) return err(`${at} ${p.sketch.href} 指到不存在的 ${r.target}`, `${dir}/${p.slug}/`, r.target);
+    if (r.frag && !idsFor(r.target)?.has(decodeURIComponent(r.frag))) err(`${at} ${p.sketch.href}：${r.target} 里没有 id="${r.frag}"`, `${dir}/${p.slug}/`, r.target);
   });
 
   // 4. 回目录
-  for (const d of workDirs) {
-    const f = `pages/${d}/index.html`;
+  const links = (f, target) => info[f].refs.some(r => classify(r.v) === 'relative' && resolveRef(f, r.v).target === target);
+  for (const [dir, d] of workDirs) {
+    const f = `${dir}/${d}/index.html`;
     if (!info[f]) continue;
-    if (!info[f].refs.some(r => classify(r.v) === 'relative' && resolveRef(f, r.v).target === 'index.html')) err(`${f} 没有回目录的链接（应是 ../../index.html）`, f);
+    if (!links(f, 'index.html')) err(`${f} 没有回目录的链接（应是 ../../index.html）`, f);
+    if (dir === 'archive' && !links(f, 'archive/index.html')) err(`${f} 没有回旧页列表的链接（应是 ../index.html）`, f);
+  }
+  for (const [f, home] of [['archive/index.html', 'index.html'], ['en/archive/index.html', 'en/index.html']]) {
+    if (!info[f]) { err(`缺旧页列表 ${f}（跑一次 node tools/build.mjs）`, f); continue; }
+    if (!links(f, home)) err(`${f} 没有回首页 ${home} 的链接`, f);
+    if (info[home] && !links(home, f)) err(`${home} 没有到旧页列表 ${f} 的链接`, home);
+    for (const s of oldSlugs) if (!links(f, `archive/${s}/index.html`)) err(`${f} 没列出旧页 ${s}`, f, `archive/${s}/`);
   }
 
   // 5. 404.html
@@ -218,11 +234,13 @@ async function main() {
     const sample = [...slugs].filter(s => isFile(`pages/${s}/index.html`));
     const step = Math.max(1, Math.floor(sample.length / 30));
     const picked = only.length ? only.filter(s => slugs.has(s)) : sample.filter((_, i) => i % step === 0 || i === sample.length - 1);
-    for (const m of await test404(root, picked)) err(`404.html：${m}`, '404.html', ...picked.map(s => `pages/${s}/`));
+    // 换下来的页要是同名的新页还在 pages/ 里，旧网址就归新页
+    const old = [...oldSlugs].filter(s => !slugs.has(s) && isFile(`archive/${s}/index.html`) && (!only.length || only.includes(s)));
+    for (const m of await test404(root, picked, old)) err(`404.html：${m}`, '404.html', ...picked.map(s => `pages/${s}/`), ...old.map(s => `archive/${s}/`));
   }
 
   // 输出
-  const mine = only.length ? problems.filter(p => p.about.some(a => only.some(s => a === s || a === `${s}.html` || a === `pages/${s}` || a.startsWith(`pages/${s}/`)))) : problems;
+  const mine = only.length ? problems.filter(p => p.about.some(a => only.some(s => a === s || a === `${s}.html` || ['pages', 'archive'].some(d => a === `${d}/${s}` || a.startsWith(`${d}/${s}/`))))) : problems;
   const errors = mine.filter(p => p.level === 'error'), warns = mine.filter(p => p.level === 'warn');
   // 一千页时一处模板错会刷出几千行：只列前 30 条，再按文件汇总
   const list = (title, ps) => {
@@ -237,12 +255,12 @@ async function main() {
   list('提示', warns);
   list('问题', errors);
   const scope = only.length ? `（只看 ${only.join('、')}）` : '';
-  console.log(`${errors.length ? '有 ' + errors.length + ' 处问题' : '没发现问题'}${scope}：${pages.length} 页，查了 ${files.length} 个文件（重读 ${reread} 个）、${checked} 条站内引用`);
+  console.log(`${errors.length ? '有 ' + errors.length + ' 处问题' : '没发现问题'}${scope}：${pages.length} 页、旧页 ${olds.length} 页，查了 ${files.length} 个文件（重读 ${reread} 个）、${checked} 条站内引用`);
   process.exit(errors.length ? 1 : 0);
 }
 
 // 把 404.html 里的脚本放进模拟的线上环境跑：fetch 按仓库里的真实文件回 200/404
-export async function test404(root, slugs) {
+export async function test404(root, slugs, olds = []) {
   const html = readFileSync(join(root, '404.html'), 'utf8');
   const code = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
   const fails = new Map();   // 同一种错按页合并：/<slug>/ …（N 页）
@@ -291,6 +309,18 @@ export async function test404(root, slugs) {
       expect(`${prefix}${s}/ 断网`, down.replaced, null);
       expect(`${prefix}${s}/ 断网时的手动链接`, down.maybe, `${prefix}pages/${s}/#x`);
     }
+    for (const s of olds) {
+      cur = s;
+      const at = `${prefix}archive/${s}/`;
+      for (const old of [`${s}/`, s, `${s}/index.html`, `${s}.html`, `pages/${s}/`, `pages/${s}`, `pages/${s}/index.html`])
+        expect(`${prefix}${old}（旧页）`, (await run(`${prefix}${old}?q=1&x=%E4%B8%AD#spec`, o)).replaced, `${at}?q=1&x=%E4%B8%AD#spec`);
+      expect(`${at}（新网址被缓存成 404）`, (await run(`${at}?q=1#a`, o)).replaced, `${at}index.html?q=1#a`);
+      expect(`${at}index.html 落到 404`, (await run(`${at}index.html`, o)).replaced, null);
+      const storage = {};
+      await run(`${prefix}${s}/`, { ...o, storage });
+      expect(`${prefix}${s}/ 跳后再落回 archive/${s}/`, (await run(at, { ...o, storage })).replaced, `${at}index.html`);
+      expect(`${prefix}${s}/ 第二跳再落回`, (await run(`${at}index.html`, { ...o, storage })).replaced, null);
+    }
     cur = '';
     // 链式：旧网址 → pages/<s>/（假设被缓存成 404）→ pages/<s>/index.html，共两跳，存的跳数要能接上
     if (slugs[0]) {
@@ -299,7 +329,7 @@ export async function test404(root, slugs) {
       expect(`${prefix}${s}/ 跳后再落回 pages/${s}/`, (await run(`${prefix}pages/${s}/`, { ...o, storage })).replaced, `${prefix}pages/${s}/index.html`);
       expect(`${prefix}${s}/ 第二跳再落回`, (await run(`${prefix}pages/${s}/index.html`, { ...o, storage })).replaced, null);
     }
-    for (const bad of ['no-such-page-zz/', 'no-such-page-zz.html', 'No-Caps/', '9lives/', 'pages/', 'catalog/', 'sketchbook/no-such.html', 'tools/', 'a/b/c/', 'pages/no-such-page-zz/']) {
+    for (const bad of ['no-such-page-zz/', 'no-such-page-zz.html', 'No-Caps/', '9lives/', 'pages/', 'archive/', 'catalog/', 'sketchbook/no-such.html', 'tools/', 'a/b/c/', 'pages/no-such-page-zz/', 'pages/no-such-page-zz/index.html', 'archive/no-such-page-zz/']) {
       const r = await run(`${prefix}${bad}`, o);
       expect(`${prefix}${bad}`, r.replaced, null);
       if (isFileSync(root, 'catalog/pages.json')) expect(`${prefix}${bad} 的回目录`, r.home, prefix);
