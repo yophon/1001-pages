@@ -31,7 +31,8 @@
     const add = (home, dir, slug, whole) => { const at = `${home}${dir}/${slug}/`; tries.push({ file: `${at}index.html`, go: whole ? `${at}index.html` : at }); };
     let m = path.match(new RegExp(`^(.*/)(pages|archive)/${S}(/index\\.html|/?)$`));
     if (m) {
-      if (m[4] !== '/index.html') add(m[1], m[2], m[3], true);
+      // 本来就是写全的网址：那个文件其实在，就停在这儿，不能因为有同名的旧页就跳过去
+      if (m[4] === '/index.html') tries.push({ file: path }); else add(m[1], m[2], m[3], true);
       if (m[2] === 'pages') add(m[1], 'archive', m[3]);
     }
     for (const re of [`^(.*/)${S}/index\\.html$`, `^(.*/)${S}\\.html$`, `^(.*/)${S}/?$`]) {
@@ -61,8 +62,9 @@
       const found = await Promise.all(tries.map(t => probe(t.file)));
       for (const [i, t] of tries.entries()) {
         const r = found[i];
+        if (r === 'yes' && !t.go) break;
         if (r === 'yes' && hop(t.go + search + hash)) return;
-        if (r !== 'no') { maybe = t.go + search + hash; break; }
+        if (r !== 'no') { maybe = (t.go || path) + search + hash; break; }
       }
       // 没跳成：往上找站点根（有 catalog/pages.json 的那一层），给“回目录”
       const ups = [];

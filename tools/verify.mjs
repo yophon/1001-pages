@@ -233,7 +233,7 @@ async function main() {
   else {
     const sample = [...slugs].filter(s => isFile(`pages/${s}/index.html`));
     const step = Math.max(1, Math.floor(sample.length / 30));
-    const picked = only.length ? only.filter(s => slugs.has(s)) : sample.filter((_, i) => i % step === 0 || i === sample.length - 1);
+    const picked = only.length ? only.filter(s => slugs.has(s)) : sample.filter((s, i) => i % step === 0 || i === sample.length - 1 || oldSlugs.has(s));   // 新旧同名的每次都试
     // 换下来的页要是同名的新页还在 pages/ 里，旧网址就归新页
     const old = [...oldSlugs].filter(s => !slugs.has(s) && isFile(`archive/${s}/index.html`) && (!only.length || only.includes(s)));
     for (const m of await test404(root, picked, old)) err(`404.html：${m}`, '404.html', ...picked.map(s => `pages/${s}/`), ...old.map(s => `archive/${s}/`));
