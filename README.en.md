@@ -16,7 +16,7 @@ One page, one thing: a single subject, a single idea, and nothing on the page th
 
 ## Take what you need
 
-- **Single elements.** The lower half of most pages is an element library: the main scene broken down into progress bars, switches, calendars, loaders and other small parts you can use as they are. Each one has two buttons in its top right corner. One copies a link to the element, the other copies its code, with its own HTML, CSS and JavaScript. As of page 100, 97 pages have a library, with 825 elements in all.
+- **Single elements.** The lower half of most pages is an element library: the main scene broken down into progress bars, switches, calendars, loaders and other small parts you can use as they are. Each one has two buttons in its top right corner. One copies a link to the element, the other copies its code, with its own HTML, CSS and JavaScript. As of page 100, 98 pages have a library, with 833 elements in all.
 - **Whole pages.** Every page is one `index.html` with its styles and scripts inline. There is no framework and no build step, so you can read the source directly or hand the whole file to an AI as a reference.
 - **Search.** The [index](https://yophon.github.io/1001-pages/en/) finds pages, elements and page numbers, in English or Chinese.
 
